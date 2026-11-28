@@ -11,7 +11,7 @@ import {observeJoe} from './under-green-senses.js';
 import {mountFinalCutLink} from './final-cut-campaign.js';
 import {bindCampaignSettings} from './campaign-settings-ui.js?v=20261119-polish';
 import {bindKeyboardSettings} from './keyboard-binding-settings.js';
-import {soundDescription} from './under-green-observation.js';
+import {soundDescription,urgentThreatCaption} from './under-green-observation.js';
 import {hudObjective} from './under-green-hud.js';
 import {createDOMGamepadMenu} from './dom-gamepad-menu.js';
 import {createTouchRunControl} from './touch-run-control.js';
@@ -240,8 +240,11 @@ function paint(){drainTransitions.observe(run,performance.now(),prefs.reduced);d
  const observedJoe=observeJoe(run,{fov:prefs.fov,aspect:canvas.clientWidth/Math.max(1,canvas.clientHeight)}),imminent=observedJoe.imminent;
  // The world presents actions. This slot is only for explicitly enabled
  // accessibility sound descriptions, never action narration or coaching.
- const caption=shared.soundCaptions?(gratingCue.caption(run)||soundDescription(run,observedJoe)||(playing&&feelObserver.state.pulse>0&&feelObserver.state.tension>.5?'Your heartbeat pounds':'')):'';
- text('caption',caption);$('caption').dataset.kind=caption?'sound':'';text('pursuit','');
+ // The one exception is essential danger: an imminent scythe windup or sweep
+ // (urgentThreatCaption) is always shown, like the other chapters' urgent cues.
+ const urgent=playing?urgentThreatCaption(run,observedJoe):'';
+ const caption=urgent||(shared.soundCaptions?(gratingCue.caption(run)||soundDescription(run,observedJoe)||(playing&&feelObserver.state.pulse>0&&feelObserver.state.tension>.5?'Your heartbeat pounds':'')):'');
+ text('caption',caption);$('caption').dataset.kind=urgent?'danger':caption?'sound':'';text('pursuit','');
  $('hint').hidden=run.elapsed>12||imminent;document.body.classList.toggle('imminent',imminent);
  const viewYaw=run.player.yaw+(run.player.rearAngle||0),viewCos=Math.cos(Math.atan(Math.tan(prefs.fov*Math.PI/360)*canvas.clientWidth/Math.max(1,canvas.clientHeight))+.04),water=!prefs.crossingAssist||run.closing?null:WATERS.filter(w=>{const dx=w.x-run.player.x,dy=w.y-run.player.y,forward=dx*Math.sin(viewYaw)+dy*Math.cos(viewYaw);return Math.hypot(dx,dy)<18&&lineClear(run.player,w,.02)&&(inWater(run.player,w,.5)||forward/Math.max(.01,Math.hypot(dx,dy))>viewCos);}).sort((a,b)=>distance(a,run.player)-distance(b,run.player))[0];$('water-read').hidden=!water||run.finished;
  if(water){const state=waterState(water,run.time,run.bypass,run.bypassAt),floodScale=floodCrossingScale(run.elapsed),speed=(run.player.crossingSpeed||movementPace(run.player))*floodScale/floodPace(run.player.floodDepth),advice=crossingAdvice(run.player,water,state,speed);
