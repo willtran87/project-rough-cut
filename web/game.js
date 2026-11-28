@@ -11754,6 +11754,8 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
     select(index){if(['menu','claim'].includes(state.mode)&&index>=0&&index<MENU_ITEMS.length)state.menuIndex=index;},
     activate(index){if(!['menu','claim'].includes(state.mode))return;state.menuIndex=index;activateMenu();render();},
     replay(){if(state.mode==='menu'){state.menuIndex=2;activateMenu(true);render();}},
+    // Replays the opening story regardless of its skip preference, then starts the round as usual.
+    story(){if(state.mode==='menu'){state.menuIndex=2;startOpeningStory();render();}},
     order(index){if(['menu','claim'].includes(state.mode)){selectPortfolioVariant(index,true);render();}},
     overtime(){if(['menu','claim'].includes(state.mode)){toggleOvertimeAudit();render();}},
     back(){if(['claim','clocked_out'].includes(state.mode)){enterMenu();render();}}
@@ -25561,7 +25563,8 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
       }
     }
     if (!crossing) pressure.awareness = Math.max(0, pressure.awareness - .38 * dt);
-    if (!pressure.active && pressure.awareness >= .2 && pressure.target) {
+    // Low enough that an open, sighted crossing is noticed (~0.3 s walking) before detection confirms a chase.
+    if (!pressure.active && pressure.awareness >= .1 && pressure.target) {
       pressure.active = true;
       pressure.warnings += 1;
       pressure.warningCooldown = 8;
@@ -25967,7 +25970,9 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
     ) {
       hole.trailTarget = null;
       hole.trailApproachTimer = 0;
-      hole.distractionTimer = Math.max(0, hole.distractionTimer - dt);
+      // A lure holds while the quiet release it diverted is being signed (5 s), so the release can actually finish under it.
+      const heldForQuietRelease = hole.quietLog?.quiet && hole.quietLog.id === "release-review" && ["golf_ball","cart_timer"].includes(hole.distraction.kind);
+      if (!heldForQuietRelease) hole.distractionTimer = Math.max(0, hole.distractionTimer - dt);
       joe.mode = "investigate";
       if (worldDistance(joe, hole.distraction) <= 6) {
         hole.engagement.inspection = {x:hole.distraction.x,y:hole.distraction.y,kind:hole.distraction.kind || "sound"};
@@ -52692,7 +52697,8 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
     activateResult:index=>{if(['victory','defeat'].includes(state.mode)&&Number.isInteger(index)&&index>=0&&index<resultActionPresentations(state.mode).length){state.resultIndex=index;activateResultAction();render();if(state.mode==='first_hole')canvas.focus();}},
     selectPause:index=>{if(state.mode==='paused'&&Number.isInteger(index)&&index>=0&&index<PAUSE_ITEMS.length)state.pauseIndex=index;},
     activatePause:index=>{if(state.mode==='paused'&&Number.isInteger(index)&&index>=0&&index<PAUSE_ITEMS.length){state.pauseIndex=index;activatePause();render();if(state.mode==='first_hole')canvas.focus();}},
-    route:()=>({dom:Boolean(window.RCScene3D?.domHud()&&spatialViewEnabled()),visible:state.mode==="first_hole"&&state.hole.mapOpen,input:state.inputMethod,selected:state.hole.rebuild.preferredExit,plans:state.mode==='first_hole'&&state.hole.mapOpen?exitPlanChoices():[]}),
+    // Exit plans show in the pause card (the course map is disabled since 0fdbfd2); Digit1/2 still choose in play.
+    route:()=>{const paused=state.mode==="paused"&&!state.hole.rebuild.lab,visible=paused||state.mode==="first_hole"&&state.hole.mapOpen;return {dom:Boolean(window.RCScene3D?.domHud()&&spatialViewEnabled()),visible,paused,input:state.inputMethod,selected:state.hole.rebuild.preferredExit,plans:visible?exitPlanChoices():[]};},
     selectRoute:(route)=>{if(["shed","drain"].includes(route))state.hole.rebuild.preferredExit=route;},
     startLab:startRebuildLab,choices:rebuildChoicePresentation,choose:commitRebuildChoice,
     comfort:()=>Object.fromEntries(Object.keys(RCFoundation.defaults).map(k=>[k,state[k]])),

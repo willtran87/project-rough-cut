@@ -171,3 +171,8 @@ html[data-photo-mode="true"] #game{cursor:grab;}
 #course-loading-bar::-webkit-progress-value{background:linear-gradient(90deg,#8e7a4c,#d8bd82);transition:width .25s ease-out;}
 #course-loading-bar::-moz-progress-bar{background:#d8bd82;}
 @media (prefers-reduced-motion:reduce){#course-loading-bar::-webkit-progress-value{transition:none;}}
+
+/* Exit plans live in the pause card now that the course map is disabled. */
+#course-pause #route-choices{position:static;transform:none;left:auto;bottom:auto;width:100%;display:flex;flex-direction:column;gap:8px;margin:12px 0 0;}
+#course-pause #route-choices[hidden]{display:none;}
+#course-pause #route-choices button{font:inherit;line-height:1.4;text-align:left;}

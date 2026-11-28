@@ -25,7 +25,9 @@ export function encounterAllows(run,channel){
  if(channel==='ram')return ['cruise','search'].includes(e.owner);
  if(channel==='hunt')return ['cruise','search','intercept'].includes(e.owner);
  if(channel==='tension')return ['cruise','tension'].includes(e.owner);
- if(channel==='pressure')return ['cruise','opening','gather'].includes(e.owner);
+ // Dodging a committed lane earns relief and the pressure opening on the same
+ // beat; the relief must not cancel the opening it was meant to offer.
+ if(channel==='pressure')return ['cruise','opening','gather'].includes(e.owner)||e.owner==='relief'&&e.reliefReason==='evaded-lane';
  if(channel==='reveal')return ['cruise','search','attack'].includes(e.owner)||e.owner==='departure'&&run.departure.phase==='notice';
  // A few calm frames between retreat and a new interception are not a
  // readable dialogue slot. Let that transition settle before selecting a line.
