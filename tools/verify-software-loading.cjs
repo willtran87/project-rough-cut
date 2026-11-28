@@ -2,7 +2,7 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
 const {chromium}=require('playwright');
 (async()=>{
  const out=process.argv.find(a=>a.startsWith('--out='))?.slice(6)||'output/software-rendering',software=process.argv.includes('--software'),reports=[];fs.mkdirSync(out,{recursive:true});let b;
- try{for(const before of (process.argv.includes('--current-only')?[false]:[true,false])){
+ try{for(const before of (process.argv.includes('--with-before')&&fs.existsSync(out+'/before/game.js')?[true,false]:[false])){// self-contained by default: the 'before' baseline is a historical snapshot under output/ that no longer matches today's modules
   // Separate browser/GPU processes: the unbounded baseline can leave seconds
   // of queued work after its movement test. Closing a page alone contaminates
   // the next variant's cold-start measurements with that old backlog.
@@ -15,7 +15,7 @@ const {chromium}=require('playwright');
   }
   const source=fs.readFileSync(before?out+'/before/game.js':'web/game.js','utf8');await p.route('**/game.js*',r=>r.fulfill({contentType:'application/javascript',body:source.replace('  window.advanceTime = (milliseconds) => {','  window.__load={state,resetFirstHole,render};\n  window.advanceTime = (milliseconds) => {')}));
   await p.addInitScript(()=>{window.__loadingFrames=[];window.__longTasks=[];new PerformanceObserver(list=>{for(const e of list.getEntries())__longTasks.push({time:e.startTime,duration:e.duration});}).observe({type:'longtask',buffered:true});let last;function frame(now){if(last!==undefined&&window.RCScene3D?.isPreparing())__loadingFrames.push(now-last);last=now;if(!window.__stopLoad)requestAnimationFrame(frame);}requestAnimationFrame(frame);});
-  await p.goto('http://127.0.0.1:4187');await p.locator('canvas').click();await p.keyboard.press('Space');await p.waitForFunction(()=>window.__load&&JSON.parse(render_game_to_text()).assets.course.ready);
+  await p.goto('http://127.0.0.1:4187');await p.locator('canvas#game').click();await p.keyboard.press('Space');await p.waitForFunction(()=>window.__load&&JSON.parse(render_game_to_text()).assets.course.ready);
   const profiler=process.argv.includes('--cpu')?await p.context().newCDPSession(p):null;
   if(profiler){await profiler.send('Profiler.enable');await profiler.send('Profiler.start');}
   const tracer=process.argv.includes('--trace')?await p.context().newCDPSession(p):null;

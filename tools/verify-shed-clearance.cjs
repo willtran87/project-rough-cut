@@ -17,10 +17,12 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
   await page.route('**/game.js*',route=>route.fulfill({contentType:'application/javascript',body:source.replace('  window.advanceTime = (milliseconds) => {',
     '  window.__shedTest = {state, resetFirstHole, NIGHT_ORDER_ACTIONS, SHED_EXIT, SHED_APPROACH_ROUTE, obstacleAtPosition, shedApproachReadabilityState};\n  window.advanceTime = (milliseconds) => {')}));
   const tick=n=>page.evaluate(n=>window.advanceTime(n*1000/60),n);
+  // E is Use (4287b70); exit filing takes 4.2 s plus the 1.2 s seal since b359221.
   const press=async(key,n=1)=>{await page.keyboard.down(key);await tick(n);await page.keyboard.up(key);await tick(1);};
-  const faceExit=async()=>{
+  // Mouse look is capped and eased per event (mouse-look.js), so turn in bounded steps until facing the door.
+  const faceExit=async()=>{for(let step=0;step<40;step++){
     const movementX=await page.evaluate(()=>{const {state:s,SHED_EXIT:t}=__shedTest,p=s.player,b=Math.atan2((t.x-p.x)*.72,t.y-p.y),d=Math.atan2(Math.sin(b-p.yaw),Math.cos(b-p.yaw));return d/(.0025*s.lookSensitivity*(s.invertLook?-1:1));});
-    await page.dispatchEvent('canvas','pointermove',{pointerType:'mouse',buttons:1,movementX,movementY:0});await tick(1);
+    if(Math.abs(movementX)<2)break;await page.dispatchEvent('canvas#game','pointermove',{pointerType:'mouse',buttons:1,movementX:Math.max(-30,Math.min(30,movementX)),movementY:0});await tick(8);}
   };
   const read=()=>page.evaluate(()=>{const s=JSON.parse(window.render_game_to_text());return {mode:s.mode,player:s.player,prompt:s.hole.interactionPromptOwner,filing:s.hole.escapeFiling,guide:s.hole.navigationReadability.firstPersonGuidance};});
   const reset=async(x,variant=0,key=true,checks=true,y=680)=>{
@@ -36,7 +38,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
   };
   try{
     await page.goto(url);await page.waitForFunction(()=>typeof window.advanceTime==='function');
-    await page.locator('canvas').click();await page.keyboard.press('Space');
+    await page.locator('canvas#game').click();await page.keyboard.press('Space');
     await page.waitForFunction(()=>{const s=JSON.parse(window.render_game_to_text());return s.assets.course.ready && s.assets.course.failed===0&&s.assets.results.loaded===4;},null,{timeout:60000});await tick(180);
     for(const variant of (probe?[0]:[0,1,2]))for(const x of [-36,-27,-18,-9,0]){
       await reset(x,variant);
@@ -45,7 +47,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
       await faceExit(); // Perspective Use requires looking at the exit.
       const reached=await read();
       if(x===-18&&variant===0)await page.screenshot({path:path.join(out,'door-ready.png')});
-      await press('Enter');const filing=await read();await tick(150);const finished=await read();
+      await press('e');const filing=await read();await tick(330);const finished=await read();
       results.push({variant,x,reached:reached.player,prompt:reached.prompt,filing:filing.filing.active,mode:finished.mode});
       if(!probe){assert.equal(reached.prompt?.targetId,'maintenance-shed');assert.equal(reached.guide.direction,'FILE RELEASE');assert.equal(filing.filing.active,true);assert.equal(finished.mode,'victory');}
     }
@@ -58,7 +60,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
         await press('ArrowUp',200);
         await faceExit();
         const reached=await read();assert.equal(reached.prompt?.targetId,'maintenance-shed',`Open lane ${x} must reach the shed`);
-        await press('Enter');await tick(150);assert.equal((await read()).mode,'victory');
+        await press('e');await tick(330);assert.equal((await read()).mode,'victory');
         results.push({variant,x,approachStart:{x,y:650},mode:'victory'});
       }
       // The full final approach must be navigable, not only a seeded doorstep.
@@ -74,14 +76,14 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
           if(Math.abs(dx)>1)keys.push(dx>0?'ArrowRight':'ArrowLeft');if(Math.abs(dy)>1)keys.push(dy>0?'ArrowUp':'ArrowDown');
           for(const key of keys)await page.keyboard.down(key);await tick(4);for(const key of keys)await page.keyboard.up(key);
         }
-        assert.ok(reached,`Approach from ${x},632 must reach Use`);await press('Enter');await tick(150);assert.equal((await read()).mode,'victory');
+        assert.ok(reached,`Approach from ${x},632 must reach Use`);await press('e');await tick(330);assert.equal((await read()).mode,'victory');
         results.push({approachStart:{x,y:632},mode:'victory'});
       }
       for(const [key,checks] of [[false,true],[true,false]]){
-        await reset(-18,0,key,checks);await press('ArrowUp',130);await press('Enter');assert.equal((await read()).filing.active,false);
+        await reset(-18,0,key,checks);await press('ArrowUp',130);await press('e');assert.equal((await read()).filing.active,false);
       }
-      await reset(-18);await press('ArrowUp',130);await press('Enter');await press('ArrowDown');assert.equal((await read()).filing.active,false);
-      await press('Enter');await tick(150);assert.equal((await read()).mode,'victory');
+      await reset(-18);await press('ArrowUp',130);await press('e');await press('ArrowDown');assert.equal((await read()).filing.active,false);
+      await press('e');await tick(330);assert.equal((await read()).mode,'victory');
       const geometry=await page.evaluate(()=>window.__shedTest.shedApproachReadabilityState());assert.equal(geometry.clear,true);assert.equal(geometry.interactionReachable,true);
       fs.writeFileSync(path.join(out,'geometry.json'),JSON.stringify(geometry,null,2));
       await reset(-18);await press('ArrowUp',36);

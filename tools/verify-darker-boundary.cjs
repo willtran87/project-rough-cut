@@ -12,7 +12,7 @@ const {chromium}=require('playwright');
   samples.push(await p.evaluate(name=>{const s=RCScene3D.stats();return {name,drawCalls:s.drawCalls,triangles:s.triangles,effects:s.effects?.counts,error:s.error};},name));
  };
  try{
-  await p.goto('http://127.0.0.1:4187');await p.locator('canvas').click();await p.keyboard.press('Space');await p.waitForFunction(()=>window.__boundary&&JSON.parse(render_game_to_text()).assets.course.ready);
+  await p.goto('http://127.0.0.1:4187');await p.locator('canvas#game').click();await p.keyboard.press('Space');await p.waitForFunction(()=>window.__boundary&&JSON.parse(render_game_to_text()).assets.course.ready);
   await p.evaluate(()=>{const t=__boundary,s=t.state;t.resetFirstHole();Object.assign(s,{mode:'first_hole',manualTime:true,transitionAlpha:0,guidedHints:false});s.hole.tutorialVisible=false;s.hole.practiceDrill.active=false;Object.assign(s.hole.joe,{x:-100,y:350,mode:'patrol',patrolPause:9999});t.render();});
   await p.waitForFunction(()=>RCScene3D.stats().ready,null,{timeout:90000});
   await shot('cart',28,13);await shot('pond',0,230);await shot('rear-east',45,700);await shot('shed',-18,660);await shot('drain',-78,665);

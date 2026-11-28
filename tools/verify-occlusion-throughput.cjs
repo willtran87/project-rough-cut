@@ -10,7 +10,7 @@ const {chromium}=require('playwright');
  await p.route('**/scene-3d.js*',r=>r.fulfill({contentType:'application/javascript',body:fs.readFileSync('web/scene-3d.js','utf8').replaceAll('pixelWorld?.updateCulling(camera);','{const cullStart=performance.now();pixelWorld?.updateCulling(camera);window.__cullCost=performance.now()-cullStart;}')+'\nwindow.__lightPrograms=()=>renderer.info.programs.map(p=>({key:p.cacheKey,name:p.name}));'}));
  await p.route('**/game.js*',r=>r.fulfill({contentType:'application/javascript',body:fs.readFileSync('web/game.js','utf8').replace('  window.advanceTime = (milliseconds) => {','  window.__visibility={state,resetFirstHole,render};\n  window.advanceTime = (milliseconds) => {')}));
  try{
-  await p.goto('http://127.0.0.1:4187');await p.locator('canvas').click();await p.keyboard.press('Space');await p.waitForFunction(()=>window.__visibility&&JSON.parse(render_game_to_text()).assets.course.ready);
+  await p.goto('http://127.0.0.1:4187');await p.locator('canvas#game').click();await p.keyboard.press('Space');await p.waitForFunction(()=>window.__visibility&&JSON.parse(render_game_to_text()).assets.course.ready);
   await p.evaluate(()=>{RCSpatialControls.set('resolution',.5);const t=__visibility,s=t.state;t.resetFirstHole();s.mode='first_hole';s.manualTime=true;s.transitionAlpha=0;s.hole.tutorialVisible=false;s.hole.practiceDrill.active=false;s.guidedHints=false;s.hole.elapsed=1;s.time=1;Object.assign(s.hole.joe,{x:100,y:690});t.render();});
   await p.waitForFunction(()=>RCScene3D.stats().ready&&RCScene3D.stats().joeModel?.ready,null,{timeout:120000});
   const preparedPrograms=await p.evaluate(()=>__lightPrograms());

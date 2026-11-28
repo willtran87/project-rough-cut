@@ -286,6 +286,9 @@ export function createPixelEffects(world,{software=false,scale,xScale,moon,block
     }
     const motionOptions={reduced:frame.reducedMotion,player:{x:px,z:pz}};
     let movement=motionKey&&modelAnchor?ghostMotion.sample(motionKey,modelAnchor,ghostTime,motionOptions):null;
+    // The dissolve only presents a loaded model; keep the raw anchor so the
+    // particle figure stands in while ghost-joe.glb is missing.
+    const fallbackAnchor=ghost.stats().ready?null:modelAnchor;
     const presentation=ghostDissolve.sample(motionKey,movement,apparitionAlpha,ghostTime,{enabled:f.apparitions!==false&&ghost.stats().ready,reduced:frame.reducedMotion,fast:!!active?.rear,continueMotion:(key,time)=>ghostMotion.advance(key,time,motionOptions)});
     movement=presentation?.motion||null;modelAnchor=movement;apparitionAlpha=presentation?.alpha||0;motionKey=presentation?.key||null;
     ghost.show(modelAnchor,apparitionAlpha,movement);
@@ -302,7 +305,7 @@ export function createPixelEffects(world,{software=false,scale,xScale,moon,block
     }
     ghostTear=ghostFeedback.sample(ghostTime,audioGhost?{...audioGhost,seen:ghostSeen,side:(modelAnchor.x-px)*Math.cos(frame.yaw)+(modelAnchor.z-pz)*Math.sin(frame.yaw)<0?-1:1}:null,(ambientAllowed||scaresAllowed)&&!frame.reducedMotion&&f.ghostInterference!==false);
     if(ghostTear && modelAnchor){position.set(modelAnchor.x,modelAnchor.y+1.1,modelAnchor.z).project(camera);ghostTear.focusY=clamp((position.y+1)*.5,.22,.78);}
-    if(modelAnchor&&!ghost.stats().ready)emit('figures',modelAnchor.x,modelAnchor.y+1.15,modelAnchor.z,.85,2.3,0xa5c7b5,camera.quaternion);
+    if(fallbackAnchor)emit('figures',fallbackAnchor.x,fallbackAnchor.y+1.15,fallbackAnchor.z,.85,2.3,0xa5c7b5,camera.quaternion);
     batches.figures.material.opacity=apparitionAlpha;
     markKind.needsUpdate=markFade.needsUpdate=mistFade.needsUpdate=shaftFade.needsUpdate=true;
     for(const mesh of Object.values(batches)){mesh.visible=mesh.count>0;if(mesh.count){mesh.instanceMatrix.needsUpdate=true;if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;}}

@@ -7,10 +7,10 @@ const {chromium}=require('playwright');
  p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
  await p.route('**/game.js*',r=>r.fulfill({contentType:'application/javascript',body:fs.readFileSync('web/game.js','utf8').replace('  window.advanceTime = (milliseconds) => {','  window.__natural={state,resetFirstHole,render,spatialEffectsFrame,sites:SPECTRAL_COURSE_FIGURES};\n  window.advanceTime = (milliseconds) => {')}));
  try{
-  await p.goto('http://127.0.0.1:4187');await p.locator('canvas').click();await p.keyboard.press('Space');await p.waitForFunction(()=>window.__natural&&JSON.parse(render_game_to_text()).assets.course.ready);
+  await p.goto('http://127.0.0.1:4187');await p.locator('canvas#game').click();await p.keyboard.press('Space');await p.waitForFunction(()=>window.__natural&&JSON.parse(render_game_to_text()).assets.course.ready);
   // Use default game state, actual player controls and the live directors.
   // No hand-picked view, relocated Joe, forced sighting or modified ghost site.
-  await p.evaluate(({reduced,zero})=>{const t=__natural;t.resetFirstHole();t.state.mode='first_hole';t.state.manualTime=true;t.state.transitionAlpha=0;t.state.reducedMotion=reduced;if(zero)t.state.effectsDensity=0;t.render();},{reduced,zero});
+  await p.evaluate(({reduced,zero})=>{const t=__natural;t.resetFirstHole();t.state.mode='first_hole';t.state.manualTime=true;t.state.transitionAlpha=0;t.state.hole.tutorialVisible=false;/* the course builds once the briefing is dismissed (e9f6118) */t.state.reducedMotion=reduced;if(zero)t.state.effectsDensity=0;t.render();},{reduced,zero});
   // Separate explicit integration case: no authored candidate is available.
   if(fallback)await p.evaluate(()=>__natural.sites.splice(0));
   await p.waitForFunction(()=>RCScene3D.stats().ready,null,{timeout:90000});

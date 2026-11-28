@@ -3,7 +3,7 @@ const {chromium}=require('playwright');
 (async()=>{
  const {step}=await import('../web/under-green-sim.js'),{SLUICE,distance}=await import('../web/under-green-course.js');
  const tapes=[-1,1].map(side=>({name:'occupied-'+side,...JSON.parse(fs.readFileSync('tools/fixtures/under-green/keeper-counterplay-attempts.json'))[side]}));
- /* the failed tape of output/under-green/reactive-routes/full-observed-tapes.json */const failed=JSON.parse(fs.readFileSync('tools/fixtures/under-green/reactive-routes-failed-tape.json'));assert(failed);tapes.push(failed);
+ /* a failed reactive-route attempt (standard cautious, 3 s arrival) refused at the occupied release and caught there */const failed=JSON.parse(fs.readFileSync('tools/fixtures/under-green/reactive-routes-failed-tape.json'));assert(failed);tapes.push(failed);
  const runs=tapes.map(t=>{
   const r=structuredClone(t.initial),frames=[];let lastPhase='';
   for(let i=0;i<t.inputs.length;i++){

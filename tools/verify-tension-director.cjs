@@ -20,7 +20,7 @@ const { chromium } = require('playwright');
     });
   }
   try {
-    await p.goto('http://127.0.0.1:4187'); await p.locator('canvas').click(); await p.keyboard.press('Space');
+    await p.goto('http://127.0.0.1:4187'); await p.locator('canvas#game').click(); await p.keyboard.press('Space');
     await p.waitForFunction(() => window.__tension && JSON.parse(render_game_to_text()).assets.course.ready);
     await reset(); await p.waitForFunction(() => RCScene3D.stats().ready && RCScene3D.stats().joeModel?.ready, null, { timeout: 90000 });
     const warning = await p.evaluate(() => {

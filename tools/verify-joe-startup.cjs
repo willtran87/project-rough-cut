@@ -6,8 +6,8 @@ const {chromium}=require('playwright');
  p.on('pageerror',e=>errors.push(e.message));
  await p.route('**/game.js*',r=>r.fulfill({contentType:'application/javascript',body:fs.readFileSync('web/game.js','utf8').replace('  window.advanceTime = (milliseconds) => {','  window.__patrol={state,resetFirstHole,render,variants:RUN_VARIANTS,joeObstacleOnSegment};\n  window.advanceTime = (milliseconds) => {')}));
  try{
-  await p.goto('http://127.0.0.1:4187');await p.locator('canvas').click();await p.keyboard.press('Space');await p.waitForFunction(()=>window.__patrol&&JSON.parse(render_game_to_text()).assets.course.ready);
-  await p.evaluate(()=>{const s=__patrol.state;__patrol.resetFirstHole();s.mode='first_hole';s.manualTime=true;s.transitionAlpha=0;__patrol.render();});
+  await p.goto('http://127.0.0.1:4187');await p.locator('canvas#game').click();await p.keyboard.press('Space');await p.waitForFunction(()=>window.__patrol&&JSON.parse(render_game_to_text()).assets.course.ready);
+  await p.evaluate(()=>{const s=__patrol.state;__patrol.resetFirstHole();s.mode='first_hole';s.manualTime=true;s.transitionAlpha=0;s.hole.tutorialVisible=false;__patrol.render();/* the course builds once the briefing is dismissed (e9f6118) */});
   await p.waitForFunction(()=>RCScene3D.stats().ready,null,{timeout:90000});
   const samples=[];
   for(let t=0;t<=60;t++){
@@ -19,7 +19,7 @@ const {chromium}=require('playwright');
   let stalled=0,maxStall=0;for(let i=1;i<samples.length;i++){stalled=Math.hypot(samples[i].x-samples[i-1].x,samples[i].y-samples[i-1].y)<.01?stalled+1:0;maxStall=Math.max(maxStall,stalled);}assert(maxStall<5,'Patrol cannot remain stranded at a collider');
   const variants=await p.evaluate(()=>__patrol.variants.map(v=>({id:v.id,hold:v.joeStart.hold})));const starts=[];
   for(let index=0;index<variants.length;index++){
-   await p.evaluate(index=>{const t=__patrol;t.resetFirstHole(t.variants[index]);t.state.mode='first_hole';t.state.manualTime=true;t.render();},index);
+   await p.evaluate(index=>{const t=__patrol;t.resetFirstHole(t.variants[index]);t.state.mode='first_hole';t.state.manualTime=true;t.state.hole.tutorialVisible=false;t.render();},index);
    await p.waitForFunction(()=>RCScene3D.stats().ready,null,{timeout:90000});
    starts.push(await p.evaluate(index=>{const t=__patrol,s=t.state,a={x:s.hole.joe.x,y:s.hole.joe.y};advanceTime(2000);const j=s.hole.joe,moved=Math.hypot((j.x-a.x)*.72,j.y-a.y);s.mode='paused';const before=JSON.stringify(j);advanceTime(1000);return {id:t.variants[index].id,moved,pauseStable:JSON.stringify(j)===before,elapsed:s.hole.elapsed};},index));
   }

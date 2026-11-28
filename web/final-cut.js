@@ -36,6 +36,9 @@ const preferences=campaignPreferences(matchMedia('(prefers-reduced-motion:reduce
 const feel=RCFoundation.readComfort(),touchRun=createTouchRunControl();let toggleCrouch=false,toggleSprint=false,dirty=true;
 const bindings=actionBindings('onFoot',preferences.keyboardBindings,preferences.keyboardBindingsVersion||0),label=id=>keyLabel(bindings[id]);
 let raw=null;try{raw=localStorage.getItem(SAVE_KEY);}catch{}
+// A menu replay ignores the old save once; drop the flag from the address so
+// a reload mid-replay resumes this run's own checkpoint instead of restarting.
+if(query.has('replay')){const u=new URL(location.href);u.searchParams.delete('replay');history.replaceState(null,'',u);}
 const entry=finaleEntry(query.get('from')||RCProgression.state().finalRoute),stored=query.has('replay')?null:readSave(raw),
  // Arriving from a branch chapter starts the round: a finished earlier
  // escape is only shown again on a plain reload, never in place of the round.

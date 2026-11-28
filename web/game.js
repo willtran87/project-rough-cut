@@ -19961,8 +19961,9 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
 
   function footingHazardThreatCaptionSpec(
     hole = state.hole,
+    player = state.player,
   ) {
-    if(!hole?.hasLineOfSight&&worldDistance(hole.joe,state.player)>78) {
+    if(!hole?.hasLineOfSight&&worldDistance(hole.joe,player)>78) {
       const kind=hole.environment?.footingHazardZone?.kind||'rough ground';
       return {text:`${kind.toUpperCase()} UNDERFOOT`,source:null,category:'world',duration:1.6,key:'footing_hazard',role:'footing_contact'};
     }
@@ -23103,6 +23104,7 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
     action,
     preparedQuiet = false,
     worked = false,
+    chosenCover = null,
   ) {
     const hole = state.hole;
     if (
@@ -23120,7 +23122,9 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
         const quiet = action.id !== "audit-bell" && stationPlan(action).active;
         const banked = quiet ? 0 : Math.min(STATION_WORK_BEATS - 1, hole.stationBeats?.[action.id] || 0);
         const duration = quiet ? work.quietSeconds : work.seconds;
-        hole.quietLog = { id: action.id, quiet, progress: duration * banked / STATION_WORK_BEATS, duration, beats: banked };
+        // A cover picked from the release-review choice outlasts the timed work.
+        const cover = action.id === "release-review" && hole.rebuild.explicitChoice != null ? (hole.rebuild.explicitChoice ? "hedge" : "cart") : null;
+        hole.quietLog = { id: action.id, quiet, progress: duration * banked / STATION_WORK_BEATS, duration, beats: banked, cover };
       }
       return true;
     }
@@ -23135,7 +23139,7 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
       timer: 1.45,
       duration: 1.45,
     };
-    if (action.id === "release-review") hole.engagement.releaseCover = hole.crouched ? "hedge" : "cart";
+    if (action.id === "release-review") hole.engagement.releaseCover = chosenCover ?? (hole.crouched ? "hedge" : "cart");
     const stationChoice = stationPlan(action);
     recordEngagement("station", {id:action.id, quiet:preparedQuiet, cover:fieldBreakawayTarget(action)?.coverId, signal:stationChoice.signalSeconds});
     hole.lastStationChoice = { id: action.id, ...stationChoice };
@@ -52538,7 +52542,7 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
     if (filing.progress >= filing.duration) {
       if (h.stationBeats) delete h.stationBeats[action.id];
       h.quietLog = null;h.rebuild.forcedCrouch=false;
-      completeNightOrderAction(action, quietLog, true);
+      completeNightOrderAction(action, quietLog, true, filing.cover);
     }
   }
 
@@ -62999,7 +63003,7 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
     if (state.mode === "first_hole" &&
         (document.pointerLockElement === canvas || (event.buttons & 1))) {
       state.inputMethod = "keyboard";
-      const preferences=spatialPreferences(),sensitivity=state.lookSensitivity*preferences.mouse*.0025;
+      const preferences=spatialPreferences(),sensitivity=state.lookSensitivity*.0025;
       mouseLook.push((event.movementX||0)*sensitivity*(state.invertLook?-1:1),-(event.movementY||0)*sensitivity*(preferences.invertVertical?-1:1));
       return;
     }
@@ -63649,13 +63653,6 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
     state.gamepad.focus = buttonDown(6);
     state.gamepad.sprint = buttonDown(7) || buttonDown(5);
     state.gamepad.lookBack = buttonDown(11);
-    if(state.mode==="settings" && state.settingsPage!=="bindings") {
-      if(settingsCategory()===1 && (pressed(4)||pressed(5))) {
-        const current=!state.freeLook?2:state.reducedMotion?1:0;
-        applyComfortPreset((current+(pressed(5)?1:2))%3);
-      }
-      if(settingsCategory()===2 && pressed(2)) replayPracticalLessons();
-    }
     if (meaningfulInput) {
       if (
         state.inputMethod === "touch"
@@ -63663,6 +63660,15 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
         clearTouchInputs(true);
       }
       state.inputMethod = "gamepad";
+    }
+    // Presets write the active device's look sensitivity, so the pad must be
+    // the active device before a shoulder press applies one.
+    if(state.mode==="settings" && state.settingsPage!=="bindings") {
+      if(settingsCategory()===1 && (pressed(4)||pressed(5))) {
+        const current=!state.freeLook?2:state.reducedMotion?1:0;
+        applyComfortPreset((current+(pressed(5)?1:2))%3);
+      }
+      if(settingsCategory()===2 && pressed(2)) replayPracticalLessons();
     }
 
     if(['menu','claim','clocked_out'].includes(state.mode)&&window.RCCourseMenu&&Math.abs(axisValue(3))>.18)RCCourseMenu.scroll(axisValue(3)*420*dt);
@@ -64896,10 +64902,13 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
       y: -18,
     };
     const footingThreatPreview =
+      // A fixed, sighted preview: the release gate must not depend on where the player stands.
       footingHazardThreatCaptionSpec(
         {
           joe: footingThreatJoePreview,
+          hasLineOfSight: true,
         },
+        { x: 0, y: 0 },
       );
     addCheck(
       "footing_entry_signal_role_separation",

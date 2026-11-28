@@ -11,7 +11,7 @@ const {chromium}=require('playwright');
  const read=()=>p.evaluate(()=>{const t=__win,h=t.state.hole;return {mode:t.state.mode,checks:[...h.nightOrderActionsCompleted],key:h.keyCollected,drain:h.drainUnlocked,route:h.escapeRoute,quiet:!!h.quietLog,filing:h.escapeFiling,owner:t.interaction()};});
  const stand=async kind=>{await p.evaluate(kind=>{const t=__win,s=t.state,h=s.hole,a=kind==='key'?t.key():kind==='valve'?t.valve():kind==='shed'?t.shed:kind==='drain'?t.drain:t.actions.find(a=>a.id===kind);Object.assign(s.player,{x:a.x,y:a.y-8,yaw:0,pitch:-.2});Object.assign(h.joe,{x:a.x>0?-100:100,y:a.y>360?20:700,mode:'patrol',patrolPause:9999});h.distraction=null;h.distractionTimer=0;h.detection=0;h.hasLineOfSight=false;h.statusRequest.active=false;s.keys.clear();t.render();},kind);await tick(17);};
  try{
-  await p.goto('http://127.0.0.1:4187');await p.locator('canvas').click();await p.keyboard.press('Space');await p.waitForFunction(()=>window.__win&&JSON.parse(render_game_to_text()).assets.course.ready);
+  await p.goto('http://127.0.0.1:4187');await p.locator('canvas#game').click();await p.keyboard.press('Space');await p.waitForFunction(()=>window.__win&&JSON.parse(render_game_to_text()).assets.course.ready);
   for(let variant=0;variant<3;variant++)for(const exit of ['shed','drain']){
    await p.evaluate(i=>{const t=__win;t.resetFirstHole(t.variants[i]);Object.assign(t.state,{mode:'first_hole',manualTime:true,transitionAlpha:0,guidedHints:false});t.state.hole.tutorialVisible=false;t.render();},variant);await p.waitForFunction(()=>RCScene3D.stats().ready,null,{timeout:90000});
    await stand(exit);await p.keyboard.press('e');await tick(100);let s=await read();assert(!s.filing.active&&s.mode==='first_hole','Locked exit must reject');
@@ -21,7 +21,7 @@ const {chromium}=require('playwright');
    await p.evaluate(()=>{__win.state.hole.golfBalls=0;});
    for(const id of ['audit-bell','field-log','release-review']){
     const quiet=id==='field-log'&&exit==='shed';
-    await stand(id);if(quiet)await p.keyboard.down('c');await p.keyboard.press('e');await tick(quiet?1800:17);await p.keyboard.up('c');s=await read();assert(s.checks.includes(id),JSON.stringify({variant,exit,id,s}));
+    await stand(id);if(quiet)await p.keyboard.down('c');await p.keyboard.press('e');await p.evaluate(()=>{const h=__win.state.hole;for(let i=0;i<60&&h.quietLog;i++)advanceTime(200);});await tick(17);await p.keyboard.up('c');/* each check is timed work since b359221: stand still until it files */s=await read();assert(s.checks.includes(id),JSON.stringify({variant,exit,id,s}));
    }
    await stand(exit);await p.keyboard.press('e');await tick(17);s=await read();assert(s.filing.active,'Final filing must start');
    await p.keyboard.down('w');await tick(100);await p.keyboard.up('w');s=await read();assert(!s.filing.active&&s.mode==='first_hole','Moving cancels filing');assert.equal(s.checks.length,3,'Cancellation preserves checks');

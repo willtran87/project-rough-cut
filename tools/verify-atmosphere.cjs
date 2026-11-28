@@ -2,7 +2,7 @@ const fs = require('node:fs'), path = require('node:path'), os = require('node:o
 const { chromium } = require('playwright');
 (async () => {
   const out = path.resolve('output/pixel-atmosphere/acceptance'); fs.mkdirSync(out, { recursive: true });
-  const browser = await chromium.launch({ headless: true });
+  const browser = await chromium.launch({ headless: true, args: ['--use-angle=d3d11', '--ignore-gpu-blocklist'] }); // SwiftShader caps the 3D raster at .75
   const page = await browser.newPage({ viewport: { width: 2560, height: 1600 }, recordVideo: { dir: path.join(out,'motion'), size: { width:1280,height:720 } } }), errors = [], checks = [];
   page.on('pageerror', e => errors.push(e.message));
   page.on('console', m => { if (m.type() === 'error' || /GL_INVALID|texSubImage|INVALID_VALUE/.test(m.text())) errors.push(m.text()); });
@@ -18,11 +18,11 @@ const { chromium } = require('playwright');
   });
   const snap = async name => { await ready(); await page.screenshot({ path: path.join(out, `${name}.png`) }); };
   try {
-    await page.goto('http://127.0.0.1:4187'); await page.locator('canvas').click(); await page.keyboard.press('Space');
+    /* the default became the pixel-volume world (e9f6118); ?art=illustrated keeps the original pixel art this check accepts */await page.goto('http://127.0.0.1:4187/?art=illustrated'); await page.locator('canvas#game').click(); await page.keyboard.press('Space');
     await page.waitForFunction(() => window.__art && JSON.parse(render_game_to_text()).assets.course.ready);
     await reset(); await snap('opening-2560');
     const initial = await page.evaluate(() => RCScene3D.stats());
-    assert.equal(initial.artStyle, 'original-pixel-art'); assert.deepEqual(initial.resolution, [1280, 720]); assert.deepEqual(initial.pixelArt.errors, []);
+    assert.equal(initial.artStyle, 'original-pixel-art'); /* the 3D raster now follows the display (quality.displayMatched) instead of a fixed 1280×720 */assert(initial.resolution[0] >= 1280 && initial.resolution[1] >= 720, JSON.stringify(initial.resolution)); assert.deepEqual(initial.pixelArt.errors, []);
     checks.push('Original art loads without missing textures; pixel world uses nearest sampling at 1280×720 with sharp native HUD');
     for (const [name, x, y, yaw] of [
       ['cart-front', 40, 58, Math.PI / 2], ['cart-side', 70, 38, 0], ['cart-rear', 96, 58, -Math.PI / 2],
@@ -39,8 +39,8 @@ const { chromium } = require('playwright');
       if (width === 844) { await page.evaluate(() => { __art.state.inputMethod = 'touch'; }); await snap('touch-844'); }
     }
     checks.push('High-resolution 2560×1600 plus 1280×720, 800×600 and 844×390 captures');
-    await page.evaluate(() => RCSpatialControls.set('resolution', .5)); await ready(); assert.deepEqual(await page.evaluate(() => RCScene3D.stats().resolution), [640, 360]);
-    await page.evaluate(() => RCSpatialControls.set('resolution', 1)); await ready(); assert.deepEqual(await page.evaluate(() => RCScene3D.stats().resolution), [1280, 720]);
+    /* the raster follows the display size now, so the scale setting is checked relative to full resolution */await page.evaluate(() => RCSpatialControls.set('resolution', 1)); await ready(); const full = await page.evaluate(() => RCScene3D.stats().resolution);
+    await page.evaluate(() => RCSpatialControls.set('resolution', .5)); await ready(); const half = await page.evaluate(() => RCScene3D.stats().resolution); assert(half.every((v, i) => Math.abs(v - full[i] / 2) <= 1), JSON.stringify({ full, half }));
     await page.evaluate(() => RCSpatialControls.set('resolution', .75));
     await reset(); await ready(); assert.equal(await page.evaluate(() => RCScene3D.stats().pixelArt.pending), 0);
     checks.push('Low scene resolution and scene rebuild preserve decoded art');

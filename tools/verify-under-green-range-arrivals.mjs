@@ -9,7 +9,7 @@ for(const timeOffset of [0,3,6,9])for(const wet of [false,true])cases.push({cp:3
 for(const pressure of ['steady','relentless'])for(const timeOffset of [0,5])for(const wet of [false,true])cases.push({cp:2,timeOffset,wet,pressure});
 const runs=[];
 for(const config of cases){
- const r=traverse({...config,timedKeeper:true,dodge:true});
+ const r=traverse({...config,timedKeeper:true,dodge:true,watchWaiting:true});
  runs.push({...config,mode:r.mode,seconds:r.elapsed,hits:r.waterHits,evasions:r.evasions,gap:r.gap,solid:r.solid,player:r.p,joe:r.j,goal:r.goal,metrics:r.metrics});
  fs.writeFileSync(out+'/arrivals-partial.json',JSON.stringify(runs,null,2));
  console.log(JSON.stringify({...config,mode:r.mode,seconds:r.elapsed,hits:r.waterHits}));

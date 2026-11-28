@@ -6,7 +6,7 @@ const {chromium}=require('playwright');
  p.on('pageerror',e=>errors.push(e.message));
  await p.route('**/game.js*',r=>r.fulfill({contentType:'application/javascript',body:fs.readFileSync('web/game.js','utf8').replace('  window.advanceTime = (milliseconds) => {','  window.__ghostTest={state,resetFirstHole,render,sites:SPECTRAL_COURSE_FIGURES,obstacles:COURSE_OBSTACLES};\n  window.advanceTime = (milliseconds) => {')}));
  try{
-  await p.goto('http://127.0.0.1:4187');await p.locator('canvas').click();await p.keyboard.press('Space');await p.waitForFunction(()=>window.__ghostTest&&JSON.parse(render_game_to_text()).assets.course.ready);
+  await p.goto('http://127.0.0.1:4187');await p.locator('canvas#game').click();await p.keyboard.press('Space');await p.waitForFunction(()=>window.__ghostTest&&JSON.parse(render_game_to_text()).assets.course.ready);
   await p.evaluate(()=>{const t=__ghostTest,s=t.state;t.resetFirstHole();s.mode='first_hole';s.manualTime=true;s.transitionAlpha=0;s.guidedHints=false;s.hole.tutorialVisible=false;s.hole.practiceDrill.active=false;s.hole.elapsed=100;s.hole.tensionDirector.reliefSeconds=0;s.hole.joe.mode='patrol';Object.assign(s.hole.joe,{x:100,y:700});t.render();});
   await p.waitForFunction(()=>RCScene3D.stats().ready&&RCScene3D.stats().effects?.ghost?.ready,null,{timeout:90000});
   const logic=await p.evaluate(async()=>{

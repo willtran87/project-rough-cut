@@ -19,7 +19,7 @@ const {chromium}=require('playwright');
   });
   assert.equal(audio.notice.counts.ghost_notice,1);assert.equal(audio.stats.counts.ghost_notice,1);assert.equal(audio.stats.counts.ghost_rush,1);assert.equal(audio.stats.events,2);assert(audio.stats.maxVoices<=6&&audio.stats.voices===0);assert(audio.peak>.001&&audio.peak<.15&&audio.energy>0);assert(audio.stats.history.every(e=>e.pan>0));
   await p.route('**/game.js*',r=>r.fulfill({contentType:'application/javascript',body:fs.readFileSync('web/game.js','utf8').replace('  window.advanceTime = (milliseconds) => {','  window.__feel={state,resetFirstHole,render,update,mouseLook};\n  window.advanceTime = (milliseconds) => {')}));
-  await p.goto('http://127.0.0.1:4187');await p.locator('canvas').click();await p.keyboard.press('Space');await p.waitForFunction(()=>window.__feel&&JSON.parse(render_game_to_text()).assets.course.ready);
+  await p.goto('http://127.0.0.1:4187');await p.locator('canvas#game').click();await p.keyboard.press('Space');await p.waitForFunction(()=>window.__feel&&JSON.parse(render_game_to_text()).assets.course.ready);
   await p.evaluate(()=>{const t=__feel,s=t.state;t.resetFirstHole();s.mode='first_hole';s.manualTime=true;s.transitionAlpha=0;s.hole.tutorialVisible=false;s.hole.practiceDrill.active=false;s.guidedHints=false;s.freeLook=true;s.lookSensitivity=1.8;s.inputMethod='keyboard';s.keys.clear();Object.assign(s.hole.joe,{x:100,y:690,patrolPause:9999});t.render();});
   await p.waitForFunction(()=>RCScene3D.stats().ready,null,{timeout:90000});
   const mouse=await p.evaluate(()=>{

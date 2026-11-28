@@ -6,6 +6,7 @@ const out=process.argv.find(a=>a.startsWith('--output='))?.slice(9)||'output/und
  try{
   const p=await b.newPage({viewport:{width:2560,height:1600}}),errors=[],views=[];{const fx=require('./lib/campaign-fixture.cjs');await fx.unlockChapters(p);await fx.skipStories(p);}p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
   await p.addInitScript(()=>localStorage.setItem('rough-cut.spatial.v1',JSON.stringify({resolution:.5,fov:85})));
+  /* the presentation polish (981accb: screen finish, moths, camera reactions) animates from the wall clock, so two advanceTime(0) frames differ; film grain off + reduced motion makes the frame a function of run state again */await p.addInitScript(()=>{const k='rough-cut.settings.v1';let v={};try{v=JSON.parse(localStorage.getItem(k))||{};}catch{}v.filmGrain=false;v.reducedMotion=true;localStorage.setItem(k,JSON.stringify(v));});
   await p.route('**/course-batch-culling.js',route=>{
    let s=fs.readFileSync('web/course-batch-culling.js','utf8');assert(s.includes('!occlusion?.hidden(p.bounds)')&&s.includes('occlusion?.update(camera);'));
    s=s.replace('!occlusion?.hidden(p.bounds)','!(window.__disableSolid?false:occlusion?.hidden(p.bounds))').replace('occlusion?.update(camera);','if(!window.__disableSolid)occlusion?.update(camera);');

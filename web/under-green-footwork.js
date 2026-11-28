@@ -12,11 +12,13 @@ export function createWalkingSupports(){
  }
  function update({time,moving,rootPosition,raw,heights}){
   if(lastTime!==null&&(time<lastTime||time-lastTime>.25||rootPosition.distanceTo(lastRoot)>.75))reset();
-  const dt=lastTime===null?0:Math.max(0,Math.min(.1,time-lastTime));lastTime=time;lastRoot=rootPosition.clone();
+  const dt=lastTime===null?0:Math.max(0,Math.min(.1,time-lastTime)),travel=lastRoot?rootPosition.distanceTo(lastRoot):0;lastTime=time;lastRoot=rootPosition.clone();
   if(!moving){
    // Preserve grounded supports; airborne legs follow the current idle blend
    // so a rising hip cannot leave a long forward step beyond the leg's reach.
-   const result=wasMoving?raw.map((foot,i)=>previous?.[i].planted?previous[i]:foot):raw;
+   // A stop after an update that moved the root further than a shoe can trail
+   // (the unseen catch-up pace at a low update rate) keeps no stale support.
+   const result=wasMoving&&travel<=.15?raw.map((foot,i)=>previous?.[i].planted?previous[i]:foot):raw;
    wasMoving=false;supports=[null,null];releases=[null,null];return result;
   }
   wasMoving=true;
