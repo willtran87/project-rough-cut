@@ -173,18 +173,6 @@
     },
     {
       "buttons": [
-        "right"
-      ],
-      "frames": 17
-    },
-    {
-      "buttons": [
-        "up"
-      ],
-      "frames": 8
-    },
-    {
-      "buttons": [
         "enter"
       ],
       "frames": 2

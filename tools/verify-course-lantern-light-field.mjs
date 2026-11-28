@@ -13,7 +13,7 @@ const textures=field.textures,versions=textures.map(t=>t.version);
 field.update();assert.deepEqual(textures.map(t=>t.version),versions,'Unchanged frame does not upload again');
 anchors[5].intensity=.62;field.update();assert.deepEqual(textures.map(t=>t.version),versions);assert(Math.abs(field.stats().sources[5].power-2.8*.62)<1e-6);
 const m=new THREE.MeshLambertMaterial(),originalCompile=m.onBeforeCompile,originalKey=m.customProgramCacheKey;field.apply(m);const v=m.version;field.apply(m);assert.equal(m.version,v);
-const shader={uniforms:{},fragmentShader:'#include <lights_fragment_end>'};m.onBeforeCompile(shader);assert(shader.fragmentShader.includes('RE_Direct(courseLampLight'));assert.equal(shader.uniforms.courseLampSources.value.length,anchors.length);assert(Math.abs(shader.uniforms.courseLampSources.value[5].w-2.8*.62)<1e-6);
+const shader={uniforms:{},fragmentShader:'#include <lights_fragment_end>'};m.onBeforeCompile(shader);assert(shader.fragmentShader.includes('RE_Direct(courseLampLight'));assert.equal(shader.uniforms.courseLampSources.value.length,anchors.length*4);assert(Math.abs(shader.uniforms.courseLampSources.value[5*4+3]-2.8*.62)<1e-6);
 const unlit=new THREE.MeshBasicMaterial(),oldVersion=unlit.version;field.apply(unlit);assert.equal(unlit.version,oldVersion);
 let disposed=0;textures.forEach(t=>t.addEventListener('dispose',()=>disposed++));field.dispose();field.dispose();assert.equal(disposed,1);
 // After dispose the material compiles as it did before any field (the wrapper stays installed but adds nothing).

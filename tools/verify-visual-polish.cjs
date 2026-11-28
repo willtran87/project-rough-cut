@@ -9,7 +9,7 @@ const {chromium}=require('playwright');
  const render=()=>p.evaluate(async()=>{__visual.render();await RCScene3D.whenPresented();});
  const snap=async name=>{await render();await p.screenshot({path:out+'/'+name+'.png'});samples.push(await p.evaluate(name=>{const s=RCScene3D.stats();return {name,drawCalls:s.drawCalls,triangles:s.triangles,effects:s.effects,water:s.water};},name));};
  try{
-  await p.goto('http://127.0.0.1:4187');await p.locator('canvas').click();await p.keyboard.press('Space');await p.waitForFunction(()=>window.__visual&&JSON.parse(render_game_to_text()).assets.course.ready);
+  await p.goto('http://127.0.0.1:4187');await p.locator('canvas#game').click();await p.keyboard.press('Space');await p.waitForFunction(()=>window.__visual&&JSON.parse(render_game_to_text()).assets.course.ready);
   await p.evaluate(()=>{const t=__visual,s=t.state;t.resetFirstHole();s.mode='first_hole';s.manualTime=true;s.transitionAlpha=0;s.hole.tutorialVisible=false;s.hole.practiceDrill.active=false;s.guidedHints=false;s.hole.elapsed=30;Object.assign(s.player,{x:0,y:32,yaw:0,pitch:-.08});Object.assign(s.hole.joe,{x:100,y:690});t.render();});
   await p.waitForFunction(()=>RCScene3D.stats().ready&&RCScene3D.stats().joeModel?.ready,null,{timeout:120000});await snap('opening-2560');
   await p.evaluate(()=>{const s=__visual.state;Object.assign(s.player,{x:0,y:70,yaw:.12,pitch:-.28});Object.assign(s.hole.joe,{x:9,y:96,mode:'chase',effectHeading:Math.PI/2,effectSpeed:10});s.hole.detection=.7;for(let i=0;i<12;i++){__visual.addTurfMark('mowed',7,72+i*2,{heading:Math.PI/2,radius:4});__visual.addTurfMark('track',-2+i%2,71+i*1.5,{heading:Math.PI/2,sand:true,duration:40});}s.hole.elapsed++;});await snap('mower-evidence');

@@ -6,7 +6,7 @@ const {chromium}=require('playwright');
  page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
  const source=fs.readFileSync('web/game.js','utf8');await page.route('**/game.js*',r=>r.fulfill({contentType:'application/javascript',body:source.replace('  window.advanceTime = (milliseconds) => {','  window.__queue={state,resetFirstHole,render};\n  window.advanceTime = (milliseconds) => {')}));
  try{
-  await page.goto('http://127.0.0.1:4187');await page.locator('canvas').click();await page.keyboard.press('Space');await page.waitForFunction(()=>window.__queue&&JSON.parse(render_game_to_text()).assets.course.ready);
+  await page.goto('http://127.0.0.1:4187');await page.locator('canvas#game').click();await page.keyboard.press('Space');await page.waitForFunction(()=>window.__queue&&JSON.parse(render_game_to_text()).assets.course.ready);
   await page.evaluate(()=>{const t=__queue,s=t.state;t.resetFirstHole();s.mode='first_hole';s.manualTime=true;s.transitionAlpha=0;s.hole.tutorialVisible=false;s.hole.practiceDrill.active=false;Object.assign(s.player,{x:0,y:65,yaw:0,pitch:0});Object.assign(s.hole.joe,{x:100,y:690});t.render();});
   await page.waitForFunction(()=>RCScene3D.stats().ready&&RCScene3D.stats().joeModel?.ready,null,{timeout:120000});
   await page.evaluate(async()=>{__queue.render();await RCScene3D.whenPresented();});

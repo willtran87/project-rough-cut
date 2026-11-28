@@ -53,7 +53,7 @@ const {chromium}=require('playwright');
    const audio=createUnderGreenAudio(),r=createRun();r.mode='playing';r.time=1;Object.assign(r.player,{x:0,y:52,yaw:Math.PI});
    audio.start();audio.update(r);
    const contacts=[0,1].map(foot=>({owner:r,serial:foot+1,time:1,foot,x:foot*.2,y:50,height:.002,phase:'walk'}));
-   audio.footContacts(r,contacts);await new Promise(resolve=>setTimeout(resolve,25));const both=audio.stats();audio.footContacts(r,contacts);const duplicate=audio.stats();
+   audio.footContacts(r,contacts);/* gains ramp on the audio clock: poll up to 1 s instead of a fixed 25 ms */for(const start=performance.now();performance.now()-start<1000&&!audio.stats().footGains.every(g=>g>0);)await new Promise(resolve=>setTimeout(resolve,10));const both=audio.stats();audio.footContacts(r,contacts);const duplicate=audio.stats();
    r.mode='paused';audio.update(r);await new Promise(resolve=>setTimeout(resolve,220));const paused=audio.stats();audio.dispose();return {both,duplicate,paused};
   });
   fs.writeFileSync(out+'/voice-diagnostic.json',JSON.stringify(voices,null,2));

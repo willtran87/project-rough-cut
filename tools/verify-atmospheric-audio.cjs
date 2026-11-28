@@ -27,7 +27,7 @@ const out='output/atmospheric-audio-20261107';fs.mkdirSync(out,{recursive:true})
    return {results,checks:['Rendered nature, ponds, sheds, fence, PA and ghost cues contain audio without clipping','At most six voices and all sources cleaned up','World panning changes with orientation','Mute, priority, Listening Focus and pause gating','Deliberate hush affects flavor without gameplay changes']};
   });
   await p.route('**/game.js*',r=>r.fulfill({contentType:'application/javascript',body:fs.readFileSync('web/game.js','utf8').replace('  window.advanceTime = (milliseconds) => {','  window.__audioTest={state,resetFirstHole,render,updateAudio,ensureAudio,get fx(){return atmosphericAudio;}};\n  window.advanceTime = (milliseconds) => {')}));
-  await p.goto('http://127.0.0.1:4187');await p.locator('canvas').click();await p.keyboard.press('Space');await p.waitForFunction(()=>window.__audioTest&&JSON.parse(render_game_to_text()).assets.course.ready);
+  await p.goto('http://127.0.0.1:4187');await p.locator('canvas#game').click();await p.keyboard.press('Space');await p.waitForFunction(()=>window.__audioTest&&JSON.parse(render_game_to_text()).assets.course.ready);
   await p.evaluate(()=>{const t=__audioTest,s=t.state;t.resetFirstHole();s.mode='first_hole';s.manualTime=true;s.transitionAlpha=0;s.hole.tutorialVisible=false;s.hole.practiceDrill.active=false;t.render();});await p.waitForFunction(()=>RCScene3D.stats().ready,null,{timeout:90000});
   const integrated=await p.evaluate(async()=>{
    const t=__audioTest,s=t.state;t.ensureAudio();s.hole.elapsed=12;s.hole.detection=0;s.hole.joe.mode='patrol';s.hole.quietLog=null;Object.assign(s.player,{x:-60,y:210,yaw:0});
@@ -36,7 +36,7 @@ const out='output/atmospheric-audio-20261107';fs.mkdirSync(out,{recursive:true})
    s.mode='paused';t.updateAudio();await new Promise(r=>setTimeout(r,100));const paused=t.fx.stats();if(paused.active||paused.voices)throw Error('Pause leaked audio voices');
    s.mode='first_hole';s.ambienceVolume=0;s.hole.elapsed=80;t.updateAudio();const muted=t.fx.stats();if(muted.events!==active.events)throw Error('Mute created cues');s.ambienceVolume=.9;
    s.apparitions=true;s.pursuitIntensity=1;s.hole.elapsed=100;s.hole.tensionDirector.reliefSeconds=0;s.hole.mapOpen=false;
-   s.hole.horrorDirector.manifestation={type:'peripheral_groundskeeper',seed:42,side:1,seconds:1.2,duration:2};t.render();await RCScene3D.whenPresented();
+   s.hole.horrorDirector.manifestation={type:'peripheral_groundskeeper',seed:42,side:1,seconds:1.2,duration:2};/* the apparition dissolves in over frames before it anchors audio (apparitionAlpha>.08) */for(let i=0;i<30&&!RCScene3D.ambientAudioState();i++){s.hole.elapsed+=1/60;t.render();await RCScene3D.whenPresented();}
    const anchor=RCScene3D.ambientAudioState();if(!anchor)throw Error('Visible ghost did not expose audio anchor');t.updateAudio();const ghost=t.fx.stats();if(!ghost.counts.ghost)throw Error('Actual sighting did not trigger ghost audio');
    s.apparitions=false;t.render();await RCScene3D.whenPresented();if(RCScene3D.ambientAudioState())throw Error('Disabled ghost retained audio anchor');
    return {active,paused,muted,ghost,anchor,levels:samples.levels};

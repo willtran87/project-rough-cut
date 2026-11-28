@@ -1,12 +1,12 @@
 const fs=require('node:fs'),assert=require('node:assert/strict');
 const {chromium}=require('playwright');
 const probe=process.argv.includes('--probe');
-const remapped=process.argv.includes('--remapped'),rearKey=remapped?'y':'r',useKey=remapped?'t':'e';
+const remapped=process.argv.includes('--remapped'),rearKey=remapped?'y':'q',useKey=remapped?'t':'e';// Look behind defaults to Q (R is listening focus) in control-profiles.js
 (async()=>{
  const out='output/on-foot-view-interactions';fs.mkdirSync(out,{recursive:true});
  const b=await chromium.launch({headless:true,args:['--use-angle=d3d11','--ignore-gpu-blocklist']});
  try{
-  const p=await b.newPage({viewport:{width:2560,height:1600}}),errors=[],results=[];p.on('pageerror',e=>errors.push(e.message));
+  const p=await b.newPage({viewport:{width:2560,height:1600}}),errors=[],results=[];p.on('pageerror',e=>errors.push(e.message));{const fx=require('./lib/campaign-fixture.cjs');await fx.unlockChapters(p);await fx.skipStories(p);}// Under the Green is locked until earlier chapters are finished; Use on a Night Order station starts its timed work (b359221)
   await p.addInitScript(()=>localStorage.setItem('rough-cut.level-one-opening.v1','{"skip":true}'));
   if(remapped)await p.addInitScript(()=>localStorage.setItem('rough-cut.settings.v1',JSON.stringify({keyboardBindingVersion:2,keyboardBindings:{interact:'KeyT',look_back:'KeyY',move_up:'KeyI',move_left:'KeyJ',move_down:'KeyK',move_right:'KeyL',chip:'KeyB'}})));
   await p.route('**/game.js*',r=>r.fulfill({contentType:'application/javascript',body:fs.readFileSync('web/game.js','utf8').replace('  window.advanceTime = (milliseconds) => {','  window.__viewTest={state,resetFirstHole,NIGHT_ORDER_ACTIONS,nearbyNightOrderAction,interactionVisible,courseInteractionPromptPresentation,lookBackView};\n  window.advanceTime = (milliseconds) => {')}));
@@ -14,7 +14,7 @@ const remapped=process.argv.includes('--remapped'),rearKey=remapped?'y':'r',useK
   for(const chapter of ['under-green','index']){
    await p.goto(`http://127.0.0.1:4187/${chapter}.html?test`);
    if(chapter==='under-green'){await p.waitForFunction(()=>window.render_game_to_text&&JSON.parse(render_game_to_text()).ready,null,{timeout:90000});await tick(0);await p.click('#primary');}
-   else {await p.waitForFunction(()=>window.__viewTest&&window.roughCutRebuild,null,{timeout:90000});await p.locator('canvas').click();await p.keyboard.press('Space');}
+   else {await p.waitForFunction(()=>window.__viewTest&&window.roughCutRebuild,null,{timeout:90000});await p.locator('canvas#game').click();await p.keyboard.press('Space');}
    async function setup(reverse=false){
     await p.evaluate(async({chapter,reverse})=>{
      if(chapter==='under-green'){
@@ -30,7 +30,7 @@ const remapped=process.argv.includes('--remapped'),rearKey=remapped?'y':'r',useK
    }
    const read=()=>p.evaluate(chapter=>{
     if(chapter==='under-green'){const s=JSON.parse(render_game_to_text());return {action:s.action?.id||null,used:s.bypass,heading:s.player.yaw,view:s.player.yaw+(s.player.rearAngle||0),prompt:!document.getElementById('use').hidden,label:document.getElementById('use').textContent};}
-    const t=__viewTest;return {action:t.nearbyNightOrderAction()?.action.id||null,used:t.state.hole.nightOrderActionsCompleted.includes(t.NIGHT_ORDER_ACTIONS[0].id),heading:t.state.player.yaw,view:t.lookBackView().angle,mode:t.state.mode,keys:[...t.state.keys],elapsed:t.state.hole.elapsed,prompt:t.courseInteractionPromptPresentation().owner?.targetId||null,label:t.courseInteractionPromptPresentation().text};
+    const t=__viewTest;return {action:t.nearbyNightOrderAction()?.action.id||null,used:t.state.hole.nightOrderActionsCompleted.includes(t.NIGHT_ORDER_ACTIONS[0].id)||t.state.hole.quietLog?.id===t.NIGHT_ORDER_ACTIONS[0].id,heading:t.state.player.yaw,view:t.lookBackView().angle,mode:t.state.mode,keys:[...t.state.keys],elapsed:t.state.hole.elapsed,prompt:t.courseInteractionPromptPresentation().owner?.targetId||null,label:t.courseInteractionPromptPresentation().text};
    },chapter);
    await setup();const front=await read();await p.keyboard.down(rearKey);await tick(500);const away=await read();
    await p.keyboard.press(useKey);await tick(17);const attemptedAway=await read();await p.keyboard.up(rearKey);await tick(700);const returned=await read();

@@ -11,7 +11,7 @@ const {chromium}=require('playwright');
  async function reset(){await p.evaluate(()=>{const t=__exp,s=t.state;t.resetFirstHole();Object.assign(s,{mode:'first_hole',manualTime:true,transitionAlpha:0,guidedHints:false,apparitions:false});const h=s.hole;h.tutorialVisible=false;h.practiceDrill.active=false;h.elapsed=100;h.messageTimer=0;h.interactionPromptOwner=null;h.prompt='';h.controlHintTimer=h.zoneBannerTimer=0;Object.assign(s.player,{x:0,y:380,yaw:0,pitch:-.1});Object.assign(h.joe,{x:100,y:30,mode:'patrol',patrolPause:9999});h.hasLineOfSight=false;h.detection=0;t.render();});}
  const read=()=>p.evaluate(()=>{const t=__exp,h=t.state.hole;return {e:h.engagement.experience,distraction:h.distraction,timer:h.distractionTimer,mode:h.joe.mode,events:h.engagement.events,prompt:t.courseInteractionPromptPresentation(),checks:h.nightOrderActionsCompleted};});
  try{
-  await p.goto('http://127.0.0.1:4187');await p.locator('canvas').click();await p.keyboard.press('Space');await p.waitForFunction(()=>window.__exp&&JSON.parse(render_game_to_text()).assets.course.ready);
+  await p.goto('http://127.0.0.1:4187');await p.locator('canvas#game').click();await p.keyboard.press('Space');await p.waitForFunction(()=>window.__exp&&JSON.parse(render_game_to_text()).assets.course.ready);
   await reset();await p.waitForFunction(()=>RCScene3D.stats().ready,null,{timeout:90000});
   // Reach both mechanisms with the actual remappable interaction dispatch.
   for(const index of [0,1]){
@@ -48,7 +48,7 @@ const {chromium}=require('playwright');
     return {start,attracted,kind:h.distraction.kind,events:h.engagement.events.filter(e=>e.type==='cart_timer_drew_joe').length};
   });assert.equal(late.start.phase,'ringing');assert.equal(late.start.rings,1);assert.equal(late.start.mode,'chase');assert.equal(late.attracted.remaining,3);assert.equal(late.attracted.mode,'investigate');assert.equal(late.kind,'golf_ball');assert.equal(late.events,1);checks.push('Bell rings at four seconds during chase; later attraction uses only the remaining window and never retakes a new ball lure');
   await reset();const narrative=await p.evaluate(()=>{
-    const t=__exp,h=t.state.hole,a=t.actions[0];Object.assign(t.state.player,{x:a.x,y:a.y});t.completeNightOrderAction(a);
+    const t=__exp,h=t.state.hole,a=t.actions[0];Object.assign(t.state.player,{x:a.x,y:a.y});t.completeNightOrderAction(a,false,true);// worked=true: Use only starts the work since b359221
     h.elapsed+=9;Object.assign(t.state.player,{x:0,y:220});Object.assign(h.joe,{x:0,y:20,mode:'search'});
     h.hasLineOfSight=false;h.joeBarkTimer=0;h.detection=.38;h.captions=[];h.messageTimer=0;h.tensionDirector.reliefSeconds=h.tensionDirector.accentCooldown=0;h.tensionDirector.encounterActive=true;
     const before={joe:{...h.joe},distraction:{...h.distraction},lastSeen:{...h.lastSeenPlayer},detection:h.detection};

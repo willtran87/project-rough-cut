@@ -7,6 +7,7 @@ const out=(process.env.MENU_EVIDENCE||'output/menu-speckles-beauty')+'/lifecycle
  try{
   const page=await browser.newPage({viewport:{width:2560,height:1600}}),errors=[],samples=[];
   page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
+  await require('./lib/campaign-fixture.cjs').unlockChapters(page);// chapters 02-04 are locked until earlier ones are finished
   await page.addInitScript(()=>localStorage.setItem('rough-cut.opening-story.v1',JSON.stringify({skip:true})));
   await page.route('**/game.js*',r=>r.fulfill({contentType:'application/javascript',body:fs.readFileSync('web/game.js','utf8').replace('  window.advanceTime = (milliseconds) => {','  window.__atmosphere={state,enterMenu,render};\n  window.advanceTime = (milliseconds) => {')}));
   await page.goto('http://127.0.0.1:4187/index.html');await page.waitForFunction(()=>window.__atmosphere,null,{timeout:120000});

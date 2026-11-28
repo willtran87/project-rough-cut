@@ -6,7 +6,9 @@ const out='output/under-green/service-grate';fs.mkdirSync(out,{recursive:true});
  // The same dry and wet routes verify-under-green-grating.mjs writes to routes.json (every second step
  // between 33 s and 53 s), built here from the current route pilot so no earlier run is needed.
  const {traverse}=await import('./probe-under-green-folded.mjs'),routes=[];
- for(const [name,options]of [['dry',{}],['wet',{wet:true}]]){const frames=[];let frame=0;traverse({...options,dodge:true,inspect:r=>{if(++frame%2||r.elapsed<33||r.elapsed>53)return;const {telemetry,...state}=r;frames.push(structuredClone(state));}});routes.push({name,frames});}
+ const {onServiceGrate}=await import('../web/under-green-grating.js');
+ // Joe's mid-route grate crossing moved (dry ~65 s, wet ~55 s; the old fixed 33-53 s window now misses it): centre the same 20 s window on it.
+ for(const [name,options]of [['dry',{}],['wet',{wet:true}]]){let crossing=null;traverse({...options,dodge:true,inspect:r=>{if(crossing===null&&r.elapsed>20&&onServiceGrate(r.joe))crossing=r.elapsed;}});assert(crossing!==null,name+': Joe never crosses the service grate mid-route');const frames=[];let frame=0;traverse({...options,dodge:true,inspect:r=>{if(++frame%2||r.elapsed<crossing-10||r.elapsed>crossing+10)return;const {telemetry,...state}=r;frames.push(structuredClone(state));}});routes.push({name,crossing,frames});}
  const viewsOnly=process.argv.includes('--views-only');
  const browser=await chromium.launch({headless:true,args:['--use-angle=d3d11','--ignore-gpu-blocklist']}),errors=[],results=viewsOnly?JSON.parse(fs.readFileSync(`${out}/browser.json`)).results:[],views=[];
  try{

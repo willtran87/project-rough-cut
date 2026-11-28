@@ -4,7 +4,7 @@ import {JOE_RADIUS,weaponClear,turnJoe,recoverStrike,settleWeapon} from './under
 import {movementStartScale} from './movement-response.js';
 import {sluiceObstruction,sluiceObstructionMessage,SLUICE_COMMITMENT} from './under-green-sluice.js';
 import {planJoeRoute,crossingWait,visibleApproachTarget,localSearchTarget} from './under-green-navigation.js';
-import {planAttackReposition,advanceAttackReposition,approachingStrike} from './under-green-attack-position.js';
+import {planAttackReposition,advanceAttackReposition,approachingStrike,createStanceSearch,stepStanceSearch} from './under-green-attack-position.js';
 import {updatePump} from './under-green-pump.js';
 import {TRIMMER,trimmerContact,trimmerSegment} from './under-green-trimmer.js';
 import {CHECKPOINT_LAYOUT} from './under-green-layout.js';
@@ -146,7 +146,19 @@ function updateJoe(r,dt){
  // moves or sight is lost. This preserves cover as an earned opportunity.
  if(j.coverHold){
   if(!sees||distance(j,p)>(j.coverHold.reach??1.8)||distance(p,j.coverHold.observed)>.35||Math.abs(r.gate-j.coverHold.gate)>.05){j.coverHold=null;j.repath=0;}
-  else{j.phase='guard';turnJoe(j,Math.atan2(p.x-j.x,p.y-j.y),dt,r.gate);return;}
+  else{j.phase='guard';turnJoe(j,Math.atan2(p.x-j.x,p.y-j.y),dt,r.gate);
+   // The watch is an opening, not a permanent refuge: after GUARD_SECONDS look for
+   // a stance whose planted swing clears (the live strike's own outline test).
+   j.coverHold.age=(j.coverHold.age||0)+dt;
+   // The search is resumable and bounded per frame (attack-position.js), so a
+   // long pocket search never stalls the frame; it runs while he keeps watching.
+   if(j.coverHold.age>GUARD_SECONDS){const hold=j.coverHold,key=[j.x,j.y,j.yaw/.5,p.x,p.y].map(v=>Math.round(v*10)).join()+':'+r.gate;
+    // A failed search is remembered against what it depended on (Joe's stance, the
+    // player's place to ~0.1 m, the gate); it only reruns once one of them changes.
+    if(!hold.search&&hold.failed===key){hold.age=0;}else{const result=hold.search?stepStanceSearch(r,hold.search):(hold.search=createStanceSearch(r),null);
+    if(result?.found){j.coverHold=null;j.attackReposition={target:result.found,observed:{x:p.x,y:p.y},started:r.time};r.events.push({type:'joe-reposition',time:r.time,from:{x:j.x,y:j.y},target:{...result.found}});}
+    else if(result?.done){hold.search=null;hold.age=0;hold.failed=key;}}}
+   return;}
  }
  if(advanceAttackReposition(r,sees,dt,walkingSpeed))return;
  const windup=r.difficulty==='steady'?1.25:.95;
@@ -162,10 +174,13 @@ function updateJoe(r,dt){
  // Fresh sight can steer across clear ground without following a staircase
  // of stale grid centres. Losing sight immediately returns to evidence-based
  // pathfinding; no hidden player position enters this shortcut.
- const direct=sees?visibleApproachTarget(j,j.last,gateBlocks(r.gate,1.9)):null;
+ const direct=sees&&!(j.steerPause>r.time)?visibleApproachTarget(j,j.last,gateBlocks(r.gate,1.9)):null;
  j.repath-=dt;
  if(direct){j.repath=0;j.route=[];j.investigateAt={...j.last};}
- else if(j.repath<=0&&!WATERS.some(w=>inWater(j,w,.6))){j.repath=.8;j.route=planJoeRoute(j,j.last,r.time,{speed:walkingSpeed,bypass:r.bypass,bypassAt:r.bypassAt,gate:gateBlocks(r.gate,1.9)});j.investigateAt=j.route.destination;}
+ // Mid-crossing he keeps his plan. Standing in a channel's fringe but out of the
+ // bed, fresh evidence (moved over 1.2 m since the last plan) may replan; else a
+ // stale destination there holds him searching between surges indefinitely.
+ else if(j.repath<=0&&!WATERS.some(w=>inWater(j,w,.6)&&(inWater(j,w)||!j.plannedFor||distance(j.plannedFor,j.last)<1.2))){j.repath=.8;j.route=planJoeRoute(j,j.last,r.time,{speed:walkingSpeed,bypass:r.bypass,bypassAt:r.bypassAt,gate:gateBlocks(r.gate,1.9)});j.investigateAt=j.route.destination;j.plannedFor={...j.last};}
  if(distance(j,j.last)<1.2||!sees&&distance(j,j.investigateAt||j.last)<1.2){
   j.search+=dt;j.phase='search';turnJoe(j,j.yaw+dt*.65,dt,r.gate,.65);
   if(j.search>(j.evidence==='inspection'?1.1:.55)){
@@ -181,7 +196,12 @@ function updateJoe(r,dt){
  }
  let target=direct||j.route[0];while(!direct&&target&&distance(j,target)<.35){j.route.shift();target=j.route[0];}
  if(!target){j.phase=WATERS.some(w=>distance(j,w)<w.depth/2+2&&waterState(w,r.time,r.bypass,r.bypassAt).danger)?'water-wait':'search';return;}
- j.phase='walk';const angle=Math.atan2(target.x-j.x,target.y-j.y),turned=turnJoe(j,angle,dt,r.gate);const alignment=Math.abs(wrap(angle-j.yaw));if(alignment>.22){j.phase='turn';if(!turned)walkStalled(r,sees,dt);else j.walkStall=0;return;}
+ j.phase='walk';const angle=Math.atan2(target.x-j.x,target.y-j.y);let turned;
+ // The shortest turn can swing the carried blade into scenery; then commit to
+ // the other way round at the same rate, as the attack reposition mover does.
+ if(j.walkTurnDirection){const remaining=((angle-j.yaw)*j.walkTurnDirection%(Math.PI*2)+Math.PI*2)%(Math.PI*2);turned=turnJoe(j,j.yaw+j.walkTurnDirection*Math.min(remaining,2.4*dt),dt,r.gate);if(!turned)j.walkTurnDirection=null;}
+ else{turned=turnJoe(j,angle,dt,r.gate);if(!turned&&!j.walkLongTurnTried){j.walkLongTurnTried=true;j.walkTurnDirection=-Math.sign(wrap(angle-j.yaw))||1;turned=turnJoe(j,j.yaw+j.walkTurnDirection*2.4*dt,dt,r.gate);if(!turned)j.walkTurnDirection=null;}}
+ const alignment=Math.abs(wrap(angle-j.yaw));if(alignment>.22){j.phase='turn';if(!turned)walkStalled(r,sees,dt);else j.walkStall=0;return;}j.walkTurnDirection=null;j.walkLongTurnTried=false;
  const crossing=target.crossing&&WATERS.find(w=>w.id===target.crossing);
  if(crossing&&!inWater(j,crossing,.6)&&crossingWait(crossing,r.time,distance(j,target)/walkingSpeed,r.bypass,r.bypassAt)>0){j.phase='water-wait';return;}
  let stride=Math.min(distance(j,target),speed*dt),next={x:j.x+Math.sin(j.yaw)*stride,y:j.y+Math.cos(j.yaw)*stride};
@@ -199,11 +219,16 @@ function updateJoe(r,dt){
 // Body or scythe clearance can pin Joe in place just outside striking range,
 // turning or stepping into the same scenery every frame. After a short stall,
 // step to a clear stance, guard a close witnessed opening, or plan afresh.
+const GUARD_SECONDS=2;
 function walkStalled(r,sees,dt){
- const j=r.joe,p=r.player;j.walkStall=(j.walkStall||0)+dt;if(j.walkStall<=.6)return;j.walkStall=0;
+ const j=r.joe,p=r.player;j.walkStall=(j.walkStall||0)+dt;if(j.walkStall<=.6)return;j.walkStall=0;j.walkLongTurnTried=false;
  if(sees){j.attackReposition=planAttackReposition(r);
   if(j.attackReposition){r.events.push({type:'joe-reposition',time:r.time,from:{x:j.x,y:j.y},target:{...j.attackReposition.target}});return;}
   const gap=distance(j,p);if(gap<2.4){j.coverHold={observed:{x:p.x,y:p.y},gate:r.gate,reach:Math.max(1.8,gap+.1)};return;}}
+ // Clearing the route alone is not enough while he can see the player: direct
+ // sight-steering would retry the same blocked turn every frame. Plan a route
+ // to the sighted point for a bounded time instead.
+ if(sees)j.steerPause=r.time+1.5;
  j.repath=0;j.route=[];
 }
 export function step(r,input={},dt=1/60){

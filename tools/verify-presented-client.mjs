@@ -100,7 +100,7 @@ if(process.argv.includes('--level-one'))source=source.replace('  await page.goto
   await page.goto(args.url, { waitUntil: "domcontentloaded" });
   await page.waitForFunction(()=>window.render_game_to_text,null,{timeout:120000});
   await page.locator('#game').click();
-  for(let i=0;i<5;i++){const mode=await page.evaluate(()=>JSON.parse(render_game_to_text()).mode);if(mode==='first_hole')break;if(mode==='menu'){await page.locator('.course-menu-start').click();await page.waitForFunction(()=>JSON.parse(render_game_to_text()).mode!=='menu',null,{timeout:180000});}else await page.keyboard.press('Space');await page.evaluate(()=>advanceTime(400));}
+  for(let i=0;i<40;i++){const mode=await page.evaluate(()=>JSON.parse(render_game_to_text()).mode);if(mode==='first_hole')break;if(mode==='intro'){await page.evaluate(()=>advanceTime(400));continue;}if(mode==='menu'){await page.locator('.course-menu-start').click();await page.waitForFunction(()=>JSON.parse(render_game_to_text()).mode!=='menu',null,{timeout:180000});}else await page.keyboard.press('Space');await page.evaluate(()=>advanceTime(400));}
   await page.waitForFunction(()=>{window.advanceTime?.(16);return window.RCScene3D?.stats().ready&&!document.querySelector('[data-brief-start]')?.disabled;},null,{timeout:120000});
   await page.locator('[data-brief-start]').click();`);
 if(process.argv.includes('--back-nine'))source=source.replace('  await page.goto(args.url, { waitUntil: "domcontentloaded" });',

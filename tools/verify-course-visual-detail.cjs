@@ -10,7 +10,7 @@ const {chromium}=require('playwright');
  try{
   await p.goto('http://127.0.0.1:4187/index.html');await p.waitForFunction(()=>window.__v);await p.locator('#game').click();
   await p.evaluate(()=>{const t=__v,s=t.state;t.resetFirstHole();Object.assign(s,{mode:'first_hole',manualTime:true,transitionAlpha:0,guidedHints:false,apparitions:false});Object.assign(s.hole,{elapsed:100,tutorialVisible:false,messageTimer:0,zoneBannerTimer:0});s.hole.practiceDrill.active=false;s.hole.engagement.experience.arrival.phase='skipped';Object.assign(s.hole.joe,{x:100,y:700,mode:'patrol'});Object.assign(s.player,{x:0,y:185,yaw:0,pitch:-.12});});await draw();await p.waitForFunction(()=>RCScene3D.stats().ready&&RCScene3D.stats().joeModel?.ready,null,{timeout:150000});
-  const lightReport=await p.evaluate(()=>{const list=[];__vScene().world.traverse(o=>{if(o.isLight)list.push({name:o.name,type:o.type,color:o.color.getHex(),intensity:o.intensity});});return list;});assert.equal(lightReport.filter(l=>l.name==='CourseWarmWindowSpill').length,2);assert.equal(lightReport.find(l=>l.type==='AmbientLight').intensity,.005);
+  const lightReport=await p.evaluate(()=>{const list=[];__vScene().world.traverse(o=>{if(o.isLight)list.push({name:o.name,type:o.type,color:o.color.getHex(),intensity:o.intensity});});return list;});assert.equal(lightReport.filter(l=>l.name==='CourseWarmWindowSpill').length,2);assert.equal(lightReport.find(l=>l.type==='AmbientLight').intensity,.28);
   let active=null;
   for(const [startX,y]of [[15,190],[-65,190],[-55,60],[25,280],[25,540]]){
    for(let i=0;i<45;i++){

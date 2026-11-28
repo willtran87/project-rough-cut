@@ -22,7 +22,8 @@ export function buildUnderGreenDistricts({scene,materials,layout,box,put,cyl,bal
  shadeDrainMaterial(materials.soil);finishBunkerSandEdges(materials.bankSand,materials.soil);
  const galleryRibs=buildGalleryMasonryRibs(put);
  for(const y of [12,20,28]){
-  for(const x of [-1.8,.7]){
+  // At y 20 the east strand would hang across the LOW FLOW plate (x ±0.96); it grows just past the plate edge instead.
+  for(const x of [-1.8,y===20?1.25:.7]){
    const points=[new THREE.Vector3(0,4.15,0),new THREE.Vector3(.17,3.82,.09),new THREE.Vector3(-.06,3.49,.19),new THREE.Vector3(.16,3.24,.31)];
    putSecondaryRoot(put,points,.055,[x,0,-y]);
   }

@@ -79,7 +79,8 @@
  .hud-tools{top:10px;flex-direction:row}
  /* Reserve the central sightline for bank symbols, including crouched FOV45.
     Longer state text wraps in the side panel at the existing readable size. */
- #water-read{top:64px;right:auto;width:min(320px,calc(50% - 48px))}
+ /* Clear the objective card even with its Focus line shown (card ends at 67px). */
+ #water-read{top:72px;right:auto;width:min(320px,calc(50% - 48px))}
  #water-read[data-lesson=true] span{display:none}
  body.touch #bottom{bottom:95px;width:55%}
 }

@@ -5,8 +5,9 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 (async () => {
   const extended = process.argv.includes('--perf-extended');
   const out = path.resolve(extended ? 'output/a-grade-closure/turn-investigation/extended' : 'output/free-look'); fs.mkdirSync(out, { recursive: true });
-  const browser = await chromium.launch({ headless: true });
+  const browser = await chromium.launch({ headless: true, args: ['--use-angle=d3d11', '--ignore-gpu-blocklist'] }); // the frame-budget gate is meaningless on SwiftShader
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+  await page.addInitScript(()=>localStorage.setItem('rough-cut.opening-story.v1',JSON.stringify({skip:true})));// Start opens the illustrated story first unless skipped
   const errors = [], checks = [];
   page.on('pageerror', e => errors.push(e.message));
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
@@ -28,9 +29,10 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
   const shot = async name => page.screenshot({ path: path.join(out, name + '.png') });
   try {
     await page.goto('http://127.0.0.1:4187'); await page.waitForFunction(() => typeof window.advanceTime === 'function');
-    await page.locator('canvas').click(); await page.keyboard.press('Space');
+    await page.locator('canvas#game').click(); await page.keyboard.press('Space');
     await page.waitForFunction(() => JSON.parse(window.render_game_to_text()).assets.course.ready, null, { timeout: 60000 });
-    await tick(180); await page.keyboard.press('Enter'); await tick(2); await page.keyboard.press('Enter'); await tick(90);
+    await page.waitForFunction(() => JSON.parse(window.render_game_to_text()).mode === 'menu', null, { timeout: 60000 }); // the intro is unskippable since e9f6118
+    await tick(180); await page.keyboard.press('ArrowUp'); await page.keyboard.press('Enter'); await tick(2); await page.keyboard.press('Enter'); await tick(90); await reset(); await page.waitForFunction(()=>RCScene3D.stats().ready||(window.advanceTime(16),false),null,{timeout:120000,polling:250});/* the course builds after the briefing and holds simulation until ready */ // START GAME is one up from the default CHAPTERS item
 
     if (!process.argv.includes('--perf-only') && !extended) {
     for (const yaw of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
@@ -74,10 +76,10 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
     assert(flight && flight.target.x > 1); assert(Math.abs(flight.target.y - 660) < .1);
     checks.push('Releasing a chip immediately after a turn uses the latest camera heading');
 
-    await reset(); await page.mouse.click(600, 320);
-    await page.waitForFunction(() => document.pointerLockElement === document.querySelector('canvas'));
-    await page.mouse.move(760, 320); await tick(1);
-    assert(Math.abs((await read()).player.cameraYawRadians) > .1);
+    await reset(); await tick(1); await page.waitForFunction(() => RCScene3D.stats().ready || (window.advanceTime(16), false), null, { timeout: 120000, polling: 250 }); await page.mouse.click(600, 320);
+    await page.waitForFunction(() => document.pointerLockElement === document.querySelector('canvas')); await page.waitForTimeout(100); // let pointerlockchange (which resets mouse look) land before moving
+    await page.mouse.move(760, 320); await tick(12); // one pointer event is capped at 0.10 rad and eased over ~0.1 s (mouse-look.js)
+    { const s = await read(); assert(Math.abs(s.player.cameraYawRadians) > .05, JSON.stringify({ yaw: s.player.cameraYawRadians, mode: s.mode, lock: await page.evaluate(() => !!document.pointerLockElement) })); }
     await page.keyboard.press('Escape'); await tick(1);
     assert.equal((await read()).mode, 'paused');
     await page.waitForFunction(() => !document.pointerLockElement);
@@ -87,7 +89,8 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
     checks.push('Actual mouse pointer lock turns the camera; Escape pauses/releases the cursor; paused movement does not turn');
 
     await reset();
-    await page.evaluate(() => { window.viewPad = { connected: true, id: 'QA', mapping: 'standard', axes: [0, 0, .8, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) }; Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [window.viewPad] }); });
+    await page.evaluate(() => { window.viewPad = { connected: true, id: 'QA', mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) }; Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [window.viewPad] }); });
+    await tick(2); await page.evaluate(() => { window.viewPad.axes = [0, 0, .8, 0]; }); // a pad arms only after a neutral reading (gamepad-session.js)
     await tick(30); assert((await read()).player.cameraYawRadians > .4);
     await page.evaluate(() => { window.viewPad.connected = false; }); await tick(2);
     const stoppedYaw = (await read()).player.cameraYawRadians; await tick(10); assert.equal((await read()).player.cameraYawRadians, stoppedYaw);
@@ -105,13 +108,13 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
     checks.push('Synthetic touch supports simultaneous movement and swipe look, with cancellation cleanup');
 
     for (const route of ['shed', 'drain']) {
-      await reset(Math.PI);
+      await reset(0); // exits need to be in view since e9f6118 (interactionVisible), so face them
       await page.evaluate(route => { const t = window.__viewTest, h = t.state.hole, exit = route === 'shed' ? t.SHED_EXIT : t.DRAIN_EXIT;
         h.nightOrderActionsCompleted = t.NIGHT_ORDER_ACTIONS.map(a => a.id); h.keyCollected = route === 'shed'; h.drainUnlocked = route === 'drain'; t.state.player.x = exit.x; t.state.player.y = exit.y - 10;
-      }, route); await tick(1); await page.keyboard.down('w'); await tick(1); await page.keyboard.press('Enter'); await tick(2);
-      assert.equal((await read()).hole.escapeFiling.active, true); await tick(150); assert.equal((await read()).mode, 'victory'); await page.keyboard.up('w');
+      }, route); await tick(1); await page.keyboard.down('w'); await tick(1); await page.keyboard.press('e'); await tick(2); // E is Use (4287b70)
+      assert.equal((await read()).hole.escapeFiling.active, true); await tick(400); assert.equal((await read()).mode, 'victory'); /* filing 4.2/5.2 s + 1.2 s seal since b359221 */ await page.keyboard.up('w');
     }
-    checks.push('Both exits still file through victory while facing back with approach input held');
+    checks.push('Both exits file through victory while facing them with approach input held');
 
     for (const [area, y] of [['opening', 45], ['station', 148], ['shed', 690]]) {
       for (const [direction, yaw] of [['north', 0], ['east', Math.PI / 2], ['south', Math.PI], ['west', -Math.PI / 2]]) {
