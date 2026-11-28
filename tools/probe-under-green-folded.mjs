@@ -78,8 +78,8 @@ export function traverse({cp=0,pressure='standard',sprint=false,crouch=false,sho
     // watchWaiting pilots also keep an evasion out of outlet beds they are not crossing (a dry branch stays dry).
     if(lineClear(r.player,a,.3)&&lineClear(a,b,.3)&&!WATERS.some(w=>(waterState(w,r.time,r.bypass,r.bypassAt).danger||watchWaiting&&w.id!==goal.crossing)&&(inWater(a,w,.3)||inWater(b,w,.3)))){evade=[a,b];evasionResume={goal,dx,dy};evasions++;break evasion;}
    }
-   // With watchWaiting, a bank held between Joe and live water may offer no sidestep: back straight away from him instead.
-   if(watchWaiting&&!evade.length)retreat:for(const turn of [0,.5,-.5,1,-1])for(const reach of [2.4,1.6]){
+   // With watchWaiting, a bank held between Joe and live water may offer no sidestep: back straight away from him instead (only while held at the bank; elsewhere it pushed pilots back along the route indefinitely).
+   if(watchWaiting&&watching&&!evade.length)retreat:for(const turn of [0,.5,-.5,1,-1])for(const reach of [2.4,1.6]){
     const ax=-dx*Math.cos(turn)+dy*Math.sin(turn),ay=-dy*Math.cos(turn)-dx*Math.sin(turn),a={x:r.player.x+ax*reach,y:r.player.y+ay*reach};
     if(lineClear(r.player,a,.3)&&!WATERS.some(w=>waterState(w,r.time,r.bypass,r.bypassAt).phase!=='low'&&[0,.25,.5,.75,1].some(t=>inWater({x:r.player.x+(a.x-r.player.x)*t,y:r.player.y+(a.y-r.player.y)*t},w,.3)))){evade=[a];evasionResume={goal,dx,dy};evasions++;break retreat;}
    }
@@ -134,6 +134,8 @@ export function traverse({cp=0,pressure='standard',sprint=false,crouch=false,sho
     crossingRun=cross;runChoices.push({channel:cross,time:r.time,position:{x:r.player.x,y:r.player.y},safeFor:state.safeFor});
    }
    const advice=crossingAdvice(r.player,water,state,crossingRun?MOVEMENT.sprint:speed);next=farBank||inWater(r.player,water,.3)||advice.action!=='wait'?targets[index]:null;
+   // watchWaiting: an evasion can leave the pilot far from this crossing's bank; a 'wait' then means walk back to the bank and wait there, not stand wherever it is.
+   if(watchWaiting&&!next&&!farBank){const sign=water.forward||1,bank=waterPoint(water,0,-sign*(water.depth/2+.65));if(distance(r.player,bank)>1.2){const way=pathTo(r.player,bank,r.time,r.bypass,false,r.bypassAt);next=way[0]||(lineClear(r.player,bank,.3)?bank:null);}}
   }
   // Optional QA policy: while held at a bank, face an audible Joe so a committed swing is seen (and dodged).
   watching=watchWaiting&&!next&&observeJoe(r,view).audible;

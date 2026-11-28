@@ -6,7 +6,7 @@ import {WATERS,waterState,waterLocal,inWater,distance} from '../web/under-green-
 
 const out=process.argv.find(a=>a.startsWith('--output='))?.slice(9)||'output/under-green/range-cadence/advised';fs.mkdirSync(out,{recursive:true});
 const analyzeOnly=process.argv.includes('--analyze');
-const stances=[['walk',{}],['sprint',{sprint:true}],['crouch',{crouch:true}]];
+const stances=[['walk',{}],['sprint',{sprint:true}],['crouch',{crouch:true,adaptiveStance:true}/* advice-following crouch (owner decision, Nov 28): stands when the crossing advice offers a walking window and when an attack is heard or seen */]];
 const channels=WATERS.filter(w=>w.id.startsWith('range-')||w.id==='sluice');
 const runs=analyzeOnly?JSON.parse(fs.readFileSync(out+'/balance-partial.json')):[],tapes=[];
 if(!analyzeOnly)for(const [stance,input] of stances){
