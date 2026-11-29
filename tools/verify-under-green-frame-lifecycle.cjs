@@ -23,7 +23,7 @@ const {chromium}=require('playwright');
   await p.keyboard.press('Escape');await p.waitForTimeout(300);const paused=await read();await p.waitForTimeout(200);const still=await read();
   assert.equal(still.seconds,paused.seconds);assert.equal(still.graphics.frames,paused.graphics.frames);assert.equal(still.mode,'under_green_paused');
   checks.push('Pause stops simulation and repeated scenery submissions after the pending image settles');
-  await closeSettings(p);await p.click('#primary');await p.evaluate(()=>{__gpuDelay=90;});await p.waitForTimeout(3200);const loaded=await read();
+  await closeSettings(p);await p.click('#primary');await p.evaluate(()=>{__gpuDelay=90;});/* wait for frames, not wall time: the budget needs 6 warm-up + 8 slow completed frames, and a delayed software frame takes 120-300 ms depending on the machine */await p.waitForFunction(()=>JSON.parse(render_game_to_text()).graphics.budget.samples>=20,null,{timeout:30000});const loaded=await read();
   assert(loaded.graphics.budget.scale<.75);assert(loaded.graphics.resolution[0]<960);assert.equal(await p.evaluate(()=>__fences.max),1);
   checks.push('Sustained synthetic GPU contention lowers the software budget through the existing shared controller without queue growth');
   await p.keyboard.down('w');await p.evaluate(()=>window.dispatchEvent(new Event('blur')));await p.keyboard.up('w');await p.waitForTimeout(200);
