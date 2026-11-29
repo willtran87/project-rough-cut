@@ -6,6 +6,7 @@ const audit=String.raw`window.__headlandScene=()=>{
  scene.updateMatrixWorld(true);const triangles=[],v=new THREE.Vector3(),instance=new THREE.Matrix4(),matrix=new THREE.Matrix4();
  scene.traverse(o=>{
   if(!o.isMesh||o.isSkinnedMesh)return;for(let p=o;p;p=p.parent)if(p===rig||!p.visible)return;
+  /* alpha-cutout foliage (the AmbushReedScreens cards and their shadow/view proxies, ~900k triangles) is soft cover the mower brushes through, not a solid prop */if(o.material?.alphaTest>0)return;/* likewise see-through light effects (FinalCutLightShafts) */if(o.material?.transparent||o.material?.depthWrite===false)return;
   const pos=o.geometry.attributes.position;if(!pos)return;const indices=o.geometry.index?.array;
   for(let instanceIndex=0;instanceIndex<(o.isInstancedMesh?o.count:1);instanceIndex++){
    matrix.copy(o.matrixWorld);if(o.isInstancedMesh){o.getMatrixAt(instanceIndex,instance);matrix.multiply(instance);}
@@ -32,17 +33,18 @@ const audit=String.raw`window.__headlandScene=()=>{
   const rigTriangles=geometry.map(g=>{const points=g.points.map(([x,h,y])=>new THREE.Vector3(x,h,y-50)),ts=[];for(let i=0;i<g.triangles.length;i+=3)ts.push(new THREE.Triangle(...g.triangles.slice(i,i+3).map(k=>points[k])));return ts;});
   const intersects=(a,b)=>{const av=[a.a,a.b,a.c],bv=[b.a,b.b,b.c],ae=av.map((v,i)=>av[(i+1)%3].clone().sub(v)),be=bv.map((v,i)=>bv[(i+1)%3].clone().sub(v)),an=ae[0].clone().cross(ae[1]),bn=be[0].clone().cross(be[1]),axes=[an,bn,...ae.flatMap(x=>be.map(y=>x.clone().cross(y))),...ae.map(e=>e.clone().cross(an)),...be.map(e=>e.clone().cross(bn))];for(const axis of axes){if(axis.lengthSq()<1e-16)continue;const ap=av.map(p=>p.dot(axis)),bp=bv.map(p=>p.dot(axis));if(Math.max(...ap)<Math.min(...bp)-1e-8||Math.max(...bp)<Math.min(...ap)-1e-8)return false;}return true;};
   const triangles=__headlandScene(),grid=new Map();for(let index=0;index<triangles.length;index++){
-   const t=triangles[index],minX=Math.floor(Math.min(...t.map(p=>p[0]))/5),maxX=Math.floor(Math.max(...t.map(p=>p[0]))/5),minY=Math.floor(Math.min(...t.map(p=>p[2]))/5),maxY=Math.floor(Math.max(...t.map(p=>p[2]))/5);
+   const t=triangles[index],minX=Math.floor(Math.min(...t.map(p=>p[0]))/2),maxX=Math.floor(Math.max(...t.map(p=>p[0]))/2),minY=Math.floor(Math.min(...t.map(p=>p[2]))/2),maxY=Math.floor(Math.max(...t.map(p=>p[2]))/2);
    for(let x=minX;x<=maxX;x++)for(let y=minY;y<=maxY;y++){const key=x+','+y;if(!grid.has(key))grid.set(key,[]);grid.get(key).push(index);}
   }
+  /* today's course has far more static triangles: reject by a per-triangle box against the rig's swept circle before the exact tests, and dedupe candidates with a stamp array instead of a Set, use 2 m cells and a local-box precheck; poses stay every .15 m */const reach=Math.hypot(Math.max(Math.abs(bounds.min.x),Math.abs(bounds.max.x)),Math.max(Math.abs(bounds.min.z),Math.abs(bounds.max.z)))+.01,boxes=new Float32Array(triangles.length*4),stamp=new Int32Array(triangles.length);for(let i=0;i<triangles.length;i++){const t=triangles[i];boxes[i*4]=Math.min(t[0][0],t[1][0],t[2][0]);boxes[i*4+1]=Math.max(t[0][0],t[1][0],t[2][0]);boxes[i*4+2]=Math.min(t[0][2],t[1][2],t[2][2]);boxes[i*4+3]=Math.max(t[0][2],t[1][2],t[2][2]);}
   const tri=new THREE.Triangle(),bad=[],routes=[];let poses=0;
   for(const side of [-1,1])for(const start of [26,50,66,74])for(const target of [26,50,66,74])for(const targetSide of [side,-side]){
    const j={x:side*30,y:start,yaw:side*Math.PI/2,distance:0,phase:'turn',deployment:0},plan=planHeadland(j,targetSide,target);let count=0;
    for(const segment of plan.segments)for(let d=0;d<=segment.length+.1;d+=.15){
-    const p=headlandPose(segment,Math.min(d,segment.length)),c=Math.cos(p.yaw),s=Math.sin(p.yaw),candidates=new Set();
-    for(let x=Math.floor((p.x-5)/5);x<=Math.floor((p.x+5)/5);x++)for(let y=Math.floor((p.y-5)/5);y<=Math.floor((p.y+5)/5);y++)for(const k of grid.get(x+','+y)||[])candidates.add(k);
+    const p=headlandPose(segment,Math.min(d,segment.length)),c=Math.cos(p.yaw),s=Math.sin(p.yaw),candidates=[],mark=poses+1;
+    for(let x=Math.floor((p.x-reach)/2);x<=Math.floor((p.x+reach)/2);x++)for(let y=Math.floor((p.y-reach)/2);y<=Math.floor((p.y+reach)/2);y++)for(const k of grid.get(x+','+y)||[])if(stamp[k]!==mark){stamp[k]=mark;if(boxes[k*4]<=p.x+reach&&boxes[k*4+1]>=p.x-reach&&boxes[k*4+2]<=p.y+reach&&boxes[k*4+3]>=p.y-reach)candidates.push(k);}
     for(const index of candidates){const points=triangles[index];for(let k=0;k<3;k++){const [x,h,y]=points[k];[tri.a,tri.b,tri.c][k].set((x-p.x)*c-(y-p.y)*s,h,(x-p.x)*s+(y-p.y)*c);}
-     if(bounds.intersectsTriangle(tri)&&partBounds.some((b,i)=>b.intersectsTriangle(tri)&&(geometry[i].id.startsWith('wheel')||rigTriangles[i].some(t=>intersects(t,tri))))&&bad.length<20)bad.push({side,start,target,targetSide,pose:p,triangle:points});
+     if(Math.max(tri.a.x,tri.b.x,tri.c.x)>=bounds.min.x&&Math.min(tri.a.x,tri.b.x,tri.c.x)<=bounds.max.x&&Math.max(tri.a.z,tri.b.z,tri.c.z)>=bounds.min.z&&Math.min(tri.a.z,tri.b.z,tri.c.z)<=bounds.max.z&&bounds.intersectsTriangle(tri)&&partBounds.some((b,i)=>b.intersectsTriangle(tri)&&(geometry[i].id.startsWith('wheel')||rigTriangles[i].some(t=>intersects(t,tri))))&&bad.length<20)bad.push({side,start,target,targetSide,pose:p,triangle:points});
     }poses++;count++;
    }routes.push({side,start,target,targetSide,poses:count});
   }

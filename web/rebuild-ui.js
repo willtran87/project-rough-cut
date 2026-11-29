@@ -50,7 +50,7 @@
     }
     const route=api().route();routes.hidden=!route.visible;
     const map=document.getElementById('course-map'),responsive=route.visible&&route.dom&&map;
-    for(const [node,slot]of [[routes,'[data-map-routes]'],[tools,'[data-map-tools]']]){const parent=responsive?map.querySelector(slot):document.getElementById('game-shell');if(node.parentElement!==parent)parent.append(node);}
+    for(const [node,slot]of [[routes,'[data-map-routes]'],[tools,'[data-map-tools]']]){const pauseSlot=route.paused&&node===routes?document.querySelector('#course-pause .course-pause-summary'):null,parent=pauseSlot||(responsive?map.querySelector(slot):document.getElementById('game-shell'));if(node.parentElement!==parent)parent.append(node);}
     for(const b of routes.children){
       b.setAttribute('aria-pressed',String(b.dataset.route===route.selected));
       const plan=route.plans?.find(p=>p.id===b.dataset.route);

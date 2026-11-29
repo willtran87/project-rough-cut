@@ -6,7 +6,7 @@ import {WATERS,waterState,waterLocal,inWater,distance} from '../web/under-green-
 
 const out=process.argv.find(a=>a.startsWith('--output='))?.slice(9)||'output/under-green/range-cadence/advised';fs.mkdirSync(out,{recursive:true});
 const analyzeOnly=process.argv.includes('--analyze');
-const stances=[['walk',{}],['sprint',{sprint:true}],['crouch',{crouch:true}]];
+const stances=[['walk',{}],['sprint',{sprint:true}],['crouch',{crouch:true,adaptiveStance:true}/* advice-following crouch (owner decision, Nov 28): stands when the crossing advice offers a walking window and when an attack is heard or seen */]];
 const channels=WATERS.filter(w=>w.id.startsWith('range-')||w.id==='sluice');
 const runs=analyzeOnly?JSON.parse(fs.readFileSync(out+'/balance-partial.json')):[],tapes=[];
 if(!analyzeOnly)for(const [stance,input] of stances){
@@ -14,7 +14,7 @@ if(!analyzeOnly)for(const [stance,input] of stances){
   const keep=stance==='walk'&&[0,5].includes(timeOffset),inputTape=keep?[]:undefined;
   const arrivals={},entries={},clears={},stages=[],waits={};
   let minimumGap=Infinity,closeSeconds=0,attacks=0,previousPhase='',lastHits=0;
-  const result=traverse({cp:2,timeOffset,wet,timedKeeper:true,dodge:true,...input,inputTape,inspect:r=>{
+  const result=traverse({cp:2,timeOffset,wet,timedKeeper:true,dodge:true,watchWaiting:true,...input,inputTape,inspect:r=>{
    const gap=distance(r.player,r.joe);minimumGap=Math.min(minimumGap,gap);if(gap<10)closeSeconds+=1/60;
    if(r.joe.phase==='windup'&&previousPhase!=='windup')attacks++;previousPhase=r.joe.phase;
    for(const w of channels){

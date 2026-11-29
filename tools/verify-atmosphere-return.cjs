@@ -17,9 +17,9 @@ const {chromium}=require('playwright');
   const opening=await snap('evidence-2560');assert(opening.counts.trails>0);assert(opening.counts.ripples>0);assert(opening.counts.beam>0);assert(opening.drawCalls<=11);assert(opening.original.drawCalls<=2);
   checks.push('Real turf evidence and heading-driven mower cues render within eleven bounded effect draws, including at most two restoration draws');
   const untouched=await p.evaluate(()=>{const s=__fx.state;window.__beforeFX=JSON.stringify({player:s.player,joe:s.hole.joe,marks:s.hole.turfMarks,detection:s.hole.detection});__fx.render();return __beforeFX===JSON.stringify({player:s.player,joe:s.hole.joe,marks:s.hole.turfMarks,detection:s.hole.detection});});assert(untouched);checks.push('Rendering leaves player, Joe, detection and evidence simulation unchanged');
-  await p.evaluate(()=>{const s=__fx.state;s.clearScenery=false;s.hole.elapsed+=1;s.hole.horrorDirector.fogSurgeSeconds=1.1;s.hole.crosswind.phase='active';s.hole.crosswind.timer=5;});
+  /* ground mist is habitat-bound now (ponds, drain, low ground; pixel-effects.js): watch the surge from the pond fringe */await p.evaluate(()=>{const s=__fx.state;window.__returnPlayer={...s.player};Object.assign(s.player,{x:4,y:226,yaw:0,pitch:0});s.clearScenery=false;s.hole.elapsed+=1;s.hole.horrorDirector.fogSurgeSeconds=1.1;s.hole.crosswind.phase='active';s.hole.crosswind.timer=5;});
   const surge=await snap('wind-and-mist');assert(surge.surge>.5);assert(surge.counts.mist>0);assert(surge.counts.flecks>0);assert(surge.mistOpacity>.20);
-  await p.evaluate(()=>{const s=__fx.state;s.hole.elapsed+=1;s.flashes=true;s.hole.horrorDirector.manifestation={type:'peripheral_groundskeeper',seed:42,side:1,seconds:.8,duration:1.6};});
+  await p.evaluate(()=>{const s=__fx.state;Object.assign(s.player,window.__returnPlayer);s.hole.elapsed+=1;s.flashes=true;s.hole.horrorDirector.manifestation={type:'peripheral_groundskeeper',seed:42,side:1,seconds:.8,duration:1.6};});
   const nearJoe=await render();assert.equal(nearJoe.ghostScheduling.reason,'real_joe');assert.equal(nearJoe.eventAnchor,null);
   await p.evaluate(()=>{Object.assign(__fx.state.hole.joe,{x:100,y:690,mode:'patrol'});__fx.state.hole.elapsed+=.1;});
   const event=await snap('apparition');assert(event.eventAnchor);assert(event.ghost.ready);assert(event.ghost.visible);assert(event.ghost.triangles<=6000);assert.equal(event.ghost.drawCalls,1);
@@ -29,10 +29,10 @@ const {chromium}=require('playwright');
   const motionSamples=[];
   for(let i=0;i<34;i++){
     await p.evaluate(()=>{__fx.state.hole.elapsed+=.1;});const f=await render();
-    assert.deepEqual(f.eventAnchor,event.eventAnchor);assert(f.ghost.distance<=.751);assert.equal(f.ghost.drawCalls,1);
+    assert.deepEqual(f.eventAnchor,event.eventAnchor);/* dfbb6e5 ghost behaviour walks a cleared lane sized by its profile (ghost-motion.js lane(), up to 6.2 m) instead of the old fixed .75 m step */assert(f.ghost.laneLength>0&&f.ghost.distance<=f.ghost.laneLength+1e-6,JSON.stringify({distance:f.ghost.distance,lane:f.ghost.laneLength}));assert.equal(f.ghost.drawCalls,1);
     if([5,12,25,33].includes(i)){motionSamples.push(f.ghost);await snap('ghost-motion-'+i);}
   }
-  assert(motionSamples.some(s=>s.walkWeight>.5));assert(motionSamples.at(-1).distance>.1);assert.equal(motionSamples.at(-1).walkWeight,0);
+  assert(motionSamples.some(s=>s.walkWeight>.5));assert(motionSamples.at(-1).distance>.1);/* dfbb6e5 behaviour: after its approach lane the apparition withdraws instead of standing still at the end */let settled=motionSamples.at(-1);for(let i=0;i<120&&settled.walkWeight>0&&settled.behaviorPhase!=='withdraw';i++){await p.evaluate(()=>{__fx.state.hole.elapsed+=.1;});settled=(await render()).ghost;}assert(settled.walkWeight===0||settled.behaviorPhase==='withdraw',JSON.stringify({phase:settled.behaviorPhase,walk:settled.walkWeight}));
   const still=await render();assert.deepEqual((await render()).ghost,still.ghost,'Duplicate render preserves the full pose');
   await p.evaluate(()=>{__fx.state.mode='paused';});const pausedGhost=await render();await p.evaluate(()=>{__fx.state.hole.elapsed+=1;});assert.deepEqual((await render()).ghost,pausedGhost.ghost,'Pause freezes ghost motion and morph weights');await p.evaluate(()=>{__fx.state.mode='first_hole';});
   checks.push('Eight authored morph poses animate a bounded, grounded ghost walk and idle; one draw, rigid wheels, stable anchors and paused poses');
@@ -63,7 +63,7 @@ const {chromium}=require('playwright');
     let changed=0,total=0;for(let i=0;i<a.length;i++){const d=Math.abs(a[i]-b[i]);if(d)changed++;total+=d;}return {changed,mean:total/a.length};
   });assert(mistDifference.changed>1000);checks.push('Pond mist changes visible pixels with default Clear Scenery and no forced surge: '+JSON.stringify(mistDifference));
   await p.evaluate(()=>{const s=__fx.state;Object.assign(s.player,{x:0,y:65,yaw:0,pitch:-.2});s.hole.elapsed=100;s.hole.courseEchoRecord={timeSeconds:120,ghostPath:Array.from({length:12},(_,i)=>({x:3,y:69+i*2,t:90+i,d:i*3}))};s.effectsDensity=0;s.flashes=false;});
-  const echo=await snap('saved-run-trail');assert(echo.counts.echo>0);assert.equal(echo.counts.mist,0);assert(!echo.ghost.visible);checks.push('Saved-run trail is spatial and remains visible with decorative atmosphere and scares disabled');
+  /* the saved-run ground trail is retired (pixel-effects.js COURSE_ECHO_GROUND_LINE=false: it read as a guide) */const echo=await snap('saved-run-trail');assert.equal(echo.counts.echo,0);assert.equal(echo.counts.mist,0);assert(!echo.ghost.visible);checks.push('A saved run no longer paints a ground trail; decorative atmosphere and scares stay off');
   await p.evaluate(()=>{const s=__fx.state,light=__fx.spatialCourseData().obstacles.find(o=>o.lightRadius);s.hole.courseEchoRecord=null;s.effectsDensity=1;s.clearScenery=false;s.hole.elapsed+=1;Object.assign(s.player,{x:light.x-5,y:light.y-25,yaw:0,pitch:.05});});
   const shafts=await snap('floodlight-haze');assert(shafts.counts.shafts>0);checks.push('Powered course floodlights emit bounded depth-tested haze shafts');
   const finalPrograms=await p.evaluate(()=>__atmosPrograms());assert.equal(finalPrograms,preparedPrograms,'No first-use shader compilation for ghosts, shafts, echo or tears');checks.push('All effect shaders prepared before the first event');
@@ -83,7 +83,7 @@ const {chromium}=require('playwright');
    const renderer=new T.WebGLRenderer({canvas:document.getElementById('game'),antialias:false,preserveDrawingBuffer:true});renderer.setSize(1280,720);const moon=new T.DirectionalLight(0xffffff,2);scene.add(moon);
    const fx=createPixelEffects(scene,{software,scale:.16,xScale:.1152,moon}),wall=new T.Mesh(new T.BoxGeometry(10,5,1),new T.MeshBasicMaterial({color:0x3d5549}));wall.position.set(0,1.6,-4);wall.visible=false;scene.add(wall);
    const frame={time:1,player:{x:0,y:0},joe:{x:1000,y:1000,mode:'patrol'},yaw:0,fx:{density:0,flashes:true,horror:{manifestation:{type:'peripheral_groundskeeper',seed:9,side:1,seconds:1,duration:2}},fog:{light:'163,181,164',shadow:'91,123,109'}}};
-   await fx.ready;while(Art.stats().pending)await new Promise(r=>setTimeout(r,10));fx.update(frame,camera);await renderer.compileAsync(scene,camera);window.__depth={renderer,scene,camera,fx,wall,waitForGPU};
+   await fx.ready;while(Art.stats().pending)await new Promise(r=>setTimeout(r,10));/* the apparition dissolves in over successive frames (soft fade) */for(let i=0;i<40;i++){frame.time=1+i/30;fx.update(frame,camera);}await renderer.compileAsync(scene,camera);window.__depth={renderer,scene,camera,fx,wall,waitForGPU};
   },software);
   const depth=[];
   for(const [name,wall,show]of [['open-empty',false,false],['open-ghost',false,true],['wall-empty',true,false],['wall-ghost',true,true]]){

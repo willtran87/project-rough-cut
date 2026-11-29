@@ -3,7 +3,13 @@ const {chromium}=require('playwright');
 (async()=>{
  const option=name=>process.argv.find(a=>a.startsWith(`--${name}=`))?.slice(name.length+3);
  const out=option('output')||'output/under-green/reactive-routes';fs.mkdirSync(out,{recursive:true});
- const source=option('source'),all=JSON.parse(fs.readFileSync(source||out+'/full-observed-tapes.json'));
+ // Without --source, build today's standard-pressure observed tapes the way probe-under-green-reactive-routes.mjs --observe does, instead of reading its old output/ file.
+ const generate=async()=>{const {traverse}=await import('./probe-under-green-folded.mjs'),{createRun}=await import('../web/under-green-sim.js'),tapes=[];
+  for(const crouch of [false,true])for(const timeOffset of [...Array.from({length:24},(_,i)=>i/2),8.49,8.51,11.99]){const inputs=[],result=traverse({cp:2,pressure:'standard',crouch,timeOffset,rangeRoute:'reactive',timedKeeper:true,adaptiveRun:true,adaptiveStance:crouch,rearChecks:crouch,dodge:true,inputTape:inputs});
+   const row={pressure:'standard',crouch,timeOffset,mode:result.mode,branches:result.branchChoices,stances:result.stanceChoices,runs:result.runChoices},name=`standard-${crouch?'cautious':'walk'}-${result.branchChoices.map(c=>c.choice).join('-')}`;
+   /* keep the first failed tape, and the first completed tape of each branch combination (an earlier failure must not shadow it) */if(result.mode!=='complete'?!tapes.some(t=>t.failed):!tapes.some(t=>t.name===name&&!t.failed)){const initial=createRun(2,false,'standard');initial.mode='playing';initial.time+=timeOffset;tapes.push({name,failed:result.mode!=='complete',initial,inputs,final:{mode:result.mode,player:result.p,seconds:result.elapsed,hits:result.waterHits},row});}}
+  return tapes;};
+ const source=option('source'),all=source?JSON.parse(fs.readFileSync(source)):await generate();
  const selected=[];
  if(source){assert(all.length>0,'Explicit source must contain tapes');selected.push(...all);}
  else for(const choices of ['dry-dry','dry-wet','wet-dry','wet-wet']){

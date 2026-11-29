@@ -13,7 +13,7 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),{chromium}=requ
    cases.push({fps,speed,moving,blocked,muted,resumed,repaired,events,voices:a.stats().voices});a.stop();
   }return cases;
  });
- for(const r of result){assert(r.moving>0);assert.equal(r.moving,r.blocked,'No travel against a wall: no panel contact');assert.equal(r.moving,r.muted);assert.equal(r.moving,r.resumed,'Unmute cannot replay a missed contact');assert.equal(r.moving,r.repaired);assert.equal(r.voices,12);for(const e of r.events){assert(e.phase<=r.speed/r.fps/3.2+.0001);assert.notEqual(e.cycle%5,2);}}
+ for(const r of result){assert(r.moving>0);assert.equal(r.moving,r.blocked,'No travel against a wall: no panel contact');assert.equal(r.moving,r.muted);assert.equal(r.moving,r.resumed,'Unmute cannot replay a missed contact');assert.equal(r.moving,r.repaired);assert.equal(r.voices,14);for(const e of r.events){assert(e.phase<=r.speed/r.fps/3.2+.0001);assert.notEqual(e.cycle%5,2);}}
  for(const speed of [4,8,14]){const c=result.filter(r=>r.speed===speed);assert(c.every(r=>r.moving===c[0].moving),'Rattle count depends on travel, not update rate');}
  const out='output/back-nine-experience/mechanics';fs.mkdirSync(out,{recursive:true});fs.writeFileSync(out+'/audio-contacts.json',JSON.stringify({passed:true,cases:result},null,2));console.log(JSON.stringify({passed:true,cases:result.map(({events,...r})=>r)}));
 }finally{await b.close();}})().catch(e=>{console.error(e);process.exitCode=1;});

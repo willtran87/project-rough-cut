@@ -8,7 +8,7 @@ const {chromium}=require('playwright');
  const tick=n=>p.evaluate(n=>advanceTime(n*1000/60),n);
  const reset=async()=>{await p.evaluate(()=>{const t=__smart,s=t.state;t.resetFirstHole();s.mode='first_hole';s.manualTime=true;s.transitionAlpha=0;s.keys.clear();s.inputMethod='keyboard';s.guidedHints=false;s.hole.tutorialVisible=false;s.hole.practiceDrill.active=false;s.hole.controlHintTimer=s.hole.zoneBannerTimer=0;Object.assign(s.hole.joe,{x:100,y:690,patrolPause:9999});t.render();});await p.waitForFunction(()=>RCScene3D.stats().ready&&RCScene3D.stats().joeModel?.ready,null,{timeout:90000});};
  try{
-  await p.goto('http://127.0.0.1:4187');await p.locator('canvas').click();await p.keyboard.press('Space');await p.waitForFunction(()=>window.__smart&&JSON.parse(render_game_to_text()).assets.course.ready);await reset();
+  await p.goto('http://127.0.0.1:4187');await p.locator('canvas#game').click();await p.keyboard.press('Space');await p.waitForFunction(()=>window.__smart&&JSON.parse(render_game_to_text()).assets.course.ready);await reset();
   const evidence=await p.evaluate(()=>{const api=RCJoeNavigation,b=api.fresh();api.observe(b,{x:0,y:200},1);api.observe(b,{x:2,y:200},1.1);const lead=api.pursuit(b,{x:-40,y:200},true,()=>true),hidden=api.pursuit(b,{x:-40,y:200},false,()=>true),blocked=api.pursuit(b,{x:-40,y:200},true,()=>false);return {lead,hidden,blocked,velocity:b.velocity};});
   assert(evidence.lead.x>2&&evidence.lead.x<=2+8/.72);assert.deepEqual(evidence.hidden,{x:2,y:200});assert.deepEqual(evidence.blocked,evidence.hidden);
   checks.push('Visible-motion interception is bounded; sight loss or blocked prediction returns to known evidence');
@@ -40,15 +40,16 @@ const {chromium}=require('playwright');
   });assert.deepEqual(patrol.first,patrol.second);assert(patrol.executed);assert.deepEqual(patrol.before,patrol.after);assert(patrol.step<=1);assert.equal(patrol.destination.kind,'patrol_reposition');assert.equal(patrol.mode,'chase');
   checks.push('Director patrols walk instead of teleporting, ignore hidden player relocation, and yield to fresh contact');
 
-  await reset();await p.evaluate(()=>{__smart.state.hole.mapOpen=true;__smart.render();});await p.waitForTimeout(180);
+  // Exit plans are chosen in the pause card since the course map was disabled (0fdbfd2).
+  await reset();await p.keyboard.press('Escape');await p.evaluate(()=>__smart.render());await p.waitForFunction(()=>__smart.state.mode==='paused'&&document.querySelector('#course-pause #route-choices:not([hidden])'),null,{timeout:5000});
   const before=await p.evaluate(()=>__smart.exitPlanChoices());assert(before[0].access.includes('Find key'));assert(before[1].access.includes('Open valve'));await p.locator('[data-route=drain]').click();await p.waitForFunction(()=>document.querySelector('[data-route=drain]').getAttribute('aria-pressed')==='true');assert.equal(await p.locator('[data-route=drain]').getAttribute('aria-pressed'),'true');
   await p.evaluate(()=>{__smart.state.hole.keyCollected=true;__smart.state.hole.drainUnlocked=true;});const ready=await p.evaluate(()=>__smart.exitPlanChoices());assert(ready.every(p=>p.access.includes('Access ready')));assert(ready[0].tradeoff.includes('key secured'));
-  for(const [width,height]of [[2560,1600],[1280,720],[800,600],[844,390]]){await p.setViewportSize({width,height});await p.evaluate(w=>{__smart.state.inputMethod=w===844?'touch':'keyboard';__smart.render();},width);await p.waitForTimeout(140);await p.screenshot({path:out+'/exit-plans-'+width+'.png'});for(const button of await p.locator('#route-choices button').all()){const box=await button.boundingBox();assert(box&&box.x>=0&&box.y>=0&&box.x+box.width<=width&&box.y+box.height<=height);}}
+  for(const [width,height]of [[2560,1600],[1280,720],[800,600],[844,390]]){await p.setViewportSize({width,height});await p.evaluate(w=>{__smart.state.inputMethod=w===844?'touch':'keyboard';__smart.render();},width);await p.waitForTimeout(140);await p.screenshot({path:out+'/exit-plans-'+width+'.png'});for(const button of await p.locator('#route-choices button').all()){await button.scrollIntoViewIfNeeded();assert(await button.evaluate(b=>!!b.closest('#course-pause')));const box=await button.boundingBox();assert(box&&box.x>=0&&box.y>=0&&box.x+box.width<=width&&box.y+box.height<=height);}}
   checks.push('Exit plans show real access, distance and hold tradeoffs, select a route, and fit four viewport sizes');
   await p.setViewportSize({width:2560,height:1600});await reset();await p.keyboard.down('Space');await tick(24);const hint=await p.evaluate(()=>__smart.shotDecisionHint());assert(hint.includes('LURE')||hint.includes('DISTRACTION'));await p.screenshot({path:out+'/shot-preview.png'});await p.keyboard.press('Escape');await p.keyboard.up('Space');
   const style=await p.evaluate(()=>{__smart.state.hole.engagement.events.push({type:'station',id:'release-review',signal:0});return __smart.runStyleSummary();});assert.equal(style.title,'OUTSMARTED THE REVIEW');checks.push('Aim previews communicate actual surface/lure behavior and result coaching recognizes the successful tactic');
   await reset();
-  const lod=[];for(const [name,distance]of [['near',7],['far',18],['near-return',7]]){
+  await p.evaluate(()=>advanceTime(17));/* one simulation step after reset before render-only frames */const lod=[];for(const [name,distance]of [['near',7],['far',18],['near-return',7]]){
     await p.evaluate(d=>{const s=__smart.state;Object.assign(s.player,{x:0,y:330,yaw:0,pitch:0});Object.assign(s.hole.joe,{x:0,y:330+d/.16,effectHeading:-Math.PI/2,effectSpeed:4,walkMeters:10,mode:'patrol'});s.hole.elapsed+=.1;__smart.render();},distance);await p.screenshot({path:out+'/joe-'+name+'.png'});lod.push(await p.evaluate(()=>RCScene3D.stats().joeModel));
   }
   assert.equal(lod[0].lod,'original');assert.equal(lod[1].lod,'distant');assert(lod[1].activeTriangles<lod[0].activeTriangles*.25);assert.equal(lod[2].lod,'original');assert(lod.every(m=>!m.lodError&&m.lodMeshes===27&&m.handError<.005));
@@ -57,9 +58,9 @@ const {chromium}=require('playwright');
   fallback.on('pageerror',e=>errors.push(e.message));
   await fallback.route('**/game.js*',r=>r.fulfill({contentType:'application/javascript',body:source.replace('  window.advanceTime = (milliseconds) => {','  window.__fallback={state,resetFirstHole,render};\n  window.advanceTime = (milliseconds) => {')}));
   await fallback.route('**/joe-pixel-rig-lod.glb*',r=>r.abort());
-  await fallback.goto('http://127.0.0.1:4187');await fallback.locator('canvas').click();await fallback.keyboard.press('Space');
+  await fallback.goto('http://127.0.0.1:4187');await fallback.locator('canvas#game').click();await fallback.keyboard.press('Space');
   await fallback.waitForFunction(()=>window.__fallback&&JSON.parse(render_game_to_text()).assets.course.ready);
-  await fallback.evaluate(()=>{const t=__fallback;t.resetFirstHole();t.state.mode='first_hole';t.state.manualTime=true;t.render();});
+  await fallback.evaluate(()=>{const t=__fallback;t.resetFirstHole();t.state.mode='first_hole';t.state.manualTime=true;t.state.hole.tutorialVisible=false;t.render();/* the course builds once the briefing is dismissed */});
   await fallback.waitForFunction(()=>RCScene3D.stats().ready&&RCScene3D.stats().joeModel?.ready,null,{timeout:90000});
   await fallback.evaluate(()=>{__fallback.state.hole.joe.y=600;__fallback.render();});
   const safe=await fallback.evaluate(()=>RCScene3D.stats().joeModel);assert(safe.lodError);assert.equal(safe.activeTriangles,141248);assert.equal(safe.lod,'original');await fallback.close();

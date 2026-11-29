@@ -15,10 +15,13 @@ const observed=observeJoe(closure);
 if(!closure.closing||!observed.audible||observed.imminent||closure.joe.speed<=.2||closure.joe.closingRate<=.3||observed.distance>=8)throw Error('Closure/proximity fixture no longer reproduces its conditions');
 fs.writeFileSync(out+'/closing-fixture.json',JSON.stringify({initial:closureInitial,frames:8,result:closure}));
 if(process.argv.includes('--closure-only'))process.exit(0);
-const saved=JSON.parse(fs.readFileSync('output/under-green/reactive-routes/full-observed-tapes.json')).find(t=>t.failed);
-const inputs=[],result=traverse({cp:2,pressure:'relentless',crouch:true,timeOffset:1.5,rangeRoute:'reactive',timedKeeper:true,adaptiveRun:true,adaptiveStance:true,rearChecks:true,dodge:true,inputTape:inputs});
-const initial=createRun(2,false,'relentless');initial.mode='playing';initial.time+=1.5;
-const tapes=[saved,{name:'relentless-cautious-dry-dry',initial,inputs,final:{mode:result.mode}}],reports=[];
+// Sources are reactive-route attempts that actually reach the sluice with Joe inside and are refused.
+// With today's Joe these are the cautious standard pilots arriving 3 and 3.5 s into the cycle; the
+// older sources (the first failed observed tape, relentless cautious at 1.5 s) no longer reach it.
+const source=timeOffset=>{const inputs=[],result=traverse({cp:2,pressure:'standard',crouch:true,timeOffset,rangeRoute:'reactive',timedKeeper:true,adaptiveRun:true,adaptiveStance:true,rearChecks:true,dodge:true,inputTape:inputs});
+ const initial=createRun(2,false,'standard');initial.mode='playing';initial.time+=timeOffset;
+ return {name:'standard-cautious-'+result.branchChoices.map(c=>c.choice).join('-')+'-'+timeOffset,initial,inputs,final:{mode:result.mode}};};
+const tapes=[source(3),source(3.5)],reports=[];
 for(const tape of tapes){
 const r=structuredClone(tape.initial),moments=[];
 for(let i=0;i<tape.inputs.length;i++){

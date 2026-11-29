@@ -4,7 +4,7 @@ const {chromium}=require('playwright');
  const out='output/on-foot-focus';fs.mkdirSync(out,{recursive:true});
  const browser=await chromium.launch({headless:true,args:['--use-angle=d3d11','--ignore-gpu-blocklist']});
  try{
-  const p=await browser.newPage({viewport:{width:2560,height:1600}}),errors=[],checks=[],views=[];{const fx=require('./lib/campaign-fixture.cjs');await fx.unlockChapters(p);await fx.skipStories(p);}
+  const p=await browser.newPage({viewport:{width:2560,height:1600}}),errors=[],checks=[],views=[];{const fx=require('./lib/campaign-fixture.cjs');await fx.unlockChapters(p);await fx.skipStories(p);}await p.addInitScript(()=>localStorage.setItem('rough-cut.under-green-comfort.v1',JSON.stringify({crossingAssist:true})));/* the water read is the opt-in crossing assist since e9f6118 */
   p.on('pageerror',e=>errors.push(e.message));
   await p.addInitScript(()=>{
    localStorage.setItem('rough-cut.level-one-opening.v1',JSON.stringify({seen:true,skip:true}));
@@ -50,7 +50,7 @@ const {chromium}=require('playwright');
    const bounds=await p.locator('#touch button').evaluateAll(nodes=>nodes.map(e=>{const r=e.getBoundingClientRect();return {key:e.dataset.key,x:r.x,y:r.y,w:r.width,h:r.height};}));
    assert(bounds.every(r=>r.x>=0&&r.y>=0&&r.x+r.w<=width&&r.y+r.h<=height&&r.w>=44&&r.h>=44));
    const water=await p.locator('#water-read').boundingBox(),objective=await p.locator('#objective-card').boundingBox();
-   assert(water&&objective);assert(objective.x+objective.width<=water.x||objective.y+objective.height<=water.y||water.x+water.width<=objective.x||water.y+water.height<=objective.y);
+   assert(water&&objective,JSON.stringify({width,height,water,objective}));assert(objective.x+objective.width<=water.x||objective.y+objective.height<=water.y||water.x+water.width<=objective.x||water.y+water.height<=objective.y,JSON.stringify({width,height,water,objective}));
    await p.evaluate(()=>__underGreen.whenPresented());await p.screenshot({path:`${out}/listening-${width}.png`});views.push({width,height,bounds});await end(1);await tick(17);
   }
   await start(1,await center('[data-key=focus]'));await tick(17);await p.evaluate(()=>window.dispatchEvent(new Event('blur')));contacts.clear();await cdp.send('Input.dispatchTouchEvent',{type:'touchCancel',touchPoints:[]});await tick(17);assert.equal((await read()).mode,'under_green_paused');assert(await p.locator('#focus-state').isHidden());await p.click('#primary');await tick(17);assert(!(await read()).player.focus);

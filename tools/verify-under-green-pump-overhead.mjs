@@ -5,6 +5,7 @@ import {buildPumpOverhead} from '../web/under-green-pump-overhead.js';
 import {buildKeeperOverhead} from '../web/under-green-keeper-overhead.js';
 import {KEEPER_TIMBER_SPAN} from '../web/under-green-keeper-timber.js';
 import {GATE_ROOF_SLOT} from '../web/under-green-layout.js';
+fs.mkdirSync('output/under-green/visual-upgrade/pass33-source',{recursive:true});
 const parts=[],layout=floorLayout(),stats=buildPumpOverhead({layout,box(...p){parts.push(p);}});
 assert.equal(stats.beams.length,4);assert.equal(stats.parts,parts.length);
 for(const [type,x,h,z,w,t,d] of parts){assert(Number.isFinite(x+h+z+w+t+d));assert(w>0&&t>0&&d>0);assert(h-t/2>=3.66);assert(h+t/2<=4.16);assert(['machineIron','machineSteel','machineRust','rubber'].includes(type));}

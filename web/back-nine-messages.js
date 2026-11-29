@@ -11,6 +11,12 @@ import {distance} from './back-nine-course.js';
 import {mowerSoundCaption} from './chase-machine-sound.js';
 import {storyCaption} from './back-nine-story.js';
 import {decoyCaption} from './back-nine-decoys.js';
+import {panicCaption} from './chase-panic.js';
+import {pressureCaption} from './chase-pressure.js';
+import {commitmentCaption} from './chase-commitments.js';
+// Chase-state banners. Lines that only narrate what the player can already
+// see or hear stay behind Sound descriptions (4287b70); tactical ones show.
+const CHASE_NARRATION=/^(?:His headlights find you|The garage is lit|The engine takes a breath)/;
 import {backNineInstruction,backNineMovement} from './back-nine-opening.js';
 
 const soundCues={
@@ -50,6 +56,8 @@ export function chaseMessages(run,{soundCaptions=false,routeHints=false,coarse=f
  else if(run.messageTime>0&&run.decoys?.active>=0)banner=run.foot?'Distraction active · move behind cover.':'Distraction active · coast behind cover below 12 mph.';
  else if(run.checkpoint===2&&insideGarage(actor,!!run.foot))banner=Math.abs(actor.speed)>=3?'Inside the garage · stop in the marked bay.':run.foot?'Hold Use · secure the shutter.':'Hold Use · secure the shutter.';
  else if(run.checkpoint===2&&actor.y>730)banner=run.foot?'GARAGE AHEAD · run inside and hold Use.':'GARAGE AHEAD · park fully inside and hold Use.';
+ // The scripted shed departure owns its moment; no chase banner over it.
+ if(!banner&&run.mode==='driving'&&run.encounter?.owner!=='departure'){const chase=(run.pressure?.phase==='opening'&&pressureCaption(run))||commitmentCaption(run)||pressureCaption(run)||panicCaption(run);if(chase&&(soundCaptions||!CHASE_NARRATION.test(chase)))banner=chase;}
  if(!banner)banner=experienceCaption(run);
  if(!banner&&routeHints&&gap>=18&&!struck)banner=routeHint(run);
  if(soundCaptions&&run.mode==='driving'){

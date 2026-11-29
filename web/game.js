@@ -11754,6 +11754,8 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
     select(index){if(['menu','claim'].includes(state.mode)&&index>=0&&index<MENU_ITEMS.length)state.menuIndex=index;},
     activate(index){if(!['menu','claim'].includes(state.mode))return;state.menuIndex=index;activateMenu();render();},
     replay(){if(state.mode==='menu'){state.menuIndex=2;activateMenu(true);render();}},
+    // Replays the opening story regardless of its skip preference, then starts the round as usual.
+    story(){if(state.mode==='menu'){state.menuIndex=2;startOpeningStory();render();}},
     order(index){if(['menu','claim'].includes(state.mode)){selectPortfolioVariant(index,true);render();}},
     overtime(){if(['menu','claim'].includes(state.mode)){toggleOvertimeAudit();render();}},
     back(){if(['claim','clocked_out'].includes(state.mode)){enterMenu();render();}}
@@ -19961,8 +19963,9 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
 
   function footingHazardThreatCaptionSpec(
     hole = state.hole,
+    player = state.player,
   ) {
-    if(!hole?.hasLineOfSight&&worldDistance(hole.joe,state.player)>78) {
+    if(!hole?.hasLineOfSight&&worldDistance(hole.joe,player)>78) {
       const kind=hole.environment?.footingHazardZone?.kind||'rough ground';
       return {text:`${kind.toUpperCase()} UNDERFOOT`,source:null,category:'world',duration:1.6,key:'footing_hazard',role:'footing_contact'};
     }
@@ -23103,6 +23106,7 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
     action,
     preparedQuiet = false,
     worked = false,
+    chosenCover = null,
   ) {
     const hole = state.hole;
     if (
@@ -23120,7 +23124,9 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
         const quiet = action.id !== "audit-bell" && stationPlan(action).active;
         const banked = quiet ? 0 : Math.min(STATION_WORK_BEATS - 1, hole.stationBeats?.[action.id] || 0);
         const duration = quiet ? work.quietSeconds : work.seconds;
-        hole.quietLog = { id: action.id, quiet, progress: duration * banked / STATION_WORK_BEATS, duration, beats: banked };
+        // A cover picked from the release-review choice outlasts the timed work.
+        const cover = action.id === "release-review" && hole.rebuild.explicitChoice != null ? (hole.rebuild.explicitChoice ? "hedge" : "cart") : null;
+        hole.quietLog = { id: action.id, quiet, progress: duration * banked / STATION_WORK_BEATS, duration, beats: banked, cover };
       }
       return true;
     }
@@ -23135,7 +23141,7 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
       timer: 1.45,
       duration: 1.45,
     };
-    if (action.id === "release-review") hole.engagement.releaseCover = hole.crouched ? "hedge" : "cart";
+    if (action.id === "release-review") hole.engagement.releaseCover = chosenCover ?? (hole.crouched ? "hedge" : "cart");
     const stationChoice = stationPlan(action);
     recordEngagement("station", {id:action.id, quiet:preparedQuiet, cover:fieldBreakawayTarget(action)?.coverId, signal:stationChoice.signalSeconds});
     hole.lastStationChoice = { id: action.id, ...stationChoice };
@@ -25557,7 +25563,8 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
       }
     }
     if (!crossing) pressure.awareness = Math.max(0, pressure.awareness - .38 * dt);
-    if (!pressure.active && pressure.awareness >= .2 && pressure.target) {
+    // Low enough that an open, sighted crossing is noticed (~0.3 s walking) before detection confirms a chase.
+    if (!pressure.active && pressure.awareness >= .1 && pressure.target) {
       pressure.active = true;
       pressure.warnings += 1;
       pressure.warningCooldown = 8;
@@ -25963,7 +25970,9 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
     ) {
       hole.trailTarget = null;
       hole.trailApproachTimer = 0;
-      hole.distractionTimer = Math.max(0, hole.distractionTimer - dt);
+      // A lure holds while the quiet release it diverted is being signed (5 s), so the release can actually finish under it.
+      const heldForQuietRelease = hole.quietLog?.quiet && hole.quietLog.id === "release-review" && ["golf_ball","cart_timer"].includes(hole.distraction.kind);
+      if (!heldForQuietRelease) hole.distractionTimer = Math.max(0, hole.distractionTimer - dt);
       joe.mode = "investigate";
       if (worldDistance(joe, hole.distraction) <= 6) {
         hole.engagement.inspection = {x:hole.distraction.x,y:hole.distraction.y,kind:hole.distraction.kind || "sound"};
@@ -52538,7 +52547,7 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
     if (filing.progress >= filing.duration) {
       if (h.stationBeats) delete h.stationBeats[action.id];
       h.quietLog = null;h.rebuild.forcedCrouch=false;
-      completeNightOrderAction(action, quietLog, true);
+      completeNightOrderAction(action, quietLog, true, filing.cover);
     }
   }
 
@@ -52688,7 +52697,8 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
     activateResult:index=>{if(['victory','defeat'].includes(state.mode)&&Number.isInteger(index)&&index>=0&&index<resultActionPresentations(state.mode).length){state.resultIndex=index;activateResultAction();render();if(state.mode==='first_hole')canvas.focus();}},
     selectPause:index=>{if(state.mode==='paused'&&Number.isInteger(index)&&index>=0&&index<PAUSE_ITEMS.length)state.pauseIndex=index;},
     activatePause:index=>{if(state.mode==='paused'&&Number.isInteger(index)&&index>=0&&index<PAUSE_ITEMS.length){state.pauseIndex=index;activatePause();render();if(state.mode==='first_hole')canvas.focus();}},
-    route:()=>({dom:Boolean(window.RCScene3D?.domHud()&&spatialViewEnabled()),visible:state.mode==="first_hole"&&state.hole.mapOpen,input:state.inputMethod,selected:state.hole.rebuild.preferredExit,plans:state.mode==='first_hole'&&state.hole.mapOpen?exitPlanChoices():[]}),
+    // Exit plans show in the pause card (the course map is disabled since 0fdbfd2); Digit1/2 still choose in play.
+    route:()=>{const paused=state.mode==="paused"&&!state.hole.rebuild.lab,visible=paused||state.mode==="first_hole"&&state.hole.mapOpen;return {dom:Boolean(window.RCScene3D?.domHud()&&spatialViewEnabled()),visible,paused,input:state.inputMethod,selected:state.hole.rebuild.preferredExit,plans:visible?exitPlanChoices():[]};},
     selectRoute:(route)=>{if(["shed","drain"].includes(route))state.hole.rebuild.preferredExit=route;},
     startLab:startRebuildLab,choices:rebuildChoicePresentation,choose:commitRebuildChoice,
     comfort:()=>Object.fromEntries(Object.keys(RCFoundation.defaults).map(k=>[k,state[k]])),
@@ -62999,7 +63009,7 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
     if (state.mode === "first_hole" &&
         (document.pointerLockElement === canvas || (event.buttons & 1))) {
       state.inputMethod = "keyboard";
-      const preferences=spatialPreferences(),sensitivity=state.lookSensitivity*preferences.mouse*.0025;
+      const preferences=spatialPreferences(),sensitivity=state.lookSensitivity*.0025;
       mouseLook.push((event.movementX||0)*sensitivity*(state.invertLook?-1:1),-(event.movementY||0)*sensitivity*(preferences.invertVertical?-1:1));
       return;
     }
@@ -63649,13 +63659,6 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
     state.gamepad.focus = buttonDown(6);
     state.gamepad.sprint = buttonDown(7) || buttonDown(5);
     state.gamepad.lookBack = buttonDown(11);
-    if(state.mode==="settings" && state.settingsPage!=="bindings") {
-      if(settingsCategory()===1 && (pressed(4)||pressed(5))) {
-        const current=!state.freeLook?2:state.reducedMotion?1:0;
-        applyComfortPreset((current+(pressed(5)?1:2))%3);
-      }
-      if(settingsCategory()===2 && pressed(2)) replayPracticalLessons();
-    }
     if (meaningfulInput) {
       if (
         state.inputMethod === "touch"
@@ -63663,6 +63666,15 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
         clearTouchInputs(true);
       }
       state.inputMethod = "gamepad";
+    }
+    // Presets write the active device's look sensitivity, so the pad must be
+    // the active device before a shoulder press applies one.
+    if(state.mode==="settings" && state.settingsPage!=="bindings") {
+      if(settingsCategory()===1 && (pressed(4)||pressed(5))) {
+        const current=!state.freeLook?2:state.reducedMotion?1:0;
+        applyComfortPreset((current+(pressed(5)?1:2))%3);
+      }
+      if(settingsCategory()===2 && pressed(2)) replayPracticalLessons();
     }
 
     if(['menu','claim','clocked_out'].includes(state.mode)&&window.RCCourseMenu&&Math.abs(axisValue(3))>.18)RCCourseMenu.scroll(axisValue(3)*420*dt);
@@ -64896,10 +64908,13 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
       y: -18,
     };
     const footingThreatPreview =
+      // A fixed, sighted preview: the release gate must not depend on where the player stands.
       footingHazardThreatCaptionSpec(
         {
           joe: footingThreatJoePreview,
+          hasLineOfSight: true,
         },
+        { x: 0, y: 0 },
       );
     addCheck(
       "footing_entry_signal_role_separation",

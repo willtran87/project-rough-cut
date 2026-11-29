@@ -4,16 +4,16 @@ const {chromium}=require('playwright');
  const out='output/chase-audio-mix';fs.mkdirSync(out,{recursive:true});
  const browser=await chromium.launch({headless:true,args:['--use-angle=d3d11','--ignore-gpu-blocklist']});
  try{
-  const p=await browser.newPage({viewport:{width:2560,height:1600}}),errors=[],checks=[],geometry=[];
+  const p=await browser.newPage({viewport:{width:2560,height:1600}}),errors=[],checks=[],geometry=[];/* chapters 02-04 are locked until earlier chapters are finished (8526576); each opens with an illustrated story */{const fx=require('./lib/campaign-fixture.cjs');await fx.unlockChapters(p);await fx.skipStories(p);}
   p.on('pageerror',e=>errors.push(e.message));
   await p.addInitScript(()=>localStorage.setItem('rough-cut.back-nine-opening.v1','{"skip":true}'));
   await p.route('**/game.js*',r=>r.fulfill({contentType:'application/javascript',body:fs.readFileSync('web/game.js','utf8').replace('  window.advanceTime = (milliseconds) => {','  window.__mixTest={state,render,SETTINGS_ROWS,settingsRowGeometry};\n  window.advanceTime = (milliseconds) => {')}));
   const values={ambienceVolume:.2,mowerVolume:.35,effectsVolume:.5,dangerVolume:.65};
   const read=()=>p.evaluate(()=>JSON.parse(render_game_to_text())),tick=()=>p.evaluate(()=>advanceTime(0));
-  const control=key=>p.locator(`[data-campaign="${key}"]`);
+  const control=key=>{const sel=`[data-campaign="${key}"]`,loc=p.locator(sel);/* settings rows sit under category tabs (game-theme.js): select the row's tab before using it */return new Proxy(loc,{get(t,prop){const v=t[prop];return typeof v!=='function'?v:async(...a)=>{await require('./lib/legacy-b9-settings.cjs').showSettingControl(p,sel);return v.apply(t,a);};}});};
   const visit=async name=>{await p.goto(`http://127.0.0.1:4187/${name}.html?test`);await p.waitForFunction(()=>window.render_game_to_text&&JSON.parse(render_game_to_text()).ready,null,{timeout:90000});await tick();};
   for(const name of ['under-green','back-nine']){
-   await visit(name);await p.locator(`#${name==='under-green'?'comfort':'chase-comfort'} summary`).click();
+   await visit(name);await p.locator(`#${name==='under-green'?'comfort':'chase-comfort'}>summary`).click();
    for(const [key,value]of Object.entries(values)){
     if(name==='under-green')await control(key).fill(String(value));
     assert.equal(Number(await control(key).inputValue()),value);assert.equal((await read()).campaign[key],value);

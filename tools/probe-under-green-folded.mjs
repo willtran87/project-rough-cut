@@ -5,10 +5,12 @@ import {LEVER,SLUICE,NOTE,WATERS,pathTo,distance,solid,lineClear,waterPoint,wate
 import {crossingAdvice,runningCrossingOption} from '../web/under-green-guidance.js';
 import {createLocalTelemetry,telemetrySnapshot} from '../web/local-telemetry.js';
 import {observeJoe} from '../web/under-green-senses.js';
+import {keeperInside} from '../web/under-green-course.js';
+import {counterplay} from './probe-under-green-keeper-counterplay.mjs';
 
-export function traverse({cp=0,pressure='standard',sprint=false,crouch=false,shortcut=false,optional=false,wet=false,rangeRoute=null,timedKeeper=false,adaptiveRun=false,adaptiveStance=false,rearChecks=false,smoothPaths=false,decisionPause=0,dodge=false,timeOffset=0,durable={},inspect,inputTape,view}={}){
+export function traverse({cp=0,pressure='standard',sprint=false,crouch=false,shortcut=false,optional=false,wet=false,rangeRoute=null,timedKeeper=false,adaptiveRun=false,adaptiveStance=false,rearChecks=false,smoothPaths=false,decisionPause=0,dodge=false,watchWaiting=false,timeOffset=0,durable={},inspect,inputTape,view}={}){
  const r=createRun(cp,false,pressure,durable);r.mode='playing';r.time+=timeOffset;r.telemetry=createLocalTelemetry();if(view)r.view={...view};
- let activeCrouch=crouch,escapeUntil=0,lookUntil=0,nextLook=0;
+ let activeCrouch=crouch,escapeUntil=0,lookUntil=0,nextLook=0,watching=false;
  const advance=input=>{input={crouch:activeCrouch,rear:rearChecks&&r.elapsed<lookUntil,...input,...(view?{view}: {})};inputTape?.push({yaw:r.player.yaw,input:{...input}});step(r,input);};
  let targets=MAIN_ROUTE.slice();
  const crossing=id=>{const w=WATERS.find(w=>w.id===id),sign=w.forward||1;return [waterPoint(w,0,-sign*(w.depth/2+.65)),{...waterPoint(w,0,sign*(w.depth/2+.9)),crossing:id}];};
@@ -35,7 +37,12 @@ export function traverse({cp=0,pressure='standard',sprint=false,crouch=false,sho
  let index=0,route=[],repath=0,pause=0,evade=[],evasionResume=null,evasions=0,crossingRun=null,crossingStand=null;const reached=[],runChoices=[],branchChoices=[],stanceChoices=[];
  for(let frame=0;frame<60*180&&['playing','aftermath'].includes(r.mode);frame++){
   const goal=targets[index]||SLUICE;
-  if(!(rearChecks&&(r.rear||r.elapsed<lookUntil)))r.player.yaw=Math.atan2(goal.x-r.player.x,goal.y-r.player.y);
+  // With watchWaiting, a refused release with Joe inside the keeper room hands over to the
+  // keeper counterplay pilot (lure him across the spillway, return, seal) instead of dodging forever.
+  if(watchWaiting&&r.mode==='playing'&&r.sluiceBlocked&&keeperInside(r.player)){
+   const plan=counterplay(structuredClone(r),1);for(const i of plan.inputs){if(!['playing','aftermath'].includes(r.mode))break;r.player.yaw=i.yaw;inputTape?.push({yaw:i.yaw,input:{...i.input}});step(r,i.input);inspect?.(r);frame++;}continue;
+  }
+  if(!(rearChecks&&(r.rear||r.elapsed<lookUntil)))r.player.yaw=watching?Math.atan2(r.joe.x-r.player.x,r.joe.y-r.player.y):Math.atan2(goal.x-r.player.x,goal.y-r.player.y);
   // Optional QA policy: decide at the real junction using the current signal
   // and achievable crossing advice. No future phase lookup or per-bank reset.
   if(goal.decision&&distance(r.player,goal)<.7){
@@ -68,7 +75,13 @@ export function traverse({cp=0,pressure='standard',sprint=false,crouch=false,sho
    const length=distance(r.player,direction)||1,dx=(direction.x-r.player.x)/length,dy=(direction.y-r.player.y)/length;
    evasion:for(const width of [1.5,1.2])for(const side of [1,-1]){
     const a={x:r.player.x-dy*width*side,y:r.player.y+dx*width*side},b={x:r.joe.x+dx*2.2-dy*width*side,y:r.joe.y+dy*2.2+dx*width*side};
-    if(lineClear(r.player,a,.3)&&lineClear(a,b,.3)&&!WATERS.some(w=>waterState(w,r.time,r.bypass,r.bypassAt).danger&&(inWater(a,w,.3)||inWater(b,w,.3)))){evade=[a,b];evasionResume={goal,dx,dy};evasions++;break evasion;}
+    // watchWaiting pilots also keep an evasion out of outlet beds they are not crossing (a dry branch stays dry).
+    if(lineClear(r.player,a,.3)&&lineClear(a,b,.3)&&!WATERS.some(w=>(waterState(w,r.time,r.bypass,r.bypassAt).danger||watchWaiting&&w.id!==goal.crossing)&&(inWater(a,w,.3)||inWater(b,w,.3)))){evade=[a,b];evasionResume={goal,dx,dy};evasions++;break evasion;}
+   }
+   // With watchWaiting, a bank held between Joe and live water may offer no sidestep: back straight away from him instead (only while held at the bank; elsewhere it pushed pilots back along the route indefinitely).
+   if(watchWaiting&&watching&&!evade.length)retreat:for(const turn of [0,.5,-.5,1,-1])for(const reach of [2.4,1.6]){
+    const ax=-dx*Math.cos(turn)+dy*Math.sin(turn),ay=-dy*Math.cos(turn)-dx*Math.sin(turn),a={x:r.player.x+ax*reach,y:r.player.y+ay*reach};
+    if(lineClear(r.player,a,.3)&&!WATERS.some(w=>waterState(w,r.time,r.bypass,r.bypassAt).phase!=='low'&&[0,.25,.5,.75,1].some(t=>inWater({x:r.player.x+(a.x-r.player.x)*t,y:r.player.y+(a.y-r.player.y)*t},w,.3)))){evade=[a];evasionResume={goal,dx,dy};evasions++;break retreat;}
    }
   }
   if(evade.length){
@@ -121,7 +134,11 @@ export function traverse({cp=0,pressure='standard',sprint=false,crouch=false,sho
     crossingRun=cross;runChoices.push({channel:cross,time:r.time,position:{x:r.player.x,y:r.player.y},safeFor:state.safeFor});
    }
    const advice=crossingAdvice(r.player,water,state,crossingRun?MOVEMENT.sprint:speed);next=farBank||inWater(r.player,water,.3)||advice.action!=='wait'?targets[index]:null;
+   // watchWaiting: an evasion can leave the pilot far from this crossing's bank; a 'wait' then means walk back to the bank and wait there, not stand wherever it is.
+   if(watchWaiting&&!next&&!farBank){const sign=water.forward||1,bank=waterPoint(water,0,-sign*(water.depth/2+.65));if(distance(r.player,bank)>1.2){const way=pathTo(r.player,bank,r.time,r.bypass,false,r.bypassAt);next=way[0]||(lineClear(r.player,bank,.3)?bank:null);}}
   }
+  // Optional QA policy: while held at a bank, face an audible Joe so a committed swing is seen (and dodged).
+  watching=watchWaiting&&!next&&observeJoe(r,view).audible;
   let input={sprint:sprint||!!crossingRun||escapeRun};
   if(next){const dx=next.x-r.player.x,dy=next.y-r.player.y,d=Math.hypot(dx,dy);input.forward=(dx*Math.sin(r.player.yaw)+dy*Math.cos(r.player.yaw))/d;input.strafe=(dx*Math.cos(r.player.yaw)-dy*Math.sin(r.player.yaw))/d;}
   if(nearbyAction(r)?.id==='gate')input.use=true;

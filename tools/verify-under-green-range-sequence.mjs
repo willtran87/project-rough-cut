@@ -8,7 +8,7 @@ const runs=[];
 for(let timeOffset=0;timeOffset<12;timeOffset++)for(const wet of [false,true]){
  const channels=WATERS.filter(w=>w.id.startsWith('range-')||w.id==='sluice');
  const arrivals={},entries={},clears={};
- const result=traverse({cp:2,timeOffset,wet,dodge:true,inspect:r=>{
+ const result=traverse({cp:2,timeOffset,wet,dodge:true,watchWaiting:true,inspect:r=>{
   for(const w of channels){
    const local=waterLocal(r.player,w),state=waterState(w,r.time,r.bypass,r.bypassAt);
    if(!arrivals[w.id]&&Math.abs(local.x)<w.width/2&&local.y>w.depth/2&&local.y<w.depth/2+2)arrivals[w.id]={time:r.time,phase:state.phase,safeFor:state.safeFor};

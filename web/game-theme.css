@@ -285,6 +285,8 @@ body #touch button:is(:active,.active,[aria-pressed=true]){background:#766337;co
 #course-settings .course-settings-row,.rc-settings-body label.rc-setting-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px 16px;padding:12px;margin:0;background:#14291c;border:1px solid #8b805755;min-width:0;font:14px/1.5 'Segoe UI',sans-serif}
 .rc-settings-body .rc-setting-row>.rc-setting-name{grid-column:1;grid-row:1;font-weight:600;color:#eee5cb}
 .rc-settings-body .rc-setting-row>input[type=range],#course-settings .course-settings-row>input[type=range]{grid-column:1/-1;grid-row:2;width:100%;min-width:0;max-width:none;min-height:28px;height:28px;margin:0;accent-color:#ccb580}
+/* Touch screens keep the 44px slider target; mouse and pad keep the compact row. */
+@media (any-pointer:coarse){.rc-settings-body .rc-setting-row>input[type=range],#course-settings .course-settings-row>input[type=range]{min-height:44px;height:44px}}
 .rc-settings-body .rc-setting-row>output{grid-column:2;grid-row:1;color:#dfc58b;font:13px/1.5 Consolas,monospace}
 .rc-settings-body .rc-setting-row>:is(select,input[type=checkbox]){grid-column:2;grid-row:1;margin:0}
 .rc-settings-body .rc-setting-row>select{width:auto;max-width:100%;font-size:14px}

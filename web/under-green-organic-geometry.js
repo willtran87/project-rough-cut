@@ -48,6 +48,8 @@ export function buildDrainOrganicGeometry({layout,root,put,materials,lowDetail=f
   const point=(t,h,n=.125)=>new THREE.Vector3(vertical?boundary+side*n:t,h,-(vertical?t:boundary+side*n));
   // Leave quiet stretches between dense, asymmetrical tangles.
   if(reservedRootWall(w)||noise(i+7)<.67)continue;
+  // The bunker drain's low west bank (x -23, y 59.5-61) is a standing bank beside the nozzles; a root on its face fills the eye line.
+  if(!w.covered&&vertical&&Math.abs(w.x+23)<.01&&Math.abs(w.y-60.25)<.01)continue;
   const top=w.covered?4.14:1.76,spread=Math.min(length*.34,1.05),count=1+Math.floor(noise(i*3)*2);
   for(let branch=0;branch<count;branch++){
    const phase=noise(i*13+branch)*6.28,points=[];

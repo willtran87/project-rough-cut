@@ -11,7 +11,10 @@ export const FLOORS=[
  {x:-25,y:70,w:14,d:4},{x:-30,y:62,w:4,d:20},{x:-25,y:54,w:14,d:4},
  {x:-20,y:40,w:14,d:16},{x:-10,y:40,w:20,d:4},
  {x:6,y:38,w:18,d:6},{x:12,y:23,w:6,d:36},
- {x:12,y:23.5,w:10,d:5},{x:17,y:23.5,w:10,d:5},{x:12,y:13,w:10,d:4},
+ // East half of the range landing (Range B connector) is 1 deeper on its south side (y 20-26,
+ // was 21-26; +0.65 m after range compaction): narrower, a still player there was out of reach
+ // of any swing that did not meet the side wall first, and Joe had no room to walk round them.
+ {x:12,y:23.5,w:10,d:5},{x:17,y:23,w:10,d:6},{x:12,y:13,w:10,d:4},
  {x:16,y:38,w:12,d:5},{x:21,y:25.5,w:4,d:29},{x:16,y:13,w:12,d:5},
  {x:12,y:2,w:10,d:10}
 ];
@@ -28,8 +31,12 @@ export const OBSTACLES=[
  // a standing eye ray. Other cover keeps its existing full-height policy.
  {id:'pump-control',...LEVER,w:.8,d:.7,sightHeight:1.48},
  {id:'record-stand',...NOTE,w:.6,d:.45},
- {id:'sluice-console',...SLUICE,w:.45,d:.55},
- {id:'range-island',x:15.8,y:25,w:.8,d:.8}
+ // Collider 5 cm inside the housing (.45 x .55) on each axis: at full size the carried
+ // scythe beside it could turn neither way, pinning an unseen Joe in the keeper room.
+ {id:'sluice-console',...SLUICE,w:.4,d:.5},
+ // 0.3 m north of its first placement (layout units): there the carried scythe could
+ // not turn past it in the Range B connector, so a still player beside it was never reachable.
+ {id:'range-island',x:15.8,y:25.3,w:.8,d:.8}
 ];
 /** @type {import('./under-green-water-state.js').WaterDefinition[]} */
 export const WATERS=[

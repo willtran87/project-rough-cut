@@ -10,7 +10,7 @@ const {chromium}=require('playwright');
     const source=fs.readFileSync('web/game.js','utf8');
     await page.route('**/game.js*',r=>r.fulfill({contentType:'application/javascript',body:source.replace('  window.advanceTime = (milliseconds) => {','  window.__prep={state,resetFirstHole,render};\n  window.advanceTime = (milliseconds) => {')}));
     if(fallback)await page.route('**/joe-pixel-rig.glb*',r=>r.abort());
-    await page.goto('http://127.0.0.1:4187/');await page.locator('canvas').click();await page.keyboard.press('Space');
+    await page.goto('http://127.0.0.1:4187/');await page.locator('canvas#game').click();await page.keyboard.press('Space');
     await page.waitForFunction(()=>window.__prep&&JSON.parse(render_game_to_text()).assets.course.ready);
     await page.evaluate(()=>{
       const {state:s,resetFirstHole,render}=__prep;resetFirstHole();s.mode='first_hole';s.manualTime=true;s.transitionAlpha=0;s.hole.tutorialVisible=false;s.hole.practiceDrill.active=false;

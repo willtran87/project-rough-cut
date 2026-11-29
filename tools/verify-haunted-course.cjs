@@ -7,9 +7,10 @@ const {chromium}=require('playwright');
  await p.route('**/game.js*',r=>r.fulfill({contentType:'application/javascript',body:fs.readFileSync('web/game.js','utf8').replace('  window.advanceTime = (milliseconds) => {','  window.__haunt={state,resetFirstHole,render,updateExperienceEncounters,spatialEffectsFrame,actions:NIGHT_ORDER_ACTIONS,updateJoe,sites:SPECTRAL_COURSE_FIGURES};\n  window.advanceTime = (milliseconds) => {')}));
  await p.route('**/scene-3d.js*',r=>r.fulfill({contentType:'application/javascript',body:fs.readFileSync('web/scene-3d.js','utf8')+'\nwindow.__hauntRender=()=>({programs:renderer.info.programs.length,textures:renderer.info.memory.textures});'}));
  try{
-  await p.goto('http://127.0.0.1:4187');await p.locator('canvas').click();await p.keyboard.press('Space');await p.waitForFunction(()=>window.__haunt&&JSON.parse(render_game_to_text()).assets.course.ready);
+  await p.goto('http://127.0.0.1:4187');await p.locator('canvas#game').click();await p.keyboard.press('Space');await p.waitForFunction(()=>window.__haunt&&JSON.parse(render_game_to_text()).assets.course.ready);
   async function reset(){await p.evaluate(()=>{const t=__haunt,s=t.state;t.resetFirstHole();Object.assign(s,{mode:'first_hole',manualTime:true,transitionAlpha:0,guidedHints:false});const h=s.hole;h.tutorialVisible=false;h.practiceDrill.active=false;h.elapsed=100;h.messageTimer=h.zoneBannerTimer=h.controlHintTimer=0;h.interactionPromptOwner=null;h.prompt='';Object.assign(s.player,{x:0,y:210,yaw:0,pitch:-.08});Object.assign(h.joe,{x:100,y:700,mode:'patrol',patrolPause:9999});h.hasLineOfSight=false;h.detection=0;h.tensionDirector.reliefSeconds=h.tensionDirector.accentCooldown=0;h.tensionDirector.encounterActive=false;t.render();});}
   await reset();await p.waitForFunction(()=>RCScene3D.stats().ready,null,{timeout:90000});await p.evaluate(async()=>RCScene3D.whenPresented());
+  await p.evaluate(async()=>{__haunt.render();await RCScene3D.whenPresented();});// the screen finish (7c77778) allocates its targets on the first presented frame
   const baseline=await p.evaluate(()=>__hauntRender()),looks=[];
   for(const y of software?[35,215,315,675]:[35,125,215,315,400,490,580,675]){
    await p.evaluate(y=>{const t=__haunt;Object.assign(t.state.player,{x:0,y,yaw:0});t.state.hole.elapsed+=.2;t.render();},y);await p.evaluate(async()=>RCScene3D.whenPresented());
@@ -23,7 +24,7 @@ const {chromium}=require('playwright');
    for(let i=0;i<45;i++){h.elapsed+=1;t.render();await RCScene3D.whenPresented();const e=RCScene3D.stats().effects;records.push({phase:e.cadence.phase,alpha:e.ambientSighting?.alpha,ghost:e.ghost.visible});}
    return records;
   });
-  assert.equal(cadence[0],'suppressed');assert(cadence.some(x=>x.phase==='warning'&&x.alpha===0&&!x.ghost));assert(cadence.some(x=>x.phase==='encounter'&&x.ghost));assert(cadence.filter(x=>x.phase==='recovery').length>=14);checks.push('Actual renderer: accent suppression, invisible warning, visible encounter and sustained recovery');
+  assert(['deferred','recovery','quiet'].includes(cadence[0]),cadence[0]);/* an accent cooldown defers a due sighting (ghost-scheduling.js) instead of hard-suppressing it */assert(cadence.some(x=>x.phase==='warning'&&x.alpha===0&&!x.ghost));assert(cadence.some(x=>x.phase==='encounter'&&x.ghost));assert(cadence.filter(x=>x.phase==='recovery').length>=14);checks.push('Actual renderer: accent suppression, invisible warning, visible encounter and sustained recovery');
   await reset();
   const finale=await p.evaluate(()=>{
    const t=__haunt,h=t.state.hole,e=h.engagement.experience,d=h.tensionDirector;h.nightOrderActionsCompleted=t.actions.map(a=>a.id);h.drainUnlocked=true;h.fieldSignalBreakaway.sourceId=null;

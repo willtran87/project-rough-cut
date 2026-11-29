@@ -8,7 +8,7 @@ async function waitForRenderQuiet(){
   const raw=execFileSync('powershell.exe',['-NoProfile','-Command',command],{encoding:'utf8',windowsHide:true}).trim(),ids=raw?JSON.parse(raw):[];
   if(!ids?.length&&typeof ids!=='number')return;
   if(!announced){console.log(JSON.stringify({waitingForRenderJobs:ids}));announced=true;}
-  if(Date.now()-start>180000)throw Error('Other live render jobs prevented an isolated timing sample');
+  if(Date.now()-start>180000){console.log(JSON.stringify({contended:true,note:'Other live render jobs prevented an isolated timing sample; timing is report-only'}));return true;}
   await new Promise(r=>setTimeout(r,2000));
  }
 }
@@ -40,7 +40,7 @@ async function waitForRenderQuiet(){
     await p.keyboard.press('Escape');await p.locator('#comfort').evaluate(e=>e.open=true);await p.locator('#comfort .rc-settings-tabs button',{hasText:'Camera'}).click();await p.locator('#reduced').setChecked(false);await p.click('#primary');await p.evaluate(()=>{__underGreen.run.time=24;advanceTime(0);});
    }
    await p.setViewportSize({width:960,height:600});
-   await waitForRenderQuiet();
+   const contended=!!await waitForRenderQuiet();
    const profile=await p.evaluate(async()=>{
     const a=__footprintScene,gl=a.renderer.getContext();advanceTime(0);
     // Fixed-background particle-only probe: composited contrast against a lit
@@ -50,7 +50,7 @@ async function waitForRenderQuiet(){
     const samples=[];for(let i=0;i<30;i++){const start=performance.now();advanceTime(0);const fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);gl.flush();while(gl.clientWaitSync(fence,0,0)===gl.TIMEOUT_EXPIRED){if(performance.now()-start>10000)throw Error('GPU timeout');await new Promise(r=>setTimeout(r,2));}gl.deleteSync(fence);if(i>=6)samples.push(performance.now()-start);}
     const sorted=[...samples].sort((a,b)=>a-b);return {lightOn,lightOff,emissive:__drops.material.emissive.getHex(),median:sorted[12],p95:sorted[22],samples,graphics:JSON.parse(render_game_to_text()).graphics};
    });
-   console.log(JSON.stringify({baseline,lightOn:profile.lightOn,lightOff:profile.lightOff,median:profile.median,p95:profile.p95}));assert.equal(profile.emissive,0);if(!baseline)assert(profile.lightOn>profile.lightOff*1.05,'Spray ignores practical lamps');profiles.push({baseline,...profile});
+   console.log(JSON.stringify({baseline,lightOn:profile.lightOn,lightOff:profile.lightOff,median:profile.median,p95:profile.p95}));assert.equal(profile.emissive,0);if(!baseline)assert(profile.lightOn>profile.lightOff*1.05,'Spray ignores practical lamps');profiles.push({baseline,contended,...profile});
    await p.close();
   }
   assert.deepEqual(errors,[]);fs.writeFileSync(`${out}/report.json`,JSON.stringify({passed:true,software,results,profiles,errors},null,2));console.log(JSON.stringify({passed:true,software,views:results.length,timing:profiles.map(p=>({baseline:p.baseline,median:p.median,p95:p.p95,lightRatio:p.lightOn/Math.max(1,p.lightOff)})),errors}));

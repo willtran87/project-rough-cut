@@ -14,8 +14,8 @@ const {chromium}=require('playwright');
  try{
   await page.goto('http://127.0.0.1:4187');await page.waitForFunction(()=>window.__arrival);
   await page.locator('#game').click();
-  await page.evaluate(()=>{const t=__arrival;t.resetFirstHole();Object.assign(t.state,{mode:'first_hole',manualTime:true,transitionAlpha:0});t.render();});
-  await page.waitForFunction(()=>{__arrival.render();return RCScene3D.stats().ready;},null,{timeout:120000});
+  await page.evaluate(()=>{const t=__arrival;t.resetFirstHole();Object.assign(t.state,{mode:'first_hole',manualTime:true,transitionAlpha:0});/* the 3D course is built while play is live (not behind the briefing): build it, then start a fresh hole below */t.state.hole.tutorialVisible=false;advanceTime(17);});
+  await page.waitForFunction(()=>{__arrival.render();return RCScene3D.stats().ready;},null,{timeout:120000});await page.evaluate(()=>{const t=__arrival;t.resetFirstHole();Object.assign(t.state,{mode:'first_hole',manualTime:true,transitionAlpha:0});t.render();});
   const prepared=await page.evaluate(()=>__arrivalGpu());
   await page.evaluate(()=>advanceTime(1200));assert.equal((await read()).arrival.phase,'waiting','Guide must not consume opening');
   await page.locator('[data-brief-start]').click();

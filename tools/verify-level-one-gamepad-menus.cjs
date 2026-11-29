@@ -7,13 +7,15 @@ const fs=require('node:fs'),assert=require('node:assert/strict');
   const p=await browser.newPage({viewport:{width:2560,height:1600}});p.on('pageerror',e=>errors.push(e.message));
   await p.route('**/game.js*',route=>route.fulfill({contentType:'application/javascript',body:fs.readFileSync('web/game.js','utf8').replace('  window.advanceTime = (milliseconds) => {','  window.__padMenuTest={state,SETTINGS_ROWS,settingsRowGeometry};\n  window.advanceTime = (milliseconds) => {')}));
   await p.addInitScript(()=>{localStorage.setItem('rough-cut.fieldnotes.v1',JSON.stringify(['course-sign','audit-board','clubhouse-board','service-board','final-board','release-board']));window.mockPad={id:'QA controller',index:0,connected:true,axes:[0,0,0,0],buttons:Array.from({length:17},(_,i)=>({pressed:i===0,value:i===0?1:0}))};navigator.getGamepads=()=>mockPad.connected?[mockPad]:[];});
-  await p.goto('http://127.0.0.1:4187/');await p.waitForFunction(()=>window.__padMenuTest&&window.render_game_to_text);
+  await p.goto('http://127.0.0.1:4187/?playtest');/* journal tabs show only in playtest mode (game-theme.js, e9f6118) */await p.waitForFunction(()=>window.__padMenuTest&&window.render_game_to_text);
   const tick=ms=>p.evaluate(ms=>advanceTime(ms),ms),mode=()=>p.evaluate(()=>__padMenuTest.state.mode);
   const buttons=async values=>{await p.evaluate(values=>mockPad.buttons.forEach((b,i)=>{b.pressed=values.includes(i);b.value=b.pressed?1:0;}),values);await tick(17);};
   const tap=async i=>{await buttons([i]);await buttons([]);};
+  // Settings rows sit under category tabs (game-theme.js, e9f6118); select the control's tab with the pad first. The data-test-tab marker only names the tab button.
+  const tab=async selector=>{const marked=await p.evaluate(sel=>{const el=document.querySelector(sel),cat=el?.closest('[data-theme-category]')?.dataset.themeCategory,root=el?.closest('.rc-settings');const b=root&&[...root.querySelectorAll('.rc-settings-tabs button')].find(b=>b.textContent===cat);if(!b||b.getAttribute('aria-pressed')==='true')return false;document.querySelectorAll('[data-test-tab]').forEach(x=>delete x.dataset.testTab);b.dataset.testTab='target';return true;},selector);if(marked){await go('[data-test-tab=target]');await tap(0);}};
   const go=async selector=>{for(let i=0;i<80;i++){if(await p.evaluate(s=>document.activeElement?.matches(s),selector))return;await tap(13);}throw Error('Cannot focus '+selector);};
-  await tick(200);assert.equal(await mode(),'gate');await buttons([]);await tap(0);assert.equal(await mode(),'intro');await tap(0);assert.equal(await mode(),'menu');
-  checks.push('A held first connection cannot bypass the gate; fresh A presses reach intro and menu');
+  await tick(200);assert.equal(await mode(),'gate');await buttons([]);await tap(0);assert.equal(await mode(),'intro');await tap(0);assert.equal(await mode(),'intro','the intro is unskippable since e9f6118');await tick(11000);assert.equal(await mode(),'menu');
+  checks.push('A held first connection cannot bypass the gate; a fresh A press starts the intro, which hands off to the menu');
   await tap(13);await tap(0);assert.equal(await mode(),'settings');
   const volume=await p.evaluate(()=>__padMenuTest.state.volume);await tap(14);assert((await p.evaluate(()=>__padMenuTest.state.volume))<volume);
   // Navigate every existing canvas row without direct state changes.
@@ -23,10 +25,10 @@ const fs=require('node:fs'),assert=require('node:assert/strict');
   }
   assert.equal(new Set(visited).size,count);await tap(3);assert.equal(await p.evaluate(()=>__padMenuTest.state.settingsPage),'bindings');await tap(13);await tap(1);assert.equal(await p.evaluate(()=>__padMenuTest.state.settingsPage),'mix');await tap(1);assert.equal(await mode(),'menu');
   checks.push(`All ${count} canvas settings rows are reachable with visible selection; sliders respond to controller adjustment`);
-  await tap(2);assert(await p.locator('#controls-dialog').evaluate(e=>e.open));await go('#clear-navigation');await tap(0);assert(await p.locator('#clear-navigation').isChecked());
-  const slider='[data-spatial="mouse"]';await go(slider);const before=Number(await p.locator(slider).inputValue());await tap(15);assert(Number(await p.locator(slider).inputValue())>before);
+  await tap(2);assert(await p.locator('#controls-dialog').evaluate(e=>e.open));await tab('#clear-navigation');await go('#clear-navigation');await tap(0);assert(await p.locator('#clear-navigation').isChecked());
+  const slider='[data-spatial="mouse"]';await tab(slider);await go(slider);const before=Number(await p.locator(slider).inputValue());await tap(15);assert(Number(await p.locator(slider).inputValue())>before);
   for(const [width,height]of [[2560,1600],[1280,720],[844,390],[390,844]]){
-   await p.setViewportSize({width,height});await go('#clear-navigation');await tick(17);assert.equal(await p.locator('#clear-navigation').evaluate(e=>getComputedStyle(e).outlineStyle),'solid');
+   await p.setViewportSize({width,height});await tab('#clear-navigation');await go('#clear-navigation');await tick(17);assert.equal(await p.locator('#clear-navigation').evaluate(e=>getComputedStyle(e).outlineStyle),'solid');
    const r=await p.locator('#clear-navigation').boundingBox();assert(r.y>=0&&r.y+r.height<=height);await p.screenshot({path:`${out}/comfort-${width}.png`});
   }
   await tap(1);assert(!(await p.locator('#controls-dialog').evaluate(e=>e.open)));assert.equal(await mode(),'menu');
@@ -37,11 +39,11 @@ const fs=require('node:fs'),assert=require('node:assert/strict');
   await p.setViewportSize({width:1280,height:720});
   // Return from settings leaves menu index 1. Select Begin and skip the prologue
   // through its real controller action; its complete art sequence has separate QA.
-  await tap(12);await tap(0);assert.equal(await mode(),'opening_story');await tap(1);
+  await tap(12);await tap(12);await tap(0);/* menu is Chapters/Settings/Start since e9f6118: Start is two up from Settings */assert.equal(await mode(),'opening_story');await tap(1);
   await p.waitForFunction(()=>JSON.parse(render_game_to_text()).assets.course.ready,null,{timeout:120000});
   for(let i=0;i<20&&await mode()!=='first_hole';i++)await tick(100);
   assert.equal(await mode(),'first_hole');await tap(0);
-  await p.waitForFunction(()=>!window.RCScene3D?.isPreparing(),null,{timeout:120000});
+  await p.waitForFunction(()=>RCScene3D.stats().ready||(advanceTime(16),false),null,{timeout:120000,polling:250});/* the course builds after the briefing */
   await buttons([]);await p.evaluate(()=>mockPad.axes=[0,-1,0,0]);await tick(250);const elapsed=await p.evaluate(()=>__padMenuTest.state.hole.elapsed);
   await p.evaluate(()=>mockPad.connected=false);await tick(17);assert.equal(await mode(),'paused');await tick(500);assert.equal(await p.evaluate(()=>__padMenuTest.state.hole.elapsed),elapsed);
   await p.evaluate(()=>{mockPad.connected=true;mockPad.axes=[0,0,0,0];mockPad.buttons[0]={pressed:true,value:1};});await tick(200);assert.equal(await mode(),'paused');

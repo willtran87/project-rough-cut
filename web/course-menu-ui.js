@@ -6,6 +6,8 @@
  let api=null,wasOpen=false,lastSelection=-1,lastMode='',contentKey='',focusChapters=false;
  const start=document.createElement('button');start.type='button';start.className='course-menu-start';start.dataset.menuAction='2';start.innerHTML='<span class="start-emblem" aria-hidden="true"></span><strong></strong><small></small>';start.onclick=()=>api.activate(2);start.onfocus=()=>api.select(2);panel.querySelector('footer').append(start);
  const replay=document.createElement('button');replay.type='button';replay.dataset.clubhouseCommand='replay';replay.hidden=true;replay.onclick=()=>api.replay();extras.append(replay);
+ // Night Order's illustrated story can be replayed here whatever its skip setting (opening-story.js points players to this menu).
+ const story=document.createElement('button');story.type='button';story.dataset.clubhouseCommand='story';story.hidden=true;story.textContent='Replay story';story.setAttribute('aria-label','Replay the Night Order story');story.onclick=()=>api.story?.();extras.append(story);
  const invitation=panel.querySelector('.course-menu-invitation'),chaptersHost=panel.querySelector('.course-chapters'),scene=panel.querySelector('.course-menu-scene');
  const rail=document.createElement('div');rail.className='course-menu-rail';nav.before(rail);rail.append(nav,invitation);
  // Small equipment drawings are cached markup, swapped only with chapter selection.
@@ -74,7 +76,7 @@
   for(const b of panel.querySelectorAll('[data-menu-action]')){const i=Number(b.dataset.menuAction);b.querySelector('strong').textContent=data.actions[i].label;b.querySelector('small').textContent=i===2?chapter.title:data.actions[i].description;b.dataset.selected=String(data.selected===i);}
   const progress=RCProgression.state(),next=(RCProgression.continuation||RCProgression.next)(chapter.id,progress);
   start.hidden=clock;start.disabled=!RCProgression.available(chapter.id,progress);start.querySelector('strong').textContent=next?'Continue story':progress.completed[chapter.id]?'Replay chapter':data.actions[2].label;start.querySelector('small').textContent=next?RCChapterSelect.chapter(next.id).title:chapter.title;start.setAttribute('aria-label',start.textContent.trim());
-  replay.hidden=clock||!next;replay.textContent='Replay chapter · R / RB';replay.setAttribute('aria-label','Replay '+chapter.title+' from the start');
+  replay.hidden=clock||!next;story.hidden=clock||!!chapter.href||!api.story;replay.textContent='Replay chapter · R / RB';replay.setAttribute('aria-label','Replay '+chapter.title+' from the start');
   nav.children[0].setAttribute('aria-controls','chapter-links');
   const key=JSON.stringify([data.stamps,data.shots]);if(key!==contentKey){contentKey=key;const list=items=>items.map(item=>{const li=document.createElement('li');li.textContent=`${item.earned?'✓':'○'} ${item.name||item.label} · ${item.hint}`;return li;});panel.querySelector('.course-stamps').replaceChildren(...list(data.stamps));panel.querySelector('.course-shot-book ul').replaceChildren(...list(data.shots));}
   for(const key of ['progress','record','career','noticeTitle','notice','controls'])text(key,data[key]);
