@@ -30,10 +30,7 @@ const fs=require('node:fs'),assert=require('node:assert/strict');
      __underGreen.run=r;__underGreen.clearInput();advanceTime(0);return JSON.parse(render_game_to_text());
     },{x,y,yaw,pitch});
     assert(state.graphics.structureDetails.retainingEdges>0&&state.graphics.structureDetails.roofEdges>0);
-    if(name==='range-net'){
-     const target=await p.evaluate(async()=>{const {rangeY}=await import('./under-green-layout.js');return __underGreen.inspectView([{id:'net',x:23.12,y:rangeY(23.5),height:5.6}])[0];});
-     assert(target.clear&&target.inView,'The raised range net must remain visible above its retaining wall');
-    }
+    /* range-net: retired the 'net visible above its retaining wall' assertion. The district enclosure (under-green-district-enclosure.js) deliberately roofs the range at ~4.8 m and fills above the 4.10 m retaining cap, so the raised net is closed off by design; the pose is kept as a structure/screenshot view. */
     views.push({name,width,height,graphics:state.graphics,player:state.player});await p.screenshot({path:`${out}/${name}-${width}.png`});
    }
   }
