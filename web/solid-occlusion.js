@@ -1,4 +1,5 @@
 import * as THREE from './vendor/three/three.module.js';
+import {frustumBoxMask} from './frustum-box.js';
 
 // Only opaque, closed cover may supply an interior convex hull. Its projected
 // hull is smaller than the visible cover silhouette, so it can prove that an
@@ -6,7 +7,7 @@ import * as THREE from './vendor/three/three.module.js';
 export function createSolidOcclusion({maxSolids=Infinity}={}){
   if(maxSolids!==Infinity&&(!Number.isInteger(maxSolids)||maxSolids<1))throw new RangeError('Occluder budget must be a positive integer');
   const solids=[],projected=[],point=new THREE.Vector3(),view=new THREE.Vector3(),projection=new THREE.Matrix4();
-  const candidates=[],cameraPosition=new THREE.Vector3();
+  const candidates=[],cameraPosition=new THREE.Vector3(),frustum=new THREE.Frustum();
   const cross=(a,b,c)=>(b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x);
   const byPosition=(a,b)=>a.x-b.x||a.y-b.y,byDepth=(a,b)=>a.far-b.far;
   function store(vertices){
@@ -21,7 +22,7 @@ export function createSolidOcclusion({maxSolids=Infinity}={}){
   }
   function update(camera){
     projected.length=0;
-    projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
+    projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);frustum.setFromProjectionMatrix(projection);
     let selected=solids;
     if(Number.isFinite(maxSolids)){
       // A bounded subset can only retain extra geometry. Prefer nearby valid
@@ -77,6 +78,9 @@ export function createSolidOcclusion({maxSolids=Infinity}={}){
     // Keep clip-boundary primitives on the original GPU path. In particular,
     // thin far-clipped posts can rasterize differently on software drivers.
     if(near<=activeCamera.near*2||depth+extent>=activeCamera.far*.99||near<=projected[0].far)return false;
+    // Side-clipped primitives too: software rasterizers cover the screen edge
+    // differently from the hull test, so a part that crosses a side plane stays drawn.
+    if(frustumBoxMask(frustum,box)!==0)return false;
     for(const solid of projected){
       if(near<=solid.far)break;
       let inside=true;
