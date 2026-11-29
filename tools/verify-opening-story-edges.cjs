@@ -17,7 +17,7 @@ const {chromium}=require('playwright');
   let failArt=true;
   await page.route('**/level-one-opening/01-last-shift.webp',r=>failArt?r.abort():r.continue());
   await page.goto('http://127.0.0.1:4187');await page.waitForFunction(()=>window.__edge);
-  await page.locator('canvas').tap();await page.keyboard.press('Space');await page.keyboard.press('Enter');
+  await page.locator('canvas#game').tap();await page.keyboard.press('Space');await page.waitForFunction(()=>JSON.parse(render_game_to_text()).mode==='menu');await page.keyboard.press('ArrowUp');await page.keyboard.press('Enter');// Enter on the default CHAPTERS item opens the chapter list; START GAME is one up
   await page.locator('.opening-retry').waitFor({state:'visible'});
   assert.equal(await page.locator('.opening-sound').isVisible(),false);
   const audio=await page.evaluate(()=>__edge.audio());assert.equal(audio.master,0);assert(Math.abs(audio.mower-.4)<.001);assert(Math.abs(audio.ambience-.3)<.001);
@@ -42,7 +42,7 @@ const {chromium}=require('playwright');
   let releaseImage;const imagePending=new Promise(r=>releaseImage=r);
   await page.unroute('**/level-one-opening/01-last-shift.webp');
   await page.route('**/level-one-opening/01-last-shift.webp',async r=>{await imagePending;await r.continue();});
-  await page.evaluate(()=>{__edge.enterMenu();__edge.state.menuIndex=3;__edge.render();});
+  await page.evaluate(()=>{__edge.enterMenu();__edge.state.menuIndex=2;__edge.render();/* the REPLAY item is gone since e9f6118 (menu is Chapters/Settings/Start); the skip preference cannot persist here (storage writes are blocked above), so Start reopens the story */});
   await page.keyboard.press('Enter');await page.locator('[data-opening="skip"]').tap();
   releaseImage();await page.waitForTimeout(250);
   assert.equal(await page.evaluate(()=>__edge.state.mode),'first_hole');assert.equal(await page.evaluate(()=>__edge.state.hole.tutorialVisible),true);

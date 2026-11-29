@@ -63,7 +63,7 @@ import { woodlandHeight } from './pixel-landscape.js';
 import {courseWoodlandPose} from './course-woodland-composition.js';
 import { createJoeModel } from './joe-model.js?v=20261113-mower-finish';
 import { prepareRendering, yieldPreparation, waitForGPU, preparationStats, prepareStaticBuffers } from './render-preparation.js';
-import { createPixelEffects, createImpactMask } from './pixel-effects.js?v=20261127-perf';
+import { createPixelEffects, createImpactMask } from './pixel-effects.js?v=20261128-rebuild';
 import { createPixelWater } from './pixel-water.js?v=20261113-runoff-contact';
 import { updateFloodlight } from './floodlight-response.js?v=20261113-physical-light';
 import { loadBakedTerrain } from './baked-terrain.js?v=20261114-approach-wear';
@@ -508,6 +508,9 @@ async function buildLandmarks(data,cancelled=()=>false){
   // Preserve the original exit anchor, collision footprint and filing contract.
   if(pixelVolume){
     const shed=point(data.shed);exitDoor=await pixelWorld.shed(shed.x,shed.z,{exit:true,cancelled});if(cancelled())return;
+      // The door swings on release: a name keeps it out of the static and
+      // shadow-caster merges, so no merged cell dissolves at the escape.
+      exitDoor.name||='CourseExitDoor';
   }else{
     if(pixelStyle){illustrated.add(staticRoot,'rough-cut-shed-directions-v2',[115,30,730,465],-18*X_SCALE,-701*SCALE-.04,8.5,3.4,{kind:'shed-facade',fixed:true});}else baked('box',0x556859,-18*X_SCALE,2.8,-710*SCALE,8.5,.22,3.2);
     exitDoor=new THREE.Group();exitDoor.position.set(-18*X_SCALE-1,0,-701*SCALE);dynamicRoot.add(exitDoor);
@@ -657,7 +660,7 @@ function build(data){
     // Static scenery that shares a material draws as one mesh per ground cell.
     if(pixelVolume&&!softwareRenderer)staticMerge=createStaticMerge(THREE,staticRoot);
     // Static moon-shadow casters draw as a few merged shadow-only proxies.
-    if(renderer.shadowMap.enabled&&moonShadow&&!softwareRenderer){const shadowLights=[];scene.traverse(o=>{if(o.isLight&&o.shadow&&(o.castShadow||o===moonShadow))shadowLights.push(o);});shadowCasters=createShadowCasterMerge(THREE,staticRoot,shadowLights);staticMerge?.setRestoreDepth(()=>shadowCasters.depthMaterial());renderer.shadowMap.needsUpdate=true;}
+    if(renderer.shadowMap.enabled&&moonShadow&&!softwareRenderer){const shadowLights=[];scene.traverse(o=>{if(o.isLight&&o.shadow&&(o.castShadow||o===moonShadow))shadowLights.push(o);});shadowCasters=createShadowCasterMerge(THREE,staticRoot,shadowLights);staticMerge?.setRestoreDepth(()=>shadowCasters?.depthMaterial());renderer.shadowMap.needsUpdate=true;}
     pixelWorld?.updateCulling(camera);updateGlows();
     const backdrop=parallax,target=direct?sceneTarget:null;
     // Hardware GPUs absorb small geometry uploads quickly: wait for the GPU

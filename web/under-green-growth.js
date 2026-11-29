@@ -78,7 +78,8 @@ export function createDrainGrowth({materials,put}){
   // Each type follows a moisture source: wet low masonry, an old high-water
   // line, gravity below a failed joint, or a sheltered damp fork.
   patch(c,'tide',c.along-.12,.64,Math.min(1.7,c.span),.075,seed+9);
-  if(seed!==3)patch(c,'algae',c.along+.36,.37,.85,.31,seed+3);
+  // In the keeper corner (seed 5) the film stops short of the jamb and timber at x 9.5.
+  if(seed!==3)patch(c,'algae',c.along+(seed===5?.1:.36),.37,.85,.31,seed+3);
   if([0,3,5].includes(seed))patch(c,'mineral',along-.56,height-.56,.23,.96,seed+8);
   if([2,4].includes(seed))patch(c,'fungus',along+.52,height-.23,.23,.16,seed+11);
  }

@@ -6,7 +6,7 @@ const out='output/under-green/running-option';fs.mkdirSync(out,{recursive:true})
 const rows=[],tapes=[],failures=[];
 const offsets=[...new Set([...Array.from({length:48},(_,i)=>i/4),1.49,1.51,4.49,4.51,8.49,8.51,11.99])].sort((a,b)=>a-b);
 for(const timeOffset of offsets)for(const policy of ['wet','wet-dry','dry-wet']){
- const inputs=[],r=traverse({cp:2,timeOffset,wet:policy==='wet',rangeRoute:policy==='wet'?null:policy,timedKeeper:true,adaptiveRun:true,dodge:true,inputTape:inputs});
+ const inputs=[],r=traverse({cp:2,timeOffset,wet:policy==='wet',rangeRoute:policy==='wet'?null:policy,timedKeeper:true,adaptiveRun:true,dodge:true,watchWaiting:true,inputTape:inputs});
  const row={timeOffset,policy,mode:r.mode,seconds:r.elapsed,hits:r.waterHits,solid:r.solid,evasions:r.evasions,runChoices:r.runChoices,gap:r.gap};rows.push(row);
  if(r.mode!=='complete'||r.solid||r.waterHits)failures.push(row);
  if(r.runChoices.length&&!tapes.some(t=>t.name===policy)){const initial=createRun(2);initial.mode='playing';initial.time+=timeOffset;tapes.push({name:policy,initial,inputs,final:{mode:r.mode,player:r.p,seconds:r.elapsed,hits:r.waterHits},choices:r.runChoices});}

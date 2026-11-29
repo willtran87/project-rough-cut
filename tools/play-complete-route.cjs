@@ -43,17 +43,17 @@ const {chromium}=require('playwright');
   const input=async(keys,n)=>{for(const key of keys)await page.keyboard.down(key);await tick(n);for(const key of keys)await page.keyboard.up(key);};
   const turn=async(angle,current)=>{for(let i=0;i<60;i++){const delta=Math.atan2(Math.sin(angle-current),Math.cos(angle-current));if(Math.abs(delta)<.025)break;await page.dispatchEvent('#game','pointermove',{pointerType:'mouse',buttons:1,movementX:Math.max(-.09,Math.min(.09,delta))/.0025});await tick(4);current=await page.evaluate(()=>JSON.parse(render_game_to_text()).player.cameraYawRadians||0);}};
   try{
-    await page.goto(baseUrl);await page.locator('#game').click();await page.keyboard.press('Space');
+    await require('./lib/campaign-fixture.cjs').skipStories(page);await page.goto(baseUrl);await page.locator('#game').click();await page.keyboard.press('Space');
     await page.waitForFunction(()=>typeof window.render_game_to_text==='function'&&JSON.parse(window.render_game_to_text()).assets.course.ready,null,{timeout:60000});
     await tick(180);
-    for(let i=0;i<12;i++){const entry=await page.evaluate(()=>{const s=JSON.parse(window.render_game_to_text());return {mode:s.mode,tutorial:s.hole?.tutorialVisible};});console.log('entry',entry);if(entry.mode==='first_hole'&&!entry.tutorial)break;if(entry.mode==='opening_story'){await page.locator('[data-opening=skip]').click();await tick(2);continue;}await input([entry.mode==='first_hole'?'e':'Enter'],2);await tick(15);}
+    for(let i=0;i<40;i++){const entry=await page.evaluate(()=>{const s=JSON.parse(window.render_game_to_text());return {mode:s.mode,tutorial:s.hole?.tutorialVisible};});console.log('entry',entry);if(entry.mode==='first_hole'&&!entry.tutorial)break;if(entry.mode==='opening_story'){await page.locator('[data-opening=skip]').click();await tick(2);continue;}/* the title menu is the DOM course menu: Start launches the selected chapter */if(entry.mode==='menu'){if(await page.locator('.course-menu-start').isVisible())await page.locator('.course-menu-start').click();await tick(15);await page.waitForTimeout(500);continue;}if(entry.mode==='intro'){await tick(60);continue;}await input([entry.mode==='first_hole'?'e':'Enter'],2);await tick(15);}
     // Asset decoding/GPU preparation advances in wall time, not advanceTime.
     // Wait for the accepted start request before opening in-game route help.
     await page.waitForFunction(()=>JSON.parse(render_game_to_text()).mode==='first_hole',null,{timeout:90000});
     await page.waitForFunction(()=>window.RCScene3D?.stats().ready&&!RCScene3D.isPreparing(),null,{timeout:90000});
     await tick(2); // Populate the first live environment/navigation sample.
     if((await read()).tutorial){await page.waitForFunction(()=>{advanceTime(16);return !document.querySelector('[data-brief-start]').disabled;});await page.locator('[data-brief-start]').click();await tick(2);}
-    if(route){await page.keyboard.press('h');await tick(2);await page.locator('[data-route='+route+']').click();await page.keyboard.press('h');await tick(2);}
+    /* the course map (and its route buttons) was removed in 0fdbfd2; the route is still planned below by __courseProbePlan */
     if(bellLab){await page.keyboard.press('Escape');await page.locator('#study-launch').click();await page.locator('[data-section=setup]').click();await page.locator('[data-lab=encounter]').click();}
     let last='',lastThrow=-500,stuck=0,old=null,s,waited=false;
     for(let step=0;step<2600;step++){

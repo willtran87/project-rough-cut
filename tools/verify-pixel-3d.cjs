@@ -18,7 +18,7 @@ const { chromium } = require('playwright');
   });
   const snap = async name => { await ready(); await page.screenshot({ path: path.join(out, `${name}.png`) }); };
   try {
-    await page.goto('http://127.0.0.1:4187'); await page.locator('canvas').click(); await page.keyboard.press('Space');
+    await page.goto('http://127.0.0.1:4187'); await page.locator('canvas#game').click(); await page.keyboard.press('Space');
     await page.waitForFunction(() => window.__art && JSON.parse(render_game_to_text()).assets.course.ready);
     await reset(); await snap('opening-2560');
     const initial = await page.evaluate(() => RCScene3D.stats());
@@ -43,7 +43,7 @@ const { chromium } = require('playwright');
     checks.push('Structural props use 3D geometry; circling the cart never rotates, rescales or swaps it, and its geometry fits the physical box');
     await reset();await page.evaluate(()=>Object.assign(__art.state.player,{x:86,y:140,yaw:0}));await ready();
     const bellBefore=await page.evaluate(()=>RCScene3D.stats().pixelWorld.objects.find(o=>o.kind==='station-bell'));
-    await page.keyboard.press('Enter');await tick();
+    await page.keyboard.press('e');await page.evaluate(()=>{const h=__art.state.hole;for(let i=0;i<60&&h.quietLog;i++)advanceTime(200);});await tick();// E is Use; the bell is timed work since b359221
     assert(await page.evaluate(()=>__art.state.hole.nightOrderActionsCompleted.includes('audit-bell')));
     const bellAfter=await page.evaluate(()=>RCScene3D.stats().pixelWorld.objects.find(o=>o.kind==='station-bell'));
     assert.deepEqual(bellAfter.rotation,bellBefore.rotation);assert.notDeepEqual(bellAfter.moving.rotation,bellBefore.moving.rotation);await snap('bell-action');

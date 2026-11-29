@@ -9,7 +9,7 @@ const {chromium}=require('playwright');
  await page.route('**/game.js*',r=>r.fulfill({contentType:'application/javascript',body:source.replace('  window.advanceTime = (milliseconds) => {','  window.__structure={state,resetFirstHole,render,NIGHT_ORDER_ACTIONS};\n  window.advanceTime = (milliseconds) => {')}));
  const render=()=>page.evaluate(()=>__structure.render());
  try{
-  await page.goto('http://127.0.0.1:4187');await page.locator('canvas').click();await page.keyboard.press('Space');
+  await page.goto('http://127.0.0.1:4187');await page.locator('canvas#game').click();await page.keyboard.press('Space');
   await page.waitForFunction(()=>window.__structure&&JSON.parse(render_game_to_text()).assets.course.ready);
   await page.evaluate(()=>{const t=__structure;t.resetFirstHole();const s=t.state;s.mode='first_hole';s.manualTime=true;s.transitionAlpha=0;s.keys.clear();Object.assign(s.hole,{tutorialVisible:false,controlHintTimer:0,zoneBannerTimer:0});s.hole.practiceDrill.active=false;Object.assign(s.hole.joe,{x:100,y:100,patrolPause:9999});t.render();});
   await page.waitForFunction(()=>RCScene3D.stats().ready&&RCScene3D.stats().joeModel?.ready,null,{timeout:60000});
@@ -42,11 +42,11 @@ const {chromium}=require('playwright');
    for(const r of records)assert.deepEqual(r,records[0],'Camera movement must not turn or reshape buildings');
    assert(records[0].find(o=>o.kind==='clubhouse').bounds[0][0]>13.1,'Clubhouse stays beyond the playable boundary');assert(records[0].find(o=>o.kind==='service-building').bounds[1][0]<-13.1,'Service building stays beyond the playable boundary');
    await page.evaluate(()=>{const s=__structure.state;s.hole.keyCollected=true;s.hole.nightOrderActionsCompleted=__structure.NIGHT_ORDER_ACTIONS.map(a=>a.id);Object.assign(s.player,{x:-18,y:690,yaw:0});});await render();
-   await page.keyboard.press('Enter');await page.evaluate(()=>advanceTime(220));await page.screenshot({path:out+'/shed-filing.png'});
+   await page.keyboard.press('e');await page.evaluate(()=>advanceTime(220));await page.screenshot({path:out+'/shed-filing.png'});// E is Use (4287b70); filing takes 4.2 s since b359221
    const filing=await page.evaluate(()=>({active:__structure.state.hole.escapeFiling.active,door:RCScene3D.stats().pixelWorld.objects.find(o=>o.kind==='shed-door')}));
    assert(filing.active,'Use starts the filing interaction');
-   for(let i=0;i<150;i++){await page.evaluate(()=>advanceTime(1000/60));if(await page.evaluate(()=>__structure.state.hole.escapeFiling.sealing))break;}
-   for(let i=0;i<18;i++)await page.evaluate(()=>advanceTime(1000/60));
+   for(let i=0;i<330;i++){await page.evaluate(()=>advanceTime(1000/60));if(await page.evaluate(()=>__structure.state.hole.escapeFiling.sealing))break;}
+   for(let i=0;i<45;i++)await page.evaluate(()=>advanceTime(1000/60));// the seal lasts 1.2 s since e9f6118 (was 0.48 s); keep the same share of it
    const sealing=await page.evaluate(()=>({active:__structure.state.hole.escapeFiling.sealing,door:RCScene3D.stats().pixelWorld.objects.find(o=>o.kind==='shed-door')}));
    assert(sealing.active,'Filing progresses to the seal stage');assert(sealing.door.rotation[1]>.2,'Real hinged door swings inward during sealing');await page.screenshot({path:out+'/shed-open.png'});
    await page.evaluate(()=>{for(let i=0;i<20;i++)__structure.render();});assert.deepEqual(await page.evaluate(()=>RCScene3D.stats().pixelWorld.objects.find(o=>o.kind==='shed-door').rotation),sealing.door.rotation,'Repeated rendering cannot advance the sealed door');

@@ -4,7 +4,10 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),{chromium}=requ
  try{
   const p=await b.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message));
   await p.route('**/__course-ambience',r=>r.fulfill({contentType:'text/html',body:'<html></html>'}));
-  await p.route('**/back-nine-audio.js?before-course-ambience',r=>r.fulfill({path:out+'/baseline-source/back-nine-audio.js'}));
+  // Baseline = today's mixer with the course-ambience layer replaced by the pre-ambience drone path (bus + .3 glides), so later mixer work cannot drift the comparison.
+  const source=fs.readFileSync('web/back-nine-audio.js','utf8');assert(source.includes("from './chase-course-ambience.js'"));
+  await p.route('**/back-nine-audio.js?before-course-ambience',r=>r.fulfill({contentType:'text/javascript',body:source.replace("from './chase-course-ambience.js'","from './__course-ambience-baseline.js'")}));
+  await p.route('**/__course-ambience-baseline.js',r=>r.fulfill({contentType:'text/javascript',body:"import {glide} from './chase-audio-glide.js';export function createCourseAmbienceAudio(ctx,voice,bus){voice.level.connect(bus);return{update(run,running,gain,hz){const now=ctx.currentTime;glide(voice.level.gain,running?gain:0,now,.3);glide(voice.osc.frequency,hz,now,.3);},reset(){},stats:()=>({})};}"}));
   await p.goto('http://127.0.0.1:4187/__course-ambience');
   const result=await p.evaluate(async()=>{
    const{createRun}=await import('./back-nine-sim.js'),{createCourseAmbienceAudio}=await import('./chase-course-ambience.js'),current=await import('./back-nine-audio.js'),old=await import('./back-nine-audio.js?before-course-ambience');
@@ -27,7 +30,7 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),{chromium}=requ
     const allocated={...counts},r=run({...o,x:o.far?0:28,y:o.far?330:190});
     const update=()=>o.intro?audio.intro(4,true):audio.update(r,true);update();const buffer=await ctx.startRendering(),stats=audio.stats();
     for(let i=0;i<180;i++){r.time+=1/60;audio.update(r,i%3!==0);}audio.update(createRun(),false);audio.intro(0,false);
-    return{pcm:[buffer.getChannelData(0),buffer.getChannelData(1)],summary:{...o,...energy(buffer),allocated,counts,voices:stats.voices,course:stats.courseAmbience}};
+    return{pcm:[buffer.getChannelData(0),buffer.getChannelData(1)],summary:{...o,...energy(buffer),allocated,counts,voices:stats.voices+(stats.air?.voices||0),course:stats.courseAmbience}};
    }
    const comparisons=[];
    for(const mode of [{far:true},{intro:true},{death:true},{mowerOnly:true,attack:true}]){

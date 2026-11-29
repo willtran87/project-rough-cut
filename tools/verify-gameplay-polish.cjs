@@ -12,7 +12,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE ||
 const root = path.resolve(__dirname, '..');
 const out = path.join(root, 'output/gameplay-polish-2026-09-08');
 const url = process.argv[2] || 'http://127.0.0.1:4187';
-const keyNames = {up:'ArrowUp',down:'ArrowDown',left:'ArrowLeft',right:'ArrowRight',enter:'Enter',space:'Space'};
+const keyNames = {up:'ArrowUp',down:'ArrowDown',left:'ArrowLeft',right:'ArrowRight',enter:'e',space:'Space'};// the recorded route's Use presses map to E (4287b70)
 
 (async () => {
   fs.mkdirSync(out, {recursive:true});
@@ -20,6 +20,7 @@ const keyNames = {up:'ArrowUp',down:'ArrowDown',left:'ArrowLeft',right:'ArrowRig
   const errors = [];
   const checks = [];
   const page = await browser.newPage({viewport:{width:2560,height:1600}});
+  await page.addInitScript(()=>localStorage.setItem('rough-cut.opening-story.v1',JSON.stringify({skip:true})));// Start opens the illustrated story first unless skipped
   const source = fs.readFileSync(path.join(root,'web/game.js'),'utf8');
   await page.route('**/game.js*', route => route.fulfill({contentType:'application/javascript',body:
     source.replace('  window.advanceTime = (milliseconds) => {',
@@ -53,7 +54,7 @@ const keyNames = {up:'ArrowUp',down:'ArrowDown',left:'ArrowLeft',right:'ArrowRig
   try {
     await page.goto(url);
     await page.waitForFunction(()=>typeof window.advanceTime==='function');
-    await page.locator('canvas').click();
+    await page.locator('canvas#game').click();
     await page.keyboard.press('Space');
     await page.waitForFunction(()=>{
       const s=JSON.parse(window.render_game_to_text());
@@ -62,25 +63,26 @@ const keyNames = {up:'ArrowUp',down:'ArrowDown',left:'ArrowLeft',right:'ArrowRig
     await tick(180);
     assert.equal((await state()).mode,'menu');
     await shot('first-menu');
-    await press('Enter');
+    await press('ArrowUp');await press('Enter');// START GAME is one up from the default CHAPTERS item
     assert.equal((await state()).hole.tutorialVisible,true);
     await shot('briefing');
     await press('Enter');
+    await page.waitForFunction(()=>RCScene3D.stats().ready||(window.advanceTime(16),false),null,{timeout:120000,polling:250});/* the course builds after the briefing and holds simulation until ready */
     const fixture=JSON.parse(fs.readFileSync(path.join(root,'web/test-actions/release-hardening-deep-route.json'),'utf8'));
     for(let i=5;i<fixture.steps.length;i++) {
       const step=fixture.steps[i];
       for(const b of step.buttons) await page.keyboard.down(keyNames[b]);
       await tick(step.frames);
       for(const b of step.buttons) await page.keyboard.up(keyNames[b]);
+      if(step.buttons.includes('enter')) await page.evaluate(()=>{const h=window.__polishTest.state.hole;for(let i=0;i<60&&h.quietLog;i++)window.advanceTime(200);});// stand still until the timed field check files (b359221)
       if(i===12) await shot('station-preview');
     }
     const natural=await state();
     assert.equal(natural.hole.fieldChecks.completed,1);
-    assert.match(natural.hole.readability.mapRoute.target,/MUD/);
-    assert.match(natural.hole.readability.mapRoute.direction,/LEFT/);
+    // The course map (and its compact mud-exit route) was removed in 0fdbfd2; the route still has to arrive alive at the water hazard.
+    assert.equal(natural.mode,'first_hole');assert(natural.player.progress>=210,JSON.stringify(natural.player));
     await shot('mud-route');
     checks.push('Ordinary input completes Audit Bell and reaches Water Hazard');
-    checks.push('The compact map preserves the immediate mud-exit route instead of naming the distant station');
     fs.writeFileSync(path.join(out,'natural-state.json'),JSON.stringify(natural,null,2));
 
     await reset();
@@ -89,12 +91,12 @@ const keyNames = {up:'ArrowUp',down:'ArrowDown',left:'ArrowLeft',right:'ArrowRig
     assert.equal(s.hole.sprintReviews.cleared,0);
     assert.equal(s.hole.interactionPromptOwner.targetId,'review-a');
     await shot('review-preview');
-    await press('Enter');
+    await press('e');
     s=await state();
     assert.equal(s.hole.sprintReviews.cleared,1);
     assert.equal(s.hole.sprintReviews.reserveBalls,1);
     assert.equal(s.hole.golfBalls,4);
-    await press('Enter');
+    await press('e');
     assert.equal((await state()).hole.sprintReviews.reserveBalls,1);
     await shot('review-earned');
     await press('Space',30);
@@ -105,7 +107,7 @@ const keyNames = {up:'ArrowUp',down:'ArrowDown',left:'ArrowLeft',right:'ArrowRig
 
     await reset();
     await page.evaluate(()=>{window.__polishTest.state.hole.golfBalls=2;});
-    await tick(1); await press('Enter');
+    await tick(1); await press('e');
     s=await state();
     assert.equal(s.hole.golfBalls,3);
     assert.equal(s.hole.sprintReviews.reserveBalls,0);
@@ -117,12 +119,12 @@ const keyNames = {up:'ArrowUp',down:'ArrowDown',left:'ArrowLeft',right:'ArrowRig
         const t=window.__polishTest,r=t.activeSprintReviews()[index];
         t.state.player.x=r.x;t.state.player.y=r.y;
       },index);
-      await tick(1);await press('Enter');
+      await tick(1);await press('e');
     }
     s=await state();
     assert.equal(s.hole.sprintReviews.cleared,3);
     assert.equal(s.hole.sprintReviews.reserveBalls,3);
-    await press('Enter');assert.equal((await state()).hole.sprintReviews.reserveBalls,3);
+    await press('e');assert.equal((await state()).hole.sprintReviews.reserveBalls,3);
     checks.push('All three reviews bank at most one reward each');
 
     await reset();
@@ -160,7 +162,7 @@ const keyNames = {up:'ArrowUp',down:'ArrowDown',left:'ArrowLeft',right:'ArrowRig
     });
     await tick(1);
     assert.equal((await state()).hole.interactionPromptOwner.targetId,'audit-bell');
-    await press('Enter');
+    await press('e');await page.evaluate(()=>{const h=window.__polishTest.state.hole;for(let i=0;i<60&&h.quietLog;i++)window.advanceTime(200);});
     s=await state();
     assert.equal(s.hole.fieldChecks.completed,1);
     assert.equal(s.hole.sprintReviews.cleared,0);
@@ -190,16 +192,16 @@ const keyNames = {up:'ArrowUp',down:'ArrowDown',left:'ArrowLeft',right:'ArrowRig
         t.state.player.x=exit.x;t.state.player.y=exit.y;
         h.joe.x=-100;h.joe.y=80;h.joe.patrolPause=100;
       },route);
-      await tick(1);await press('Enter');
+      await tick(1);await press('e');
       assert.equal((await state()).hole.escapeFiling.active,true);
       await press('ArrowDown',1);
       assert.equal((await state()).hole.escapeFiling.active,false);
-      await press('Enter');await tick(180);
+      await press('e');await tick(420);
       assert.equal((await state()).mode,'victory');
       await shot(`exit-${route}`);
       checks.push(`${route}: Use starts filing; movement cancels; retrying and staying still completes escape`);
     }
-    await reset(); await press('Enter');
+    await reset(); await press('e');
     await page.evaluate(()=>window.__polishTest.retryFirstHole(true));await tick(1);
     s=await state();assert.equal(s.hole.sprintReviews.reserveBalls,0);assert.equal(s.hole.sprintReviews.cleared,0);
     await press('Escape');assert.equal((await state()).mode,'paused');

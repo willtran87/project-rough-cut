@@ -11,7 +11,7 @@ const {chromium}=require('playwright');
  const reset=async()=>{await p.evaluate(()=>{const t=__green,s=t.state;t.resetFirstHole();Object.assign(s,{mode:'first_hole',manualTime:true,transitionAlpha:0,apparitions:false});s.keys.clear();const h=s.hole;Object.assign(h,{tutorialVisible:false,elapsed:100,messageTimer:0,zoneBannerTimer:0,hasLineOfSight:false,playerAudible:false,detection:0});h.practiceDrill.active=false;Object.assign(s.player,{x:0,y:445,yaw:0,pitch:0});Object.assign(h.joe,{x:100,y:30,mode:'patrol',patrolPause:9999});Object.assign(h.tensionDirector,{accentCooldown:0,reliefSeconds:0,omen:null,pendingIntercept:null,silentStalk:null,coverAudit:null});});await render();};
  try{
   await p.goto('http://127.0.0.1:4187');await p.waitForFunction(()=>window.__green);await reset();await p.waitForFunction(()=>RCScene3D.stats().ready,null,{timeout:120000});
-  const gpu=await p.evaluate(()=>__greenGpu());await shot('approach-2560');
+  await shot('approach-2560');const gpu=await p.evaluate(()=>__greenGpu());// the screen finish (7c77778) allocates its targets on the first presented frame
   await p.evaluate(()=>{__green.state.player.yaw=Math.PI;__green.updateDeadGreen(1);});assert.equal((await read()).beat.phase,'waiting');
   await p.evaluate(()=>{__green.state.player.yaw=0;__green.updateDeadGreen(.5);});assert.equal((await read()).beat.phase,'respite');assert((await read()).relief>=6);await shot('respite-2560');
   const retained=await p.evaluate(()=>{const h=__green.state.hole;h.nightOrderActionsCompleted=['audit-bell','field-log'];h.keyCollected=true;h.drainUnlocked=true;return {joe:{...h.joe},player:{...__green.state.player},checks:[...h.nightOrderActionsCompleted],key:h.keyCollected,valve:h.drainUnlocked};});

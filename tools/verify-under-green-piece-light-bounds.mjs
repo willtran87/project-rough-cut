@@ -10,7 +10,7 @@ function fixture({reach=2,padding=0,pieces=true,moving=false,translate=0}={}){
  mesh.position.x=translate;mesh.userData.drainLightPadding=padding;scene.add(mesh);
  for(const g of [left,right])g.computeBoundingBox();
  const map=new Map(pieces?[[mesh,[left.boundingBox,right.boundingBox]]]:[]);
- let sort=null;const renderer={setOpaqueSort:s=>sort=s};
+ let sort=null;const renderer={setOpaqueSort:s=>sort=s,getContext:()=>({CURRENT_PROGRAM:0,getParameter:()=>null,useProgram(){}})};
  const effect=createDrainPracticalLighting({scene,renderer,lamps:[{x:translate,y:0,height:0,reach}],staticMeshes:moving?[]:[mesh],staticLightBounds:map});
  const stats=effect.stats();effect.update(new THREE.PerspectiveCamera(),4,false);
  const changed=mesh.material;let disposed=0;changed.addEventListener('dispose',()=>disposed++);effect.dispose();assert.equal(mesh.material,original);assert.equal(sort,null);if(!moving)assert.equal(disposed,1);

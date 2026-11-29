@@ -63,41 +63,28 @@ const tactics=process.argv.includes('--balls'),crossings=process.argv.includes('
    await page.evaluate(()=>{pad.buttons[2].pressed=true;});await tick(1250);assert((await read()).ballAim.active&&!(await read()).ballAim.blocked);await shot(`${route}-ball-aim`);await page.evaluate(()=>{pad.buttons[2].pressed=false;});await tick(17);assert.equal((await read()).stats.balls,1);assert.equal((await read()).rig.lane,1);
    const releaseState=await read();await tick(1200);const landed=await page.evaluate(()=>({state:JSON.parse(render_game_to_text()),lure:__finalCut.run.lure}));assert(landed.lure?.source==='golf ball'||landed.state.stats.ballRedirects===1,'The actual landing must be heard');ballEvidence.push({route,release:releaseState.rig,landing:landed.state.rig,ball:landed.state.worldBalls.at(-1),heard:true});for(let k=0;k<400&&!(await read()).stats.ballRedirects;k++)await tick(250);if(!(await read()).stats.ballRedirects)fs.writeFileSync(out+'/'+route+'-ball-timeout.json',JSON.stringify({release:releaseState,timeout:await read()},null,2));assert.equal((await read()).stats.ballRedirects,1);assert.equal((await read()).rig.lane,2);assert.equal((await read()).rig.evidence,'golf ball');await shot(`${route}-ball-selected`);
   }
-  await cross(16,58);await face(Math.atan2(-5.4,.4));
-  if(crossings){for(const [width,height]of [[2560,1600],[1280,720],[844,390],[390,844]]){await page.setViewportSize({width,height});await shot(`${route}-fork-${width}`);assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));}await page.setViewportSize({width:2560,height:1600});}
-  const finalRoute=replaySeed===2||crossings&&route!=='direct'?'open':'bank',forkBall=crossings&&route==='drain';
-  if(forkBall){
-   const prior=await read();await go(12,60);await face(Math.atan2(4,-10));
-   // Finish looking before waiting for the sound window. Turning afterwards
-   // used up that window on the faster continuous passes.
-   let audible=false;for(let k=0;k<720;k++){const s=await read();if(s.rig.phase==='pass'&&s.rig.lane>=1&&s.rig.attack?.axis!=='y'&&Math.abs(s.rig.x-12)<3){audible=true;break;}await tick(100);}assert(audible,'No audible nearby pass at fork');
-   await page.evaluate(()=>{pad.buttons[2].pressed=true;});await tick(340);assert(!(await read()).ballAim.blocked);await shot(`${route}-fork-ball-aim`);
-   await page.evaluate(()=>{pad.buttons[2].pressed=false;});await tick(17);assert.equal((await read()).stats.balls,prior.stats.balls+1);
-   const releaseState=await read();await tick(800);const landing=await page.evaluate(()=>({state:JSON.parse(render_game_to_text()),lure:__finalCut.run.lure}));
-   if(landing.lure?.source!=='golf ball'&&landing.state.stats.ballRedirects===prior.stats.ballRedirects)fs.writeFileSync(out+'/'+route+'-fork-unheard.json',JSON.stringify({release:releaseState,landing},null,2));
-   assert(landing.lure?.source==='golf ball'||landing.state.stats.ballRedirects===prior.stats.ballRedirects+1,'Fork landing must actually be heard');
-   ballEvidence.push({route,kind:'fork',release:releaseState.rig,landing:landing.state.rig,ball:landing.state.worldBalls.at(-1),heard:true});
-   for(let k=0;k<400&&(await read()).stats.ballRedirects===prior.stats.ballRedirects;k++)await tick(250);
-   assert.equal((await read()).stats.ballRedirects,prior.stats.ballRedirects+1);assert.equal((await read()).rig.lane,1);assert.equal((await read()).rig.evidence,'golf ball');await shot(`${route}-fork-ball-selected`);
-  }
-  const path=await page.evaluate(async name=>(await import('./final-cut-route-layout.js')).FINAL_ROUTES[name],finalRoute);
-  for(const point of path){await cross(point.x,point.y);if(crossings)await shot(`${route}-path-${point.x}-${point.y}`);}
-  let visualSelection=null;
-  if(visualLure){
-   await go(-5,74);await face(Math.PI/2);await shot(`${route}-visual-exposure`);
-   for(let k=0;k<800;k++){const state=await read();assert.equal(state.mode,'final_cut_playing');if(state.rig.trapApproach&&state.rig.evidence==='observed player'){visualSelection={seconds:state.seconds,player:state.player,rig:state.rig};break;}await tick(200);}
-   assert(visualSelection,'The visible player must earn the flooded-swale approach');assert.equal((await read()).stats.lures,0);assert.equal((await read()).stats.balls,0);await shot(`${route}-visual-selected`);
-   if(route==='direct'){
-    for(const [width,height]of [[2560,1600],[1280,720],[844,390],[390,844]]){
-     await page.setViewportSize({width,height});await shot(`${route}-visual-guidance-${width}`);
-     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
-     assert(await page.locator('#objective').evaluate(el=>el.scrollHeight<=el.clientHeight&&el.getBoundingClientRect().right<=innerWidth));
-    }await page.setViewportSize({width:2560,height:1600});
+  // a501e79 finale (see tools/verify-final-cut-hollows.mjs): flood the fairway hollow on the strip Joe has just turned onto,
+  // twice, then flood the nursery swale and call him across it with the bell from open ground. Real pad input throughout.
+  const finalRoute='hollows',forkBall=false;let visualSelection=null;
+  const layout=await page.evaluate(async()=>{const {BASINS}=await import('./final-cut-basin-layout.js'),{BELL}=await import('./final-cut-course.js');return {BASINS,BELL};});
+  const spot=b=>({x:b.valve.x,y:b.valve.y+(b.valve.y>b.y?.7:-.7)}),home={x:15.6,y:42},refuge={x:-16,y:86};/* walkable legs from the pump-side home (the original arrival path runs along y=33) */const legs={near:[{x:16,y:38},{x:16,y:33}],middle:[],far:[{x:16,y:46},{x:-2,y:58}],swale:[{x:16,y:46},{x:16,y:58},{x:12,y:56.8},{x:-8,y:56.8},{x:-8,y:76}]},walk=async(points)=>{for(const p of points)await cross(p.x,p.y);},toValve=async b=>{const p=(await read()).player;if(Math.hypot(p.x-spot(b).x,p.y-spot(b).y)>1.5)await walk([...legs[b.id],spot(b)]);},toHome=async b=>walk([...legs[b.id]].reverse().concat([home]));let bellAt=-99;const floods=[];
+  for(let n=0;n<6000&&!(await read()).won;n++){
+   const s=await read(),j=s.rig;assert.equal(s.mode,'final_cut_playing',`Caught on route ${route} during the hollows finale`);
+   if(s.stage<2){
+    const dry=layout.BASINS.filter(b=>!b.final&&s.basins[b.id].state==='dry'),b=dry.find(b=>b.lane===j.lane);
+    if(j.phase==='turn'&&j.attack?.axis!=='y'&&b){await toValve(b);await use(b.valve.x,b.valve.y,'valve-'+b.id);floods.push(b.id);await shot(`${route}-flood-${b.id}`);await toHome(b);continue;}
+    // He cuts the strip nearest the player: once a hollow is used up, wait beside the next one to draw him onto its strip.
+    const wet=layout.BASINS.some(b=>['filling','full'].includes(s.basins[b.id].state)),next=dry.find(b=>b.id==='near')||dry[0];
+    if(next&&!wet&&j.phase!=='turn'&&!dry.some(b=>b.lane===j.lane)&&Math.hypot(s.player.x-spot(next).x,s.player.y-spot(next).y)>1.5){await toValve(next);continue;}
+   }else{
+    const swale=layout.BASINS.find(b=>b.final),state=s.basins[swale.id].state;
+    if(state==='dry'&&j.phase==='turn'){await toValve(swale);await use(swale.valve.x,swale.valve.y,'valve-'+swale.id);floods.push(swale.id);await shot(`${route}-flood-swale`);continue;}
+    if(['filling','full'].includes(state)&&s.seconds-bellAt>6&&!j.trapApproach){await cross(layout.BELL.x,layout.BELL.y+.9);await use(layout.BELL.x,layout.BELL.y,'bell');bellAt=(await read()).seconds;await cross(refuge.x,refuge.y);continue;}
    }
-   await go(-5,82);await go(-8,85);
-  }else{await go(-6,81.7);await use(-6,80.4,'bell');await go(-8,85);} // the bell moved onto the open bank in a501e79
-  await go(-16,86);await face(Math.atan2(24,-12));await shot(`${route}-lure`);
-  for(let k=0;k<100&&!(await read()).won;k++)await tick(1500);state=await read();assert(state.won&&state.mode==='final_cut_aftermath');
+   await tick(100);
+  }
+  state=await read();assert(floods.filter(id=>id!=='swale').length>=2&&floods.includes('swale'),JSON.stringify({floods,stage:state.stage}));
+  state=await read();assert(state.won&&state.mode==='final_cut_aftermath');
   // Same input path in the safe coda. Only the assertion changes after victory.
   async function roadGo(x,y){for(let k=0;k<180;k++){const p=(await read()).player,dx=x-p.x,dy=y-p.y,d=Math.hypot(dx,dy);if(d<.035){await neutral();return;}const f=(dx*Math.sin(p.yaw)+dy*Math.cos(p.yaw))/d,s=(dx*Math.cos(p.yaw)-dy*Math.sin(p.yaw))/d;await axes([s,-f,0,0]);await tick(Math.min(350,d/3.84*1000));}throw Error('Road blocked');}
   await roadGo(-9,86);await roadGo(-8,86);await roadGo(0,92);await roadGo(0,105);await use(0,104,'road');state=await read();assert.equal(state.mode,'final_cut_complete');assert.equal(state.runFacts.captures,0);assert.deepEqual(state.stats.crossings,[0,1,2]);assert(state.mastery.includes(tactics||forkBall?'borrowed-attention':'read-the-wake'));await page.locator('#ending-image').evaluate(img=>img.decode());if(await page.locator('#final-cut-story').evaluate(d=>d.open)){await page.waitForFunction(()=>JSON.parse(render_game_to_text()).story.ready);await shot(`${route}-win-cutscene`);await page.locator('[data-story=next]').click();await page.waitForFunction(()=>JSON.parse(render_game_to_text()).story.ready);await shot(`${route}-road-cutscene`);await page.locator('[data-story=next]').click();}await shot(`${route}-completed`);

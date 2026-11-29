@@ -5,7 +5,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs');
  const out='output/chapter-gamepad-menus',checks=[],errors=[];fs.mkdirSync(out,{recursive:true});
  try{
   for(const chapter of ['under-green','back-nine']){
-   const context=await browser.newContext({viewport:{width:2560,height:1600}}),p=await context.newPage();
+   const context=await browser.newContext({viewport:{width:2560,height:1600}}),p=await context.newPage();/* chapters 02-04 are locked until earlier chapters are finished (8526576); each opens with an illustrated story */{const fx=require('./lib/campaign-fixture.cjs');await fx.unlockChapters(context);await fx.skipStories(context);}
    p.on('pageerror',e=>errors.push(`${chapter}: ${e.message}`));
    await p.addInitScript(()=>{
     localStorage.setItem('rough-cut.back-nine-opening.v1',JSON.stringify({seen:true,skip:true}));
@@ -17,10 +17,10 @@ const assert=require('node:assert/strict'),fs=require('node:fs');
    const tick=ms=>p.evaluate(ms=>advanceTime(ms),ms),read=()=>p.evaluate(()=>JSON.parse(render_game_to_text()));
    const buttons=async values=>{await p.evaluate(values=>mockPad.buttons.forEach((b,i)=>{b.pressed=values.includes(i);b.value=b.pressed?1:0;}),values);await tick(17);};
    const tap=async i=>{await buttons([i]);await buttons([]);};
-   const go=async selector=>{for(let i=0;i<45;i++){if(await p.evaluate(selector=>document.activeElement?.matches(selector),selector))return;await tap(13);}throw Error(`Cannot focus ${chapter} ${selector}`);};
+   const go=async selector=>{/* settings rows sit under category tabs (game-theme.js); the tabs are ordinary focusable buttons, so the pad moves to the row's tab and presses A first */const category=await p.evaluate(selector=>{const row=document.querySelector(selector)?.closest('[data-theme-category]');return row&&row.closest('.rc-category-hidden')?row.dataset.themeCategory:null;},selector);if(category){let found=false;for(let i=0;i<45&&!found;i++){if(await p.evaluate(name=>!!document.activeElement?.closest('.rc-settings-tabs')&&document.activeElement.textContent===name,category)){await tap(0);found=true;}else await tap(13);}if(!found)throw Error(`Cannot focus ${chapter} tab ${category}`);}for(let i=0;i<45;i++){if(await p.evaluate(selector=>document.activeElement?.matches(selector),selector))return;await tap(13);}throw Error(`Cannot focus ${chapter} ${selector}`);};
    const prefix=chapter.replaceAll('-','_'),comfort=chapter==='under-green'?'comfort':'chase-comfort';
    await tick(17);assert.equal((await read()).mode,prefix+'_briefing');
-   await go(`#${comfort} summary`);await tap(0);assert(await p.locator(`#${comfort}`).evaluate(e=>e.open));
+   await go(`#${comfort}>summary`);await tap(0);assert(await p.locator(`#${comfort}`).evaluate(e=>e.open));
    const slider=chapter==='under-green'?'master-volume':'chase-music';
    await go('#'+slider);const before=Number(await p.locator('#'+slider).inputValue());await tap(14);assert(Number(await p.locator('#'+slider).inputValue())<before);
    const checkbox=chapter==='under-green'?'reduced':'chase-reduced';
@@ -31,7 +31,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs');
     for(const [id,key,value]of [['field-of-view','fov',57],['sensitivity','mouse',.95],['controller-sensitivity','controller',.95],['touch-sensitivity','touch',.95]]){
      await go('#'+id);await tap(14);assert.equal((await read()).spatial[key],value);await tap(15);
     }
-    await go('#camera-bob');await tap(15);assert.equal((await read()).comfort.cameraBob,.05);await tap(14);
+    /* shared movement bob defaults to .25 since 0fdbfd2: one right step adds .05 */await go('#camera-bob');const bob=(await read()).comfort.cameraBob;await tap(15);assert(Math.abs((await read()).comfort.cameraBob-(bob+.05))<1e-9);await tap(14);
     for(const id of ['crouch-toggle','sprint-toggle','movement-ramp']){await go('#'+id);await tap(0);assert(await p.locator('#'+id).isChecked());await tap(0);}
     await go('#pressure');await tap(15);assert.equal(await p.locator('#pressure').inputValue(),'relentless');await tap(14);
    }

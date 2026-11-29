@@ -10,7 +10,7 @@ for(const [stance,input] of [['walk',{}],['sprint',{sprint:true}],['crouch',{cro
  for(let timeOffset=0;timeOffset<12;timeOffset++)for(const rangeRoute of ['wet-dry','dry-wet']){
   const entries=new Set(),stages=[],inputs=[],keep=stance==='walk'&&timeOffset===0;
   let previousPhase='',attacks=0,closeSeconds=0,minimumGap=Infinity,middle=false,bodyHit=false;
-  const r=traverse({cp:2,timeOffset,rangeRoute,timedKeeper:true,dodge:true,...input,inputTape:keep?inputs:undefined,inspect:r=>{
+  const r=traverse({cp:2,timeOffset,rangeRoute,timedKeeper:true,dodge:true,watchWaiting:true,...input,inputTape:keep?inputs:undefined,inspect:r=>{
    const gap=distance(r.player,r.joe);minimumGap=Math.min(minimumGap,gap);if(gap<10)closeSeconds+=1/60;
    if(r.joe.phase==='windup'&&previousPhase!=='windup')attacks++;previousPhase=r.joe.phase;
    bodyHit ||= solid(r.player,.3);

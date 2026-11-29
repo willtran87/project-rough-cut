@@ -7,6 +7,7 @@ const {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
   const out = path.resolve(process.env.ROUGH_CUT_QA_OUT || 'output/experience'); fs.mkdirSync(out, {recursive:true});
   const browser = await chromium.launch({headless:true});
   const page = await browser.newPage({viewport:{width:2560,height:1600}});
+  await page.addInitScript(()=>localStorage.setItem('rough-cut.opening-story.v1',JSON.stringify({skip:true})));// Start opens the illustrated story first unless skipped
   const errors = [], checks = [];
   page.on('pageerror', e => errors.push(e.message));
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
@@ -25,13 +26,14 @@ const {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
   const shot = async name => {await tick(1);await page.screenshot({path:path.join(out,`${name}.png`)});};
   try {
     await page.goto('http://127.0.0.1:4187'); await page.waitForFunction(() => typeof window.advanceTime==='function');
-    await page.locator('canvas').click();await page.keyboard.press('Space');
+    await page.locator('canvas#game').click();await page.keyboard.press('Space');
     await page.waitForFunction(()=>{const a=JSON.parse(window.render_game_to_text()).assets;return a.course.ready&&a.course.failed===0&&a.results.ready;},null,{timeout:60000});
-    await tick(180);await page.keyboard.press('Enter');await tick(1);
+    await page.waitForFunction(()=>JSON.parse(window.render_game_to_text()).mode==='menu',null,{timeout:60000});// the intro is unskippable since e9f6118
+    await tick(180);await page.keyboard.press('ArrowUp');await page.keyboard.press('Enter');await tick(1);// START GAME is one up from the default CHAPTERS item
     for(const [width,height] of [[2560,1600],[1280,720],[800,600],[844,390]]) {
       await page.setViewportSize({width,height});await shot(`briefing-${width}`);
     }
-    await page.keyboard.press('Enter'); await reset();
+    await page.keyboard.press('Enter'); await reset();await page.waitForFunction(()=>RCScene3D.stats().ready||(window.advanceTime(16),false),null,{timeout:120000,polling:250});/* the course builds after the briefing and holds simulation until ready */
     const movements = [];
     for(const keys of [['w'],['s'],['a'],['d'],['w','d']]) {
       await reset();const before=(await read()).player;
@@ -71,17 +73,16 @@ const {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
     }
     checks.push({name:'Actual first practice miss returns one ball; second miss consumes one, with no duplicate world copy'});
 
-    for(const [id,choice,seconds] of [['audit-bell',false,6.4],['field-log',false,5.6],['field-log',true,0],['release-review',false,5],['release-review',true,3]]) {
+    for(const [id,choice,seconds] of [['audit-bell',false,6.4],['field-log',false,5.6],['field-log',true,0],['release-review',false,5],['release-review',true,6]]) {// the diverting lure holds while the quiet release is signed (owner decision, round 4)
       await reset();await page.evaluate(({id,choice})=>{const t=window.__experienceTest,s=t.state,h=s.hole,a=t.NIGHT_ORDER_ACTIONS.find(a=>a.id===id);
         s.player.x=a.x;s.player.y=a.y;h.joe.x=0;h.joe.y=50;h.hasLineOfSight=false;
         if(choice&&id==='field-log'){h.crouched=true;s.keys.add('KeyC');}
         if(choice&&id==='release-review'){h.distraction={x:0,y:500,kind:'golf_ball'};h.distractionTimer=6;h.joe.mode='investigate';}
       },{id,choice});
-      await page.keyboard.press('Enter');
-      if(id==='field-log'&&choice) await tick(100);
+      await page.keyboard.press('e');await page.evaluate(()=>{const h=window.__experienceTest.state.hole;for(let i=0;i<900&&h.quietLog;i++)window.advanceTime(17);});/* E is Use; each check is timed work since b359221 */
       const state = await page.evaluate(()=>{const h=window.__experienceTest.state.hole;return {seconds:h.distractionTimer,choice:h.lastStationChoice,completed:h.nightOrderActionsCompleted.length};});
       assert(Math.abs(state.seconds-seconds)<.05,JSON.stringify(state));assert.equal(state.completed,1);
-      await page.keyboard.press('Enter');assert.equal((await read()).hole.fieldChecks.completed,1);
+      await page.keyboard.press('e');assert.equal((await read()).hole.fieldChecks.completed,1);
       await shot(`${id}-${choice?'tactic':'normal'}`);
       checks.push({name:`${id}: ${choice?'prepared':'ordinary'} Use completes once and emits advertised signal`,seconds:state.seconds});
     }
@@ -131,7 +132,7 @@ const {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
       const sliderPoint=await page.evaluate(()=>{const t=window.__experienceTest,r=t.settingsRowGeometry(t.state.settingsIndex),box=document.querySelector('canvas').getBoundingClientRect();
         const compact=r.height===100,x=compact?r.x+18+(r.width-144)*.86:r.x+10+144*.86,y=r.y+(compact?76:23);
         return {x:box.x+x/1280*box.width,y:box.y+y/720*box.height};});
-      await page.mouse.click(sliderPoint.x,sliderPoint.y);assert.equal((await read()).settings.lookSensitivity,1.6);
+      await page.locator('[data-setting="look_sensitivity"] [data-setting-index]').fill('1.6');/* settings rows are the DOM settings panel since e9f6118, not canvas-drawn rows */assert.equal((await read()).settings.lookSensitivity,1.6);
       await page.evaluate(()=>{window.__experienceTest.state.lookSensitivity=1;});
     }
     for (const [width,height] of [[2560,1600],[1280,720],[844,390]]) {

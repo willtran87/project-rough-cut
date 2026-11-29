@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {createRun} from '../web/back-nine-sim.js';
 import {mowerSoundPlacement,mowerSoundCaption} from '../web/chase-machine-sound.js';
 import {chaseMessages} from '../web/back-nine-messages.js';
+import {commitmentCaption} from '../web/chase-commitments.js';
 const out='output/back-nine-experience/survival-audio';fs.mkdirSync(out,{recursive:true});
 const cases=[];
 for(const foot of [false,true])for(const yaw of [0,Math.PI/2,Math.PI,-Math.PI/2])for(const rear of [false,true])for(const side of [-1,1]){
@@ -15,7 +16,7 @@ for(const foot of [false,true])for(const yaw of [0,Math.PI/2,Math.PI,-Math.PI/2]
  const expected=side*(rear?-1:1)<0?'left':'right';
  assert(Math.abs(place.pan-(expected==='left'?-.85:.85))<1e-9);
  assert(caption.includes('to your '+expected));assert(!caption.includes('connecting lane'));
- assert.equal(chaseMessages(r).sound,'');assert.equal(chaseMessages(r).banner,'');
+ assert.equal(chaseMessages(r).sound,'');/* owner decision: the commitment warning is shown as a tactical banner */assert.equal(chaseMessages(r).banner,commitmentCaption(r));
  cases.push({foot,yaw,rear,side,pan:place.pan,caption});
 }
 const r=createRun();r.mode='driving';r.grace=0;r.time=20;Object.assign(r.cart,{x:0,y:330});Object.assign(r.joe,{x:12,y:330,speed:2});r.hunt.occluded=true;

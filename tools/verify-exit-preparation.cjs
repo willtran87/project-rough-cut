@@ -19,14 +19,15 @@ const {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
     '  window.advanceTime = (milliseconds) => {',
     '  window.__routeTest = {state, resetFirstHole, RUN_VARIANTS, NIGHT_ORDER_ACTIONS, activePlayerGuidanceTarget, currentHoleObjective, activeKeyPoint, activeSprinklerPoint};\n  window.advanceTime = (milliseconds) => {')}));
   const tick=n=>page.evaluate(n=>window.advanceTime(n*1000/60),n);
-  const press=async()=>{await page.keyboard.down('Enter');await tick(1);await page.keyboard.up('Enter');await tick(1);};
+  // E is Use (4287b70); a field check is timed work since b359221, so stand still until it files.
+  const press=async()=>{await page.keyboard.down('e');await tick(1);await page.keyboard.up('e');await page.evaluate(()=>{const h=window.__routeTest.state.hole;for(let i=0;i<60&&h.quietLog;i++)window.advanceTime(200);});await tick(1);};
   const route=()=>page.evaluate(()=>{const t=window.__routeTest;return {route:t.activePlayerGuidanceTarget(), objective:t.currentHoleObjective(),key:t.state.hole.keyCollected,drain:t.state.hole.drainUnlocked,completed:t.state.hole.nightOrderActionsCompleted.length};});
   const reset=async index=>{
     await page.evaluate(index=>{const t=window.__routeTest;t.resetFirstHole();t.state.mode='first_hole';t.state.manualTime=true;
       const h=t.state.hole;h.variantIndex=index;h.variantId=t.RUN_VARIANTS[index].id;h.tutorialVisible=false;h.practiceDrill.active=false;
       h.controlHintTimer=0;h.zoneBannerTimer=0;h.joe.x=-100;h.joe.y=690;h.joe.patrolPause=100;
       t.state.player.x=86;t.state.player.y=148;t.state.transitionAlpha=0;
-    },index);await tick(1);
+    },index);await tick(1);await page.waitForFunction(()=>RCScene3D.stats().ready||(window.advanceTime(16),false),null,{timeout:120000,polling:250});/* the course builds after the briefing and holds simulation until ready */
   };
   const shot=async name=>{
     for(const [width,height] of [[2560,1600],[1280,720],[800,600],[844,390]]) {
@@ -35,7 +36,7 @@ const {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
   };
   try {
     await page.goto('http://127.0.0.1:4187');await page.waitForFunction(()=>typeof window.advanceTime==='function');
-    await page.locator('canvas').click();await page.keyboard.press('Space');
+    await page.locator('canvas#game').click();await page.keyboard.press('Space');
     await page.waitForFunction(()=>{const s=JSON.parse(window.render_game_to_text());return s.assets.course.ready && s.assets.course.failed===0&&s.assets.results.loaded===4;},null,{timeout:60000});
     await tick(180);
     await reset(0);

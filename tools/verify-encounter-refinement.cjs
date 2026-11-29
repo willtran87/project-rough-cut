@@ -12,23 +12,25 @@ const {chromium}=require('playwright');
   await page.route('**/game.js*',r=>r.fulfill({contentType:'application/javascript',body:source.replace('  window.advanceTime = (milliseconds) => {','  window.__encounter={state,resetFirstHole,render,updateJoe,updateCloseEscape,stationPlan,announceJoeState,NIGHT_ORDER_ACTIONS,lineBlockerBetween};\n  window.advanceTime = (milliseconds) => {')}));
   const tick=n=>page.evaluate(n=>advanceTime(n*1000/60),n);
   const read=()=>page.evaluate(()=>{const s=__encounter.state,h=s.hole;return {mode:s.mode,checks:h.nightOrderActionsCompleted,quiet:h.quietLog,clean:h.fieldSignalBreakaway.completed,distraction:h.distraction,signal:h.distractionTimer,escape:h.engagement.closeEscape,joe:h.joe,player:s.player,filing:h.escapeFiling};});
+  // Field checks are timed work since b359221: Use starts the work and standing still finishes it.
+  const work=()=>page.evaluate(()=>{const h=__encounter.state.hole;for(let i=0;i<60&&h.quietLog;i++)advanceTime(200);});
   const render=()=>page.evaluate(()=>__encounter.render());
   const reset=async()=>{await page.evaluate(()=>{const t=__encounter,s=t.state;t.resetFirstHole();s.mode='first_hole';s.manualTime=true;s.transitionAlpha=0;s.keys.clear();s.inputMethod='keyboard';s.guidedHints=false;Object.assign(s.hole,{tutorialVisible:false,controlHintTimer:0,zoneBannerTimer:0});s.hole.practiceDrill.active=false;Object.assign(s.hole.joe,{x:100,y:30,patrolPause:9999});});await tick(1);};
   const station=async index=>{await page.evaluate(i=>{const t=__encounter,a=t.NIGHT_ORDER_ACTIONS[i];Object.assign(t.state.player,{x:a.x,y:a.y-6,yaw:0,pitch:0});},index);await tick(1);};
   const close=async()=>{await reset();await page.evaluate(()=>{const s=__encounter.state,h=s.hole;Object.assign(s.player,{x:0,y:180,yaw:0});Object.assign(h.joe,{x:0,y:173,effectLastX:0,effectLastY:173,effectHeading:Math.PI/2,mode:'chase',alert:1});h.hasLineOfSight=true;h.detection=1;});await tick(1);};
   try{
-    await page.goto('http://127.0.0.1:4187');await page.locator('canvas').click();await page.keyboard.press('Space');
+    await page.goto('http://127.0.0.1:4187');await page.locator('canvas#game').click();await page.keyboard.press('Space');
     await page.waitForFunction(()=>window.__encounter&&JSON.parse(render_game_to_text()).assets.course.ready);
     await reset();await page.waitForFunction(()=>RCScene3D.stats().ready&&RCScene3D.stats().joeModel?.ready,null,{timeout:60000});
-    await station(0);await page.keyboard.press('e');let s=await read();assert.deepEqual(s.checks,['audit-bell']);assert.equal(s.distraction.sourceId,'audit-bell');assert(s.signal>6);assert(s.joe.reactionTimer>0);
+    await station(0);await page.keyboard.press('e');assert((await read()).quiet);await work();let s=await read();assert.deepEqual(s.checks,['audit-bell']);assert.equal(s.distraction.sourceId,'audit-bell');assert(s.signal>6);assert(s.joe.reactionTimer>0);
     await tick(10);await page.screenshot({path:out+'/bell.png'});assert.equal((await read()).checks.length,1);
     checks.push('Normal Use rings the bell once, draws Joe, and starts an orientation beat');
 
     await reset();await station(1);await page.keyboard.press('1');await tick(30);assert((await read()).quiet.progress>.4);
     await page.keyboard.down('w');await tick(1);await page.keyboard.up('w');assert.equal((await read()).quiet,null);assert.equal((await read()).checks.length,0);
-    await station(1);await page.keyboard.press('1');await tick(105);s=await read();assert.deepEqual(s.checks,['field-log']);assert.deepEqual(s.clean,['field-log']);assert.equal(s.signal,0);
-    await reset();await station(1);await page.keyboard.press('2');s=await read();assert.deepEqual(s.checks,['field-log']);assert(s.signal>5);
-    checks.push('Quiet filing requires stillness and cancels on movement; loud filing remains immediate');
+    await station(1);await page.keyboard.press('1');await tick(305);s=await read();assert.deepEqual(s.checks,['field-log']);assert.deepEqual(s.clean,['field-log']);assert.equal(s.signal,0);
+    await reset();await station(1);await page.keyboard.press('2');assert((await read()).quiet);await work();s=await read();assert.deepEqual(s.checks,['field-log']);assert(s.signal>5);
+    checks.push('Quiet filing requires stillness and cancels on movement; loud filing works in audible beats');
 
     await reset();await station(2);
     const planCases=await page.evaluate(()=>{const t=__encounter,h=t.state.hole,a=t.NIGHT_ORDER_ACTIONS[2],cases=[];
@@ -36,11 +38,12 @@ const {chromium}=require('playwright');
         h.distraction={kind:kind==='appeal'?'appeal':'golf_ball',x:kind==='nearby'?a.x:-20,y:kind==='nearby'?a.y:570,ballId:3};h.distractionTimer=kind==='expired'?.5:4;
         h.joe.mode=kind==='chase'?'chase':'investigate';h.hasLineOfSight=kind==='visible';cases.push({kind,active:t.stationPlan(a).active});
       }return cases;});assert.deepEqual(planCases.map(c=>c.active),[true,false,false,false,false,false]);
+    // Silent signing takes 5 s of work (b359221); the diverting lure holds while it is signed.
     await page.evaluate(()=>{const h=__encounter.state.hole;h.distraction={kind:'golf_ball',x:-20,y:570,ballId:3};h.distractionTimer=4;Object.assign(h.joe,{x:-20,y:570,effectLastX:-20,effectLastY:570,mode:'investigate'});h.hasLineOfSight=false;h.detection=0;});await tick(1);await render();await page.screenshot({path:out+'/release-ready.png'});
     const readiness=await page.evaluate(()=>JSON.parse(render_game_to_text()).readiness);for(const id of ['field_action_commitment_preview','field_signal_breakaway_destination_continuity'])assert.equal(readiness.checks.find(c=>c.id===id).passed,true,id+' with silent release');
-    const before=await read();await page.keyboard.press('e');s=await read();assert.deepEqual(s.checks,['release-review']);assert.deepEqual(s.clean,['release-review']);assert.deepEqual(s.distraction,before.distraction);assert.equal(s.signal,before.signal);await page.keyboard.press('e');assert.equal((await read()).checks.length,1);await render();await page.screenshot({path:out+'/release-success.png'});
+    const before=await read();await page.keyboard.press('e');assert((await read()).quiet.quiet);await work();s=await read();assert.deepEqual(s.checks,['release-review']);assert.deepEqual(s.clean,['release-review']);assert.deepEqual(s.distraction,before.distraction);assert(s.signal<=before.signal&&s.signal>before.signal-.25,'lure is neither stolen nor extended');await page.keyboard.press('e');assert.equal((await read()).checks.length,1);await render();await page.screenshot({path:out+'/release-success.png'});
     await tick(270);assert.notEqual((await read()).joe.mode,'investigate','Original diversion expires normally');
-    await reset();await station(2);await page.keyboard.press('e');s=await read();assert.equal(s.distraction.sourceId,'release-review');assert(s.signal>4.9);
+    await reset();await station(2);await page.keyboard.press('e');await work();s=await read();assert.equal(s.distraction.sourceId,'release-review');assert(s.signal>4.9);
     checks.push('A valid distant golf lure masks release signing without stealing or extending the lure; unsafe/expired cases stay loud');
 
     await close();s=await read();assert.equal(s.mode,'first_hole');assert(s.escape.remaining>.6);assert.equal(s.escape.activations,1);
@@ -75,8 +78,8 @@ const {chromium}=require('playwright');
     await page.evaluate(()=>Object.assign(__encounter.state.player,{x:100,y:340,yaw:Math.PI/2}));await render();await page.screenshot({path:out+'/border.png'});assert.deepEqual(await page.evaluate(()=>RCScene3D.stats().pixelWorld.objects.filter(o=>o.kind==='boundary-rope')),ropes);
     checks.push('88 fixed rope spans mark the existing side boundary; collision and travel along it remain intact');
 
-    await reset();await page.evaluate(()=>{const t=__encounter,s=t.state;s.hole.keyCollected=true;s.hole.nightOrderActionsCompleted=t.NIGHT_ORDER_ACTIONS.map(a=>a.id);Object.assign(s.player,{x:-18,y:690,yaw:0});});await tick(1);await page.keyboard.press('e');assert((await read()).filing.active);await tick(180);assert.equal((await read()).mode,'victory');
-    await reset();await page.evaluate(()=>{const t=__encounter,s=t.state;s.hole.drainUnlocked=true;s.hole.nightOrderActionsCompleted=t.NIGHT_ORDER_ACTIONS.map(a=>a.id);Object.assign(s.player,{x:-78,y:690,yaw:0});});await tick(1);await page.keyboard.press('e');assert((await read()).filing.active);await tick(180);assert.equal((await read()).mode,'victory');
+    await reset();await page.evaluate(()=>{const t=__encounter,s=t.state;s.hole.keyCollected=true;s.hole.nightOrderActionsCompleted=t.NIGHT_ORDER_ACTIONS.map(a=>a.id);Object.assign(s.player,{x:-18,y:690,yaw:0});});await tick(1);await page.keyboard.press('e');assert((await read()).filing.active);await tick(420);assert.equal((await read()).mode,'victory');
+    await reset();await page.evaluate(()=>{const t=__encounter,s=t.state;s.hole.drainUnlocked=true;s.hole.nightOrderActionsCompleted=t.NIGHT_ORDER_ACTIONS.map(a=>a.id);Object.assign(s.player,{x:-78,y:690,yaw:0});});await tick(1);await page.keyboard.press('e');assert((await read()).filing.active);await tick(420);assert.equal((await read()).mode,'victory');
     checks.push('Completed checks still lead through ordinary shed and drain filing/sealing to victory');
     assert.deepEqual(errors,[]);fs.writeFileSync(out+'/report.json',JSON.stringify({passed:true,checks,errors},null,2));console.log(JSON.stringify({passed:true,checks,errors},null,2));
   }catch(e){await page.screenshot({path:out+'/failure.png'});fs.writeFileSync(out+'/failure.json',JSON.stringify(await read(),null,2));throw e;}finally{await browser.close();}

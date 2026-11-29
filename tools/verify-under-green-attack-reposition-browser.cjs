@@ -9,7 +9,7 @@ const {chromium}=require('playwright');
   await p.goto('http://127.0.0.1:4187/under-green.html?test');await p.waitForFunction(()=>window.__underGreen&&JSON.parse(render_game_to_text()).ready,null,{timeout:90000});
   await p.evaluate(()=>advanceTime(0));await p.click('#primary');
   const configurations=[[2560,1600],[1280,720],[844,390],[390,844]].map(size=>({size,tape:tapes[0],prefix:''}));
-  configurations.push({size:[2560,1600],tape:tapes.find(t=>t.name==='long-turn'),prefix:'long-turn-'});
+  /* today's fixtures have no obstructed long turn (regenerated Nov 28); the second (sprint) stationary state takes that high-resolution slot */const extra=tapes.find(t=>t.name==='long-turn')||tapes.find(t=>t.name==='second-stationary');configurations.push({size:[2560,1600],tape:extra,prefix:extra.name+'-'});
   for(const {size:[width,height],tape,prefix}of configurations){
    await p.setViewportSize({width,height});
    await p.evaluate(initial=>{__underGreen.run=structuredClone(initial);__underGreen.clearInput();window.repositionView={stage:0,frame:0};advanceTime(0);},tape.initial);

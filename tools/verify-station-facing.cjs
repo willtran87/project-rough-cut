@@ -9,7 +9,7 @@ const {chromium}=require('playwright');
  p.on('pageerror',e=>errors.push(e.message));
  await p.route('**/game.js*',r=>r.fulfill({contentType:'application/javascript',body:fs.readFileSync('web/game.js','utf8').replace('  window.advanceTime = (milliseconds) => {','  window.__faces={state,resetFirstHole,render,obstacleAtPosition,variants:RUN_VARIANTS,actions:NIGHT_ORDER_ACTIONS,key:activeKeyPoint,valve:activeSprinklerPoint,reviews:activeSprintReviews};\n  window.advanceTime = (milliseconds) => {')}));
  try{
-  await p.goto('http://127.0.0.1:4187');await p.locator('canvas').click();await p.keyboard.press('Space');
+  await p.goto('http://127.0.0.1:4187');await p.locator('canvas#game').click();await p.keyboard.press('Space');
   await p.waitForFunction(()=>window.__faces&&JSON.parse(render_game_to_text()).assets.course.ready,null,{timeout:90000});
   for(let variant=0;variant<3;variant++){
    await p.evaluate(i=>{const t=__faces,s=t.state;t.resetFirstHole(t.variants[i]);Object.assign(s,{mode:'first_hole',manualTime:true,transitionAlpha:0,guidedHints:false});s.hole.tutorialVisible=false;t.render();},variant);

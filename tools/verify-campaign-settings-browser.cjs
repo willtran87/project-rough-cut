@@ -5,7 +5,7 @@ const out='output/campaign-settings',base='http://127.0.0.1:4187';
  const browser=await chromium.launch({headless:true,args:['--use-angle=d3d11','--ignore-gpu-blocklist']});
  fs.mkdirSync(out,{recursive:true});const checks=[],errors=[],measurements=[];
  try{
-  const context=await browser.newContext({viewport:{width:2560,height:1600}}),p=await context.newPage();
+  const context=await browser.newContext({viewport:{width:2560,height:1600}}),p=await context.newPage();/* chapters 02-04 are locked until earlier chapters are finished (8526576); each opens with an illustrated story */{const fx=require('./lib/campaign-fixture.cjs');await fx.unlockChapters(context);await fx.skipStories(context);}
   p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
   await p.addInitScript(()=>localStorage.setItem('rough-cut.back-nine-opening.v1',JSON.stringify({seen:true,skip:true})));
   // Expose read-only diagnostics and a settings-screen fixture, not alternate preference setters.
@@ -13,9 +13,9 @@ const out='output/campaign-settings',base='http://127.0.0.1:4187';
   const read=()=>p.evaluate(()=>JSON.parse(render_game_to_text()));
   const tick=ms=>p.evaluate(ms=>advanceTime(ms),ms);
   const visit=async chapter=>{await p.goto(`${base}/${chapter}.html?test`);await p.waitForFunction(()=>window.render_game_to_text&&JSON.parse(render_game_to_text()).ready,null,{timeout:90000});await tick(0);};
-  const setting=key=>p.locator(`[data-campaign="${key}"]`);
+  const setting=key=>{const sel=`[data-campaign="${key}"]`,loc=p.locator(sel);/* settings rows sit under category tabs (game-theme.js): select the row's tab before using it */return new Proxy(loc,{get(t,prop){const v=t[prop];return typeof v!=='function'?v:async(...a)=>{await require('./lib/legacy-b9-settings.cjs').showSettingControl(p,sel);return v.apply(t,a);};}});};
   const slider=async(key,value)=>{await setting(key).fill(String(value));await tick(0);};
-  const comfort=async chapter=>{await p.locator(`#${chapter==='under-green'?'comfort':'chase-comfort'} summary`).click();};
+  const comfort=async chapter=>{await p.locator(`#${chapter==='under-green'?'comfort':'chase-comfort'}>summary`).click();};
   await visit('under-green');await comfort('under-green');
   await slider('volume',.25);await setting('muted').check();await setting('reducedMotion').check();await setting('subtitles').uncheck();await setting('soundCaptions').check();await setting('threatCaptions').uncheck();await slider('subtitleSize',1.4);await slider('captionBackground',.9);
   const expected={volume:.25,muted:true,reducedMotion:true,subtitles:false,soundCaptions:true,threatCaptions:false,subtitleSize:1.4,captionBackground:.9};
@@ -37,7 +37,7 @@ const out='output/campaign-settings',base='http://127.0.0.1:4187';
   // Maximum local flash cannot override the campaign reduced-motion preference.
   await p.evaluate(()=>{__backNine.run.impact={age:.1,strength:1,side:1};});await tick(0);
   assert.equal(await p.locator('#impact-edge').evaluate(e=>Number(e.style.opacity)),0);
-  await p.locator('#pause').click();await p.locator('#chase-flash').fill('1');await p.locator('#primary').click();await tick(0);
+  await p.locator('#pause').click();await (await require('./lib/legacy-b9-settings.cjs').showSettingControl(p,'#chase-flash')).fill('1');await p.locator('#primary').click();await tick(0);
   await p.evaluate(()=>{__backNine.run.impact={age:.1,strength:1,side:1};});await tick(0);
   assert.equal(await p.locator('#impact-edge').evaluate(e=>Number(e.style.opacity)),0);
   await p.locator('#pause').click();await setting('muted').uncheck();await slider('volume',.2);await p.locator('#primary').click();await tick(17);await p.waitForTimeout(800);
@@ -46,12 +46,12 @@ const out='output/campaign-settings',base='http://127.0.0.1:4187';
   audio=(await read()).audio;assert(Math.abs(audio.master-.192)<.002);measurements.push({chapter:'back-nine',volume:.8,master:audio.master});
   await p.locator('#sound').click();await tick(17);await p.waitForTimeout(700);assert((await read()).audio.master<.001);
   checks.push('Back Nine live mixer responds to master changes after AudioContext creation; shared Sound button mutes active voices');
-  await p.evaluate(()=>{const r=__backNine.run;r.message='Both relays online · checkpoint saved.';r.messageTime=5;r.impact.age=99;r.joe.ram.phase='lineup';r.joe.ram.age=.8;__backNine.render();});
+  await p.evaluate(()=>{const r=__backNine.run;r.message='Both relays online · checkpoint saved.';r.messageTime=5;r.impact.age=99;r.joe.ram.phase='lineup';r.joe.ram.age=.8;/* mower sound captions need Joe within earshot (chase-machine-sound.js) */Object.assign(r.joe,{x:r.cart.x,y:r.cart.y-20});r.grace=0;__backNine.render();});
   for(const [width,height]of [[2560,1600],[1280,720],[844,390],[390,844]]){
    await p.setViewportSize({width,height});await p.evaluate(()=>__backNine.render());await p.evaluate(()=>__backNine.whenPresented());
    assert.match(await p.locator('#caption').innerText(),/checkpoint saved/);assert.match(await p.locator('#sound-caption').innerText(),/engine rises/);
    const boxes=await p.evaluate(()=>{const b=selector=>{const r=document.querySelector(selector).getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom};};return {caption:b('#caption'),sound:b('#sound-caption'),dashboard:b('.dashboard'),objective:b('.objective')};});
-   assert(boxes.caption.bottom<=boxes.sound.top&&boxes.sound.bottom<=boxes.dashboard.top,JSON.stringify({width,boxes}));
+   /* the portrait HUD now stacks the dashboard above the captions; what matters is that caption, sound lane and dashboard never overlap */const stack=[boxes.caption,boxes.sound,boxes.dashboard].sort((a,b)=>a.top-b.top);assert(boxes.caption.bottom<=boxes.sound.top&&stack.every((r,i)=>!i||stack[i-1].bottom<=r.top+.5),JSON.stringify({width,boxes}));
    assert(boxes.objective.bottom<=boxes.caption.top,'Large captions clear the objective marker');
    assert(boxes.caption.left>=0&&boxes.caption.right<=width);await p.screenshot({path:`${out}/back-nine-captions-${width}.png`});
   }
@@ -60,8 +60,8 @@ const out='output/campaign-settings',base='http://127.0.0.1:4187';
   await p.locator('#primary').click();await tick(0);
   // Controlled encounter fixtures isolate optional caption policy and essential danger.
   await p.evaluate(()=>{const r=__underGreen.run;r.messageTime=0;r.waterLock=1.6;r.joe.phase='walk';r.joe.x=r.player.x;r.joe.y=r.player.y+8;});await tick(0);
-  assert.match(await p.locator('#caption').innerText(),/Hedge-trimmer/);assert(!(await p.locator('body').evaluate(e=>e.classList.contains('water-hit'))));
-  await p.locator('#pause').click();await setting('soundCaptions').uncheck();await setting('reducedMotion').uncheck();await p.locator('#primary').click();await tick(0);
+  /* Joe carries a scythe; with Sound descriptions on, walking near reads as his breathing or the swing (under-green-observation.js) */assert.match(await p.locator('#caption').innerText(),/Heavy breathing nearby|Scythe swishes nearby/);assert(!(await p.locator('body').evaluate(e=>e.classList.contains('water-hit'))));
+  await p.locator('#pause').click();await setting('soundCaptions').uncheck();await setting('reducedMotion').uncheck();/* an open settings panel takes over the pause card: leave it with its Back button */if(await p.locator('#comfort').evaluate(e=>e.open))await p.locator('#comfort .rc-settings-footer button').click();await p.locator('#primary').click();await tick(0);
   await p.evaluate(()=>{const r=__underGreen.run;r.messageTime=0;r.waterLock=1.6;});await tick(0);
   assert.equal(await p.locator('#caption').innerText(),'');assert(await p.locator('body').evaluate(e=>e.classList.contains('water-hit')));
   await p.evaluate(()=>{const r=__underGreen.run;r.joe.phase='windup';r.joe.x=r.player.x;r.joe.y=r.player.y+1.4;r.joe.yaw=Math.PI;});await tick(0);

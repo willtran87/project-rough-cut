@@ -6,12 +6,12 @@ const {chromium}=require('playwright');
   const page=await browser.newPage({viewport:{width:1280,height:720}});
   page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
   await page.goto('http://127.0.0.1:4187');await page.waitForFunction(()=>window.render_game_to_text);
-  await page.locator('canvas').click();await page.keyboard.press('Space');await page.keyboard.press('Enter');
+  await page.locator('canvas#game').click();await page.keyboard.press('Space');await page.waitForFunction(()=>JSON.parse(render_game_to_text()).mode==='menu');await page.keyboard.press('ArrowUp');await page.keyboard.press('Enter');// Enter on the default CHAPTERS item opens the chapter list; START GAME is one up
   const wait=async n=>page.waitForFunction(n=>{const s=JSON.parse(render_game_to_text()).openingStory;return s.active&&s.ready&&s.slide===n;},n);
   await wait(1);await page.keyboard.press('KeyF');await page.waitForFunction(()=>Boolean(document.fullscreenElement));
   assert.equal(await page.locator('#opening-story').evaluate(e=>e.open),true);
   await page.keyboard.press('KeyF');await page.waitForFunction(()=>!document.fullscreenElement);
-  await page.evaluate(()=>{window.mockPad={connected:true,id:'Opening test controller',index:0,axes:[0,0,0,0],buttons:Array.from({length:17},()=>({pressed:false,value:0}))};Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>[window.mockPad]});});
+  await page.evaluate(()=>{window.mockPad={connected:true,id:'Opening test controller',index:0,axes:[0,0,0,0],buttons:Array.from({length:17},()=>({pressed:false,value:0}))};Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>[window.mockPad]});});await page.waitForTimeout(250);/* a newly seen pad must read neutral before it arms (gamepad-session.js) */
   const press=async index=>{await page.evaluate(i=>{mockPad.buttons[i]={pressed:true,value:1};},index);await page.waitForTimeout(120);};
   const release=async()=>{await page.evaluate(()=>mockPad.buttons.forEach(b=>{b.pressed=false;b.value=0;}));await page.waitForTimeout(100);};
   await press(0);await wait(2);await page.waitForTimeout(250);assert.equal(await page.evaluate(()=>JSON.parse(render_game_to_text()).openingStory.slide),2,'Held A cannot repeat');

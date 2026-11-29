@@ -13,7 +13,7 @@ const {chromium}=require('playwright');
  const position=async(x,y,tx,ty)=>{await p.evaluate(({x,y,tx,ty})=>{const s=__station.state;Object.assign(s.player,{x,y,yaw:Math.atan2((tx-x)*.72,ty-y),pitch:0});Object.assign(s.hole.joe,{x:110,y:700,mode:'patrol',patrolPause:9999});s.hole.hasLineOfSight=false;s.hole.detection=0;s.hole.statusRequest.active=false;s.hole.messageTimer=s.hole.zoneBannerTimer=0;s.keys.clear();},{x,y,tx,ty});await tick(17);await render();};
  const phase=id=>p.evaluate(id=>RCScene3D.stats().objectiveCues.optional.find(e=>e.id===id)?.phase,id);
  try{
-  await p.goto('http://127.0.0.1:4187');await p.locator('canvas').click();await p.keyboard.press('Space');await p.waitForFunction(()=>window.__station&&JSON.parse(render_game_to_text()).assets.course.ready);
+  await p.goto('http://127.0.0.1:4187');await p.locator('canvas#game').click();await p.keyboard.press('Space');await p.waitForFunction(()=>window.__station&&JSON.parse(render_game_to_text()).assets.course.ready);
   await p.evaluate(()=>{const t=__station,s=t.state;t.resetFirstHole();Object.assign(s,{mode:'first_hole',manualTime:true,transitionAlpha:0,guidedHints:false});s.hole.tutorialVisible=false;s.hole.practiceDrill=t.freshPracticeDrill(true);s.hole.elapsed=100;t.render();});await p.waitForFunction(()=>RCScene3D.stats().ready,null,{timeout:90000});
   await position(0,65,0,94);await p.screenshot({path:out+'/practice-ready.png'});assert.equal(await phase('practice-bell'),'ready');const before=await p.evaluate(()=>__stationGpu());
   // Exercise the actual landing/roll pipeline with a controlled valid shot.
@@ -34,10 +34,10 @@ const {chromium}=require('playwright');
    await position(a.x,a.y-24,a.x,a.y);await p.screenshot({path:out+'/supply-'+i+'-claimed.png'});
   }
   assert.equal(await p.evaluate(()=>__sounds.latch),3);
-  await position(77,148,86,148);await p.keyboard.press('e');await tick(90);await render();assert(await p.evaluate(()=>__station.state.hole.nightOrderActionsCompleted.includes('audit-bell')));assert.equal(await p.evaluate(()=>__sounds.bell),2);assert(Math.abs(await p.evaluate(()=>RCScene3D.stats().stationVisuals.find(e=>e.id==='audit-bell').rotation))>.01);
+  await position(77,148,86,148);await p.keyboard.press('e');await p.evaluate(()=>{const h=__station.state.hole;for(let i=0;i<60&&h.quietLog;i++)advanceTime(200);});await tick(90);await render();assert(await p.evaluate(()=>__station.state.hole.nightOrderActionsCompleted.includes('audit-bell')));assert.equal(await p.evaluate(()=>__sounds.bell),4);/* the bell now tolls on each of its work beats (b359221) */assert(Math.abs(await p.evaluate(()=>RCScene3D.stats().stationVisuals.find(e=>e.id==='audit-bell').rotation))>.01);
   await p.evaluate(()=>{__station.state.reducedMotion=true;__station.state.effectsDensity=0;});await render();assert.equal(await p.evaluate(()=>RCScene3D.stats().stationVisuals.find(e=>e.id==='audit-bell').rotation),0);
   for(const [width,height]of [[1280,720],[844,390]]){await p.setViewportSize({width,height});await position(reviews[0].x,reviews[0].y-30,reviews[0].x,reviews[0].y);await p.screenshot({path:out+'/supply-'+width+'.png'});await position(0,65,0,94);await p.screenshot({path:out+'/practice-'+width+'.png'});}
-  const after=await p.evaluate(()=>__stationGpu());assert.deepEqual(after,before);const stats=await p.evaluate(()=>RCScene3D.stats());assert.equal(stats.objectiveCues.signs,15);assert.equal(stats.objectiveCues.batches,2);assert.equal(stats.stationVisuals.filter(e=>e.kind==='bell').length,1);assert.equal(stats.stationVisuals.filter(e=>e.kind==='supply').length,3);assert.deepEqual(errors,[]);
+  const after=await p.evaluate(()=>__stationGpu());assert.deepEqual(after,before);const stats=await p.evaluate(()=>RCScene3D.stats());assert.equal(stats.objectiveCues.signs,15);assert.equal(stats.objectiveCues.batches,3);assert.equal(stats.stationVisuals.filter(e=>e.kind==='bell').length,1);assert.equal(stats.stationVisuals.filter(e=>e.kind==='supply').length,3);assert.deepEqual(errors,[]);
   fs.writeFileSync(out+'/report.json',JSON.stringify({passed:true,software,before,after,visuals:stats.stationVisuals,cues:stats.objectiveCues,errors},null,2));console.log(JSON.stringify({passed:true,software,errors}));
  }finally{await b.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

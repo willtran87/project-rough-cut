@@ -19,7 +19,7 @@ const software=process.argv.includes('--software'),out=process.argv.find(a=>a.st
    __underGreen.inspectCameraClearance([]);a.scene.updateMatrixWorld(true);
    const root=a.scene.getObjectByName('Root masonry contact shade'),pos=root.geometry.attributes.position,color=root.geometry.attributes.color,ray=new T.Raycaster(),misses=[];let samples=0;
    for(let i=0;i<pos.count;i+=Math.max(1,Math.floor(pos.count/350))){
-    if(color.getW(i)<=0)continue;const point=new T.Vector3().fromBufferAttribute(pos,i),w=walls.find(w=>{const vertical=w.w<w.d,b=vertical?w.x:w.y;return Math.abs(Math.abs((vertical?point.x:-point.z)-b)-.1115)<.0001&&Math.abs((vertical?-point.z:point.x)-(vertical?w.y:w.x))<=(vertical?w.d:w.w)/2+.0001;});
+    if(color.getW(i)<=0)continue;const point=new T.Vector3().fromBufferAttribute(pos,i),w=walls.find(w=>{const vertical=w.w<w.d,b=vertical?w.x:w.y;return /* bare masonry 111.5 mm, or the gallery render coat face 127.5 mm */[.1115,.1275].some(o=>Math.abs(Math.abs((vertical?point.x:-point.z)-b)-o)<.0001)&&Math.abs((vertical?-point.z:point.x)-(vertical?w.y:w.x))<=(vertical?w.d:w.w)/2+.0001;});
     if(!w){misses.push({i,reason:'No boundary'});continue;}const vertical=w.w<w.d,side=Math.sign((vertical?point.x:-point.z)-(vertical?w.x:w.y)),direction=new T.Vector3(vertical?-side:0,0,vertical?0:side);
     ray.set(point.clone().addScaledVector(direction,-.002),direction);ray.near=0;ray.far=.025;const hits=ray.intersectObjects(a.structureMeshes,false);if(!hits.length)misses.push({i,point:point.toArray(),reason:'No physical receiver'});samples++;
    }
@@ -28,7 +28,7 @@ const software=process.argv.includes('--software'),out=process.argv.find(a=>a.st
    // those triangles. This does not reuse the authoring receiver predicate.
    const planes=new Map(),v=[new T.Vector3(),new T.Vector3(),new T.Vector3()];let receiverTriangles=0;
    for(const mesh of a.structureMeshes){
-    if(!['stone','rootStone','bunkerStone','pumpStone','rangeStone','keeperStone','sand'].includes(mesh.name))continue;
+    /* ribbons over the gallery's lime render sit on its outer face */if(!['stone','rootStone','bunkerStone','pumpStone','rangeStone','keeperStone','sand','galleryRender'].includes(mesh.name))continue;
     const g=mesh.geometry,index=g.index,positions=g.attributes.position;
     for(let i=0;i<index.count;i+=3){
      for(let j=0;j<3;j++)v[j].fromBufferAttribute(positions,index.getX(i+j)).applyMatrix4(mesh.matrixWorld);

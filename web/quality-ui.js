@@ -55,7 +55,8 @@
   let pauseSignature='';
   function pause(data){
     const signature=JSON.stringify(data)+':'+canvas.clientWidth+':'+canvas.clientHeight;
-    if(!pausePanel.hidden&&!root.hidden&&signature===pauseSignature)return;pauseSignature=signature;
+    // An unchanged card is still a draw: it must cancel this frame's deferred hide.
+    if(!pausePanel.hidden&&!root.hidden&&signature===pauseSignature){hidePending=false;return;}pauseSignature=signature;
     hidePending=false;root.hidden=false;root.dataset.pause='true';root.dataset.map='false';root.style.setProperty('--q-user-scale',data.scale||1);mapPanel.hidden=true;pausePanel.hidden=false;
     for(const key of ['zone','title','objective','next','status','threat','controls']){const el=pausePanel.querySelector('[data-pause="'+key+'"]');if(el.textContent!==data[key])el.textContent=data[key];}
     const buttons=[...pausePanel.querySelectorAll('[data-pause-action]')];buttons.forEach((b,i)=>{b.dataset.selected=String(i===data.selected);const title=b.querySelector('strong'),description=b.querySelector('small');if(title.textContent!==data.actions[i].label)title.textContent=data.actions[i].label;if(description.textContent!==data.actions[i].description)description.textContent=data.actions[i].description;});

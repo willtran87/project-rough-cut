@@ -4,7 +4,7 @@ import {restoreEscape,escapeCopy,captureFailure} from './chase-outcome.js';
 import {encounterAllows} from './chase-encounter.js';
 import {bindCampaignSettings} from './campaign-settings-ui.js';
 import {bindKeyboardSettings} from './keyboard-binding-settings.js';
-import {chaseMessages} from './back-nine-messages.js';
+import {chaseMessages} from './back-nine-messages.js?v=20261128-decisions';
 import {createDOMGamepadMenu} from './dom-gamepad-menu.js';
 import {createChatterGate} from './message-presentation.js';
 import {createDefeatPicker} from './defeat-dialogue.js';

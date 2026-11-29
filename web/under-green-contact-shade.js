@@ -3,6 +3,13 @@ import {onFloor,OBSTACLES} from './under-green-course.js';
 import {keeperWallPieces} from './under-green-keeper-layout.js';
 import {mergeIndexedGeometries} from './indexed-geometry.js';
 import {createCourseBatchCulling} from './course-batch-culling.js';
+import {GALLERY_RENDER_PATCHES,renderContour} from './under-green-gallery-render.js';
+import {galleryWallFinishHeight} from './under-green-gallery-roof.js';
+// Surviving lime render stands 126 mm proud of the wall line. A root ribbon at
+// the bare-masonry 111.5 mm would sit inside the coat, so it moves to its face.
+const coats=GALLERY_RENDER_PATCHES.map(p=>({boundary:p.boundary,side:p.side,outline:renderContour(p.points,p.seed).map(([u,h])=>[u,galleryWallFinishHeight(h)]),holes:p.holes.map(([u,h,rx,ry])=>Array.from({length:14},(_,i)=>{const a=i/14*Math.PI*2,r=.79+.13*Math.sin(i*2.3+p.seed)+.08*Math.cos(i*3.1);return [u+Math.cos(a)*rx*r,galleryWallFinishHeight(h+Math.sin(a)*ry*r)];}))}));
+const insidePolygon=(poly,u,h)=>{let c=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const [ui,hi]=poly[i],[uj,hj]=poly[j];if((hi>h)!==(hj>h)&&u<(uj-ui)*(h-hi)/(hj-hi)+ui)c=!c;}return c;};
+const coated=(wall,p)=>wall.vertical&&coats.some(c=>Math.abs(c.boundary-wall.boundary)<.02&&c.side===wall.side&&insidePolygon(c.outline,p.along,p.height)&&!c.holes.some(hole=>insidePolygon(hole,p.along,p.height)));
 
 // Small surface-bound occlusion masks, not projected actor shadows. Alpha is
 // carried by vertices: no textures, screen-space halos or light shader work.
@@ -61,8 +68,8 @@ export function createDrainContactShade({scene,layout,software=false}){
   for(let i=0;i<steps;i++)for(let j=0;j<4;j++){
    const quad=[rows[i][j],rows[i+1][j],rows[i][j+1],rows[i+1][j+1]];
    if(!quad.every(supported)){rejectedRootQuads++;continue;}
-   const start=rootPositions.length/3,face=wall.boundary+wall.side*.1115;
-   for(const p of quad){rootPositions.push(wall.vertical?face:p.along,p.height,-(wall.vertical?p.along:face));rootColors.push(1,1,1,p.alpha);}
+   const start=rootPositions.length/3;
+   for(const p of quad){const face=wall.boundary+wall.side*(coated(wall,p)?.1275:.1115);rootPositions.push(wall.vertical?face:p.along,p.height,-(wall.vertical?p.along:face));rootColors.push(1,1,1,p.alpha);}
    rootIndices.push(start,start+1,start+2,start+2,start+1,start+3);
   }
   if(culling&&rootIndices.length>firstIndex){
