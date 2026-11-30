@@ -2,9 +2,10 @@
 (() => {
   const shell=document.getElementById('game-shell'),panel=document.createElement('section');
   panel.id='course-settings';panel.hidden=true;panel.setAttribute('aria-label','Settings');
-  panel.innerHTML='<div class="course-settings-card"><header><div><small data-settings-context></small><h1>Settings</h1></div><button type="button" data-settings-command="return">Return</button></header><nav aria-label="Settings categories"></nav><div class="course-settings-scroll"><div class="course-settings-rows"></div><section class="course-settings-presets" hidden><h2>Camera presets</h2><div></div><div class="course-look-preview" aria-label="Drag to test horizontal look"><span>Drag to test horizontal look</span><div class="course-look-ruler" aria-hidden="true"><b>Left</b><b>Center</b><b>Right</b></div><i aria-hidden="true"></i></div></section><p class="course-settings-help"></p></div><footer><p role="status" data-settings-status></p><div class="course-settings-actions"></div><small data-settings-hint></small></footer></div>';
+  panel.innerHTML='<div class="course-settings-card"><header><div><small data-settings-context></small><h1>Settings</h1></div><button type="button" data-settings-command="return">Return</button></header><nav aria-label="Settings categories"></nav><div class="course-settings-scroll"><div class="course-settings-rows"></div><section class="course-settings-presets" hidden><h2>Camera presets</h2><div></div><div class="course-look-preview" aria-label="Drag to test horizontal look"><span>Drag to test horizontal look</span><div class="course-look-ruler" aria-hidden="true"><b>Left</b><b>Center</b><b>Right</b></div><i aria-hidden="true"></i></div></section><p class="course-settings-help"></p><section class="course-settings-danger" hidden><h2>Save data</h2><p>Erase chapter unlocks, checkpoints, records, and achievements while keeping your settings.</p><button type="button" data-settings-command="reset-campaign" class="rc-danger-button">Reset campaign progress…</button></section></div><footer><p role="status" data-settings-status></p><div class="course-settings-actions"></div><small data-settings-hint></small></footer></div>';
   shell.append(panel);let api=null,layout='',selected='',wasOpen=false;
-  const rows=panel.querySelector('.course-settings-rows'),nav=panel.querySelector('nav'),actions=panel.querySelector('.course-settings-actions'),scroller=panel.querySelector('.course-settings-scroll'),presets=panel.querySelector('.course-settings-presets');
+  const rows=panel.querySelector('.course-settings-rows'),nav=panel.querySelector('nav'),actions=panel.querySelector('.course-settings-actions'),scroller=panel.querySelector('.course-settings-scroll'),presets=panel.querySelector('.course-settings-presets'),danger=panel.querySelector('.course-settings-danger');
+  panel.querySelector('[data-settings-command="reset-campaign"]').onclick=()=>window.RCProgression?.promptReset?.();
   const sentence=label=>label===label.toUpperCase()?label.charAt(0)+label.slice(1).toLowerCase().replace(/\bjoe\b/g,'Joe').replace(/\bhud\b/g,'HUD'):label;
   const command=(label,name,run)=>{const b=document.createElement('button');b.type='button';b.textContent=sentence(label);b.dataset.settingsCommand=name;b.onclick=run;return b;};
   panel.querySelector('[data-settings-command="return"]').onclick=()=>api?.back();
@@ -57,6 +58,7 @@
       else{control.textContent=row.display;if(row.type==='binding')control.setAttribute('aria-pressed',String(row.capturing));else control.setAttribute('aria-checked',String(row.value));}
     }
     presets.hidden=data.page==='bindings'||data.category!==1;
+    danger.hidden=data.page==='bindings';
     [...presets.querySelectorAll('button')].forEach((b,i)=>b.setAttribute('aria-pressed',String(i===data.preset)));
     preview.querySelector('i').style.left=(50+Math.sin(data.previewYaw)*45)+'%';
     panel.querySelector('.course-settings-help').textContent=data.help;

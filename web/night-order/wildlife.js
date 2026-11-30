@@ -6,22 +6,43 @@
 const fract=v=>v-Math.floor(v),hash=(a,b=0)=>fract(Math.sin(a*12.9898+b*78.233)*43758.5453);
 const MOTHS_PER_LAMP=3,LAMPS=8,FIREFLIES=28,BIRDS=5,FLUSH_COOLDOWN=40,FLUSH_SPEED=2.7,FLUSH_RANGE=5.5;
 
-function dotTexture(THREE){
- const c=document.createElement('canvas');c.width=c.height=32;const g=c.getContext('2d'),r=g.createRadialGradient(16,16,0,16,16,16);
- r.addColorStop(0,'rgba(255,255,255,1)');r.addColorStop(.35,'rgba(255,255,255,.55)');r.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=r;g.fillRect(0,0,32,32);
- const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;
+const MOTH_ROWS=['.WW..WW.','WHW..WHW','WHWAAWHW','.WWBBWW.','.SWBBWS.','..SBBS..','...TT...','........'];
+const FIREFLY_ROWS=['........','..OOOO..','.OOMMOO.','.OMCCMO.','.OMCCMO.','.OOMMOO.','..OOOO..','........'];
+const SPRITE_PIXELS={
+ W:[240,228,192,245],H:[255,248,224,255],S:[200,184,144,218],A:[144,120,88,228],B:[108,88,62,246],T:[94,76,54,196],
+ C:[255,255,238,255],M:[228,255,176,174],O:[176,238,118,68],
+};
+function wildlifeSpriteAtlas(THREE){
+ // Two 8x8 pixel-art cells in one 16x8 DataTexture: V-winged moth (left) and
+ // stepped pixel glow core for fireflies (right). Zero extra draw calls.
+ const data=new Uint8Array(16*8*4);
+ for(let r=0;r<8;r++)for(let c=0;c<8;c++){
+  const mp=SPRITE_PIXELS[MOTH_ROWS[r][c]],fp=SPRITE_PIXELS[FIREFLY_ROWS[r][c]],row=(7-r)*16;
+  if(mp)data.set(mp,(row+c)*4);
+  if(fp)data.set(fp,(row+8+c)*4);
+ }
+ const t=new THREE.DataTexture(data,16,8,THREE.RGBAFormat,THREE.UnsignedByteType);
+ t.colorSpace=THREE.SRGBColorSpace;t.magFilter=t.minFilter=THREE.NearestFilter;t.generateMipmaps=false;t.needsUpdate=true;return t;
 }
 function birdTexture(THREE){
  // A gull-wing silhouette; flapping is a vertical squash of the quad.
  const c=document.createElement('canvas');c.width=64;c.height=32;const g=c.getContext('2d');g.fillStyle='#fff';
  g.beginPath();g.moveTo(2,6);g.quadraticCurveTo(18,2,32,16);g.quadraticCurveTo(46,2,62,6);g.quadraticCurveTo(46,10,36,22);g.lineTo(32,28);g.lineTo(28,22);g.quadraticCurveTo(18,10,2,6);g.fill();
- const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;
+ const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.magFilter=THREE.NearestFilter;return t;
 }
 
 export function createNightWildlife(THREE,parent,{lamps=[],trees=[],ponds=[]}={}){
  const total=LAMPS*MOTHS_PER_LAMP+FIREFLIES;
- const dots=dotTexture(THREE),wings=birdTexture(THREE);
- const lights=new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({map:dots,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false}),total);
+ const dots=wildlifeSpriteAtlas(THREE),wings=birdTexture(THREE);
+ const lightGeo=new THREE.PlaneGeometry(1,1),spriteCell=new Float32Array(total);
+ for(let i=LAMPS*MOTHS_PER_LAMP;i<total;i++)spriteCell[i]=.5;
+ lightGeo.setAttribute('spriteCell',new THREE.InstancedBufferAttribute(spriteCell,1));
+ const lightMat=new THREE.MeshBasicMaterial({map:dots,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false});
+ lightMat.onBeforeCompile=shader=>{
+  shader.vertexShader='attribute float spriteCell;\n'+shader.vertexShader.replace('#include <uv_vertex>','#include <uv_vertex>\n#ifdef USE_MAP\nvMapUv.x=clamp(vMapUv.x,.001,.999)*0.5+spriteCell;\n#endif');
+ };
+ lightMat.customProgramCacheKey=()=> 'night-wildlife-pixel-sprites-v1';
+ const lights=new THREE.InstancedMesh(lightGeo,lightMat,total);
  lights.name='NightWildlifeLights';lights.frustumCulled=false;lights.renderOrder=4;lights.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
  const birds=new THREE.InstancedMesh(new THREE.PlaneGeometry(1,.5),new THREE.MeshBasicMaterial({map:wings,color:0x5a6b7e,transparent:true,alphaTest:.4,depthWrite:false,side:THREE.DoubleSide,forceSinglePass:true}),BIRDS);
  birds.name='NightWildlifeBirds';birds.frustumCulled=false;birds.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -47,20 +68,22 @@ export function createNightWildlife(THREE,parent,{lamps=[],trees=[],ponds=[]}={}
     const seed=lamp.i*7+j,speed=(calm?.5:2.6)+hash(seed,1)*(calm?.3:2.2),dir=hash(seed,2)>.5?1:-1,angle=t*speed*dir+hash(seed,3)*6.283;
     const radius=.16+.14*hash(seed,4)+(calm?0:.07*Math.sin(t*3.1+seed)),lift=(calm?0:.09*Math.sin(t*4.3+seed*1.7))+.05*(hash(seed,5)-.5);
     p.set(lamp.a.position.x+Math.cos(angle)*radius,lamp.a.position.y+lift,lamp.a.position.z+Math.sin(angle)*radius);
-    // Wing beat: the speck flickers in width as it turns to and from the eye.
-    const beat=calm?1:.55+.45*Math.abs(Math.sin(t*38+seed)),size=.028+.012*hash(seed,6);
-    lights.setMatrixAt(n,m.compose(p,camera.quaternion,s.set(size*beat,size,size)));
-    lights.setColorAt(n,color.setRGB(.95,.86,.66).multiplyScalar(.55*lamp.a.intensity));visibleMoths++;
+    // Wing beat: the pixel-art V-winged moth banks and beats around the lamp.
+    const beat=calm?1:.52+.48*Math.abs(Math.sin(t*38+seed)),size=.04+.014*hash(seed,6);
+    tilt.setFromAxisAngle(axis,calm?0:Math.sin(angle+seed)*.34);
+    lights.setMatrixAt(n,m.compose(p,q.copy(camera.quaternion).multiply(tilt),s.set(size*beat,size,size)));
+    lights.setColorAt(n,color.setRGB(.96,.88,.68).multiplyScalar(.72*lamp.a.intensity));visibleMoths++;
    }
   }
+  q.identity();
   visibleFlies=0;
   for(let i=0;i<FIREFLIES;i++,n++){
    const h=homes[i];
    if(!h||(h.x-cx)**2+(h.z-cz)**2>1600){lights.setMatrixAt(n,m.compose(zero,q,s.set(0,0,0)));continue;}
    const drift=calm?0:1,glow=calm?.35:Math.pow(Math.max(0,Math.sin(t*h.rate+h.phase)),5);
    p.set(h.x+drift*.9*Math.sin(t*.23+h.phase),h.y+drift*.25*Math.sin(t*.41+h.phase*2),h.z+drift*.9*Math.cos(t*.19+h.phase*1.3));
-   lights.setMatrixAt(n,m.compose(p,camera.quaternion,s.set(.07,.07,.07)));
-   lights.setColorAt(n,color.setRGB(.72,1,.42).multiplyScalar(glow*.9));if(glow>.05)visibleFlies++;
+   lights.setMatrixAt(n,m.compose(p,camera.quaternion,s.set(.075,.075,.075)));
+   lights.setColorAt(n,color.setRGB(.72,1,.42).multiplyScalar(glow*.92));if(glow>.05)visibleFlies++;
   }
   lights.instanceMatrix.needsUpdate=true;lights.instanceColor.needsUpdate=true;
   // Birds: running close to a tree sends its roost up and away from you.

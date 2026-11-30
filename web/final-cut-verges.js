@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three/three.module.js';
 import * as Art from './pixel-art.js';
 import {SECTORS,inside} from './final-cut-course.js';
-import {createPlantContacts,plantContactGLSL} from './final-cut-plant-contact.js';
+import {createPlantContacts,plantContactGLSL} from './final-cut-plant-contact.js?v=20261129-nowalls1';
 import {foundationPlantLayout,FOUNDATION_BEDS} from './final-cut-foundation-layout.js';
 
 const random=n=>{const x=Math.sin(n*127.1+19.7)*43758.5453;return x-Math.floor(x);};
@@ -46,9 +46,12 @@ export function createFinalCutVerges(scene,{materials}){
  }
  // Long groups separated by bare leaf litter avoid a clipped hedge rhythm.
  // Species and crown size follow each group rather than alternating per stem.
- for(const side of [-1,1])for(let i=0;i<26;i++){
-  const seed=i+side*151;if(i%7===(side<0?2:5))continue;
-  const y=5+i*3.4+random(seed+91)*1.5,spread=.85+random(seed+13)*.85,count=7+Math.floor(random(seed+37)*9),species=y>65?5:y>28&&y<48?1:2;
+ for(const side of [-1,1])for(let i=-6;i<26;i++){
+  const seed=i+side*151+500;if(((i%7)+7)%7===(side<0?2:5))continue;
+  const y=5+i*3.4+random(seed+91)*1.5;
+  // Keep the Equipment Bay throat (east) and Pump Shelter threshold (west) clear.
+  if(side>0&&y>12.5&&y<22.5)continue;
+  const spread=.85+random(seed+13)*.85,count=7+Math.floor(random(seed+37)*9),species=y>65?5:y>28&&y<48?1:2;
   for(let k=0;k<count;k++){
    const along=(random(seed*7+k)-.5)*2,depth=random(seed*9+k),x=side*(25.12+depth*.93),py=y+along*spread;
    const crown=(1-Math.abs(along)*.35)*(.3+depth*.54),h=crown*(.8+random(seed*31+k)*.4);

@@ -1,16 +1,16 @@
-import {WALLS,FIXTURES,LANES,clamp,wrap,refuge,lineClear,concealed,segmentBox} from './final-cut-course.js';
-import {rigWallHit} from './final-cut-rig.js';
+import {WALLS,BELL,LANES,SECTORS,clamp,wrap,refuge,inside,isCut,lineClear,concealed,segmentBox} from './final-cut-course.js';
+import {rigWallHit} from './final-cut-rig.js?v=20261129-nowalls1';
 import {AMBUSH_CORRIDOR_X} from './final-cut-route-layout.js';
-import {advanceRollingTravel} from './final-cut-travel.js';
-import {BLACKOUT} from './final-cut-basin-layout.js';
+import {advanceRollingTravel} from './final-cut-travel.js?v=20261129-nowalls1';
+import {BLACKOUT,VALVES} from './final-cut-basin-layout.js';
 import {tuning} from './final-cut-difficulty.js';
 
-export const AMBUSH={travelSpeed:18,travelAcceleration:12,cutSpeed:10.2,cutAcceleration:8.5,warning:1.05,lateWarning:.9,lift:.4};
-// Reeds screen the service roads and the ends of the clear eastern corridor.
+export const AMBUSH={travelSpeed:28,travelAcceleration:26,cutSpeed:13.6,cutAcceleration:11.5,warning:.95,lateWarning:.82,lift:.24};
+// Continuous reed screens flank the entire open fairway on both sides.
 // These are fixed world locations, never grass spawned around the camera.
 export const AMBUSH_REEDS=[
- {id:'west',x:-27.8,y:56,w:3.2,d:76,h:5.5},
- {id:'east',x:27.8,y:58,w:3.2,d:72,h:5.5},
+ {id:'west',x:-27.8,y:58,w:3.2,d:76,h:5.5},
+ {id:'east',x:27.8,y:58,w:3.2,d:76,h:5.5},
  {id:'south',x:AMBUSH_CORRIDOR_X,y:33,w:11.5,d:3.4,h:5.3},
  {id:'north',x:AMBUSH_CORRIDOR_X,y:83.5,w:11.5,d:3.4,h:5.3},
  // Screen the far service connection, leaving the public-road opening clear.
@@ -26,38 +26,81 @@ export function ambushTell(r){
 }
 export function heardPlayer(r){const n=r.lastNoise;return n&&r.time-n.time<9?n:null;}
 export const reedsOcclude=(a,b)=>AMBUSH_REEDS.some(p=>segmentBox(a,b,p));
-// With the floodlights down he sees only what his own lamps reach.
-export function seesPlayer(r){const range=r.blackout&&r.blackout.until>r.time?BLACKOUT.sight:90;return !concealed(r)&&lineClear(r.rig,r.player)&&!reedsOcclude(r.rig,r.player)&&Math.hypot(r.rig.x-r.player.x,r.rig.y-r.player.y)<range;}
+// With the floodlights down he sees only what his own lamps reach; a direct ball strike on his canopy briefly breaks his long-range lock.
+export function seesPlayer(r){
+ const dark=(r.blackout&&r.blackout.until>r.time)||r.shiftMode==='blackout';
+ const range=(r.rig.rattled||0)>0?7.5:refuge(r.player)?9:dark?BLACKOUT.sight:90;
+ return !concealed(r)&&lineClear(r.rig,r.player)&&!reedsOcclude(r.rig,r.player)&&Math.hypot(r.rig.x-r.player.x,r.rig.y-r.player.y)<range;
+}
 export function observedPlayer(r){return r.lastSight&&r.time-r.lastSight.time<8?r.lastSight:null;}
 export function rememberNoise(r){
- if(r.player.speed>5&&!refuge(r.player))r.lastNoise={x:r.player.x,y:r.player.y,time:r.time};
+ const muffled=SECTORS.some(s=>inside(r.player,s))&&!isCut(r,r.player);
+ if(r.player.speed>(muffled?5.45:5)&&!(r.player.slide>0)&&!refuge(r.player))r.lastNoise={x:r.player.x,y:r.player.y,time:r.time};
  if(seesPlayer(r))r.lastSight={x:r.player.x,y:r.player.y,time:r.time};
 }
-function clearAttack(a){
- const length=Math.hypot(a.to.x-a.from.x,a.to.y-a.from.y),yaw=Math.atan2(a.to.x-a.from.x,a.to.y-a.from.y);
- for(let d=0;d<=length;d+=.4){const t=d/length;if(rigWallHit({x:a.from.x+(a.to.x-a.from.x)*t,y:a.from.y+(a.to.y-a.from.y)*t,yaw,deployment:1,phase:'pass',steering:0},[...WALLS,...FIXTURES]))return false;}
+// Multi-lane & diagonal sweeps across the entire open fairway and far 18th green (y = 26..88).
+export const OPEN_FIELD_SWEEPS=[
+ {id:'gap-38',east:{x:30,y:38},west:{x:-30,y:38}},
+ {id:'gap-44',east:{x:30,y:44},west:{x:-30,y:44}},
+ {id:'gap-61',east:{x:30,y:61.5},west:{x:-30,y:61.5}},
+ {id:'far-87',east:{x:30,y:87},west:{x:-30,y:87}},
+ {id:'mid-south',east:{x:30,y:44},west:{x:-30,y:26}},
+ {id:'mid-north',east:{x:30,y:38},west:{x:-30,y:50}},
+ {id:'upper-gap',east:{x:30,y:61.5},west:{x:-30,y:66}},
+ {id:'far-diag',east:{x:30,y:88.5},west:{x:-30,y:87.2}},
+];
+const FIELD_SOLIDS=()=>[...WALLS,...VALVES,{...BELL,w:.4,d:.4,h:2}];
+function lineDistance(p,a,b){
+ const dx=b.x-a.x,dy=b.y-a.y,len2=dx*dx+dy*dy;
+ const t=clamp(((p.x-a.x)*dx+(p.y-a.y)*dy)/len2,0,1);
+ return Math.hypot(p.x-(a.x+dx*t),p.y-(a.y+dy*t));
+}
+function sweepAttack(spec,fromEast){
+ return fromEast?{entry:'east',from:{...spec.east},to:{...spec.west}}:{entry:'west',from:{...spec.west},to:{...spec.east}};
+}
+export function clearAttack(a){
+ const length=Math.hypot(a.to.x-a.from.x,a.to.y-a.from.y),yaw=Math.atan2(a.to.x-a.from.x,a.to.y-a.from.y),solids=FIELD_SOLIDS();
+ for(let d=0;d<=length;d+=.4){const t=d/length;if(rigWallHit({x:a.from.x+(a.to.x-a.from.x)*t,y:a.from.y+(a.to.y-a.from.y)*t,yaw,deployment:1,phase:'pass',steering:0},solids))return false;}
  return true;
 }
 export function planAmbush(r,lane,source,trap,stripOnly=false){
  const j=r.rig,target=j.seen?r.player:source==='observed player'?observedPlayer(r):heardPlayer(r),east={entry:'east',from:{x:30,y:LANES[lane]},to:{x:-30,y:LANES[lane]}};
- const west={entry:'west',from: east.to,to:east.from};
- // The first demonstration and deliberate lure retain their authored strip.
- // Subsequent attacks alternate their approach without reading hidden motion.
- let entry=j.x<0?'west':'east';
- if(j.x>0&&target&&target.x>AMBUSH_CORRIDOR_X-5.25&&target.y>31&&target.y<85&&source!=='golf ball')entry=j.passSerial%2?'north':'south';
- else if(j.x>0&&j.passSerial%4===2&&source==='mowing schedule')entry='north';
- else if(j.x>0&&j.passSerial%4===0&&source==='mowing schedule')entry='south';
+ const west={entry:'west',from:east.to,to:east.from},fromEast=j.x>=0;
+ const basinActive=r.basins&&Object.entries(r.basins).some(([id,b])=>id!=='swale'&&['filling','full'].includes(b.state));
+ const specialLure=stripOnly||trap||basinActive||['groundskeeping bell','golf ball','telemetry ping'].includes(source);
+ let entry=fromEast?'east':'west',custom=null;
+ if(!specialLure&&target){
+  if(j.x>0&&target.x>AMBUSH_CORRIDOR_X-5.25&&target.y>31&&target.y<85)entry=j.passSerial%2?'north':'south';
+  else{
+   // Pick whichever lane or intermediate/diagonal sweep passes closest to the player,
+   // breaking ties in favor of the main lane so standard lane targets stay crisp.
+   const baseDist=Math.abs(target.y-LANES[lane]);
+   let best=null,bestDist=baseDist-.8;
+   for(const s of OPEN_FIELD_SWEEPS){
+    const d=lineDistance(target,s.west,s.east);
+    if(d<bestDist){bestDist=d;best=s;}
+   }
+   if(best)custom=sweepAttack(best,fromEast);
+  }
+ }else if(!specialLure&&source==='mowing schedule'){
+  // Modulo 9 is coprime to 2 and 4; mixes straight hollow strips, corridor runs,
+  // intermediate half-lanes, and diagonals while keeping every hollow reachable.
+  const m=j.passSerial%9;
+  if(j.x>0&&m===2)entry='north';
+  else if(j.x>0&&m===5)entry='south';
+  else if(m===3||m===7)custom=sweepAttack(OPEN_FIELD_SWEEPS[j.passSerial%OPEN_FIELD_SWEEPS.length],fromEast);
+ }
  // Use the nearby end of the eastern corridor instead of driving its full
  // length just to alternate. Mid-course departures retain the variation.
  if(entry==='north'||entry==='south'){if(j.y<43)entry='south';else if(j.y>68)entry='north';}
- if(stripOnly||trap||source==='groundskeeping bell'||source==='golf ball')entry=j.x>=0?'east':'west';
- let a=entry==='east'?east:entry==='west'?west:entry==='north'?{entry,from:{x:AMBUSH_CORRIDOR_X,y:85},to:{x:AMBUSH_CORRIDOR_X,y:31}}:{entry,from:{x:AMBUSH_CORRIDOR_X,y:31},to:{x:AMBUSH_CORRIDOR_X,y:85}};
- if(trap)a={entry:'east',from:{x:30,y:74},to:{x:-30,y:74}};
- // The swale stops the rig before the western masonry; it is deliberately
- // not a traversable end-to-end strip.
- if(!trap&&!clearAttack(a))a=j.x>=0?east:west;
+ if(specialLure)entry=fromEast?'east':'west';
+ let a=custom||(entry==='east'?east:entry==='west'?west:entry==='north'?{entry,from:{x:AMBUSH_CORRIDOR_X,y:85},to:{x:AMBUSH_CORRIDOR_X,y:31}}:{entry,from:{x:AMBUSH_CORRIDOR_X,y:31},to:{x:AMBUSH_CORRIDOR_X,y:85}});
+ // Attack the swale from whichever headland Joe is already on (fast 2-3s U-turn!).
+ if(trap)a=fromEast?{entry:'east',from:{x:30,y:74},to:{x:-30,y:74}}:{entry:'west',from:{x:-30,y:74},to:{x:30,y:74}};
+ if(!trap&&!clearAttack(a))a=fromEast?east:west;
  const yaw=Math.atan2(a.to.x-a.from.x,a.to.y-a.from.y);
- return {...a,yaw,axis:a.from.y===a.to.y?'x':'y',source,lockedAt:r.time};
+ const axis=a.from.y===a.to.y?'x':a.from.x===a.to.x?'y':'seg';
+ return {...a,yaw,axis,source,lockedAt:r.time};
 }
 export function ambushPath(j,a){
  const startSide=j.x<0?-1:1,endSide=a.entry==='west'?-1:1,outer=39;

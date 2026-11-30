@@ -64,6 +64,13 @@ export function finishCourseSurfaces(materials){
    shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
     #ifdef USE_MAP
      vec4 courseTexel=${name==='path'?'vPavingTop>.5?coursePaving(map,vPavingPoint.xz):texture2D(map,vCourseUv)':'texture2D(map,vCourseUv)'};
+     ${turf?`{
+      // Break up the ~1.9m repeating swirl tile with a rotated secondary grass sample.
+      vec2 macroUv=mat2(.80,-.60,.60,.80)*vCourseUv*.37+vec2(.31,.67);
+      vec4 macroTexel=texture2D(map,macroUv);
+      float swirlBreak=smoothstep(-.22,.34,sin(vCourseUv.x*1.73+sin(vCourseUv.y*1.29)*1.4)+cos(vCourseUv.y*1.41-vCourseUv.x*.87)*.7);
+      courseTexel.rgb=mix(courseTexel.rgb,mix(courseTexel.rgb,macroTexel.rgb,.58),swirlBreak*.72);
+     }`:''}
      ${name==='wood'?`if(vTimberEnd.z>.5){
       vec2 endPixel=(floor(vTimberEnd.xy/.003)+.5)*.003;
       float endRadius=length(endPixel*vec2(.91,1.08));
@@ -82,7 +89,7 @@ export function finishCourseSurfaces(materials){
     diffuseColor.rgb=pow(max(diffuseColor.rgb,vec3(0.0)),vec3(${turf?'.72':'.7'}));`);
    shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>','vec3 pixelShade=floor(sqrt(max(outgoingLight,vec3(0.0)))*48.0+.5)/48.0;\noutgoingLight=pixelShade*pixelShade;\n#include <opaque_fragment>');
   };
-  material.customProgramCacheKey=()=>`final-cut-metric-${name}-${metres}-${turf?'turf':'solid'}-9`;
+  material.customProgramCacheKey=()=>`final-cut-metric-${name}-${metres}-${turf?'turf':'solid'}-10`;
  }
  return {...scales};
 }

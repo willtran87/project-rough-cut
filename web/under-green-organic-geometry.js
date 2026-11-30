@@ -51,18 +51,33 @@ export function buildDrainOrganicGeometry({layout,root,put,materials,lowDetail=f
   // The bunker drain's low west bank (x -23, y 59.5-61) is a standing bank beside the nozzles; a root on its face fills the eye line.
   if(!w.covered&&vertical&&Math.abs(w.x+23)<.01&&Math.abs(w.y-60.25)<.01)continue;
   const top=w.covered?4.14:1.76,spread=Math.min(length*.34,1.05),count=1+Math.floor(noise(i*3)*2);
+  const baySeed=i*17+(side>0?11:0)+Math.round(Math.abs(center)*3),mirror=noise(baySeed+5)>.5?1:-1;
+  const clampAlong=v=>Math.max(center-length*.4,Math.min(center+length*.4,v));
   for(let branch=0;branch<count;branch++){
-   const phase=noise(i*13+branch)*6.28,points=[];
+   const phase=noise(i*13+branch*7)*6.28,bMirror=branch===0?mirror:-mirror;
+   // Separate horizontal anchors, vertical seating heights and diagonal drift per
+   // bay so opposing/adjacent walls never form cloned symmetric X-root loops.
+   const anchorShift=count>1?bMirror*spread*(.18+noise(baySeed+branch*9)*.22):bMirror*spread*(noise(baySeed+2)-.5)*.3;
+   const lean=bMirror*spread*(.22+noise(baySeed+branch*11+3)*.44)*(branch===0?1:-.65);
+   const startH=branch===0?top*(.92+noise(baySeed+13)*.08):top*(.58+noise(baySeed+19)*.28);
+   const endH=branch===0?.04+noise(baySeed+23)*.12:.16+noise(baySeed+29)*.58;
+   const points=[];
    for(let k=0;k<8;k++){
-    const t=k/7,offset=Math.sin(t*5.2+phase)*spread*.7+Math.sin(t*11+phase)*spread*.23;
-    points.push(point(center+offset,top*(1-t)+.06*t));
+    const t=k/7,wave=Math.sin(t*(3.4+noise(baySeed+branch)*2.1)+phase)*spread*.42+Math.sin(t*9.5+phase*1.3)*spread*.14;
+    const along=clampAlong(center+anchorShift+lean*(t-.35)+wave*(1-t*.25));
+    points.push(point(along,startH*(1-t)+endH*t));
    }
-   root(points,.18+noise(i*7+branch)*.15,{vertical,face,side,boundary});wallRoots++;
-   for(const k of [2,4,5]){
-    const start=points[k],end=points[Math.min(7,k+2)].clone(),mid=start.clone().lerp(end,.5);
-    const bow=(branch%2?1:-1)*spread*.34;
-    if(vertical)mid.z+=bow;else mid.x+=bow;
-    root([start,mid,end],.07+noise(i+branch+k)*.045,{vertical,face,side,boundary});wallRoots++;
+   root(points,(.16+noise(i*7+branch)*.15)*(branch===0?1:.76),{vertical,face,side,boundary});wallRoots++;
+   const knots=(i+branch)%3===0?[2]:(i+branch)%3===1?[1,4]:[3,5];
+   for(const k of knots){
+    const start=points[k],reach=Math.min(7,k+2),baseEnd=points[reach];
+    const splay=bMirror*(k%2?1:-.72)*spread*(.24+noise(baySeed+branch*5+k)*.30);
+    const endAlong=clampAlong((vertical?-baseEnd.z:baseEnd.x)+splay);
+    const end=point(endAlong,Math.max(.05,baseEnd.y-.08*noise(i+k)));
+    const mid=start.clone().lerp(end,.52);
+    if(vertical)mid.z-=splay*.45;else mid.x+=splay*.45;
+    mid.y+=.04*(noise(baySeed+k)-.5);
+    root([start,mid,end],.058+noise(i+branch+k)*.042,{vertical,face,side,boundary});wallRoots++;
    }
   }
  }

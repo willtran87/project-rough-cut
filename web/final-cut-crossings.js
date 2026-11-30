@@ -17,16 +17,16 @@ export function advanceCrossings(r,event){
  if(!c.forkReached&&r.player.y>=55.8){c.forkReached=true;r.saveSerial++;event(r,'route-fork');}
 }
 export function crossingObjective(r){
- if(r.rig.trapApproach)return 'His next pass crosses the swale. Move toward the pavilion and keep clear.';
+ if(r.rig.trapApproach)return 'His next pass crosses the swale. Move clear toward the 18th green.';
  if(r.player.y<55.8)return 'Cross the middle strip behind his pass. Rough will not stop the reels.';
- if(r.player.y<73)return 'Reach the pavilion: take the bank walk or the open crossing. Balls can call his next pass away.';
- return 'Call Joe across the flooded swale: let him see you from its west bank, or use the pavilion bell.';
+ if(r.player.y<73)return 'Reach the 18th green: take the west edge or the open crossing. Balls can call his next pass away.';
+ return 'Call Joe across the flooded swale: let him see you from its west bank, or ring the groundskeeping bell.';
 }
 // The bank shelters the approach, not the final crossing. Expose this fact in
 // diagnostics without ever labeling the whole path safe from a moving mower.
 export function crossingState(r){
  return {...r.crossings,middleWarning:middleCoverWarning(r),
-  atFork:r.player.y>=55.8&&r.player.y<61&&r.player.x>10,
-  behindBank:r.player.y>55.7&&r.player.y<58&&r.player.x>-6&&r.player.x<10&&
+  atFork:r.player.y>=55.2&&r.player.y<61&&r.player.x<-18,
+  behindBank:r.player.y>72&&r.player.y<81.5&&r.player.x<-21.5&&
    Math.abs(r.rig.y-66)<RIG.halfWidth&&!lineClear(r.player,r.rig)};
 }

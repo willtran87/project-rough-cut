@@ -28,7 +28,7 @@ checks.push('96 route/evidence combinations keep survival, source-specific after
 assert(evidenceFields({route:'drain',evidence:true}).groundskeeper);assert(!evidenceFields({route:'drain',evidence:true}).loadLimit);
 assert(evidenceFields({route:'garage',evidence:true}).loadLimit);
 assert.deepEqual(evidenceItems(createRun({branchRecord:true})).map(r=>r.id),['crew-legacy']);
-let r=createRun(finaleEntry('drain'));r.mode='playing';Object.assign(r.player,{x:11.5,y:38,yaw:Math.PI});
+let r=createRun(finaleEntry('drain'));r.mode='playing';Object.assign(r.player,{x:11.5,y:13,yaw:Math.PI});
 assert.equal(nearbyAction(r)?.id,'record');step(r,{use:true});assert(r.loadLimit&&r.groundskeeper);
 checks.push('Legacy evidence migrates conservatively; imported drainage evidence does not hide the local load-limit collectible');
 r=createRun();r.mode='playing';Object.assign(r.player,{x:0,y:26});Object.assign(r.rig,{x:6,y:26,yaw:-Math.PI/2,phase:'pass',deployment:1,direction:-1});tick(r,2);

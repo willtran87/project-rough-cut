@@ -41,9 +41,9 @@ const tactics=process.argv.includes('--balls'),crossings=process.argv.includes('
   let openingWait=0;
   while(!(await read()).arrival.open&&openingWait<openingBudget){const held=await read();assert.equal(held.mode,'final_cut_playing');assert(held.player.y<19.3,'Player crossed the closed arrival rail');await tick(250);openingWait+=.25;}
   let state=await read();if(!state.arrival.open)fs.writeFileSync(out+'/'+route+'-gate-timeout.json',JSON.stringify(state,null,2));assert(state.arrival.open,`${route}: rail did not open; phase=${state.rig.phase}, age=${state.rig.age}, x=${state.rig.x}, boarding=${state.arrival.age}`);assert.equal(state.rig.phase,'pass');assert.equal(state.rig.lane,0);assert.equal(state.rig.direction,-1);assert(state.rig.x<-6);assert(state.broken.includes('hospitality-table'));openingWaits.push({route,budget:openingBudget,waited:openingWait,x:state.rig.x,phase:state.rig.phase});await shot(`${route}-pass-cleared`);await tick(800);await face(0);
-  await cross(-2,33);await go(16,33);await go(16,38);await go(10,38);await go(8.5,38);await use(8,39,'pump');assert((await read()).pump);
-  if(maintenance){await go(11.5,38.2);await use(11.5,36.5,'record');assert((await read()).loadLimit);await go(6.9,38.2);await face(0);await shot(`${route}-maintenance-diagram`);}
-  await go(16,38);await go(15.6,42);
+  await cross(-2,33);await go(-23,33);await go(-23,38);await go(-29.5,38);await go(-30.5,38.4);await use(-31.5,39,'pump');assert((await read()).pump);
+  if(maintenance){await go(-28,38.2);await use(-28,36.5,'record');assert((await read()).loadLimit);await go(-32.6,38.2);await face(0);await shot(`${route}-maintenance-diagram`);}
+  await go(-29.5,38);await go(-23,38);await cross(15.6,42);
   if(crossings){
    await face(0);for(let k=0;k<400;k++){const j=(await read()).rig;if(j.phase==='announce'&&j.lane===1&&j.attack?.axis!=='y'&&j.age<.2)break;await tick(100);}
    assert.equal((await read()).rig.phase,'announce');assert.equal((await read()).rig.lane,1);
@@ -106,7 +106,7 @@ const tactics=process.argv.includes('--balls'),crossings=process.argv.includes('
  }
  checks.push('Separate close-view fixtures confirm the one existing Joe actor walks, climbs and reparents into the cab; no second seated actor');
  // Atlas batching must leave the record collectible and scoreboard mutable.
- await p.evaluate(async()=>{const {createRun}=await import('./final-cut-sim.js');const r=createRun({checkpoint:1});r.mode='playing';Object.assign(r.player,{x:11.5,y:35,yaw:0,pitch:.12});__finalCut.run=r;await advanceTime(0);});
+ await p.evaluate(async()=>{const {createRun}=await import('./final-cut-sim.js');const r=createRun({checkpoint:1});r.mode='playing';Object.assign(r.player,{x:-28,y:35,yaw:0,pitch:.12});__finalCut.run=r;await advanceTime(0);});
  assert.equal((await p.evaluate(()=>JSON.parse(render_game_to_text()))).action?.id,'record');
  await p.screenshot({path:`${out}/record-before.png`});shots.push('record-before');await p.keyboard.press('e');await p.evaluate(()=>advanceTime(17));
  assert((await p.evaluate(()=>JSON.parse(render_game_to_text()))).loadLimit);await p.screenshot({path:`${out}/record-collected.png`});shots.push('record-collected');

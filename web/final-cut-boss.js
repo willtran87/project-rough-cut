@@ -4,17 +4,41 @@ import {rigLampState} from './final-cut-reveal.js';
 import {RIG_WHEELS} from './final-cut-rig.js';
 import {createMachineFinishMaterial,tagMachineSurface} from './final-cut-machine-finish.js';
 
-export function createFinalCutBoss(body,wings,wheels){
- const material=createMachineFinishMaterial(),glow=new THREE.MeshBasicMaterial({color:'#ff531e'}),batches=[],gears=[];
+export function createFinalCutBoss(body,wings,wheels,sharedMaterial=null){
+ const material=sharedMaterial||createMachineFinishMaterial(),glow=new THREE.MeshBasicMaterial({color:'#ff531e'}),batches=[],gears=[];
  // Lettering belongs on identification plates, never on every bolt or hose.
- const plateCanvas=document.createElement('canvas');plateCanvas.width=768;plateCanvas.height=128;
- const plateContext=plateCanvas.getContext('2d');plateContext.fillStyle='#152c24';plateContext.fillRect(0,0,768,128);
- for(const [i,text]of ['ESTATE / 18','REEL DRIVE','ISOLATE FIRST'].entries()){
-  const x=i*256;plateContext.strokeStyle='#a99562';plateContext.lineWidth=3;plateContext.strokeRect(x+5,5,246,118);plateContext.fillStyle='#d1cba9';plateContext.font='bold 25px monospace';plateContext.textAlign='center';plateContext.textBaseline='middle';plateContext.fillText(text,x+128,64,232);
+ // Each row uses an integer pixel grid sized to the plate's true physical
+ // aspect ratio so characters are crisp and never stretched horizontally.
+ const PLATE_SPECS=[
+  {text:'ESTATE / 18',w:1.35,h:.145,row:0},
+  {text:'REEL DRIVE',w:.68,h:.105,row:1},
+  {text:'ISOLATE FIRST',w:1.14,h:.18,row:2},
+ ];
+ const plateCanvas=document.createElement('canvas');plateCanvas.width=1024;plateCanvas.height=512;
+ const plateContext=plateCanvas.getContext('2d');plateContext.imageSmoothingEnabled=false;
+ plateContext.fillStyle='#152c24';plateContext.fillRect(0,0,1024,512);
+ for(const spec of PLATE_SPECS){
+  const gw=256,gh=Math.max(24,Math.round(gw*spec.h/spec.w)),src=document.createElement('canvas');
+  src.width=gw;src.height=gh;const c=src.getContext('2d');
+  c.fillStyle='#0c1a15';c.fillRect(0,0,gw,gh);
+  c.fillStyle='#163027';c.fillRect(2,2,gw-4,gh-4);
+  c.fillStyle='#b8a165';c.fillRect(3,3,gw-6,1);c.fillRect(3,gh-4,gw-6,1);c.fillRect(3,3,1,gh-6);c.fillRect(gw-4,3,1,gh-6);
+  c.fillStyle='#6c613d';c.fillRect(5,5,gw-10,1);c.fillRect(5,gh-6,gw-10,1);
+  for(const rx of [7,gw-9])for(const ry of [Math.min(6,Math.floor(gh/2)-1),Math.max(gh-8,Math.floor(gh/2))]){
+   c.fillStyle='#d2be84';c.fillRect(rx,ry,2,2);c.fillStyle='#0a1410';c.fillRect(rx+1,ry+1,1,1);
+  }
+  let size=Math.max(9,Math.floor(gh*.58));
+  c.textAlign='center';c.textBaseline='middle';
+  c.font=`bold ${size}px Georgia, serif`;
+  while(size>8&&c.measureText(spec.text).width>gw-26){size--;c.font=`bold ${size}px Georgia, serif`;}
+  c.fillStyle='#0a1612';c.fillText(spec.text,Math.round(gw/2)+1,Math.round(gh/2)+1);
+  c.fillStyle='#dfd7b5';c.fillText(spec.text,Math.round(gw/2),Math.round(gh/2));
+  const rowH=160,y0=spec.row*rowH;
+  plateContext.drawImage(src,0,y0,1024,rowH);
  }
  const plateTexture=new THREE.CanvasTexture(plateCanvas);plateTexture.colorSpace=THREE.SRGBColorSpace;plateTexture.magFilter=THREE.NearestFilter;plateTexture.minFilter=THREE.NearestMipmapLinearFilter;
- const plateMaterial=new THREE.MeshLambertMaterial({map:plateTexture}),plates=[];
- function plate(parent,tile,x,y,z,w,h,ry=0){const g=new THREE.PlaneGeometry(w,h),uv=g.attributes.uv;for(let i=0;i<uv.count;i++)uv.setX(i,(tile+uv.getX(i)) /3);const m=new THREE.Mesh(g,plateMaterial);m.position.set(x,y,z);m.rotation.y=ry;parent.add(m);plates.push(m);}
+ const plateMaterial=new THREE.MeshLambertMaterial({map:plateTexture}),plateParts=[];let plateCount=0;
+ function plate(tile,x,y,z,w,h,ry=0){const g=new THREE.PlaneGeometry(w,h),uv=g.attributes.uv,v0=1-(tile*160+159)/512,v1=1-(tile*160+1)/512;for(let i=0;i<uv.count;i++){uv.setX(i,.002+uv.getX(i)*.996);uv.setY(i,v0+uv.getY(i)*(v1-v0));}if(ry)g.rotateY(ry);g.translate(x,y,z);plateParts.push(g);plateCount++;}
  let partCount=0;
  function builder(parent){
   const parts=[];
@@ -57,12 +81,35 @@ export function createFinalCutBoss(body,wings,wheels){
  b.box(3,0,1.93,2.61,1.2,.20,.025);
  // Rear guard bars are constructed with the enclosure, ahead of the fins.
  for(const x of [-1.55,1.55])for(const y of [1.08,1.94])b.cylinder(1,x,y,2.64,.035,.02,Math.PI/2);
- for(const x of [-.76,.76]){b.box(0,x,3.18,1.03,.35,.7,.06);b.add(new THREE.PlaneGeometry(.29,.62),3,x,3.16,1.067);}
+ // Tubular ROPS rear struts, open steel mesh cab guard and bolted post gussets
+ // replace flat hanging cards behind Joe's shoulders.
+ for(const s of [-1,1]){
+  b.tube([[s*1.0,3.46,.95],[s*1.05,2.92,1.16],[s*1.10,2.37,1.42]],.038,0);
+  b.box(1,s*1.10,2.38,1.42,.13,.035,.15);
+  for(const dz of [-.045,.045])b.cylinder(5,s*1.10,2.405,1.42+dz,.014,.02);
+  // Corner gussets and bolts at all four square ROPS posts (front z=-1.0, rear z=.95).
+  for(const pz of [-1.0,.95]){
+   b.box(1,s*1.0,3.51,pz,.13,.09,.13);
+   b.box(0,s*.91,3.47,pz,.14,.14,.022,0,0,s*.78);
+   b.box(0,s*1.0,3.47,pz-(pz>0?.09:-.09),.022,.14,.14,pz>0?.78:-.78,0,0);
+   b.box(1,s*1.0,1.35,pz,.15,.04,.15);
+   b.box(0,s*1.0,1.43,pz-(pz>0?.07:-.07),.022,.13,.11,pz>0?-.55:.55,0,0);
+   for(const bx of [-.052,.052])for(const bz of [-.052,.052]){
+    b.cylinder(5,s*1.0+bx,1.38,pz+bz,.012,.024);
+    b.cylinder(5,s*1.0+bx,3.46,pz+bz,.011,.02);
+   }
+  }
+ }
+ for(const y of [2.68,3.08,3.48])b.cylinder(0,0,y,.95,.028,1.96,0,0,Math.PI/2);
+ for(const s of [-1,1])b.cylinder(0,s*.94,3.08,.95,.024,.80);
+ for(let k=-6;k<=6;k++)if(k!==0)b.box(1,k*.135,3.08,.95,.011,.76,.011);
+ for(let k=0;k<4;k++)b.box(1,0,2.78+k*.19,.95,1.84,.010,.011);
  for(const s of [-1,1])for(const z of [-1.9,-.9,.2,1.6])b.cylinder(1,s*1.18,.52,z,.035,.05);
  b.cylinder(1,.74,3.85,.5,.11,.06);b.finish('FinaleIndustrialBodywork');
- plate(body,0,0,3.65,-1.258,1.35,.145,Math.PI);
- plate(body,1,0,.87,-2.657,.68,.105,Math.PI);
- plate(body,2,0,1.93,2.626,1.14,.18);
+ plate(0,0,3.65,-1.258,1.35,.145,Math.PI);
+ plate(1,0,.87,-2.657,.68,.105,Math.PI);
+ plate(2,0,1.93,2.626,1.14,.18);
+ {const g=mergeGeometries(plateParts,false);plateParts.forEach(p=>p.dispose());g.computeBoundingSphere();const m=new THREE.Mesh(g,plateMaterial);m.name='FinaleIdPlates';body.add(m);}
  const beacon=new THREE.Mesh(new THREE.CylinderGeometry(.08,.1,.12,8),glow);beacon.position.set(.74,3.94,.5);body.add(beacon);
  for(const {wing,side}of wings){const w=builder(wing);
   // Separate gearbox caps, oil ports, bearing straps and deck rivets.
@@ -73,6 +120,6 @@ export function createFinalCutBoss(body,wings,wheels){
   const g=new THREE.Group();g.position.set(side*.48,.25,.52);wing.add(g);const gear=builder(g);gear.cylinder(1,0,0,0,.115,.045,Math.PI/2);for(let k=0;k<12;k++){const a=k*Math.PI/6;gear.box(1,Math.cos(a)*.12,Math.sin(a)*.12,0,.04,.035,.05,0,0,a);}gear.finish('FinaleDriveGear');gears.push(g);
  }
  for(const wheel of wheels){const w=builder(wheel),s=Math.sign(wheel.position.x),edge=RIG_WHEELS[0].width/2;w.cylinder(0,s*(edge-.025),0,0,.57,.035,0,0,Math.PI/2);w.cylinder(1,s*edge,0,0,.39,.025,0,0,Math.PI/2);w.cylinder(0,s*(edge+.016),0,0,.17,.008,0,0,Math.PI/2);for(let k=0;k<10;k++){const a=k*Math.PI/5;w.cylinder(1,s*(edge+.015),Math.cos(a)*.3,Math.sin(a)*.3,.034,.01,0,0,Math.PI/2);w.box(1,s*(edge-.006),Math.cos(a)*.46,Math.sin(a)*.46,.015,.035,.065,a);}w.finish('FinaleWheelHub');}
- return {update(r){const lamp=rigLampState(r);glow.color.setRGB(.08+.72*lamp.beam,.035+.32*lamp.beam,.003+.025*lamp.beam);for(const g of gears)g.rotation.z=-(r.rig.reelAngle||0)*.7;},stats:()=>({atlas:material.map.image.width,filter:'nearest / mipmapped',finish:'authored metre-scale materials / edge wear / service oil',parts:partCount,batches:batches.length,plates:plates.length,triangles:batches.reduce((n,m)=>n+m.geometry.index.count/3,0),canopyHeight:3.84,design:'industrial reel mower',gears:gears.length}),dispose(){plateTexture.dispose();plateMaterial.dispose();material.dispose();glow.dispose();}};
+ return {gears,update(r){const lamp=rigLampState(r);glow.color.setRGB(.08+.72*lamp.beam,.035+.32*lamp.beam,.003+.025*lamp.beam);for(const g of gears)g.rotation.z=-(r.rig.reelAngle||0)*.7;},stats:()=>({atlas:material.map.image.width,filter:'nearest / mipmapped',finish:'authored metre-scale materials / edge wear / service oil',parts:partCount,batches:batches.length,plates:plateCount,triangles:batches.reduce((n,m)=>n+m.geometry.index.count/3,0),canopyHeight:3.84,design:'industrial reel mower',gears:gears.length}),dispose(){plateTexture.dispose();plateMaterial.dispose();if(!sharedMaterial)material.dispose();glow.dispose();}};
 }
 

@@ -152,5 +152,35 @@ export function buildBackNineArchitecture({THREE,box,put,cylinder,COURSE}){
   for(const side of [-1,1])b('brass',c.x+3.58+side*.07,1.35,-c.y+4.14,.025,.19,.02);
   b('iron',c.x,3.65,-c.y+3.87,7.2,.055,.055);
  }
+ // Middle-distance and course-edge maintenance stores, pump cabinets, and the
+ // starting shed get moonlit slate/fascia eave rims and faint warm recessed
+ // louver/transom slits so they separate cleanly from dark night turf.
+ for(const side of [-1,1]){
+  b('paint',0,4.13,4+side*2.42,9.64,.085,.055);
+  b('roof',0,4.20,4+side*2.44,9.68,.045,.09);
+  b('paint',side*4.49,2.02,2.02,.11,4.0,.11);
+  b('paint',side*4.49,2.02,5.98,.11,4.0,.11);
+  b('iron',side*4.51,3.34,4,.04,.22,.96);
+  b('faultLamp0',side*4.52,3.34,4,.025,.085,.82);
+ }
+ for(const o of (COURSE.obstacles||[])){
+  if(o.kind!=='trailer')continue;
+  // Stay strictly inside each immovable maintenance store's 5.0 x 6.4 footprint.
+  for(const side of [-1,1]){
+   b('paint',o.x+side*2.47,2.755,-o.y,.04,.075,6.34);
+   b('paint',o.x,2.755,-o.y+side*3.17,4.94,.075,.04);
+   // Narrow high clerestory louver slit on the side walls gives subtle depth cues.
+   b('iron',o.x+side*2.46,2.46,-o.y-.85,.045,.16,1.36);
+   b('faultLamp0',o.x+side*2.475,2.46,-o.y-.85,.02,.055,1.18);
+  }
+  // Faint warm interior ceiling strip high above the counter recess.
+  b('iron',o.x,2.69,-o.y-.45,1.72,.05,.18);
+  b('windowLamp',o.x,2.665,-o.y-.45,1.48,.02,.08);
+ }
+ for(const m of (COURSE.machinery||[])){
+  b('roof',m.x,1.93,-m.y,2.14,.055,1.44);
+  for(const side of [-1,1])b('paint',m.x,1.87,-m.y+side*.71,2.12,.045,.04);
+  b('faultLamp0',m.x+.48,1.56,-m.y-.56,.26,.035,.018);
+ }
  return {pieces,clubhouseWindows:18,chimneys:2,garageFittings:true,wiredShelters:COURSE.checkpoints.length,shelterBoards,shelterRafters};
 }

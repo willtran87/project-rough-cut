@@ -4,8 +4,8 @@ import {createMachineFinishMaterial,tagMachineSurface} from './final-cut-machine
 
 // Service openings expose real depth. All static and rotating parts stay
 // inside the unchanged frame, radiator and power-unit contact envelopes.
-export function createFinalCutEngine(body,audit){
- const material=createMachineFinishMaterial(),meshes=[],fans=[],geometry=[];
+export function createFinalCutEngine(body,audit,sharedMaterial=null){
+ const material=sharedMaterial||createMachineFinishMaterial(),meshes=[],fans=[],geometry=[];
  function build(parent,id){const parts=[];
   function add(g,kind,x,y,z,rx=0,ry=0,rz=0){if(!g.index)g.setIndex(Array.from({length:g.attributes.position.count},(_,i)=>i));g.rotateX(rx);g.rotateY(ry);g.rotateZ(rz);g.translate(x,y,z);tagMachineSurface(g,kind,.41);parts.push(g);}
   const box=(kind,x,y,z,w,h,d)=>add(new THREE.BoxGeometry(w,h,d),kind,x,y,z);
@@ -63,5 +63,5 @@ export function createFinalCutEngine(body,audit){
  p.box(4,0,1.47,2.32,2.83,.64,.13);for(let k=0;k<35;k++)p.box(1,-1.36+k*.08,1.47,2.405,.018,.61,.035);
  for(const y of [1.26,1.47,1.68])p.box(5,0,y,2.43,2.78,.022,.025);
  p.finish();
- return {meshes,fans,addPart(spec){if(spec.id==='frame'){frame();return true;}if(spec.id==='radiator'){radiator();return true;}return false;},update(r){fans.forEach((fan,i)=>fan.rotation.z=(i?1:-1)*(r.engine?.angle||0));},stats:()=>({meshes:meshes.length,fans:fans.length,triangles:geometry.reduce((n,g)=>n+g.index.count/3,0),materials:1,newTextures:0,fanAngles:fans.map(f=>f.rotation.z)}),dispose(){material.dispose();geometry.forEach(g=>g.dispose());}};
+ return {meshes,fans,addPart(spec){if(spec.id==='frame'){frame();return true;}if(spec.id==='radiator'){radiator();return true;}return false;},update(r){fans.forEach((fan,i)=>fan.rotation.z=(i?1:-1)*(r.engine?.angle||0));},stats:()=>({meshes:meshes.length,fans:fans.length,triangles:geometry.reduce((n,g)=>n+g.index.count/3,0),materials:1,newTextures:0,fanAngles:fans.map(f=>f.rotation.z)}),dispose(){if(!sharedMaterial)material.dispose();geometry.forEach(g=>g.dispose());}};
 }

@@ -16,7 +16,7 @@ const out=process.argv.find(a=>a.startsWith('--out='))?.slice(6)||'output/final-
  state=await capture('rough-restored-partial');assert.deepEqual(state.rough,partial);
  await p.evaluate(async()=>{__finalCut.run=__roughPass;for(let i=0;i<16&&__finalCut.run.rig.phase==='pass';i++)await advanceTime(500);__finalCut.run.rig.phase='disabled';await advanceTime(0);});
  state=await capture('rough-mown');assert.equal(state.rough.mownTufts,648);assert.equal(state.mode,'final_cut_playing');
- for(const [name,x,y,tx,ty,pitch]of [['bunker-masonry',-3,18,-7,17,.08],['pump-masonry',16,37,13,38,.05],['pavilion-masonry',-9,80,-12,82,.05],['approach-masonry',-8,72,-14,74.5,.08],['overlook-masonry',6,-8,3,-3,-.1],['ramp-masonry',-2,12,-4,11,.18]]){
+ for(const [name,x,y,tx,ty,pitch]of [['bunker-masonry',-3,18,-7,17,.08],['pump-masonry',-23.5,37,-26.5,38,.05],['pavilion-masonry',-9,80,-12,82,.05],['approach-masonry',-20,82.8,-24.45,82.8,.08],['overlook-masonry',6,-8,3,-3,-.1],['ramp-masonry',-2,12,-4,11,.18]]){
   await p.evaluate(async({x,y,tx,ty,pitch})=>{Object.assign(__finalCut.run.player,{x,y,yaw:Math.atan2(tx-x,ty-y),pitch,crouch:false});await advanceTime(0);},{x,y,tx,ty,pitch});await capture(name);
  }
  const viewports=[];for(const [width,height]of [[1920,1080],[1280,720],[844,390],[390,844]]){await p.setViewportSize({width,height});await p.evaluate(()=>advanceTime(0));viewports.push(await p.evaluate(()=>{const s=JSON.parse(render_game_to_text());return {viewport:[innerWidth,innerHeight],render:[s.graphics.width,s.graphics.height],overflow:document.documentElement.scrollWidth>innerWidth};}));if(width===390||width===1280)await p.screenshot({path:`${out}/viewport-${width}.png`});}

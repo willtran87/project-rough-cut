@@ -90,6 +90,24 @@ export function createCoursePlayerCraft(parent){
   batch(club);
   const arms=new THREE.Group();arms.name='PlayerClubForearms';parent.add(arms);roots.push(arms);
   const sleeves=wrists.map(()=>mesh(arms,new THREE.CylinderGeometry(.043,.065,1,8),cloth));
+  // Subtle twill-sleeved filing hand shown during active station/exit filing
+  // beats; hidden under Reduced Motion and stowed cleanly when idle.
+  const work=new THREE.Group();work.name='PlayerFilingHand';work.visible=false;parent.add(work);roots.push(work);
+  {
+    ellipsoid(work,0,0,0,.044,.019,.054,skin);
+    ellipsoid(work,0,-.006,.052,.032,.020,.038,skin);
+    for(let i=0;i<4;i++){
+      const x=(i-1.5)*.021,len=[.052,.064,.061,.047][i],drop=.012+i*.002;
+      digit(work,[[x,.003,-.042],[x,-.004,-.042-len*.46],[x,-drop,-.042-len*.88],[x,-drop-.008,-.042-len]],.0105);
+      const tip=box(work,x,-drop-.005,-.043-len,.012,.003,.012,nail);tip.rotation.x=.32;
+    }
+    digit(work,[[-.038,-.003,.012],[-.052,-.010,-.012],[-.050,-.016,-.036],[-.039,-.018,-.054]],.0135);
+    const cuff=mesh(work,new THREE.CylinderGeometry(.042,.045,.044,10),cloth,0,-.008,.092);cuff.rotation.x=Math.PI/2-.18;
+    const placket=box(work,.034,.012,.092,.011,.008,.032,seam);placket.rotation.x=-.18;
+    ellipsoid(work,.034,.018,.092,.0035,.0025,.0035,nail);
+    const forearm=mesh(work,new THREE.CylinderGeometry(.044,.064,.36,10),cloth,.022,-.068,.265);forearm.rotation.x=Math.PI/2-.28;forearm.rotation.z=-.12;
+    batch(work);
+  }
   const wrist=new THREE.Vector3(),end=new THREE.Vector3(),direction=new THREE.Vector3(),up=new THREE.Vector3(0,1,0),cameraInverse=new THREE.Matrix4();
   let hasPhoneHand=false;
   let current={},disposed=false;
@@ -131,7 +149,23 @@ export function createCoursePlayerCraft(parent){
       club.updateMatrixWorld(true);cameraInverse.copy(camera.matrixWorld).invert();arms.position.copy(camera.position);arms.quaternion.copy(camera.quaternion);
       for(let i=0;i<2;i++){wrist.copy(wrists[i]).applyMatrix4(club.matrixWorld).applyMatrix4(cameraInverse);end.set(camera.aspect<1?(i===0?.13:-.08):(i===0?.30:.02),-.90,-.20);direction.copy(wrist).sub(end);const sleeve=sleeves[i];sleeve.position.copy(wrist).add(end).multiplyScalar(.5);sleeve.scale.y=direction.length();sleeve.quaternion.setFromUnitVectors(up,direction.normalize());}
     }
-    current={visible:club.visible,position:club.position.toArray(),rotation:club.quaternion.toArray(),hands:2,phoneHand:hasPhoneHand};
+    const allowFiling=!club.visible&&!frame.reducedMotion&&!frame.photo;
+    const quietP=allowFiling&&frame.quietProgress>0&&frame.quietProgress<1?frame.quietProgress:0;
+    const exitP=allowFiling&&frame.exitFiling&&(frame.exitProgress??0)>=0&&(frame.exitProgress??0)<1?Math.max(.02,frame.exitProgress||0):0;
+    const act=allowFiling&&frame.activation&&['field-log','release-review','audit-bell'].includes(frame.activation.id)&&frame.activation.duration>0
+      ?1-frame.activation.timer/frame.activation.duration:0;
+    const actActive=act>0&&act<1;
+    work.visible=quietP>0||exitP>0||actActive;
+    if(work.visible){
+      const progress=quietP||exitP||act;
+      const enter=actActive?Math.sin(act*Math.PI):Math.min(1,progress*4.2)*Math.min(1,(1-progress)*5.5+.15);
+      const stamp=actActive?Math.sin(Math.min(1,act*2.2)*Math.PI):progress>.82?Math.sin((progress-.82)/.18*Math.PI):.35*Math.sin(progress*Math.PI*6);
+      const wx=camera.aspect<1?.12:.22;
+      work.position.set(wx-.025*stamp,-.39+.13*enter-.038*stamp,-.46-.07*enter+.02*stamp).applyQuaternion(camera.quaternion).add(camera.position);
+      work.quaternion.copy(camera.quaternion);
+      work.rotateY(.16);work.rotateX(-.18+.22*enter-.24*stamp);work.rotateZ(-.08-.05*stamp);
+    }
+    current={visible:club.visible||work.visible,position:(work.visible?work:club).position.toArray(),rotation:(work.visible?work:club).quaternion.toArray(),hands:2,phoneHand:hasPhoneHand};
   }
-  return {club,attachPhoneHand,update,stats:()=>({...current}),dispose(){if(disposed)return;disposed=true;for(const r of roots)r.removeFromParent();for(const g of geometries)g.dispose();for(const m of materials)m.dispose();for(const t of textures)t.dispose();}};
+  return {club,attachPhoneHand,update,stats:()=>({...current}),dispose(){if(disposed)return;disposed=true;for(const r of roots)r.removeFromParent();for(const g of new Set(geometries))g.dispose();for(const m of materials)m.dispose();for(const t of textures)t.dispose();}};
 }

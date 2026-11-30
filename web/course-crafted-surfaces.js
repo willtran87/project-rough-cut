@@ -30,21 +30,19 @@ export function paintCourseSurface(g,type){
   g.clearRect(0,0,128,128);rect(0,0,128,128,1);
   if(type!=='rubber')rect(0,0,128,128,2,type==='stone'?.55:.3);
   if(type==='stone'){
-    // Broad mineral planes, stepped fractures and a few lighter inclusions.
-    for(let i=0;i<32;i++)cluster(integer(128),integer(128),8+integer(23),6+integer(13),i%3===0?0:2,.23);
-    // Intermediate flaked faces bridge the large planes and sparse fine grains.
-    // Their highlights occupy one side, giving each cluster a readable shape.
-    for(let i=0;i<220;i++){
-      const x=integer(128),y=integer(128),w=2+integer(5),h=2+integer(4);
-      rect(x,y,w,h,i%4===0?0:2,.27);
-      rect(x+1,y,w-1,1,i%5===0?4:3,.34);
-      if(i%3===0)rect(x,y+h,Math.max(1,w-2),1,0,.25);
+    // Cohesive, 2px-aligned mineral planes and bedding seams avoid single-pixel
+    // salt-and-pepper stipple when curved stone cover is viewed at mid-range.
+    for(let i=0;i<36;i++)cluster(integer(64)*2,integer(64)*2,10+integer(12)*2,6+integer(7)*2,i%3===0?0:2,.24);
+    for(let i=0;i<72;i++){
+      const x=integer(64)*2,y=integer(64)*2,w=4+integer(5)*2,h=4+integer(3)*2;
+      rect(x,y,w,h,i%4===0?0:2,.22);
+      rect(x+2,y,w-2,2,i%5===0?4:3,.20);
+      if(i%3===0)rect(x,y+h,Math.max(2,w-2),2,0,.20);
     }
-    for(let i=0;i<13;i++){
-      let x=integer(128),y=integer(128);
-      for(let j=0;j<3+integer(4);j++){const w=3+integer(6);rect(x,y,w,1,0,.46);rect(x,y+1,w-1,1,3,.22);x+=w-1;y+=integer(3)-1;}
+    for(let i=0;i<11;i++){
+      let x=integer(64)*2,y=integer(64)*2;
+      for(let j=0;j<3+integer(3);j++){const w=4+integer(4)*2;rect(x,y,w,2,0,.38);rect(x,y+2,w-2,2,3,.18);x+=w-2;y+=(integer(3)-1)*2;}
     }
-    for(let i=0;i<240;i++)rect(integer(128),integer(128),1+integer(3),1+integer(2),i%5===0?4:i%3===0?0:2,.25);
   }else if(type==='wood'){
     // Grain follows the plank rather than forming isotropic static.
     for(let i=0;i<100;i++){

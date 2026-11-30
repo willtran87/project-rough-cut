@@ -73,11 +73,19 @@ function housing(spec){
   b.block(0,y-.035,0,w-.04,.07,d-.04,'green');
   b.block(0,0,-z+.025,w-.04,h-.10,.05,'cream');
   for(const s of [-1,1]){
-   for(const dy of [-y+.135,y-.135])b.stamp(d-.04,.27,.04,x-.005,x-.026,(u,v,n)=>[s*n,dy+v,u],'cream');
+   for(const dy of [-y+.135,y-.135]){
+    b.stamp(d-.04,.27,.04,x-.005,x-.026,(u,v,n)=>[s*n,dy+v,u],'cream');
+    // Stamped louvre slot banks and recessed backing inside the upper/lower cream side panels.
+    for(const bank of [-.34,.34]){
+     b.block(s*(x-.022),dy,bank,.008,.15,.44,'dark');
+     for(let l=0;l<5;l++)b.block(s*(x-.014),dy-.056+l*.028,bank,.012,.015,.41,'cream');
+    }
+   }
    for(const dz of [-z+.13,z-.13])b.block(s*(x-.025),0,dz,.05,h-.08,.22,'green');
    for(const dy of [-.25,.25])b.block(s*(x-.014),dy,0,.028,.025,d-.44,'metal');
-   for(let k=0;k<4;k++)b.block(s*(x-.014),-.1875+k*.125,0,.028,.025,d-.44,'green');
+   for(let k=0;k<6;k++)b.block(s*(x-.014),-.20+k*.08,0,.028,.020,d-.44,'green');
    for(const dz of [-z+.12,z-.12])for(const dy of [-.31,.31])b.block(s*(x-.006),dy,dz,.012,.028,.028,'metal');
+   for(let r=-3;r<=3;r++)for(const dy of [-y+.045,y-.045])b.block(s*(x-.005),dy,r*.21,.008,.014,.014,'metal');
   }
   // Rear opening has a real finned core behind these separated guard bars.
   for(const dy of [-y+.105,y-.105]){
@@ -102,7 +110,9 @@ function housing(spec){
   for(const dz of [-z+.12,z-.12])for(const dy of [-.19,.17])b.block(s*(x-.004),dy,dz,.008,.024,.024,'metal');
   b.block(0,.13,-z+.01,w-.06,.24,.02,'metal');
   b.block(s*(x-.004),.015,z*.32,.008,.025,.13,'brass');
-  for(let k=0;k<4;k++)b.block(s*(x-.004),-.08+k*.045,-z*.33,.008,.018,d*.22,'dark');
+  b.block(s*(x-.007),-.012,-z*.33,.006,.19,d*.24,'dark');
+  for(let k=0;k<6;k++)b.block(s*(x-.004),-.088+k*.031,-z*.33,.007,.014,d*.22,'cream');
+  for(const dz of [-.26,0,.26])b.block(s*(x-.004),.215,dz,.007,.013,.013,'metal');
  }
  return b.finish();
 }
@@ -126,14 +136,14 @@ function wingHousing(spec){
  }
  return b.finish();
 }
-export function createFinalCutBodywork(body,audit){
- const material=createMachineFinishMaterial(),meshes=[],wingMeshes=[];
+export function createFinalCutBodywork(body,audit,sharedMaterial=null){
+ const material=sharedMaterial||createMachineFinishMaterial(),meshes=[],wingMeshes=[];
  return {addPart(spec){
   if(!['power-unit','hood','canopy'].includes(spec.id)&&!spec.id.startsWith('side-console-')&&!spec.id.startsWith('fender-'))return false;
   const mesh=new THREE.Mesh(housing(spec),material);mesh.name=`FinaleFormed-${spec.id}`;mesh.position.set(spec.side,spec.height,-spec.forward);body.add(mesh);audit(spec.id,mesh);meshes.push(mesh);return true;
  },addWingPart(spec,side,parent,id){
   if(!['deck','trim'].includes(spec.id))return false;
   const mesh=new THREE.Mesh(wingHousing({...spec,side:side*spec.side,height:spec.height,forward:spec.forward}),material);mesh.name=`FinaleFormed-${id}`;mesh.position.set(side*spec.side,spec.height,-spec.forward);parent.add(mesh);audit(id,mesh);wingMeshes.push(mesh);return true;
- },stats:()=>({parts:meshes.length,wingParts:wingMeshes.length,geometries:meshes.length+wingMeshes.length,triangles:[...meshes,...wingMeshes].reduce((n,m)=>n+m.geometry.index.count/3,0),materials:1}),dispose(){material.dispose();}};
+ },stats:()=>({parts:meshes.length,wingParts:wingMeshes.length,geometries:meshes.length+wingMeshes.length,triangles:[...meshes,...wingMeshes].reduce((n,m)=>n+m.geometry.index.count/3,0),materials:1}),dispose(){if(!sharedMaterial)material.dispose();}};
 }
 

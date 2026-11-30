@@ -37,17 +37,84 @@ export function createRunnerGarmentCraft(THREE){
  return {
   torso(profile){
    const z=(x,y)=>surface(profile,.69,x,y)*1.05+.004,shapes=[];
-   // Curved back yoke and the little centre box pleat are visible from the
-   // normal chase camera, unlike details confined to the shirt front.
-   const outline=[[-.155,.27],[.155,.27],[.174,.17],[.09,.145],[0,.13],[-.09,.145],[-.174,.17]];
-   shapes.push(panel('cloth',outline,z));
-   const lower=[[-.174,.17],[-.09,.145],[0,.13],[.09,.145],[.174,.17]];
+   // Curved back yoke and centre box pleat, plus sloped trapezius shoulder caps
+   // and a turned-down folded collar so the shoulders never read as rigid blocks.
+   const outline=[[-.162,.282],[-.086,.318],[0,.324],[.086,.318],[.162,.282],[.176,.172],[.09,.145],[0,.13],[-.09,.145],[-.176,.172]];
+   shapes.push(panel('cloth',outline,(x,y)=>{
+    const slope=Math.max(0,(y-.255)/.07)*(.012*(1-Math.min(1,Math.abs(x)/.165)));
+    return z(x,Math.min(.27,y))+slope;
+   }));
+   // Sloped trapezius saddle caps bridge from the collar stand across each shoulder ridge.
+   for(const side of [-1,1]){
+    const cap=[];
+    const cols=8,rows=6;
+    const p=[],uv=[],normals=[];
+    const pt=(u,v)=>{
+     const x=side*(.074+u*.112),ang=(v-.5)*Math.PI*.88;
+     const ridge=.326-u*.052-.014*u*u+.008*Math.cos(ang*1.2)*(1-u*.45);
+     const depth=(.068-.018*u)*Math.sin(ang)+.012*(1-u);
+     return [x,ridge-.016*Math.abs(Math.sin(ang)),depth];
+    };
+    const emit=(u,v)=>{
+     const [px,py,pz]=pt(u,v);p.push(px,py,pz);uv.push(.5+px*2,.78+(v-.5)*.22);
+     const e=.01,ax=pt(Math.min(1,u+e),v),bx=pt(Math.max(0,u-e),v),ay=pt(u,Math.min(1,v+e)),by=pt(u,Math.max(0,v-e));
+     const ux=ax[0]-bx[0],uy=ax[1]-bx[1],uz=ax[2]-bx[2],vx=ay[0]-by[0],vy=ay[1]-by[1],vz=ay[2]-by[2];
+     let nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;if(side<0){nx=-nx;ny=-ny;nz=-nz;}
+     if(ny<0){nx=-nx;ny=-ny;nz=-nz;}
+     const len=Math.hypot(nx,ny,nz)||1;normals.push(nx/len,ny/len,nz/len);
+    };
+    for(let i=0;i<cols;i++)for(let j=0;j<rows;j++){
+     const u0=i/cols,u1=(i+1)/cols,v0=j/rows,v1=(j+1)/rows;
+     if(side>0){emit(u0,v0);emit(u1,v0);emit(u0,v1);emit(u1,v0);emit(u1,v1);emit(u0,v1);}
+     else{emit(u0,v0);emit(u0,v1);emit(u1,v0);emit(u1,v0);emit(u0,v1);emit(u1,v1);}
+    }
+    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setAttribute('normal',new THREE.Float32BufferAttribute(normals,3));
+    shapes.push(shape('cloth',g));
+    // Stitched shoulder-head & armscye seams plus upper-back drape folds.
+    shapes.push(seam('cloth',[[-.052,.298],[0,.312],[.052,.298]].map(([zOff,yVal])=>[side*.174,yVal,zOff+.008]),.0026));
+    shapes.push(seam('cloth',[[side*.078,.326,.042],[side*.128,.298,.034],[side*.176,.272,.016]],.0028));
+    shapes.push(seam('cloth',[[side*.132,.236],[side*.106,.195],[side*.076,.156]].map(([x,y])=>[x,y,z(x,y)+.0028]),.0024));
+   }
+   // Turned-down folded jacket collar: inner stand + outer folded leaf + roll & base seams.
+   {
+    const segs=18,p=[],uv=[],normals=[],idx=[];
+    const collarPt=(i,row)=>{
+     const t=i/segs,ang=-Math.PI*.72+t*Math.PI*1.44;
+     const sinA=Math.sin(ang),cosA=Math.cos(ang),aft=Math.max(0,cosA);
+     // row 0: neck base, row 1: top roll crease, row 2: outer folded collar hem
+     const rx=(row===0?.082:row===1?.087:.097)+row*.003*aft;
+     const rz=(row===0?.074:row===1?.080:.090);
+     const cz=.012;
+     const yBase=.318+.020*aft;
+     const py=row===0?yBase:row===1?yBase+.031+.006*aft:yBase+.004+.003*aft-.010*(1-aft);
+     return [rx*sinA,py,cz+rz*cosA];
+    };
+    for(let r=0;r<3;r++)for(let i=0;i<=segs;i++){
+     const [px,py,pz]=collarPt(i,r);p.push(px,py,pz);uv.push(.15+i/segs*.7,.86+r*.05);
+     const ang=-Math.PI*.72+(i/segs)*Math.PI*1.44;
+     const out=r===0?-.25:r===1?.55:.85,up=r===1?.82:r===2?-.32:.15;
+     const nx=Math.sin(ang)*out,ny=up,nz=Math.cos(ang)*out,len=Math.hypot(nx,ny,nz)||1;
+     normals.push(nx/len,ny/len,nz/len);
+    }
+    for(let r=0;r<2;r++)for(let i=0;i<segs;i++){
+     const a=r*(segs+1)+i,b=a+segs+1;
+     // Outward-facing on both inner stand and outer folded turnover leaf.
+     if(r===0)idx.push(a,b,a+1,b,b+1,a+1);
+     else idx.push(a,a+1,b,b,a+1,b+1);
+    }
+    const cg=new THREE.BufferGeometry();cg.setAttribute('position',new THREE.Float32BufferAttribute(p,3));cg.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));cg.setAttribute('normal',new THREE.Float32BufferAttribute(normals,3));cg.setIndex(idx);
+    shapes.push(shape('cloth',cg));
+    const rollPts=Array.from({length:13},(_,i)=>collarPt(i*segs/12,1));
+    const hemPts=Array.from({length:13},(_,i)=>collarPt(i*segs/12,2));
+    shapes.push(seam('cloth',rollPts,.0042));
+    shapes.push(seam('cloth',hemPts,.0026));
+   }
+   const lower=[[-.176,.172],[-.09,.145],[0,.13],[.09,.145],[.176,.172]];
    for(const offset of [0,.008])shapes.push(seam('cloth',lower.map(([x,y])=>[x,y+offset,z(x,y)+.002]),.002));
    for(const side of [-1,1]){
     shapes.push(seam('cloth',[[side*.013,.13],[side*.014,.04],[side*.010,-.07]].map(([x,y])=>[x,y,z(x,y)+.003]),.0035));
     shapes.push(seam('cloth',[[side*.14,.09],[side*.145,-.03],[side*.135,-.14]].map(([x,y])=>[x,y,z(x,y)]),.002));
    }
-   shapes.push(seam('cloth',[[-.085,.32,.055],[-.045,.35,.077],[0,.355,.082],[.045,.35,.077],[.085,.32,.055]],.008));
    return shapes;
   },
   cuff(){
