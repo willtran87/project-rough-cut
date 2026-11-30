@@ -39,14 +39,23 @@ const BODY_PARTS=RIG_BODY.map(b=>Object.freeze({...b,kind:'chassis',angle:0}));
 const WHEEL_PARTS=RIG_WHEELS.map(w=>Object.freeze({...w,kind:'wheel',w:w.width+.04,d:w.treadRadius*2,h:w.treadRadius*2,angle:0}));
 const CUT_PARTS=[...[-1,0,1].map(side=>({id:`reel-${side}`,kind:'cutting-bank',side:side*(RIG_BANK.hinge+RIG_BANK.length/2),forward:RIG_BANK.reelForward,height:RIG_BANK.reelHeight,w:side?RIG_BANK.length:RIG_BANK.hinge*2,d:RIG_BANK.reelRadius*2,h:RIG_BANK.reelRadius*2,angle:0})),
  ...[-1,1].flatMap(sign=>RIG_WING_PARTS.filter(p=>p.id.startsWith('comb-')).map(p=>({id:wingPartId(p,sign),kind:'cutting-bank',side:sign*(RIG_BANK.hinge+p.side),forward:RIG_BANK.forward+p.forward,height:RIG_BANK.height+p.height,w:p.w,d:p.d,h:p.h,angle:0})))].map(Object.freeze);
-const STRAIGHT_BODY=Object.freeze([...BODY_PARTS,...WHEEL_PARTS]),STRAIGHT_CUT=Object.freeze([...STRAIGHT_BODY,...CUT_PARTS]);
+const STRAIN_TRIM=1.4;
+const CUT_PARTS_STRAINED=[
+ {id:'reel--1',kind:'cutting-bank',side:-(RIG_BANK.hinge+(RIG_BANK.length-STRAIN_TRIM)/2),forward:RIG_BANK.reelForward,height:RIG_BANK.reelHeight,w:RIG_BANK.length-STRAIN_TRIM,d:RIG_BANK.reelRadius*2,h:RIG_BANK.reelRadius*2,angle:0},
+ ...CUT_PARTS.filter(p=>p.id!=='reel--1'&&!/^comb--1-[567]$/.test(p.id))
+].map(Object.freeze);
+const STRAIGHT_BODY=Object.freeze([...BODY_PARTS,...WHEEL_PARTS]),STRAIGHT_CUT=Object.freeze([...STRAIGHT_BODY,...CUT_PARTS]),STRAIGHT_CUT_STRAINED=Object.freeze([...STRAIGHT_BODY,...CUT_PARTS_STRAINED]);
+export function wingFoldAngle(j,side){
+ const base=(1-Math.max(0,Math.min(1,j.deployment)))*1.15;
+ return j.strained&&side<0?Math.max(.36,base):base;
+}
 // Opposed four-wheel steering shares the body's instantaneous turn centre.
 // Inner and outer tires follow different radii instead of sliding sideways.
 export function rigWheelAngle(j,w){const k=Math.tan((j.steering||0)*.7)/1.55;return Math.atan2(k*w.forward,1-k*w.side);}
 export function rigParts(j){
- const active=j.phase==='pass'&&j.deployment>.98,steering=j.steering||0;
- if(!steering)return active?STRAIGHT_CUT:STRAIGHT_BODY;
- return [...BODY_PARTS,...WHEEL_PARTS.map(w=>({...w,angle:rigWheelAngle(j,w)})),...(active?CUT_PARTS:[])];
+ const active=j.phase==='pass'&&j.deployment>.98,steering=j.steering||0,cuts=j.strained?CUT_PARTS_STRAINED:CUT_PARTS;
+ if(!steering)return active?(j.strained?STRAIGHT_CUT_STRAINED:STRAIGHT_CUT):STRAIGHT_BODY;
+ return [...BODY_PARTS,...WHEEL_PARTS.map(w=>({...w,angle:rigWheelAngle(j,w)})),...(active?cuts:[])];
 }
 export function worldPart(j,p){
  const s=Math.sin(j.yaw),c=Math.cos(j.yaw);
@@ -77,7 +86,7 @@ export function sweptRigHit(fromPlayer,toPlayer,fromRig,toRig,radius=.3){
  // Translation is solved continuously. Rotations are subdivided to <=.002 rad
  // and the chord's maximum deviation is below .01 mm at the rig's extremity.
  const angle=turn(toRig.yaw-fromRig.yaw),steer=(toRig.steering||0)-(fromRig.steering||0),wheelTurn=Math.max(...RIG_WHEELS.map(w=>Math.abs(rigWheelAngle(toRig,w)-rigWheelAngle(fromRig,w)))),n=Math.max(1,Math.ceil((Math.abs(angle)+wheelTurn)/.002));
- const pose=t=>({phase:toRig.phase,deployment:toRig.deployment,x:fromRig.x+(toRig.x-fromRig.x)*t,y:fromRig.y+(toRig.y-fromRig.y)*t,yaw:fromRig.yaw+angle*t,steering:(fromRig.steering||0)+steer*t});
+ const pose=t=>({phase:toRig.phase,deployment:toRig.deployment,strained:toRig.strained,x:fromRig.x+(toRig.x-fromRig.x)*t,y:fromRig.y+(toRig.y-fromRig.y)*t,yaw:fromRig.yaw+angle*t,steering:(fromRig.steering||0)+steer*t});
  const player=t=>({x:fromPlayer.x+(toPlayer.x-fromPlayer.x)*t,y:fromPlayer.y+(toPlayer.y-fromPlayer.y)*t});
  // Activation belongs to the final pose, not the entire preceding interval.
  const lastParts=rigParts(toRig),ids=new Set(lastParts.map(p=>p.id)),parts=rigParts(fromRig).filter(p=>ids.has(p.id));
@@ -94,7 +103,7 @@ export function sweptRigHit(fromPlayer,toPlayer,fromRig,toRig,radius=.3){
 // only this clipped polygon lets a high wing pass above a low wall without
 // allowing its lower heel or deck to go through it.
 export function wingClearanceParts(j,wallHeight=Infinity){
- const a=(1-Math.max(0,Math.min(1,j.deployment)))*1.15,c=Math.cos(a),s=Math.sin(a),parts=[];
+ const parts=[];
  function projected(id,sign,polygon,forward,depth){
   const clipped=[];
   for(let k=0;k<polygon.length;k++){const from=polygon[k],to=polygon[(k+1)%polygon.length],f=from.y<=wallHeight,t=to.y<=wallHeight;if(f)clipped.push(from);if(f!==t){const q=(wallHeight-from.y)/(to.y-from.y);clipped.push({x:from.x+(to.x-from.x)*q,y:wallHeight});}}
@@ -102,27 +111,40 @@ export function wingClearanceParts(j,wallHeight=Infinity){
   const lo=Math.min(...clipped.map(v=>v.x)),hi=Math.max(...clipped.map(v=>v.x)),bottom=Math.min(...clipped.map(v=>v.y));
   parts.push({id,kind:'structure',side:sign*(lo+hi)/2,height:bottom,forward,w:hi-lo,h:0,d:depth,angle:0});
  }
- for(const sign of [-1,1])for(const p of RIG_WING_PARTS){
-  let polygon=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([u,v])=>{const x=p.side+u*p.w/2,y=p.height+v*p.h/2;return {x:RIG_BANK.hinge+x*c-y*s,y:RIG_BANK.height+x*s+y*c};});
-  projected(wingPartId(p,sign),sign,polygon,RIG_BANK.forward+p.forward,p.d);
+ for(const sign of [-1,1]){
+  const a=wingFoldAngle(j,sign),c=Math.cos(a),s=Math.sin(a);
+  for(const p of RIG_WING_PARTS){
+   const polygon=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([u,v])=>{const x=p.side+u*p.w/2,y=p.height+v*p.h/2;return {x:RIG_BANK.hinge+x*c-y*s,y:RIG_BANK.height+x*s+y*c};});
+   projected(wingPartId(p,sign),sign,polygon,RIG_BANK.forward+p.forward,p.d);
+  }
+  const hydraulic=hydraulicLayout(a,RIG_BANK);
+  for(let i=0;i<hydraulic.parts.length;i++){const p=hydraulic.parts[i],e=hydraulic.envelopes[i];if(e.bottom>wallHeight)continue;if(e.top<=wallHeight){parts.push(e.full[sign<0?0:1]);continue;}projected(hydraulicPartId(sign,p),sign,e.polygon,e.forward,e.depth);}
  }
- const hydraulic=hydraulicLayout(a,RIG_BANK);
- for(let i=0;i<hydraulic.parts.length;i++){const p=hydraulic.parts[i],e=hydraulic.envelopes[i];if(e.bottom>wallHeight)continue;if(e.top<=wallHeight){parts.push(...e.full);continue;}for(const sign of [-1,1])projected(hydraulicPartId(sign,p),sign,e.polygon,e.forward,e.depth);}
  return parts;
 }
-function overlapsWall(j,p,wall){
- const sj=Math.sin(j.yaw),cj=Math.cos(j.yaw),s=Math.sin(j.yaw+p.angle),c=Math.cos(j.yaw+p.angle);
- if(p.height-p.h/2>wall.h)return false;const dx=wall.x-j.x-cj*p.side-sj*p.forward,dy=wall.y-j.y+sj*p.side-cj*p.forward,hx=p.w/2,hy=p.d/2,wx=wall.w/2,wy=wall.d/2;
+function overlapsWall(j,sj,cj,p,wall){
+ if(p.height-p.h/2>wall.h)return false;
+ const s=p.angle?Math.sin(j.yaw+p.angle):sj,c=p.angle?Math.cos(j.yaw+p.angle):cj;
+ const dx=wall.x-j.x-cj*p.side-sj*p.forward,dy=wall.y-j.y+sj*p.side-cj*p.forward,hx=p.w/2,hy=p.d/2,wx=wall.w/2,wy=wall.d/2;
  return Math.abs(dx)<=Math.abs(c)*hx+Math.abs(s)*hy+wx&&Math.abs(dy)<=Math.abs(s)*hx+Math.abs(c)*hy+wy&&Math.abs(dx*c-dy*s)<=hx+Math.abs(c)*wx+Math.abs(s)*wy&&Math.abs(dx*s+dy*c)<=hy+Math.abs(s)*wx+Math.abs(c)*wy;
+}
+const wingCache=new Map(),REEL_PART={id:'reel-0',side:0,forward:RIG_BANK.reelForward,height:RIG_BANK.reelHeight,w:RIG_BANK.hinge*2,h:RIG_BANK.reelRadius*2,d:RIG_BANK.reelRadius*2,angle:0};
+function cachedWingParts(j,wallHeight){
+ const key=`${(j.deployment||0).toFixed(4)}:${j.strained?1:0}:${wallHeight}`;
+ let parts=wingCache.get(key);
+ if(!parts){if(wingCache.size>=256)wingCache.delete(wingCache.keys().next().value);parts=wingClearanceParts(j,wallHeight);wingCache.set(key,parts);}
+ return parts;
 }
 // Solid geometry differs from damage: an inactive wing still respects stone.
 export function rigWallHit(j,walls){
- walls=walls.filter(w=>Math.abs(j.x-w.x)<6+w.w/2&&Math.abs(j.y-w.y)<6+w.d/2);if(!walls.length)return null;
- const body=[...rigParts({...j,phase:'turn'}),{id:'reel-0',side:0,forward:RIG_BANK.reelForward,height:RIG_BANK.reelHeight,w:RIG_BANK.hinge*2,h:RIG_BANK.reelRadius*2,d:RIG_BANK.reelRadius*2,angle:0}],byHeight=new Map();
- for(const wall of walls){
-  for(const p of body)if(overlapsWall(j,p,wall))return {id:p.id,wall:wall.id};
-  if(!byHeight.has(wall.h))byHeight.set(wall.h,wingClearanceParts(j,wall.h));
-  for(const p of byHeight.get(wall.h))if(overlapsWall(j,p,wall))return {id:p.id,wall:wall.id};
+ let body=null,sj=0,cj=0;
+ for(let i=0;i<walls.length;i++){
+  const wall=walls[i];
+  if(Math.abs(j.x-wall.x)>=6+wall.w/2||Math.abs(j.y-wall.y)>=6+wall.d/2)continue;
+  if(!body){sj=Math.sin(j.yaw);cj=Math.cos(j.yaw);body=[...rigParts({...j,phase:'turn'}),REEL_PART];}
+  for(let k=0;k<body.length;k++){const p=body[k];if(overlapsWall(j,sj,cj,p,wall))return {id:p.id,wall:wall.id};}
+  const wings=cachedWingParts(j,wall.h);
+  for(let k=0;k<wings.length;k++){const p=wings[k];if(overlapsWall(j,sj,cj,p,wall))return {id:p.id,wall:wall.id};}
  }return null;
 }
 

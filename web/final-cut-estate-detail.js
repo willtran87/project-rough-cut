@@ -149,11 +149,8 @@ export function buildFinalCutEstateDetail({box,cyl,mesh,unit,cylinder,sign}){
   for(let k=0;k<9;k++)b('metal',x+.8,.056,-y-.46+k*.115,.28,.014,.035);
   b('stone',x-1.09,.043,-y,.12,.02,1.25);
  }
- // Stacked masonry coping and an illuminated number plate on the road gate.
+ // Stacked masonry coping on the road gate piers.
  for(const x of [-2,2]){b('metal',x,2.65,-94,.18,.15,.18);b('brass',x,2.74,-94,.12,.04,.12);}
- // The plate sits in front of the king-post trim, not inside its front face.
- b('metal',-16,3.38,-80.91,.14,.18,.04);
- sign('XVIII',-16,3.38,-80.875,1.1,.32,'#d3c39a','#243d36');
  const roofDetail=buildFinalCutRoofDetail({refuges:REFUGES,mesh,unit,cylinder});pieces+=roofDetail.pieces;
- return {pieces,roofDetail,slates,chippedSlates,corrugatedSheets,ceilingBoards,jointPlates,timberPegs,gutters:6,masonryBlocks,masonry:masonry.stats(),identities:REFUGE_ARCHITECTURE,refuges:REFUGES.length,drains:30,style:'Authored pixel materials / cut timber grain / pegged joints / overlapping slates / open gutters / tied rafters'};
+ return {pieces,roofDetail,slates,chippedSlates,corrugatedSheets,ceilingBoards,jointPlates,timberPegs,gutters:REFUGES.length*2,masonryBlocks,masonry:masonry.stats(),identities:REFUGE_ARCHITECTURE,refuges:REFUGES.length,drains:30,style:'Authored pixel materials / cut timber grain / pegged joints / overlapping slates / open gutters / tied rafters'};
 }

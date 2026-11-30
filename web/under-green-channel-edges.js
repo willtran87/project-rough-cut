@@ -1,5 +1,6 @@
 import * as THREE from './vendor/three/three.module.js';
 import {waterPoint,onFloor} from './under-green-course.js';
+import {putSecondaryRoot} from './under-green-secondary-roots.js';
 
 const random=n=>{const v=Math.sin(n*91.73+19.1)*18731.3;return v-Math.floor(v);};
 const smooth=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};
@@ -86,5 +87,65 @@ export function buildDrainChannelEdges({waters,put}){
  }
  grateFace.dispose();
  return {grates,deposits,newTextures:0,newLights:0,newColliders:0};
+}
+
+// Irregular wet sediment fillets and wall-seated root tendrils soften the 90°
+// rectangular channel corners while merging into the existing mudBank/root
+// batches and keeping every walking/hazard/clearance bound intact.
+export function buildDrainChannelCorners({waters,put}){
+ const world=(w,x,h,y)=>{const p=waterPoint(w,x,y);return new THREE.Vector3(p.x,h,-p.y);};
+ let fillets=0,tendrils=0;
+ for(const [index,w]of waters.entries())for(const side of [-1,1])for(const end of [-1,1]){
+  const seed=index*37+(side>0?11:3)+(end>0?19:7);
+  const outside=waterPoint(w,side*(w.width/2+.12),end*(w.depth/2-.22));
+  const inside=waterPoint(w,side*(w.width/2-.22),end*(w.depth/2-.22));
+  const backed=!onFloor(outside.x,outside.y)&&onFloor(inside.x,inside.y);
+  const cornerX=w.width/2-(backed?.108:.02),cornerY=w.depth/2-.02;
+  const reachX=(backed?.62:.38)+random(seed)*.30,reachY=(backed?.52:.34)+random(seed+5)*.26;
+  const peakH=backed?.024+random(seed+2)*.008:.0021,steps=8;
+  const positions=[],uv=[],colors=[],indices=[];
+  const apex=world(w,side*cornerX,peakH,end*(cornerY-.10));
+  positions.push(apex.x,apex.y,apex.z);uv.push(apex.x/2,-apex.z/2);
+  colors.push(.56,.54,.44);
+  for(const [ring,hScale]of [[.48,.46],[1,0]])for(let i=0;i<=steps;i++){
+   const a=i/steps*(Math.PI/2),lobe=.78+.22*Math.sin(a*3+seed*2.1)+.10*Math.cos(a*5-seed);
+   const dx=Math.cos(a)*reachX*ring*lobe,dy=Math.sin(a)*reachY*ring*lobe;
+   const lx=side*(cornerX-dx),ly=end*(cornerY-dy);
+   const inBed=Math.abs(ly)<w.depth/2-.21;
+   const h=ring<1?peakH*hScale*(.85+.15*Math.sin(a*2+seed)):(inBed?-.002:.0015);
+   const p=world(w,lx,h,ly);positions.push(p.x,p.y,p.z);uv.push(p.x/2,-p.z/2);
+   const tone=(ring<1?.64:.50)+.10*random(seed+i);colors.push(tone,tone*.95,tone*.77);
+  }
+  const r0=1,r1=1+steps+1;
+  const checkUp=(a,b,c)=>{
+   const ax=positions[b*3]-positions[a*3],az=positions[b*3+2]-positions[a*3+2];
+   const bx=positions[c*3]-positions[a*3],bz=positions[c*3+2]-positions[a*3+2];
+   return ax*bz-az*bx<0?[a,b,c]:[a,c,b]; // cross(b-a, c-a).y = az*bx - ax*bz > 0
+  };
+  for(let i=0;i<steps;i++){
+   indices.push(...checkUp(0,r0+i,r0+i+1));
+   indices.push(...checkUp(r0+i,r1+i,r1+i+1),...checkUp(r0+i,r1+i+1,r0+i+1));
+  }
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+  g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+  g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+  g.setIndex(indices);g.computeVertexNormals();g.computeBoundingBox();g.userData.preserveDrainUV=true;
+  const anchor=g.boundingBox.getCenter(new THREE.Vector3());
+  g.translate(-anchor.x,-anchor.y,-anchor.z);put(g,'mudBank',anchor.x,anchor.y,anchor.z);g.dispose();
+  fillets++;
+  // Asymmetric root tendrils creep down retaining corners into the wet silt.
+  if(backed&&(index+(side>0?1:0)+(end>0?2:0))%2===0){
+   const wallX=side*(w.width/2-.114),y0=end*(w.depth/2-.28-random(seed+9)*.14);
+   const pts=[
+    world(w,wallX,.26+random(seed+13)*.14,y0),
+    world(w,side*(w.width/2-.132),.14+random(seed+15)*.05,y0+end*.08),
+    world(w,side*(w.width/2-.158),.048,end*(w.depth/2-.16)),
+    world(w,side*(w.width/2-.185),.012,end*(w.depth/2-.10)),
+   ];
+   putSecondaryRoot(put,pts,.026+random(seed+17)*.012);tendrils++;
+  }
+ }
+ return {fillets,tendrils};
 }
 

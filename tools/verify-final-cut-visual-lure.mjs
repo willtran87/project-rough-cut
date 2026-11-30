@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {createRun,step,snapshot,readSave,objective,threat} from '../web/final-cut-sim.js';
 import {lineClear,concealed,SECTORS} from '../web/final-cut-course.js';
+import {seesPlayer} from '../web/final-cut-ambush.js';
 import {traverse} from './probe-final-cut.mjs';
 
 const checks=[],selections=[],runs=[];
@@ -35,7 +36,7 @@ for(const side of [-1,1])for(const hz of [30,60,120]){
   const scale=Math.min(1,d/(3.84/hz));step(r,{forward:dy/d*scale,strafe:dx/d*scale},1/hz);
   assert.notEqual(r.mode,'caught');assert.equal(r.rig.evidence,'observed player');assert(r.rig.trapApproach);
  }throw Error('Retreat obstructed');};
- walk(-5,82);walk(-8,85);walk(-16,86);walk(-12,89);assert(!lineClear(r.rig,r.player));
+ walk(-5,82);walk(-8,85);walk(-12,86);assert(!seesPlayer(r));
  let warning=false;for(let n=0;n<hz*120&&!r.won;n++){
   step(r,{},1/hz);if(r.rig.phase==='announce'){assert.match(threat(r),/FLOODED SWALE/);warning=true;}
  }
@@ -43,7 +44,7 @@ for(const side of [-1,1])for(const hz of [30,60,120]){
  selected.seconds=r.time;selected.wreck={x:r.rig.x,y:r.rig.y};selections.push(selected);
 }
 checks.push('Both headlands at 30/60/120 Hz: actual sight selects one approach; walking retreat and lost sight do not retarget it; physical bogging saves victory');
-for(const config of [{x:-16,y:86},{x:-5,y:69.2,crouch:true},{x:3,y:74},{water:0},{water:.5}]){
+for(const config of [{x:10,y:13},{x:-5,y:69.2,crouch:true},{x:3,y:74},{water:0},{water:.5}]){
  const r=fixture(config),hidden=!lineClear(r.rig,r.player)||concealed(r);
  step(r,{crouch:!!config.crouch},1/60);assert(!r.rig.trapApproach);
  assert(!r.events.some(e=>e.type==='visual-lure'));if(hidden)assert.notEqual(r.rig.evidence,'observed player');

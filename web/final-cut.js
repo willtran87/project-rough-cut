@@ -1,15 +1,16 @@
-import {createDefeatPicker} from './defeat-dialogue.js';
+import {createDefeatPicker,CHAPTER_DEFEAT_LINES} from './defeat-dialogue.js';
 const defeatQuote=createDefeatPicker({chapter:'final-cut'});
 import {createJoeVoice} from './joe-voice.js';
 let lossVoice=null,voicedLoss='';
+import {createTouchJoystick} from './touch-joystick.js';
 import {VISUAL_KEY,visualTier} from './final-cut-visual-settings.js';
-import {createRun,readSave,snapshot,step,objective,threat,threatEssential,nearbyAction,diagnostics} from './final-cut-sim.js';
+import {createRun,readSave,snapshot,step,objective,threat,threatEssential,nearbyAction,diagnostics} from './final-cut-sim.js?v=20261129-nowalls1';
 import {finaleEntry,recordFinaleCompletion,FINAL_CAREER_KEY} from './final-cut-campaign.js';
 import {finaleOutcome,evidenceFields,MASTERY,earnedMastery} from './final-cut-outcome.js';
 import {SAVE_KEY,clamp,distance,lineClear} from './final-cut-course.js';
-import {createFinalCutScene} from './final-cut-scene.js';
+const {createFinalCutScene}=await import(location.search.includes('test')?'./final-cut-scene.js':'./final-cut-scene.js?v=20261129-nowalls1');
 import {CUE_MS} from './final-cut-camera-cues.js';
-import {createFinalCutAudio} from './final-cut-audio.js';
+import {createFinalCutAudio} from './final-cut-audio.js?v=20261129-nowalls1';
 import {campaignPreferences,readRecord,writeRecord,preferenceWriter} from './preference-store.js';
 import {createFinalCutFeedback,feedbackPreferences,FEEDBACK_KEY} from './final-cut-feedback.js';
 import {bindCampaignSettings} from './campaign-settings-ui.js?v=20261119-polish';
@@ -19,16 +20,16 @@ import {createDOMGamepadMenu} from './dom-gamepad-menu.js';
 import {createMouseLook} from './mouse-look.js';
 import {createTouchRunControl} from './touch-run-control.js';
 import {finalCutMessages} from './final-cut-messages.js';
-import {freshAim} from './final-cut-balls.js';
+import {freshAim} from './final-cut-balls.js?v=20261129-nowalls1';
 import {cutPlan} from './final-cut-schedule.js';
 import {createFinalCutStory} from './final-cut-story.js?v=20261119-use-binding';
-import {createGraphicsQuality} from './graphics-quality.js?v=20261119-polish';
+import {createGraphicsQuality} from './graphics-quality.js?v=20261129-polish';
 import {createRumble} from './pad-rumble.js?v=20261119-polish';
 import {recordRun,summaryRows,renderSummary,chapterRecord,formatSeconds} from './run-records.js?v=20261119-polish';
-import {createPhotoMode} from './photo-mode.js?v=20261119-polish';
+import {createPhotoMode} from './photo-mode.js?v=20261129-polish';
 import {createFinalCutPolish,DISCOVERIES,CHAPTER} from './final-cut-polish.js?v=20261119-polish';
 import {createFinalCutAmbience} from './final-cut-ambience.js?v=20261127-perf';
-import {applyDifficulty} from './final-cut-difficulty.js';
+import {applyDifficulty,applyShiftMode,SHIFT_MODES,shiftModeOf} from './final-cut-difficulty.js';
 import {scoreFrame} from './final-cut-drama.js';
 // paint() touches about twenty elements every frame; look each up once.
 const domCache=new Map(),$=id=>{let el=domCache.get(id);if(!el||!el.isConnected){el=document.getElementById(id);if(el)domCache.set(id,el);}return el;},canvas=$('game'),query=new URLSearchParams(location.search),keys=new Set(),touch=new Set();
@@ -48,6 +49,7 @@ let resultView='summary',story=null,winStoryRunId=null;
 // It is presentation only: state, saves and timers are already final, any
 // fresh key or click ends it, and reduced motion or the test clock skips it.
 let shot=null,edgeLevel=0;
+const emptyButtons=[];
 let run=createRun(initial,entry.route),world=null,ready=false,manual=false,last=performance.now(),savedSerial=-1,device=matchMedia('(pointer:coarse)').matches?'touch':'keyboard',usePressed=false,chipPressed=false,chipReleased=false,chipOwner=null,lookX=0,lookY=0,drag=null,padButtons=[],panelMode='';
 const feedbackPrefs=feedbackPreferences(readRecord(FEEDBACK_KEY)),saveFeedback=preferenceWriter(FEEDBACK_KEY,feedbackPrefs),feedback=createFinalCutFeedback();let activePad=null;
 // Polish layer: screen tension, heartbeat, extra sound, quality, records, photo mode.
@@ -59,17 +61,19 @@ const ROUTE_NAMES={garage:'Service walk',drain:'Keeper’s sluice',direct:'Front
 function finishRun(){const stats={seconds:run.elapsed,closeCalls:polish.closeCalls(run),route:ROUTE_NAMES[run.route]||run.route,difficulty:run.difficulty||'standard',extras:{'Times caught':run.captures,'Round played':cutPlan(run).name}};runResult={id:run.runId,stats,result:recordRun(CHAPTER,stats)};}
 function showRunSummary(){const box=$('run-summary');if(runResult?.id===run.runId)renderSummary(box,summaryRows(runResult.stats,runResult.result,{total:DISCOVERIES.length,found:polish.found()}));else{const record=chapterRecord(CHAPTER);renderSummary(box,[...(record.best?[['Best time',formatSeconds(record.best.seconds)]]:[]),['Finishes',String(record.runs||0)],['Discoveries',`${polish.found()} of ${DISCOVERIES.length}`]]);}}
 const audio=createFinalCutAudio(()=>({...preferences,footsteps:feedbackPrefs.footsteps}),run),mouse=createMouseLook(),live=()=>!story?.active&&['playing','aftermath'].includes(run.mode);
+const touchJoystick=createTouchJoystick({root:$('touch'),touch,isLive:live,onActivate:()=>{device='touch';audio.start();}});
 const text=(id,value)=>{if($(id).textContent!==value)$(id).textContent=value;};
-function clearInput(){feedback.update(run,null,false,0);keys.clear();touch.clear();touchRun.reset();toggleCrouch=toggleSprint=false;usePressed=chipPressed=chipReleased=false;chipOwner=null;run.ballAim=freshAim();lookX=lookY=0;drag=null;mouse.reset();dirty=true;}
+function clearInput(){feedback.update(run,null,false,0);keys.clear();touch.clear();touchJoystick.reset();touchRun.reset();toggleCrouch=toggleSprint=false;usePressed=chipPressed=chipReleased=false;chipOwner=null;run.ballAim=freshAim();lookX=lookY=0;drag=null;mouse.reset();dirty=true;}
 function beginChip(source){if(!live())return;if(chipOwner!==source)run.ballAim=freshAim();chipOwner=source;chipPressed=true;chipReleased=false;}
 function releaseChip(source){if(chipOwner===source&&live())chipReleased=true;}
-function persist(){const saved=writeRecord(SAVE_KEY,snapshot(run));if(run.completed){recordFinaleCompletion(run);RCProgression.complete('final-cut');{const u=new URL(location.href);u.searchParams.delete('from');u.searchParams.delete('replay');if(u.href!==location.href)history.replaceState(null,'',u);}}text('save-note',saved?(run.completed?'Escape saved on this device.':'Checkpoint saved on this device. Completed preparation is retained.'):'Storage is unavailable. Checkpoints still work during this session.');savedSerial=run.saveSerial;}
+function freshStartState(r){return {route:r.route,stationReceipt:r.stationReceipt,...evidenceFields(r),loadLimit:false,evidence:false,priorEvidence:r.priorEvidence,seed:selectedSeed,shiftMode:selectedShiftMode,difficulty:r.difficulty,runFacts:{id:r.runId,eligible:false,captures:r.captures,balls:0,ballRedirects:0,bellShots:0,crossings:[],elapsed:r.elapsed}};}
+function persist(){const payload=run.mode==='caught'?snapshot(createRun(freshStartState(run),run.route)):snapshot(run),saved=writeRecord(SAVE_KEY,payload);if(run.completed){recordFinaleCompletion(run);RCProgression.complete('final-cut');{const u=new URL(location.href);u.searchParams.delete('from');u.searchParams.delete('replay');if(u.href!==location.href)history.replaceState(null,'',u);}}text('save-note',saved?(run.completed?'Escape saved on this device.':'No checkpoints: failure restarts at the beginning of the chapter.'):'Storage is unavailable. Progress applies for this session only.');savedSerial=run.saveSerial;}
 const staged=()=>!preferences.reducedMotion&&!manual&&!!world;
 function cue(name){$('curtain').dataset.cue='';if(!staged())return false;world.cue(name);$('curtain').style.setProperty('--cue',CUE_MS[name]+'ms');void $('curtain').offsetWidth;$('curtain').dataset.cue=name;return true;}
 function stage(mode){if(cue(mode))shot={mode,until:performance.now()+CUE_MS[mode]};}
 function endShot(){if(!shot)return;shot.until=0;dirty=true;paint();}
-function enterRound(){if(run.mode==='complete'){location.assign('./index.html');return;}audio.start();ambience.attach(audio.graph());const resumed=run.mode==='paused';if(run.mode==='caught'){const attempt=run.attempt+1;run=createRun(snapshot(run));run.attempt=attempt;savedSerial=-1;}applyDifficulty(run,preferences.difficulty);run.mode=run.won?'aftermath':'playing';if(!resumed&&run.mode==='playing')cue('start');clearInput();canvas.focus();paint();persist();}
-function primary(){if(!ready||story?.active)return;if(shot){endShot();return;}enterRound();}
+function enterRound(){if(run.mode==='complete'){location.assign('./index.html');return;}audio.start();ambience.attach(audio.graph());const resumed=run.mode==='paused';if(run.mode==='caught'){const attempt=run.attempt+1;run=createRun(freshStartState(run),run.route);run.attempt=attempt;savedSerial=-1;}applyDifficulty(run,preferences.difficulty);applyShiftMode(run,selectedShiftMode);run.mode=run.won?'aftermath':'playing';if(!resumed&&run.mode==='playing')cue('start');clearInput();canvas.focus();paint();persist();}
+function primary(){if(!ready||story?.active)return;if(shot){if(shot.mode!=='caught')endShot();return;}enterRound();}
 function pause(){if(photo?.active)photo.exit();if(live()){run.resumeMode=run.mode;run.mode='paused';clearInput();persist();if(document.pointerLockElement)document.exitPointerLock();}else if(run.mode==='paused'){run.mode=run.resumeMode||'playing';canvas.focus();}paint();audio.update(run);}
 function showResultView(view){if(run.mode!=='complete')return;resultView=view;panelMode='';clearInput();paint();$('panel').scrollTop=0;$(view==='credits'?'credits-back':view==='notice'?'notice-back':'show-credits').focus({preventScroll:true});}
 const menu=createDOMGamepadMenu({root:$('panel'),onStart:()=>{if(run.mode==='complete'&&resultView!=='summary')showResultView('summary');else pause();},onBack:()=>{if(run.mode==='complete'&&resultView!=='summary')showResultView('summary');else if(run.mode==='paused')pause();},onDisconnect:()=>{if(device==='gamepad'&&live())pause();}});
@@ -83,12 +87,14 @@ function chooseRecords(choice){if(run.mode!=='complete'||run.recordChoice)return
 $('records-file').onclick=()=>chooseRecords('filed');$('records-keep').onclick=()=>chooseRecords('kept');
 $('story-replay').onclick=()=>story.open(run.completed?'win':'intro');
 $('show-credits').onclick=()=>showResultView('credits');$('credits-back').onclick=()=>showResultView('summary');$('show-notice').onclick=()=>showResultView('notice');$('notice-back').onclick=$('notice-skip').onclick=()=>showResultView('summary');
-$('primary').onclick=primary;$('pause').onclick=pause;$('restart').onclick=()=>{run=createRun({route:run.route,stationReceipt:run.stationReceipt,...evidenceFields(run),priorEvidence:run.priorEvidence,seed:run.seed});savedSerial=-1;primary();};$('use').onclick=()=>usePressed=true;
-const campaignUI=bindCampaignSettings($('comfort'),preferences,(key,value)=>{dirty=true;if(key==='graphicsQuality')quality.set(value,{persist:false});if(key==='difficulty'&&!run.completed&&applyDifficulty(run,value)){run.saveSerial++;persist();}audio.update(run);});$('sound').onclick=()=>campaignUI.set('muted',!preferences.muted);
+$('primary').onclick=primary;$('pause').onclick=pause;$('restart').onclick=()=>{run=createRun({route:run.route,stationReceipt:run.stationReceipt,...evidenceFields(run),priorEvidence:run.priorEvidence,seed:selectedSeed,shiftMode:selectedShiftMode});savedSerial=-1;primary();};$('use').onclick=()=>usePressed=true;
+ const campaignUI=bindCampaignSettings($('comfort'),preferences,(key,value)=>{dirty=true;if(key==='graphicsQuality')quality.set(value,{persist:false});if(key==='difficulty'&&!run.completed&&applyDifficulty(run,value)){run.saveSerial++;persist();}lossVoice?.refresh();audio.update(run);});$('sound').onclick=()=>campaignUI.set('muted',!preferences.muted);
 const keyboard=bindKeyboardSettings($('keyboard'),{profile:'onFoot',stored:bindings,storageField:'keyboardBindings',labels:{move_up:'Forward',move_down:'Backward',move_left:'Left',move_right:'Right',sprint:'Run',crouch:'Crouch',focus:'Listen',look_back:'Rear glance',interact:'Use',chip:'Chip ball',controls:'Pause / controls'},onChange:b=>{Object.assign(bindings,b);clearInput();paint();}});
-let selectedVisualTier=visualTier(readRecord(VISUAL_KEY).tier);
+let selectedVisualTier=visualTier(readRecord(VISUAL_KEY).tier),selectedShiftMode=shiftModeOf(run.shiftMode),selectedSeed=run.seed||0;
 $('visual-tier').value=selectedVisualTier;
 $('visual-tier').addEventListener('change',()=>{selectedVisualTier=visualTier($('visual-tier').value);dirty=true;text('visual-settings-status',writeRecord(VISUAL_KEY,{tier:selectedVisualTier})?'':'Settings apply for this session. Browser storage is unavailable.');});
+if($('shift-mode')){$('shift-mode').value=selectedShiftMode;$('shift-mode').addEventListener('change',()=>{selectedShiftMode=shiftModeOf($('shift-mode').value);if(!run.completed&&applyShiftMode(run,selectedShiftMode)){run.saveSerial++;persist();}dirty=true;paint();});}
+if($('round-seed')){$('round-seed').value=String(selectedSeed);$('round-seed').addEventListener('change',()=>{selectedSeed=clamp(Number($('round-seed').value)|0,0,2);if(!run.completed&&run.checkpoint===0&&!run.arrival.requested){run=createRun({...snapshot(run),seed:selectedSeed,shiftMode:selectedShiftMode});savedSerial=-1;persist();}dirty=true;paint();});}
 // Movement bob is the shared on-foot setting, also editable in the other chapters.
 {const bob=$('camera-bob'),show=()=>text('camera-bob-value',Math.round(feel.cameraBob*100)+'%');bob.value=feel.cameraBob;show();bob.addEventListener('input',()=>{feel.cameraBob=clamp(Number(bob.value),0,.6);show();text('spatial-settings-status',RCFoundation.saveComfort(feel)?'':'Settings apply for this session. Browser storage is unavailable.');dirty=true;});}
 function syncSpatial(){for(const el of document.querySelectorAll('[data-spatial]')){if(el.type==='checkbox')el.checked=spatial[el.dataset.spatial];else el.value=spatial[el.dataset.spatial];}}
@@ -96,7 +102,7 @@ spatialStore.subscribe((v,name,saved)=>{spatial=v;dirty=true;syncSpatial();text(
 for(const el of document.querySelectorAll('[data-feedback]')){const name=el.dataset.feedback;el.value=feedbackPrefs[name];text('feedback-'+name,Math.round(feedbackPrefs[name]*100)+'%');el.addEventListener('input',()=>{feedbackPrefs[name]=feedbackPreferences({...feedbackPrefs,[name]:Number(el.value)})[name];feedback.stop();audio.update(run);text('feedback-'+name,Math.round(feedbackPrefs[name]*100)+'%');text('feedback-settings-status',saveFeedback(feedbackPrefs)?'':'Settings apply for this session. Browser storage is unavailable.');});}
 document.addEventListener('keydown',e=>{
  if(e.target.matches('input,select,summary')&&e.code!=='Escape')return;
- if(shot){e.preventDefault();if(!e.repeat)endShot();return;}
+ if(shot){e.preventDefault();if(!e.repeat&&shot.mode!=='caught')endShot();return;}
  if(e.code==='Escape'){e.preventDefault();if(run.mode==='complete'&&resultView!=='summary')showResultView('summary');else pause();return;}
  if(e.code==='KeyP'&&run.mode==='paused'&&!e.repeat&&ready){e.preventDefault();photo?.toggle();return;}
  if(e.code==='KeyF'){e.preventDefault();if(document.fullscreenElement)document.exitFullscreen();else $('shell').requestFullscreen().catch(()=>{});return;}
@@ -111,7 +117,7 @@ document.addEventListener('keydown',e=>{
 });
 document.addEventListener('keyup',e=>{keys.delete(e.code);if(e.code===bindings.chip)releaseChip('keyboard');});window.addEventListener('blur',()=>{feedback.stop();if(live())pause();});document.addEventListener('visibilitychange',()=>{if(document.hidden){feedback.stop();if(live())pause();}audio.update(run);});window.addEventListener('pagehide',()=>{feedback.stop();persist();});
 canvas.addEventListener('click',()=>{if(live()&&device!=='touch'){audio.start();canvas.requestPointerLock?.()?.catch?.(()=>{});}});
-canvas.addEventListener('pointerdown',e=>{if(shot){endShot();return;}if(!live()||drag)return;device=e.pointerType==='touch'?'touch':'keyboard';audio.start();drag={id:e.pointerId,x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId);});
+canvas.addEventListener('pointerdown',e=>{if(shot){if(shot.mode!=='caught')endShot();return;}if(!live()||drag)return;device=e.pointerType==='touch'?'touch':'keyboard';audio.start();drag={id:e.pointerId,x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId);});
 canvas.addEventListener('pointermove',e=>{if(!live())return;const locked=document.pointerLockElement===canvas;if(!locked&&drag?.id!==e.pointerId)return;const dx=locked?e.movementX:e.clientX-drag.x,dy=locked?e.movementY:e.clientY-drag.y;
  if(e.pointerType==='touch'){const gain=.004*spatial.touch*1280/Math.max(1,canvas.clientWidth);lookX+=dx*gain*(preferences.invertLook?-1:1);lookY+=dy*gain;}else mouse.push(dx*.0025*spatial.mouse**2*(preferences.invertLook?-1:1),dy*.0025*spatial.mouse**2);
  if(drag){drag.x=e.clientX;drag.y=e.clientY;}
@@ -123,8 +129,10 @@ for(const el of document.querySelectorAll('[data-key]')){
  for(const name of ['pointerup','pointercancel','lostpointercapture'])el.addEventListener(name,e=>{if(name==='pointercancel'||name==='lostpointercapture'&&touch.has(el.dataset.key)){clearInput();return;}if(el.dataset.key==='chip'&&name==='pointerup')releaseChip('touch');touch.delete(el.dataset.key);if(el.dataset.key==='sprint'&&name==='pointerup')touchRun.release(e.pointerId);});
 }
 function input(dt){
- const pad=Array.from(navigator.getGamepads?.()||[]).find(p=>p?.connected),pressed=pad?.buttons.map(b=>b.pressed)||[];
+ const pads=navigator.getGamepads?.();let pad=null;if(pads)for(let k=0;k<pads.length;k++)if(pads[k]?.connected){pad=pads[k];break;}
+ const pressed=pad?pad.buttons.map(b=>b.pressed):emptyButtons;
  if(story.active){story.updatePad(pad,dt);padButtons=pressed;activePad=pad;return {};}
+ if(shot?.mode==='caught'&&performance.now()<shot.until&&staged()){padButtons=pressed;activePad=pad;return {};}
  const wasMenu=!live(),consumed=menu.update(pad,wasMenu,dt);
  activePad=pad;
  const deadzone=clamp(Number(preferences.stickDeadzone)||.22,.1,.3);
@@ -133,11 +141,11 @@ function input(dt){
  if(!wasMenu&&!consumed){if(pressed[0]&&!padButtons[0])usePressed=true;if(pressed[2]&&!padButtons[2])beginChip('gamepad');if(!pressed[2]&&padButtons[2])releaseChip('gamepad');if(pressed[4]&&!padButtons[4]&&feel.crouchToggle)toggleCrouch=!toggleCrouch;if(pressed[7]&&!padButtons[7]&&feel.sprintToggle)toggleSprint=!toggleSprint;}padButtons=pressed;
  if(wasMenu||consumed)return {};
  const down=id=>keys.has(bindings[id]),axis=v=>Math.sign(v||0)*Math.pow(clamp((Math.abs(v||0)-deadzone)/(1-deadzone),0,1),1.35),rear=down('look_back')||touch.has('rear')||pressed[11];
- if(rear||device!=='keyboard')mouse.reset();const m=mouse.sample(dt),i={
- forward:(down('move_up')||keys.has('ArrowUp')||touch.has('forward')?1:0)-(down('move_down')||keys.has('ArrowDown')||touch.has('back')?1:0)+(pressed[12]?1:pressed[13]?-1:stick.y),
- strafe:(down('move_right')||keys.has('ArrowRight')||touch.has('right')?1:0)-(down('move_left')||keys.has('ArrowLeft')||touch.has('left')?1:0)+(pressed[14]?-1:pressed[15]?1:stick.x),
+ if(rear||device!=='keyboard')mouse.reset();const m=mouse.sample(dt),joy=touchJoystick.vector(),i={
+ forward:(down('move_up')||keys.has('ArrowUp')||(!joy.active&&touch.has('forward'))?1:0)-(down('move_down')||keys.has('ArrowDown')||(!joy.active&&touch.has('back'))?1:0)+(joy.active?joy.y:0)+(pressed[12]?1:pressed[13]?-1:stick.y),
+ strafe:(down('move_right')||keys.has('ArrowRight')||(!joy.active&&touch.has('right'))?1:0)-(down('move_left')||keys.has('ArrowLeft')||(!joy.active&&touch.has('left'))?1:0)+(joy.active?joy.x:0)+(pressed[14]?-1:pressed[15]?1:stick.x),
  lookX:m.x+lookX+axis(pad?.axes[2])*2.2*dt*spatial.controller*(preferences.invertLook?-1:1),lookY:m.y+lookY+axis(pad?.axes[3])*1.6*dt*spatial.controller,rear,acceleration:!!spatial.acceleration,
- crouch:toggleCrouch||down('crouch')||touch.has('crouch')||pressed[4],sprint:toggleSprint||down('sprint')||(bindings.sprint==='ShiftLeft'&&keys.has('ShiftRight'))||touchRun.active||pressed[7]||pressed[5],focus:down('focus')||touch.has('focus')||pressed[6],use:usePressed,chipStart:chipPressed,chipRelease:chipReleased,chipHeld:chipOwner==='keyboard'?down('chip'):chipOwner==='touch'?touch.has('chip'):chipOwner==='gamepad'?!!pressed[2]:false};
+ crouch:toggleCrouch||down('crouch')||touch.has('crouch')||pressed[4],sprint:toggleSprint||down('sprint')||(bindings.sprint==='ShiftLeft'&&keys.has('ShiftRight'))||touchRun.active||pressed[7]||pressed[5],focus:down('focus')||touch.has('focus')||pressed[6],use:usePressed,useHeld:down('interact')||touch.has('use')||!!pressed[0],chipStart:chipPressed,chipRelease:chipReleased,chipHeld:chipOwner==='keyboard'?down('chip'):chipOwner==='touch'?touch.has('chip'):chipOwner==='gamepad'?!!pressed[2]:false};
  if(chipReleased)chipOwner=null;usePressed=chipPressed=chipReleased=false;lookX=lookY=0;return i;
 }
 function paint(){
@@ -146,29 +154,37 @@ function paint(){
  const active=live(),action=nearbyAction(run);
  // The screen edge tightens while the working rig is close; never in reduced motion.
  {const j=run.rig,near=active&&run.mode==='playing'&&!preferences.reducedMotion&&j.phase!=='waiting'?clamp(1-(distance(run.player,j)-5)/11,0,1)*(j.speed>0?1:.35):0,level=Math.round(near*(.86+.14*Math.sin(run.time*9))*40);if(level!==edgeLevel){edgeLevel=level;$('edge').style.opacity=String(level/40);}}const arrival=active&&!!run.arrival.reached&&!run.arrival.requested;if(document.body.dataset.themeArrival!==String(arrival))document.body.dataset.themeArrival=String(arrival);document.body.classList.toggle('touch',device==='touch');$('hud').hidden=!active;$('touch').hidden=!active||device!=='touch';$('panel').hidden=active;$('loading').hidden=ready&&run.mode!=='briefing';
- text('objective',objective(run));text('checkpoint',`${['ARRIVAL','PUMP PREPARED','MACHINE DISABLED'][run.checkpoint]}${run.evidence?' · RECORD SECURED':''}`);
+ text('objective',objective(run));text('checkpoint',`${run.won?'MACHINE DISABLED':run.pump?'PUMP PREPARED':'ARRIVAL'}${run.evidence?' · RECORD SECURED':''}`);
  const messages=finalCutMessages(run,preferences);
  const aim=run.ballAim,chipKey=device==='gamepad'?'X':device==='touch'?'Chip':label('chip'),useKey=device==='gamepad'?'A':device==='touch'?'Use':label('interact');
  $('ball-status').hidden=!active||run.won||messages.urgent;const target=aim.plan?.target;
- text('ball-status',aim.active?`${aim.plan?.blocked?'BLOCKED · Adjust aim':`${Math.round(aim.power*100)}% · ${Math.round(Math.hypot(target.x-run.player.x,target.y-run.player.y))} m · Release ${chipKey} to chip`} · ${useKey} cancels`:run.ballCount?`${run.ballCount}/3 balls · Hold ${chipKey} to aim`:'0/3 balls · Recover one or use a practice basket');$('ball-status').dataset.blocked=String(!!aim.plan?.blocked);
+ const aimTag=aim.plan?.bellHit?'RING BELL · ':aim.plan?.stakeHit!==null&&aim.plan?.stakeHit!==undefined?'TELEMETRY PING · ':aim.plan?.ricochet?'BANK SHOT · ':aim.plan?.rolled?'MOWN ROLL · ':'';
+ text('ball-status',aim.active?`${aim.plan?.blocked?'BLOCKED · Adjust aim':`${aimTag}${Math.round(aim.power*100)}% · ${Math.round(Math.hypot(target.x-run.player.x,target.y-run.player.y))} m · Release ${chipKey} to chip`} · ${useKey} cancels`:run.ballCount?`${run.ballCount}/3 balls · Hold ${chipKey} to aim`:'0/3 balls · Recover one or use a practice basket');$('ball-status').dataset.blocked=String(!!aim.plan?.blocked);
  $('reticle').hidden=aim.active;
  text('threat',!messages.urgent&&(run.player.focus||preferences.threatCaptions&&threatEssential(run))?threat(run):'');{const extra=!messages.caption&&preferences.soundCaptions&&active?polish.caption():'';text('caption',messages.caption||extra);$('caption').dataset.kind=extra?'event':messages.kind;}
- {const ring=$('charge');ring.hidden=!active||!aim.active;if(!ring.hidden){ring.style.setProperty('--p',String(Math.round((aim.power||0)*100)/100));ring.dataset.blocked=String(!!aim.plan?.blocked);}}
+ {const ring=$('charge'),crank=run.valveCranking;ring.hidden=!active||(!aim.active&&!crank);if(!ring.hidden){ring.style.setProperty('--p',String(Math.round(((aim.active?aim.power:crank?.progress)||0)*100)/100));ring.dataset.blocked=String(aim.active&&!!aim.plan?.blocked);}}
  text('dialogue',messages.dialogue);
  $('use').hidden=!action;text('use',`${device==='gamepad'?'A':device==='touch'?'USE':label('interact')} · ${action?.label||''}`);
+ touchJoystick.syncActions({canUse:!!action||aim.active,canChip:!run.won&&run.ballCount>0,balls:run.ballCount,aiming:!!aim.active,crouching:!!run.player.crouch,running:!!touchRun.active,listening:!!run.player.focus});
  text('hint',device==='gamepad'?'Left stick move · RT run · R3 rear · A use':device==='touch'?'Pad move · Drag look · Rear glance · Use':`${movementKeyLabel(bindings)} move · ${label('sprint')} run · ${label('look_back')} rear · ${label('interact')} use`);$('hint').hidden=messages.urgent||run.elapsed>18;
  text('sound',preferences.muted?'Sound off':'Sound on');$('journal').hidden=!(run.loadLimit||run.groundskeeper)||run.mode==='complete';
- text('control-guide',`${movementKeyLabel(bindings)} / arrows move; mouse or drag looks. ${onFootActionVerb('sprint','keyboard',feel)} ${label('sprint')} to run; ${onFootActionVerb('crouch','keyboard',feel)} ${label('crouch')} to crouch; ${label('focus')} listens; ${label('look_back')} glances behind; ${label('interact')} uses. Hold ${label('chip')} to charge a ball, look to aim, then release to chip; Use cancels. The dotted arc shows its path. Blocked shots keep the ball. Recover landed balls with Use or refill at a practice-ball basket. ${label('controls')} opens the guide. Controller: left stick move, right stick look, ${onFootActionVerb('sprint','gamepad',feel)} RT to run, ${onFootActionVerb('crouch','gamepad',feel)} LB to crouch, LT listen, R3 rear, A use/cancel, hold/release X chip, Start pause. Touch: ${onFootActionVerb('sprint','touch',feel)} Run to sprint, hold Crouch to crouch. Hold Chip and drag the scene to aim, then release.`);
+ if(!active||panelMode!==run.mode)text('control-guide',`${movementKeyLabel(bindings)} / arrows move; mouse or drag looks. ${onFootActionVerb('sprint','keyboard',feel)} ${label('sprint')} to run; ${onFootActionVerb('crouch','keyboard',feel)} ${label('crouch')} to crouch; ${label('focus')} listens; ${label('look_back')} glances behind; ${label('interact')} uses. Hold ${label('chip')} to charge a ball, look to aim, then release to chip; Use cancels. The dotted arc shows its path. Blocked shots keep the ball. Recover landed balls with Use or refill at a practice-ball basket. ${label('controls')} opens the guide. Controller: left stick move, right stick look, ${onFootActionVerb('sprint','gamepad',feel)} RT to run, ${onFootActionVerb('crouch','gamepad',feel)} LB to crouch, LT listen, R3 rear, A use/cancel, hold/release X chip, Start pause. Touch: ${onFootActionVerb('sprint','touch',feel)} Run to sprint, hold Crouch to crouch. Hold Chip and drag the scene to aim, then release.`);
  if(panelMode!==run.mode){dirty=true;panelMode=run.mode;const caught=run.mode==='caught',complete=run.mode==='complete',paused=run.mode==='paused';
   if(!complete)resultView='summary';$('panel').classList.toggle('completed',complete);$('panel').classList.toggle('caught',caught);$('panel').dataset.contact=caught?run.failure?.kind||'chassis':'';const outcome=complete?finaleOutcome(run):null,extra=complete&&resultView!=='summary';window.RCGameTheme.closing($('panel'),extra?resultView:'');
   $('panel').classList.toggle('briefing',run.mode==='briefing');$('chapter-splash').hidden=run.mode!=='briefing';$('defeat-backdrop').hidden=!caught;$('loss-quote').hidden=!caught;$('loss-story').hidden=!caught;
   $('photo').hidden=!paused;if(complete&&!extra)showRunSummary();
   $('story-replay').hidden=caught||complete;text('story-replay',complete?'Replay ending scene':'Replay story');
-  if(caught){const lines=defeatQuote(run).lines,quote='“'+lines.join(' ')+'”';text('loss-quote',quote);if(quote!==voicedLoss){voicedLoss=quote;(lossVoice??=createJoeVoice({muted:()=>preferences.muted||document.hidden})).say(lines);}}
+  if(caught){const lines=defeatQuote(run).lines,quote='“'+lines.join(' ')+'”';text('loss-quote',quote);if(quote!==voicedLoss){voicedLoss=quote;(lossVoice??=createJoeVoice({muted:()=>preferences.muted||document.hidden,context:()=>audio.graph()?.ctx,destination:()=>audio.graph()?.buses?.effects,preloadLines:CHAPTER_DEFEAT_LINES['final-cut']})).say(lines,{pan:clamp((run.failure?.side||0)*.35,-1,1),distance:2.4,occluded:false});}}
   else if(voicedLoss){voicedLoss='';lossVoice?.stop();}text('loss-story','Joe’s smile returns before the engine settles. To him, this is still a routine review.');
   if(caught){clearInput();$('panel').scrollTop=0;if(document.pointerLockElement)document.exitPointerLock();}
   text('title',caught?run.failure?.title||'A cut too close':complete?(resultView==='credits'?'Credits':resultView==='notice'?'One last notice':outcome.title):paused?'Round suspended':'The Final Cut');
-  $('round-plan').hidden=!paused||run.seed===0;text('round-plan',cutPlan(run).name+' · '+cutPlan(run).description);
+  const perks=[];
+  if(run.route==='garage')perks.push('Garage relay (+4.5s blackout)');
+  if(run.route==='drain')perks.push('Sluice pressure (+22% basin fill)');
+  if(run.priorEvidence>0)perks.push(`${run.priorEvidence} Change Request${run.priorEvidence===1?'':'s'} (+${Math.round(run.priorEvidence*120)}ms lamp warning)`);
+  const shiftInfo=run.shiftMode&&SHIFT_MODES[run.shiftMode]?` · ${SHIFT_MODES[run.shiftMode].name}`:'';
+  $('round-plan').hidden=(!paused||run.seed===0&&!run.shiftMode)&&!(run.mode==='briefing'&&perks.length>0);
+  text('round-plan',`${cutPlan(run).name}${shiftInfo} · ${perks.length?`Carryover: ${perks.join(' · ')}`:cutPlan(run).description}`);
   $('tagline').hidden=caught||complete||paused;$('guide').hidden=caught||complete;$('arrival').hidden=caught||complete||paused;
   text('arrival',run.route==='garage'?'The garage shutter holds. A pedestrian service walk leads to the championship overlook.':run.route==='drain'?'The keeper’s sluice holds. Follow the wet passage to the championship overlook; applause rises beyond the clubhouse.':'The public road lies beyond the championship hole. The overlook is safe. Use the final-round control below it when you are ready.');
   $('ending-art').hidden=!complete||extra;$('result').hidden=(!caught&&!complete)||extra;$('advice').hidden=!caught;$('retained').hidden=!caught;
@@ -183,8 +199,8 @@ function paint(){
    $('outcome-records').replaceChildren(...outcome.records.map(r=>{const li=document.createElement('li'),strong=document.createElement('strong');strong.textContent=r.title;li.append(strong,document.createTextNode(r.meaning));return li;}));
    const storedMastery=readRecord(FINAL_CAREER_KEY).mastery,earned=new Set([...(Array.isArray(storedMastery)?storedMastery:[]),...earnedMastery(run)]);$('mastery').hidden=!earned.size;$('mastery-list').replaceChildren(...MASTERY.filter(m=>earned.has(m.id)).map(m=>{const li=document.createElement('li'),strong=document.createElement('strong');strong.textContent=`${earned.has(m.id)?'Earned · ':''}${m.title}`;li.append(strong,document.createTextNode(m.description));return li;}));
   }
-  text('advice',run.failure?.advice||(caught?'Move across his cutting line and use solid refuge before the next pass.':''));text('retained',`Retry from ${['the protected overlook','the pump shelter; the pump stays primed','the secured pavilion'][run.checkpoint]}.${run.checkpoint===1&&run.stage?` He has been held ${run.stage===1?'once':'twice'}; a used hollow stays used.`:''}`);
-  text('primary',caught?'Retry checkpoint':complete?'Return to main menu':paused?'Resume':!ready?'Preparing the course…':run.checkpoint?'Continue chapter':'Begin chapter');$('restart').hidden=!paused;
+  text('advice',run.failure?.advice||(caught?'Move across his cutting line and use solid refuge before the next pass.':''));text('retained','No checkpoints: failure restarts at the beginning of the chapter.');
+  text('primary',caught?'Restart chapter':complete?'Return to main menu':paused?'Resume':!ready?'Preparing the course…':run.won?'Continue aftermath':'Begin chapter');$('restart').hidden=!paused;
   if(!active&&ready&&!story.active)$('primary').focus({preventScroll:true});
   if(complete&&ready&&winStoryRunId!==run.runId){winStoryRunId=run.runId;queueMicrotask(()=>{if(run.mode==='complete'&&!story.active)story.open('win');});}
  }
@@ -202,20 +218,22 @@ import {createMenuFrameGate} from './menu-frame-gate.js';
 const menuFrameDue=createMenuFrameGate();
 let nextGameplayFrame=0;
 function frame(now){
+ requestAnimationFrame(frame);
  if(ready&&!manual){
-  const active=live(),due=active?now+.25>=nextGameplayFrame:shot?true:menuFrameDue(now,false);
+  const active=live(),due=active?now+1.8>=nextGameplayFrame:shot?true:menuFrameDue(now,false);
   if(due){
    const dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;
-   // Schedule at 60 Hz even on high-refresh displays; never catch up by
-   // submitting a burst of expensive scenes after a delayed frame.
-   if(active){const interval=1000/60;nextGameplayFrame=now+interval-Math.max(0,(now-nextGameplayFrame)%interval);update(dt*polish.timeScale,dt);}
+   // Schedule at 60 Hz even on high-refresh displays; phase-lock VSync timestamps
+   // with +-1.8 ms jitter tolerance so 60 Hz monitors never drop early VSync ticks.
+   if(active){const interval=1000/60;nextGameplayFrame=nextGameplayFrame<=0||now-nextGameplayFrame>interval?now+interval:nextGameplayFrame+interval;update(dt*polish.timeScale,dt);dirty=true;}
    else{nextGameplayFrame=now;const previous=device;input(.05);if(previous!==device||shot)dirty=true;if(dirty&&!story.active)paint();}
    // Presented frames feed the automatic quality step-down; menus and pauses do not.
    if(!story.active&&(live()||dirty)&&draw()!==false){dirty=false;if(active&&lastPresent)quality.frame(now-lastPresent);lastPresent=active?now:0;}
+  }else if(active&&dirty&&!story.active&&!world.poll()){
+   if(draw()!==false){dirty=false;if(lastPresent)quality.frame(now-lastPresent);lastPresent=now;}
   }
   if(!active){last=now;nextGameplayFrame=now;world.poll();}
  }
- requestAnimationFrame(frame);
 }
 new ResizeObserver(()=>{dirty=true;if(manual)draw();}).observe(canvas);
 window.render_game_to_text=()=>JSON.stringify({...diagnostics(run),ready,story:story.snapshot(),inputMethod:device,bindings,resultView,shot:shot?.mode||null,outcome:run.completed?finaleOutcome(run):null,mastery:earnedMastery(run),graphics:world?.stats(),audio:audio.stats(),feedback:feedback.stats(),polish:{...polish.stats(),ambience:ambience.stats(),quality:{choice:quality.choice,level:quality.level,autoSteps:quality.autoSteps},difficulty:run.difficulty||'standard',photo:!!photoView,photosSaved:photo?.saved||0,rumble:{...padRumble.stats},closeCalls:polish.closeCalls(run)},preferences:{reduced:preferences.reducedMotion,muted:preferences.muted,...feedbackPrefs}});
@@ -227,4 +245,4 @@ photo=createPhotoMode({canvas,shell:$('shell'),name:'rough-cut-final-cut',render
  onLook:(dx,dy)=>{photoView.yaw-=dx*.004;photoView.pitch=clamp(photoView.pitch-dy*.004,-1.2,1.2);dirty=true;},onZoom:step=>{photoView.fov=clamp(photoView.fov+step*4,18,85);dirty=true;},
  onMove:(x,y,dt)=>{const heading=-(run.player.yaw+run.player.rearAngle)+photoView.yaw,s=Math.sin(heading),c=Math.cos(heading),nx=photoView.x+(c*x-s*y)*4*dt,nz=photoView.z+(-s*x-c*y)*4*dt,far=Math.hypot(nx,nz),k=far>8?8/far:1;photoView.x=nx*k;photoView.z=nz*k;dirty=true;}});
 $('photo').onclick=()=>{if(run.mode==='paused')photo.enter();};
-ready=true;$('primary').disabled=false;text('loading',run.checkpoint?'Ready. Your checkpoint is kept.':'Ready. The overlook is safe.');panelMode='';paint();draw();requestAnimationFrame(frame);
+ready=true;$('primary').disabled=false;text('loading',run.won?'Ready. The public road lies ahead.':'Ready. The overlook is safe.');panelMode='';paint();draw();requestAnimationFrame(frame);

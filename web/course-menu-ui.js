@@ -8,6 +8,16 @@
  const replay=document.createElement('button');replay.type='button';replay.dataset.clubhouseCommand='replay';replay.hidden=true;replay.onclick=()=>api.replay();extras.append(replay);
  // Night Order's illustrated story can be replayed here whatever its skip setting (opening-story.js points players to this menu).
  const story=document.createElement('button');story.type='button';story.dataset.clubhouseCommand='story';story.hidden=true;story.textContent='Replay story';story.setAttribute('aria-label','Replay the Night Order story');story.onclick=()=>api.story?.();extras.append(story);
+ const creditsBtn=document.createElement('button');creditsBtn.type='button';creditsBtn.id='credits-launch';creditsBtn.dataset.clubhouseCommand='credits';creditsBtn.textContent='Credits';
+ const creditsDialog=document.createElement('dialog');creditsDialog.id='course-credits-dialog';creditsDialog.setAttribute('aria-labelledby','course-credits-title');
+ creditsDialog.innerHTML='<div class="study-heading"><div><small>ROUGH CUT · GROUNDS &amp; PRODUCTION</small><h2 id="course-credits-title">Credits</h2></div><button type="button" data-credits-close>Close</button></div><p>Thank you for playing Rough Cut.</p><dl><dt>Concept &amp; direction</dt><dd>The project creator</dd><dt>Development</dt><dd>Built in this project with Codex</dd><dt>Story illustrations</dt><dd>Created with OpenAI image generation</dd><dt>Joe’s whispered voice</dt><dd>Generated with <a href="https://elevenlabs.io/" target="_blank" rel="noopener">ElevenLabs</a></dd><dt>3D runtime</dt><dd>Three.js contributors · MIT License · <a href="./vendor/three/LICENSE" target="_blank" rel="noopener">License</a></dd></dl><p class="credits-note">The south gate is chained at dusk. Keep clear of the mower.</p>';
+ document.body.append(creditsDialog);
+ creditsBtn.onclick=()=>{creditsDialog.showModal();creditsDialog.querySelector('[data-credits-close]').focus({preventScroll:true});};
+ creditsDialog.querySelector('[data-credits-close]').onclick=()=>creditsDialog.close();
+ creditsDialog.addEventListener('click',e=>{if(e.target===creditsDialog)creditsDialog.close();});
+ creditsDialog.addEventListener('keydown',e=>{if(e.key!=='Escape'&&e.key!=='Tab')e.stopPropagation();});
+ creditsDialog.addEventListener('close',()=>{if(!panel.hidden&&!creditsBtn.hidden)creditsBtn.focus({preventScroll:true});});
+ extras.append(creditsBtn);
  const invitation=panel.querySelector('.course-menu-invitation'),chaptersHost=panel.querySelector('.course-chapters'),scene=panel.querySelector('.course-menu-scene');
  const rail=document.createElement('div');rail.className='course-menu-rail';nav.before(rail);rail.append(nav,invitation);
  // Small equipment drawings are cached markup, swapped only with chapter selection.
@@ -55,8 +65,8 @@
  window.RCChapterSelect.subscribe(()=>api?.refresh());
  const text=(key,value)=>{const el=panel.querySelector('[data-clubhouse="'+key+'"]');if(el.textContent!==value)el.textContent=value;};
  panel.querySelector('[data-clubhouse-command="return"]').onclick=()=>api.back();
- function restore(){for(const id of ['controls-launch','study-launch']){const b=document.getElementById(id);if(b&&panel.contains(b))shell.append(b);}const chapters=document.getElementById('chapter-links');if(chapters&&panel.contains(chapters)){chapters.hidden=true;document.body.append(chapters);}}
- function hide(){if(!wasOpen)return;atmosphere.stop();cancelEntrance();cancelFeature();panel.hidden=true;wasOpen=false;restore();}
+ function restore(){for(const id of ['controls-launch','study-launch']){const b=document.getElementById(id);if(b&&panel.contains(b)){if(id==='controls-launch'){b.textContent='Controls & comfort';b.removeAttribute('title');}shell.append(b);}}const chapters=document.getElementById('chapter-links');if(chapters&&panel.contains(chapters)){chapters.hidden=true;document.body.append(chapters);}}
+ function hide(){if(!wasOpen)return;if(creditsDialog.open)creditsDialog.close();atmosphere.stop();cancelEntrance();cancelFeature();panel.hidden=true;wasOpen=false;restore();}
  function render(data,controls){
   gameReduced=!!data.reducedMotion;if(panel.dataset.reduced!==String(gameReduced))panel.dataset.reduced=String(gameReduced);api=controls;panel.hidden=false;panel.dataset.screen=data.mode;panel.style.setProperty('--menu-scale',data.scale);art.clearRect(0,0,1280,720);art.drawImage(data.art,0,0,1280,720);
   const clock=data.mode==='clocked_out',changedMode=data.mode!==lastMode;
@@ -73,7 +83,7 @@
   panel.querySelector('.course-menu-records').hidden=!!chapter.href;
   panel.querySelector('.course-menu-main').hidden=clock;panel.querySelector('.course-clocked-out').hidden=!clock;
   if(!nav.children.length)data.actions.slice(0,2).forEach((action,i)=>{const b=document.createElement('button');b.type='button';b.onclick=()=>api.activate(i);b.dataset.menuAction=i;b.innerHTML='<strong></strong><small></small>';b.onfocus=()=>api.select(i);nav.append(b);});
-  for(const b of panel.querySelectorAll('[data-menu-action]')){const i=Number(b.dataset.menuAction);b.querySelector('strong').textContent=data.actions[i].label;b.querySelector('small').textContent=i===2?chapter.title:data.actions[i].description;b.dataset.selected=String(data.selected===i);}
+  for(const b of panel.querySelectorAll('[data-menu-action]')){const i=Number(b.dataset.menuAction);b.querySelector('strong').textContent=data.actions[i].label;b.querySelector('small').textContent=i===2?chapter.title:i===1?'Audio, display, bindings & difficulty':data.actions[i].description;b.dataset.selected=String(data.selected===i);}
   const progress=RCProgression.state(),next=(RCProgression.continuation||RCProgression.next)(chapter.id,progress);
   start.hidden=clock;start.disabled=!RCProgression.available(chapter.id,progress);start.querySelector('strong').textContent=next?'Continue story':progress.completed[chapter.id]?'Replay chapter':data.actions[2].label;start.querySelector('small').textContent=next?RCChapterSelect.chapter(next.id).title:chapter.title;start.setAttribute('aria-label',start.textContent.trim());
   replay.hidden=clock||!next;story.hidden=clock||!!chapter.href||!api.story;replay.textContent='Replay chapter · R / RB';replay.setAttribute('aria-label','Replay '+chapter.title+' from the start');
@@ -88,7 +98,8 @@
    if(other)text('notice',`Unexplored route: leave Night Order by the ${other[0]} exit to reach ${other[1]}.`);
   }
   const back=panel.querySelector('[data-clubhouse-command="return"]');back.hidden=!clock&&data.mode!=='claim';back.textContent=clock?'Return to main menu':'Dismiss rejection';
-  for(const id of ['controls-launch','study-launch']){const b=document.getElementById(id);if(b&&!extras.contains(b))extras.append(b);if(b&&id==='study-launch')b.hidden=!window.roughCutStudy?.available();}
+  for(const id of ['controls-launch','study-launch']){const b=document.getElementById(id);if(b&&!extras.contains(b))extras.insertBefore(b,creditsBtn);if(b&&id==='controls-launch'){b.textContent='Route & camera assist';b.title='Clear navigation signs, captions & on-foot camera comfort';}if(b&&id==='study-launch')b.hidden=!window.roughCutStudy?.available();}
+  creditsBtn.hidden=clock;
   const chapters=document.getElementById('chapter-links');if(chapters){if(clock)chapters.hidden=true;else{const host=panel.querySelector('.course-chapters');if(!host.contains(chapters))host.append(chapters);chapters.hidden=false;}}
   if(changedMode&&!document.querySelector('dialog[open]'))scroll.scrollTop=0;
   if(!document.querySelector('dialog[open]')){if(clock&&(!wasOpen||changedMode))back.focus({preventScroll:true});else if(!clock&&(!wasOpen||lastSelection!==data.selected||lastMode==='clocked_out')){const b=panel.querySelector('[data-menu-action="'+data.selected+'"]');b.focus({preventScroll:true});b.scrollIntoView({block:'nearest'});}

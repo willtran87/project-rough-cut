@@ -8,7 +8,7 @@ export function buildFinalCutRoofDetail({refuges,mesh,unit,cylinder}){
  const box=(mat,x,h,z,w,d,t,rz=0)=>emit(mat,unit,x,h,z,w,d,t,0,0,rz);
  const beam=(mat,x1,h1,x2,h2,z,width,depth)=>box(mat,(x1+x2)/2,(h1+h2)/2,z,Math.hypot(x2-x1,h2-h1),width,depth,Math.atan2(h2-h1,x2-x1));
  const pavilion=refuges.find(s=>s.id==='pavilion'),rise=REFUGE_ARCHITECTURE.pavilion.rise,peak=3.12+rise;
- for(const end of [-1,1]){
+ if(pavilion)for(const end of [-1,1]){
   const z=-pavilion.y+end*(pavilion.d/2+.50),half=(pavilion.w+.9)/2,slope=Math.atan2(rise,half),length=Math.hypot(half,rise);
   // Separate bargeboards, a tied king post and diagonal braces explain the
   // taller attic instead of merely stretching the old broad roof texture.

@@ -37,7 +37,7 @@ export function createRefugeLighting(scene,{box,software=false}){
   const animatedReeds=AMBUSH_REEDS.some(p=>Math.hypot(Math.max(0,Math.abs(x-p.x)-p.w/2),Math.max(0,Math.abs(refuge.y-p.y)-p.d/2))<light.distance+3);
   records.push({id:refuge.id,x,y:refuge.y,animatedReeds,previous:null,updates:0,inView:true});
  }
- return {lights,update(r,camera){
+ return {lights,update(r,camera,manual=false){
   if(camera)frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
   records.forEach((record,i)=>{
    const light=lights[i];bounds.center.copy(light.position);bounds.radius=light.distance;
@@ -49,12 +49,14 @@ export function createRefugeLighting(scene,{box,software=false}){
    // multi-second stall on the first frame that sees it). Only the shadow
    // refresh below is skipped while the lamp is out of view.
    record.inView=!camera||frustum.intersectsSphere(bounds);
-   if(!record.inView){record.previous=null;return;}
+   if(!record.inView)return;
    // Cache static architecture, but nearby wind-driven reeds and the complete
    // moving rig envelope invalidate their own light's map. The reed margin
    // includes the authored blade width, wind, and contact displacement.
    const near=Math.hypot(r.rig.x-record.x,r.rig.y-record.y)<14;
-   const key=near?[r.time,r.rig.x,r.rig.y,r.rig.yaw,r.rig.deployment,r.arrival.age,r.ending.age].join('|'):record.animatedReeds?String(r.time):'static';
+   const camFar=!manual&&camera&&Math.hypot(camera.position.x-record.x,-camera.position.z-record.y)>16;
+   const reedTick=manual?r.time:Math.floor(r.time*(camFar?4:20)+i*.33);
+   const key=near?[record.animatedReeds?reedTick:'s',r.rig.x,r.rig.y,r.rig.yaw,r.rig.deployment,r.won?r.ending.age:0].join('|'):record.animatedReeds?String(reedTick):'static';
    if(key!==record.previous){lights[i].shadow.needsUpdate=true;record.previous=key;record.updates++;}
   });
  },stats:()=>({parts,lights:lights.map((l,i)=>({id:records[i].id,intensity:l.intensity,visible:records[i].inView,animatedReeds:records[i].animatedReeds,origin:l.position.toArray(),target:l.target.position.toArray(),range:l.distance,shadowSize:l.shadow.mapSize.x,updates:records[i].updates})),textureAssets:0}),dispose(){for(const l of lights){l.shadow.map?.dispose();l.shadow.mapPass?.dispose();scene.remove(l,l.target);}}};

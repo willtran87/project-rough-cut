@@ -1,7 +1,8 @@
 #quality-hud {position:absolute;z-index:2;pointer-events:none;color:#f3edda;font:500 var(--q-font,20px)/1.3 "Courier New",Courier,monospace;text-shadow:0 2px 5px #09141c;}
 .q-objective{position:absolute;left:3%;top:4%;max-width:48%;padding:8px 14px;border-left:3px solid #d5b780;background:linear-gradient(90deg,#14252cdd,#14252c88 75%,transparent);}
 .q-objective small{display:block;font-size:.63em;letter-spacing:.14em;text-transform:uppercase;color:#bdccc4;margin-bottom:4px;}.q-objective strong{display:block;font-weight:600;}
-.q-threat{position:absolute;right:3%;top:5%;max-width:35%;color:#f0c098;text-align:right;font-size:.86em;}
+#quality-hud .hud-tools{position:absolute;right:3%;top:4%;display:flex;gap:8px;align-items:center;pointer-events:auto;z-index:3;}
+.q-threat{position:absolute;right:3%;top:calc(4% + 52px);max-width:35%;color:#f0c098;text-align:right;font-size:.86em;}
 .q-map{position:absolute;right:3%;top:16%;pointer-events:auto;border:1px solid #becab477;background:#182b30bb;color:#e5e4cb;padding:7px 14px;min-height:38px;border-radius:0;font:inherit;font-size:.68em;cursor:pointer;}
 .q-reticle{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:24px;color:#f3ead5;}
 .q-context{position:absolute;bottom:13%;left:24%;width:52%;text-align:center;font-size:.82em;}.q-context span:not(:empty){display:inline-block;background:#11252bd9;border-radius:0;padding:9px 16px;}.q-context progress{display:block;width:70%;height:7px;accent-color:#d8bf88;margin:8px auto;}
@@ -48,7 +49,9 @@
 }
 
 #game-shell[data-course-portrait="true"] #quality-hud{--q-font:17px;}
-#game-shell[data-course-portrait="true"] .q-objective{left:4%;top:3%;max-width:calc(100% - 100px);padding:8px 10px;}
+#game-shell[data-course-portrait="true"] .q-objective{left:4%;top:3%;max-width:calc(100% - 178px);padding:8px 10px;}
+#game-shell[data-course-portrait="true"] #quality-hud .hud-tools{right:4%;top:3%;gap:6px;}
+#game-shell[data-course-portrait="true"] #quality-hud .hud-tools button{padding:6px 10px;min-height:38px;font-size:12px;}
 #game-shell[data-course-portrait="true"] .q-threat{left:4%;right:auto;top:14%;max-width:70%;text-align:left;}
 #game-shell[data-course-portrait="true"] .q-map{top:24px;right:14px;min-height:44px;min-width:64px;font-size:13px;}
 #game-shell[data-course-portrait="true"] .q-messages{left:4%;width:92%;bottom:245px;gap:8px;}
@@ -77,12 +80,17 @@
 .q-listening-clues li{padding:5px 0;border-top:1px solid #405443;}
 #quality-hud[data-listening="true"] .q-messages{max-height:65%;overflow-y:auto;overscroll-behavior:contain;pointer-events:auto;touch-action:pan-y;scrollbar-width:thin;}
 #quality-hud[data-listening="true"] .q-reticle{visibility:hidden;}
+#quality-hud[data-listening="true"] .hud-tools{display:none!important;}
 #quality-hud[data-map="true"] > :not(#course-map){display:none!important;}
 #quality-hud[data-pause="true"] > :not(#course-pause){display:none!important;}
 #quality-hud[data-result="true"] > :not(#course-result){display:none!important;}
-#course-result{position:absolute;inset:0;display:grid;place-items:center;padding:2%;background:#030c09;pointer-events:auto;box-sizing:border-box;font-size:calc(clamp(14px,var(--q-font),21px) * var(--q-user-scale,1));--result-accent:#a4d5b8;}
+#course-result{position:absolute;inset:0;display:grid;place-items:center;padding:2%;background:#030c09;pointer-events:auto;box-sizing:border-box;font-size:calc(clamp(14px,var(--q-font),21px) * var(--q-user-scale,1));--result-accent:#b8dfbe;}
 #course-result[hidden]{display:none;}
 #course-result[data-outcome="defeat"]{--result-accent:#e9a17f;background:#130906;}
+#course-result[data-outcome="victory"]{--result-accent:#b8dfbe;}
+#course-result[data-outcome="victory"] .course-result-card{width:min(96%,1640px);}
+#course-result[data-outcome="victory"] .course-result-scroll{grid-template-columns:minmax(0,1.35fr) minmax(300px,1fr);gap:clamp(22px,2.4vw,40px);padding:24px 30px;}
+@media(max-width:750px){#course-result[data-outcome="victory"] .course-result-scroll{grid-template-columns:1fr;padding:16px;gap:18px;}}
 .course-result-card{width:min(100%,1440px);height:100%;display:flex;flex-direction:column;min-height:0;border:1px solid var(--result-accent);background:#0a1915;}
 #course-result header{padding:12px 20px;border-bottom:1px solid #4e614d;flex-shrink:0;}
 #course-result header small{font-size:.7em;color:var(--result-accent);}
@@ -160,11 +168,16 @@
 
 #course-result[data-outcome="victory"] nav{grid-template-columns:repeat(2,minmax(0,1fr));}
 
-/* Photo mode (web/photo-mode.js): only the picture and the photo bar remain. */
+/* Photo mode (web/photo-mode.js): only the picture, optional grid and photo bar remain. */
 #photo-launch{background:#152b31;color:#f1e4c9;border:1px solid #aeb8a3;border-radius:0;cursor:pointer;}
 #photo-launch[hidden]{display:none;}
-html[data-photo-mode="true"] #game-shell>:not(canvas):not(.photo-bar){visibility:hidden!important;}
+html[data-photo-mode="true"] #game-shell>:not(canvas):not(.photo-bar):not(.photo-grid){visibility:hidden!important;}
+html[data-photo-mode="true"] #quality-hud .hud-tools{display:none!important;}
 html[data-photo-mode="true"] #game{cursor:grab;}
+/* Soften stage frame outside the cold-open intro to match Chapters 2–4 aged brass. */
+#game-shell:not([data-intro="true"]),#game-shell:not([data-intro="true"]) #game{border-color:#8b805788;}
+#game-shell:not([data-intro="true"])::after{border-color:#8b805755;}
+#game-shell:not([data-intro="true"]) #game:focus-visible{border-color:#ccb580aa;outline-color:#ccb580;}
 /* Loading screen: real preparation progress reported by scene-3d.js build(). */
 #course-loading-bar{display:block;width:100%;height:6px;margin-top:14px;border:0;border-radius:0;background:#1c3325;color:#d8bd82;appearance:none;-webkit-appearance:none;overflow:hidden;}
 #course-loading-bar::-webkit-progress-bar{background:#1c3325;}

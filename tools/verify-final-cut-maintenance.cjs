@@ -7,12 +7,12 @@ const software=process.argv.includes('--software'),out='output/final-cut/mainten
  const ready=async()=>{await p.waitForFunction(()=>window.render_game_to_text&&JSON.parse(render_game_to_text()).ready,null,{timeout:90000});await tick(0)};
  await p.goto('http://127.0.0.1:4187/final-cut.html?test');await ready();await p.click('#primary');
  // Isolate the actual shelter/record/Use chain; this is not a full route.
- await p.evaluate(async()=>{const {createRun}=await import('./final-cut-sim.js');const r=createRun({openingSeen:true});r.mode='playing';r.rig.phase='waiting';Object.assign(r.player,{x:8.5,y:38,yaw:Math.atan2(-.5,1),pitch:0});__finalCut.run=r;});
+ await p.evaluate(async()=>{const {createRun}=await import('./final-cut-sim.js');const r=createRun({openingSeen:true});r.mode='playing';r.rig.phase='waiting';Object.assign(r.player,{x:-31,y:38,yaw:Math.atan2(-.5,1),pitch:0});__finalCut.run=r;});
  await shot('pump-view');assert.equal((await read()).action.id,'pump');await p.keyboard.press('e');await tick(17);assert((await read()).pump);await shot('pump-open');
- await p.evaluate(async()=>{const {createRun}=await import('./final-cut-sim.js');const r=createRun({openingSeen:true});r.mode='playing';r.rig.phase='waiting';Object.assign(r.player,{x:6.9,y:38.2,yaw:0,pitch:.04});__finalCut.run=r;});
+ await p.evaluate(async()=>{const {createRun}=await import('./final-cut-sim.js');const r=createRun({openingSeen:true});r.mode='playing';r.rig.phase='waiting';Object.assign(r.player,{x:-32.6,y:38.2,yaw:0,pitch:.04});__finalCut.run=r;});
  for(const [width,height]of [[2560,1600],[1280,720],[844,390],[390,844]]){await p.setViewportSize({width,height});await shot('wall-'+width);assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));}
- await p.setViewportSize({width:2560,height:1600});await p.evaluate(()=>Object.assign(__finalCut.run.player,{x:11.5,y:38.2,yaw:Math.PI,pitch:.08}));await tick(0);assert.equal((await read()).action.id,'record');await p.keyboard.press('e');await tick(17);let s=await read();assert(s.loadLimit);assert(!s.pump);await shot('record-taken');
- await p.evaluate(()=>Object.assign(__finalCut.run.player,{x:6.9,y:38.2,yaw:0,pitch:.04}));await shot('wall-after-record');checks.push('Actual pump Use works beside the wall diagram; separate record Use secures evidence without preparing or winning, and the permanent diagram remains afterward');
+ await p.setViewportSize({width:2560,height:1600});await p.evaluate(()=>Object.assign(__finalCut.run.player,{x:-28,y:38.2,yaw:Math.PI,pitch:.08}));await tick(0);assert.equal((await read()).action.id,'record');await p.keyboard.press('e');await tick(17);let s=await read();assert(s.loadLimit);assert(!s.pump);await shot('record-taken');
+ await p.evaluate(()=>Object.assign(__finalCut.run.player,{x:-32.6,y:38.2,yaw:0,pitch:.04}));await shot('wall-after-record');checks.push('Actual pump Use works beside the wall diagram; separate record Use secures evidence without preparing or winning, and the permanent diagram remains afterward');
  await p.keyboard.press('Escape');await p.locator('#journal summary').click();await p.locator('#journal').scrollIntoViewIfNeeded();
  for(const [width,height]of [[2560,1600],[1280,720],[844,390],[390,844]]){
   await p.setViewportSize({width,height});await p.locator('#journal').scrollIntoViewIfNeeded();await shot('journal-'+width);

@@ -19,7 +19,7 @@ for(const [name,change]of [
  ['distant',r=>r.rig.x=24],['preparation',r=>r.rig.phase='announce'],
  ['lifted reels',r=>r.rig.deployment=.5],['paused',r=>r.mode='paused'],
  ['secured victory',r=>{r.won=true;r.mode='aftermath';}],
- ['solid shelter',r=>{Object.assign(r.player,{x:10,y:38});Object.assign(r.rig,{x:-4,y:38,yaw:Math.PI/2,direction:1});}],
+ ['solid shelter',r=>{Object.assign(r.player,{x:-29.5,y:38});Object.assign(r.rig,{x:-43.5,y:38,yaw:Math.PI/2,direction:1});}],
 ]){r=fixture();change(r);assert.equal(approachingCut(r),false,name);}
 checks.push('Approaching committed strip only; no warnings for receding, adjacent, distant, lifted, paused, secured or occluded states');
 

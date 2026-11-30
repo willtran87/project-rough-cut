@@ -58,6 +58,6 @@ export function createStoneFinishTexture(){
   }
   g.globalAlpha=1;
   const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
-  texture.magFilter=THREE.NearestFilter;texture.minFilter=THREE.NearestMipmapLinearFilter;
+  texture.magFilter=THREE.NearestFilter;texture.minFilter=THREE.LinearMipmapLinearFilter;texture.anisotropy=4;
   texture.name='CourseStoneFinish';return texture;
 }

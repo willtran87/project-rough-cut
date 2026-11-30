@@ -13,6 +13,19 @@ export function championshipBoard(r){
  if(!mask)lines.push('18 · THE FINAL CUT');
  return lines.join('\n');
 }
+export function liveNorthBoard(r){
+ if(r.won){
+  if(r.broadcastOverride)return 'AUDIT OVERRIDE · PILOT HALTED\nUNSAFE ORDER: J. MERCER\nDRAINAGE WARNINGS CONFIRMED';
+  if(r.recordChoice==='filed')return 'INCIDENT FILED · AUDIT HOLD\nPILOT ACCESS REVOKED';
+  if(r.recordChoice==='kept')return 'COURSE CONDITION:\nEXCELLENT · NO FILE LOGGED';
+  return 'COURSE CONDITION:\nEXCELLENT';
+ }
+ if(!r.arrival.open||!(r.stage>0))return championshipBoard(r);
+ const defects=Math.min(3,Math.max(0,r.priorEvidence|0));
+ const status=r.stage>=2?'CRITICAL · FINAL ACCEPTANCE':'RE-SCOPING · PORT WING FAULT';
+ const third=defects?`OPEN DEFECTS: ${defects} · STAGE ${r.stage}/2`:`HOLDS: ${r.stage} OF 2 · 18TH HOLE`;
+ return `18 · CHAMPIONSHIP REVIEW\n${status}\n${third}`;
+}
 export const createAnnouncement=(saved,skip=false)=>({heard:skip||saved?.heard===true,settled:0,active:null});
 export const announcementSnapshot=r=>({heard:r.announcement.heard});
 export function advanceAnnouncement(r,dt,interaction=false){

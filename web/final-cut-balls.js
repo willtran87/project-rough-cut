@@ -1,13 +1,26 @@
-import {clamp,distance,wrap,WALLS,FIXTURES,BREAKABLES,REFUGES,ROAD_FENCE,BOUNDS,lineClear} from './final-cut-course.js';
+import {clamp,distance,wrap,WALLS,FIXTURES,BREAKABLES,REFUGES,ROAD_FENCE,BOUNDS,inPlayableBounds,BELL,TELEMETRY_STAKES,LANES,isCut,solid,lineClear} from './final-cut-course.js';
 import {groundHeight,ACCESS_FENCE,ACCESS_GATE} from './final-cut-arrival-layout.js';
 import {refugeRoofEnvelopes} from './final-cut-architecture-layout.js';
+import {rigHit} from './final-cut-rig.js';
+import {swaleArmed} from './final-cut-basins.js';
 
 export const BALL_CAPACITY=3,MAX_WORLD_BALLS=12,CHARGE_SECONDS=1.2;
 export const freshAim=()=>({active:false,held:0,power:0,plan:null});
 const radius=.055;
 const roofObstacles=refugeRoofEnvelopes(REFUGES);
-// The visible preview and moving ball sample this same parabola.
-export function flightPoint(plan,t){t=clamp(t,0,1);return {x:plan.from.x+(plan.end.x-plan.from.x)*t,y:plan.from.y+(plan.end.y-plan.from.y)*t,z:plan.from.z+(plan.end.z-plan.from.z)*t+4*plan.loft*t*(1-t)};}
+const BELL_TARGET={id:'bell-target',x:BELL.x,y:BELL.y,w:.86,d:.86,bottom:1.52,h:2.34};
+const STAKE_TARGETS=TELEMETRY_STAKES.map(s=>({id:s.id,lane:s.lane,x:s.x,y:s.y,w:.62,d:.62,bottom:0,h:1.18}));
+const STATIC_CHIP_OBSTACLES=[...WALLS,...FIXTURES,...ROAD_FENCE,...ACCESS_FENCE,...roofObstacles];
+const gateObstacle={...ACCESS_GATE};
+// The visible preview and moving ball sample this same piecewise trajectory.
+export function flightPoint(plan,t){
+ t=clamp(t,0,1);
+ if(Array.isArray(plan.samples)&&plan.samples.length>1){
+  const f=t*(plan.samples.length-1),i=Math.min(plan.samples.length-2,Math.floor(f)),u=f-i,a=plan.samples[i],b=plan.samples[i+1];
+  return {x:a.x+(b.x-a.x)*u,y:a.y+(b.y-a.y)*u,z:a.z+(b.z-a.z)*u};
+ }
+ return {x:plan.from.x+(plan.end.x-plan.from.x)*t,y:plan.from.y+(plan.end.y-plan.from.y)*t,z:plan.from.z+(plan.end.z-plan.from.z)*t+4*plan.loft*t*(1-t)};
+}
 function hitBox(a,b,box){
  let lo=0,hi=1;
  for(const [axis,min,max]of [['x',box.x-box.w/2-radius,box.x+box.w/2+radius],['y',box.y-box.d/2-radius,box.y+box.d/2+radius],['z',(box.bottom||0)-radius,box.h+radius]]){
@@ -24,26 +37,93 @@ function hitBox(a,b,box){
  }
  return lo;
 }
+function hitSurfaceAxis(hitPt,box){
+ if(box.roofSlope&&hitPt.z>(box.bottom||0)+.2&&Math.abs(hitPt.z-(box.roofPeak-box.roofSlope*Math.abs(hitPt.x-box.x)))<.15)return 'z';
+ const dx=Math.abs(Math.abs(hitPt.x-box.x)-(box.w/2+radius)),dy=Math.abs(Math.abs(hitPt.y-box.y)-(box.d/2+radius)),dz=Math.abs(hitPt.z-(box.h+radius));
+ if(dz<Math.min(dx,dy))return 'z';
+ return dx<dy?'x':'y';
+}
+const ricochetSurface=box=>box&&(WALLS.includes(box)||box.id==='fork-sign'||box.id==='review-board');
 export function planChip(r,power=0){
  const p=r.player,yaw=p.yaw+p.rearAngle,range=(6+18*clamp(power,0,1))*clamp((1-Math.min(.15,p.pitch)*.65)*.15/Math.max(.15,p.pitch),.08,1.3),from={x:p.x,y:p.y,z:groundHeight(p)+.12};
  const end={x:p.x+Math.sin(yaw)*range,y:p.y+Math.cos(yaw)*range};end.z=groundHeight(end)+radius;
- const plan={from,end,loft:clamp(1.2+power*1.5-p.pitch*.7,.5,3.4),duration:.6+.5*power,blocked:false,reason:'',points:[from]};
- const obstacles=[...WALLS,...FIXTURES,...ROAD_FENCE,...ACCESS_FENCE,{...ACCESS_GATE,x:ACCESS_GATE.x-4*r.arrival.gate},...BREAKABLES.filter(b=>!r.broken.includes(b.id)),...roofObstacles];
+ const baseParabolic=(t)=>({x:from.x+(end.x-from.x)*t,y:from.y+(end.y-from.y)*t,z:from.z+(end.z-from.z)*t+4*clamp(1.2+power*1.5-p.pitch*.7,.5,3.4)*t*(1-t)});
+ const plan={from,end,loft:clamp(1.2+power*1.5-p.pitch*.7,.5,3.4),duration:.6+.5*power,blocked:false,bellHit:false,stakeHit:null,ricochet:false,rolled:false,reason:'',points:[from]};
+ gateObstacle.x=ACCESS_GATE.x-4*r.arrival.gate;
+ const obstacles=[...STATIC_CHIP_OBSTACLES,gateObstacle,...BREAKABLES.filter(b=>!r.broken.includes(b.id))];
  let previous=from;
  for(let k=1;k<=48;k++){
-  const point=flightPoint(plan,k/48);let first=1,blocked=false;
-  for(const box of obstacles){const t=hitBox(previous,point,box);if(t!==null&&t<=first){first=t;blocked=true;plan.obstacle=box.id||'fence';}}
-  if(blocked){plan.points.push({x:previous.x+(point.x-previous.x)*first,y:previous.y+(point.y-previous.y)*first,z:previous.z+(point.z-previous.z)*first});plan.blocked=true;plan.reason='Blocked — lower the arc or aim through an opening';break;}
-  if(point.x<BOUNDS.left+.3||point.x>BOUNDS.right-.3||point.y<BOUNDS.start+.3||point.y>93.5){plan.points.push(point);plan.blocked=true;plan.reason='Outside the playable course';break;}
+  const point=baseParabolic(k/48);
+  // Check skill-shot bell strike and telemetry stake strike first!
+  const bellT=hitBox(previous,point,BELL_TARGET);
+  if(bellT!==null&&Math.hypot(point.x-from.x,point.y-from.y)>2.5){
+   const hitPt={x:previous.x+(point.x-previous.x)*bellT,y:previous.y+(point.y-previous.y)*bellT,z:previous.z+(point.z-previous.z)*bellT};
+   plan.points.push(hitPt);
+   const dropEnd={x:BELL.x+(from.x-BELL.x)*.08,y:BELL.y+(from.y-BELL.y)*.08};dropEnd.z=groundHeight(dropEnd)+radius;
+   for(let s=1;s<=6;s++){const u=s/6;plan.points.push({x:hitPt.x+(dropEnd.x-hitPt.x)*u,y:hitPt.y+(dropEnd.y-hitPt.y)*u,z:hitPt.z+(dropEnd.z-hitPt.z)*(u*u)});}
+   plan.bellHit=true;plan.end=dropEnd;plan.samples=plan.points;plan.target=dropEnd;return plan;
+  }
+  for(const stake of STAKE_TARGETS){
+   if((r.telemetryCooldown?.[stake.lane]||0)>r.time)continue;
+   const st=hitBox(previous,point,stake);
+   if(st!==null&&Math.hypot(point.x-from.x,point.y-from.y)>2.5){
+    const hitPt={x:previous.x+(point.x-previous.x)*st,y:previous.y+(point.y-previous.y)*st,z:previous.z+(point.z-previous.z)*st};
+    plan.points.push(hitPt);
+    const dropEnd={x:stake.x+(from.x-stake.x)*.08,y:stake.y+(from.y-stake.y)*.08};dropEnd.z=groundHeight(dropEnd)+radius;
+    for(let s=1;s<=5;s++){const u=s/5;plan.points.push({x:hitPt.x+(dropEnd.x-hitPt.x)*u,y:hitPt.y+(dropEnd.y-hitPt.y)*u,z:hitPt.z+(dropEnd.z-hitPt.z)*(u*u)});}
+    plan.stakeHit=stake.lane;plan.end=dropEnd;plan.samples=plan.points;plan.target=dropEnd;return plan;
+   }
+  }
+  let first=1,hitObstacle=null;
+  for(const box of obstacles){const t=hitBox(previous,point,box);if(t!==null&&t<=first){first=t;hitObstacle=box;plan.obstacle=box.id||'fence';}}
+  if(hitObstacle){
+   const hitPt={x:previous.x+(point.x-previous.x)*first,y:previous.y+(point.y-previous.y)*first,z:previous.z+(point.z-previous.z)*first};
+   const distFromPlayer=Math.hypot(hitPt.x-from.x,hitPt.y-from.y),hitAxis=hitSurfaceAxis(hitPt,hitObstacle);
+   // Far bank-shots (>4.8m) off stone walls or yardage boards ricochet cleanly;
+   // close interior shots stay held so you never bounce a ball into yourself.
+   if(distFromPlayer>4.8&&hitAxis!=='z'&&ricochetSurface(hitObstacle)){
+    const rem=1-(k-1+first)/48,vx=(end.x-from.x)*rem*.48*(hitAxis==='x'?-1:1),vy=(end.y-from.y)*rem*.48*(hitAxis==='y'?-1:1);
+    const bounceEnd={x:clamp(hitPt.x+vx,BOUNDS.left+.6,BOUNDS.right-.6),y:clamp(hitPt.y+vy,BOUNDS.start+.6,93)};bounceEnd.z=groundHeight(bounceEnd)+radius;
+    if(!solid(bounceEnd,.2,r.won,r.broken,r.ending.gate,r.arrival.gate)){
+     plan.points.push(hitPt);
+     const steps=Math.max(6,Math.round(rem*20));
+     let prevB=hitPt,clearBounce=true;
+     const bouncePts=[];
+     for(let s=1;s<=steps;s++){
+      const u=s/steps,bp={x:hitPt.x+(bounceEnd.x-hitPt.x)*u,y:hitPt.y+(bounceEnd.y-hitPt.y)*u,z:hitPt.z+(bounceEnd.z-hitPt.z)*u+Math.sin(u*Math.PI)*.28*rem};
+      if(obstacles.some(box=>box!==hitObstacle&&hitBox(prevB,bp,box)!==null)){clearBounce=false;break;}
+      bouncePts.push(bp);prevB=bp;
+     }
+     if(clearBounce){
+      plan.points.push(...bouncePts);plan.ricochet=true;plan.ricochetAt=hitPt;plan.end=bounceEnd;plan.duration+=.18;plan.samples=plan.points;plan.target=bounceEnd;return plan;
+     }
+    }
+   }
+   plan.points.push(hitPt);plan.blocked=true;plan.reason='Blocked — lower the arc or aim through an opening';break;
+  }
+  if(!inPlayableBounds(point,.3)||point.y>93.5){plan.points.push(point);plan.blocked=true;plan.reason='Outside the playable course';break;}
   if(k<48&&point.z<groundHeight(point)+radius){plan.points.push(point);plan.blocked=true;plan.reason='Raised ground blocks the shot';break;}
   plan.points.push(point);previous=point;
+ }
+ // Charged shots (>=38% power) landing on freshly mown championship strips roll out cleanly!
+ if(!plan.blocked&&power>=.38&&r.shiftMode!=='dew'&&isCut(r,plan.end)&&!(r.water>.25&&Math.abs(plan.end.x-8)<6&&Math.abs(plan.end.y-74)<6)){
+  const rollMax=(3.5+5.5*clamp(power,0,1)),dx=Math.sin(yaw),dy=Math.cos(yaw);
+  let rolledDist=0;const rollPts=[];
+  for(let d=.6;d<=rollMax;d+=.6){
+   const rp={x:end.x+dx*d,y:end.y+dy*d};
+   if(!inPlayableBounds(rp,.5)||rp.y>93||solid(rp,.18,r.won,r.broken,r.ending.gate,r.arrival.gate)||!isCut(r,rp))break;
+   rp.z=groundHeight(rp)+radius;rollPts.push(rp);rolledDist=d;
+  }
+  if(rolledDist>=1.2){
+   plan.points.push(...rollPts);plan.end=rollPts.at(-1);plan.rolled=true;plan.duration+=.22;plan.samples=plan.points;
+  }
  }
  plan.target=plan.points.at(-1);return plan;
 }
 export function restoreBallState(saved){
  const ballCount=Number.isFinite(saved.ballCount)?clamp(Math.floor(saved.ballCount),0,BALL_CAPACITY):BALL_CAPACITY;
- const balls=Array.isArray(saved.groundBalls)?saved.groundBalls.filter(b=>b&&Number.isFinite(b.x)&&Number.isFinite(b.y)&&b.x>BOUNDS.left&&b.x<BOUNDS.right&&b.y>BOUNDS.start&&b.y<94).slice(-MAX_WORLD_BALLS).map((b,i)=>({id:i+1,x:b.x,y:b.y,z:groundHeight(b)+radius,age:0,landed:true,plan:null})):[];
- const flight=saved.ballFlight,point=p=>p&&['x','y','z'].every(k=>Number.isFinite(p[k]))&&p.x>BOUNDS.left&&p.x<BOUNDS.right&&p.y>BOUNDS.start&&p.y<94&&p.z>=0&&p.z<=5;
+ const balls=Array.isArray(saved.groundBalls)?saved.groundBalls.filter(b=>b&&Number.isFinite(b.x)&&Number.isFinite(b.y)&&inPlayableBounds(b,.01)&&b.y<94).slice(-MAX_WORLD_BALLS).map((b,i)=>({id:i+1,x:b.x,y:b.y,z:groundHeight(b)+radius,age:0,landed:true,plan:null})):[];
+ const flight=saved.ballFlight,point=p=>p&&['x','y','z'].every(k=>Number.isFinite(p[k]))&&inPlayableBounds(p,.01)&&p.y<94&&p.z>=0&&p.z<=5;
  if(flight&&point(flight.from)&&point(flight.end)&&Number.isFinite(flight.loft)&&flight.loft>=.5&&flight.loft<=3.4&&Number.isFinite(flight.duration)&&flight.duration>=.6&&flight.duration<=1.1&&Number.isFinite(flight.age)&&flight.age>=0&&flight.age<flight.duration){
   if(balls.length>=MAX_WORLD_BALLS)balls.shift();const plan={from:{...flight.from},end:{...flight.end},loft:flight.loft,duration:flight.duration};balls.push({id:MAX_WORLD_BALLS+1,...plan.end,age:flight.age,landed:false,plan});
  }
@@ -68,7 +148,7 @@ export function advanceBalls(r,i,dt,event,say){
   else{
    if(i.chipHeld)aim.held=Math.min(CHARGE_SECONDS,aim.held+dt);
    aim.power=aim.held/CHARGE_SECONDS;
-   const p=r.player,key=[p.x,p.y,p.yaw,p.pitch,p.rearAngle,aim.power,r.arrival.gate,r.broken.join(',')].join('|');
+   const p=r.player,key=[p.x,p.y,p.yaw,p.pitch,p.rearAngle,aim.power,r.arrival.gate,r.cutRevision||0,r.broken.join(',')].join('|');
    if(key!==aim.planKey){aim.plan=planChip(r,aim.power);aim.planKey=key;}
    if(i.chipRelease){
     if(aim.plan.blocked)say(r,'Shot held. '+aim.plan.reason+'.',3);
@@ -82,9 +162,39 @@ export function advanceBalls(r,i,dt,event,say){
  }
  for(const b of r.balls){
   if(b.landed)continue;b.age+=dt;
-  if(b.age>=b.plan.duration){b.landed=true;r.saveSerial++;const reach=lineClear(b,r.rig,.5)?65:24,heard=!r.won&&distance(b,r.rig)<reach;
+  // Mid-flight direct hit on Joe's active mower cab/canopy (above 1.85m) rattles him and clears his floodlight memory!
+  if(!r.won&&!b.hitRig&&!['waiting','disabled','bogged'].includes(r.rig.phase)){
+   const fp=flightPoint(b.plan,b.age/b.plan.duration);
+   if(fp.z>1.85&&fp.z<3.9&&Math.hypot(fp.x-r.rig.x,fp.y-r.rig.y)<1.45){
+    b.hitRig=true;b.landed=true;b.x=fp.x;b.y=fp.y;b.z=groundHeight(fp)+radius;
+    r.lastSight=null;r.rig.rattled=3.5;r.stats.cabHits=(r.stats.cabHits||0)+1;r.saveSerial++;
+    event(r,'cab-rattled',{x:fp.x,y:fp.y});
+    r.dialogue='Joe: “That is leased telemetry equipment! Eyes on your own strip.”';r.dialogueTime=3.4;
+    say(r,'Clang! The ball rattles off Joe’s canopy — his work-lamp lock breaks for a moment.',4);
+    continue;
+   }
+  }
+  if(b.age>=b.plan.duration){
+   b.landed=true;r.saveSerial++;
+   if(b.plan.bellHit&&!r.won){
+    r.lure={x:BELL.x,y:74,source:'groundskeeping bell',time:r.time,trap:swaleArmed(r)};r.bellCooldown=3;r.stats.lures++;r.stats.bellShots=(r.stats.bellShots||0)+1;
+    event(r,'bell',{x:BELL.x,y:BELL.y,byBall:true});event(r,'bell-shot',{x:BELL.x,y:BELL.y});
+    say(r,swaleArmed(r)?'Pin high! The ball rings the groundskeeping bell across the flooded swale!':'Clean strike on the groundskeeping bell! Joe answers the call, though the swale is dry.',5);
+    continue;
+   }
+   if(b.plan.stakeHit!==null&&b.plan.stakeHit!==undefined&&!r.won){
+    const lane=b.plan.stakeHit,stake=TELEMETRY_STAKES[lane];
+    (r.telemetryCooldown??=[0,0,0])[lane]=r.time+25;
+    r.lure={x:stake.x,y:LANES[lane],source:'golf ball',time:r.time,trap:false};r.stats.lures++;
+    event(r,'telemetry-ping',{lane,x:stake.x,y:stake.y});
+    say(r,'Strike! The turf-telemetry stake pings a false moisture alert on that strip.',4);
+    continue;
+   }
+   const baseReach=b.plan.ricochet?82:65,reach=lineClear(b,r.rig,.5)?baseReach:b.plan.ricochet?38:24,heard=!r.won&&distance(b,r.rig)<reach;
    if(heard)r.lure={x:b.x,y:b.y,time:r.time,source:'golf ball',trap:false};
-   event(r,'ball-land',{x:b.x,y:b.y,heard});if(!r.won)say(r,heard?'Ball landed. Joe can choose that strip after his current pass.':'Ball landed beyond Joe’s hearing. You can recover it.',3);
+   if(b.plan.ricochet)event(r,'ball-ricochet',{x:b.plan.ricochetAt.x,y:b.plan.ricochetAt.y});
+   event(r,'ball-land',{x:b.x,y:b.y,heard});
+   if(!r.won)say(r,heard?(b.plan.ricochet?'Bank shot! The sharp stone crack carries across the grounds.':b.plan.rolled?'Clean roll down the mown strip. Joe heard it.':'Ball landed. Joe can choose that strip after his current pass.'):'Ball landed beyond Joe’s hearing. You can recover it.',3);
   }
  }
 }

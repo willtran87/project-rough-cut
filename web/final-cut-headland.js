@@ -53,16 +53,16 @@ export function advanceHeadland(j,dt,clear){
  if(!profile){
   let length=s.length-plan.at;
   for(let i=plan.index+1;i<plan.segments.length&&plan.segments[i].gear===s.gear;i++)length+=plan.segments[i].length;
-  const peak=Math.min(s.gear<0?2:4.6,Math.sqrt(2.4*length)),ramp=peak/2.4,cruise=Math.max(0,(length-peak*ramp)/peak);
+  const peak=Math.min(s.gear<0?3.4:10.8,Math.sqrt(6.8*length)),ramp=peak/6.8,cruise=Math.max(0,(length-peak*ramp)/peak);
   profile={length,peak,ramp,cruise,duration:2*ramp+cruise,time:0,travel:0};
  }
  // Analytic acceleration/cruise/braking spans all adjacent pieces in one
  // gear. Consuming residual distance across a join prevents a one-frame stop.
  const time=Math.min(profile.time+dt,profile.duration),{peak,ramp,cruise,length,duration}=profile;
  let travelled,speed;
- if(time<ramp){speed=2.4*time;travelled=1.2*time*time;}
+ if(time<ramp){speed=6.8*time;travelled=3.4*time*time;}
  else if(time<ramp+cruise){speed=peak;travelled=peak*ramp/2+peak*(time-ramp);}
- else {const remaining=duration-time;speed=2.4*remaining;travelled=length-1.2*remaining*remaining;}
+ else {const remaining=duration-time;speed=6.8*remaining;travelled=length-3.4*remaining*remaining;}
  let travel=Math.max(0,travelled-profile.travel),remaining=travel,index=plan.index,at=plan.at;
  while(remaining>plan.segments[index].length-at+1e-9){remaining-=plan.segments[index].length-at;index++;at=0;}
  at=Math.min(plan.segments[index].length,at+remaining);
@@ -72,7 +72,7 @@ export function advanceHeadland(j,dt,clear){
  if(time>=duration){
   plan.index++;plan.at=0;plan.profile=null;plan.speed=0;j.speed=0;
   if(!plan.segments[plan.index]){j.reverse=false;return true;}
-  plan.shift=.45;
+  plan.shift=.15;
  }
  return false;
 }

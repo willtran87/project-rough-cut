@@ -1,14 +1,14 @@
 // Furniture is fixed to the refuge coordinates; the same bounds drive the
 // constructed bodies, player collision, sight and ball flight.
 export function refugeFurniture(refuges){
- const at=(refuge,id,x,y,w,d,h,kind)=>{const s=refuges.find(r=>r.id===refuge);return {id,refuge,x:s.x+x,y:s.y+y,w,d,h,kind,bodyTop:kind==='bench'?.96:kind==='starter'?.84:h};};
+ const at=(refuge,id,x,y,w,d,h,kind)=>{const s=refuges.find(r=>r.id===refuge);return s?{id,refuge,x:s.x+x,y:s.y+y,w,d,h,kind,bodyTop:kind==='bench'?.96:kind==='starter'?.84:h}:null;};
  return [
   at('bunker','bunker-grit-chest',-3.5,2.9,1.1,.7,.95,'grit'),
   at('pump','pump-service-bench',1.1,3.25,2.5,.72,1.24,'bench'),
   at('pump','pump-tool-board',1.1,3.6,2.24,.16,2.15,'tools'),
   at('pump','pump-hose-rack',-4,0,.3,1.15,1.9,'hose'),
   at('pavilion','pavilion-starter-cabinet',-4.25,2.7,.72,2.4,1.1,'starter'),
- ];
+ ].filter(Boolean);
 }
 
 // A low cupboard is not a solid wall up to the tallest object on its top.

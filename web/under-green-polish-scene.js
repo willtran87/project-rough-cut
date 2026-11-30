@@ -4,11 +4,19 @@
 // analytic in simulation time, so pause freezes them and every frame rate
 // shows the same motion. Cost: at most two draw calls (moths, trail).
 import * as THREE from './vendor/three/three.module.js';
-import {createScreenFinish,LOOKS} from './screen-finish.js?v=20261122-fixes';
+import {createScreenFinish,LOOKS} from './screen-finish.js?v=20261129-polish';
 import {TRIMMER,trimmerSegment} from './under-green-trimmer.js';
 import {dampLampLevel} from './under-green-atmosphere.js';
 
 const MOTHS_PER_LAMP=3,TRAIL_STEPS=9,TRAIL_SECONDS=.13;
+const MOTH_ROWS=['.WW..WW.','WHW..WHW','WHWAAWHW','.WWBBWW.','.SWBBWS.','..SBBS..','...TT...','........'];
+const MOTH_PALETTE={W:[238,226,190,242],H:[255,248,224,255],S:[198,182,142,216],A:[142,118,88,228],B:[104,84,60,248],T:[90,72,52,196]};
+function createMothTexture(){
+ const data=new Uint8Array(8*8*4);
+ for(let r=0;r<8;r++)for(let c=0;c<8;c++){const px=MOTH_PALETTE[MOTH_ROWS[r][c]];if(px)data.set(px,((7-r)*8+c)*4);}
+ const t=new THREE.DataTexture(data,8,8,THREE.RGBAFormat,THREE.UnsignedByteType);
+ t.colorSpace=THREE.SRGBColorSpace;t.magFilter=t.minFilter=THREE.NearestFilter;t.generateMipmaps=false;t.needsUpdate=true;return t;
+}
 const clamp=(v,lo=0,hi=1)=>Math.max(lo,Math.min(hi,v));
 // Door thrown open: accelerates into its stop, then rebounds twice.
 export function arrivalDoorAngle(phase,age,doorSeconds,reduced=false){
@@ -28,8 +36,8 @@ export function createDrainPolish({scene,camera,renderer,lamps,software=false,re
  const finish=createScreenFinish(THREE,renderer,{look:LOOKS.underGreen,level:software?'off':'high',reduced});
  const baseGrain=LOOKS.underGreen.grain;if(!filmGrain)finish.setLook({grain:0});
  let effects=true,qualityFinish='high';
- // Moths: one instanced draw. Pale wings catch the lamp, so they are unlit.
- const mothGeometry=new THREE.PlaneGeometry(1,1),mothMaterial=new THREE.MeshBasicMaterial({color:0xd9cfae,transparent:true,opacity:.8,depthWrite:false,side:THREE.DoubleSide});mothMaterial.forceSinglePass=true;// camera-facing cards: the back-face pass draws nothing
+ // Moths: one instanced draw with a crisp 8x8 pixel-art V-winged silhouette.
+ const mothTexture=createMothTexture(),mothGeometry=new THREE.PlaneGeometry(1,1),mothMaterial=new THREE.MeshBasicMaterial({map:mothTexture,color:0xe8dec0,transparent:true,alphaTest:.08,opacity:.9,depthWrite:false,side:THREE.DoubleSide});mothMaterial.forceSinglePass=true;// camera-facing cards: the back-face pass draws nothing
  const moths=new THREE.InstancedMesh(mothGeometry,mothMaterial,lamps.length*MOTHS_PER_LAMP),dummy=new THREE.Object3D();
  moths.name='Lamp moths';moths.frustumCulled=false;moths.instanceMatrix.setUsage(THREE.DynamicDrawUsage);moths.count=0;scene.add(moths);
  // Scythe trail: a short ribbon behind the blade for the cut itself.
@@ -47,8 +55,9 @@ export function createDrainPolish({scene,camera,renderer,lamps,software=false,re
    const lit=dampLampLevel(r.time,l,calm);
    for(let i=0;i<MOTHS_PER_LAMP;i++){
     const m=mothSample(lamp,i,calm?0:r.time);dummy.position.set(m.x,m.height,-m.y);dummy.quaternion.copy(camera.quaternion);
+    if(!calm)dummy.rotateZ(Math.sin(r.time*2.4+l*1.7+i*2.1)*.34);
     // A failing lamp loses its moths' glow rather than the insects.
-    const size=.028*(.5+.5*lit);dummy.scale.set(size*(.45+m.flap*.9),size,1);dummy.updateMatrix();moths.setMatrixAt(count++,dummy.matrix);
+    const size=.038*(.5+.5*lit);dummy.scale.set(size*(.48+m.flap*.88),size,1);dummy.updateMatrix();moths.setMatrixAt(count++,dummy.matrix);
    }
   }
   moths.count=count;moths.visible=count>0;if(count)moths.instanceMatrix.needsUpdate=true;state.moths=count;
@@ -100,6 +109,6 @@ export function createDrainPolish({scene,camera,renderer,lamps,software=false,re
   // Call after the scene has been drawn to the screen.
   apply(r){return finish.apply(r.time);},
   stats:()=>({...state,level:finish.level,applied:finish.applied,qualityFinish,effects,extraDraws:(moths.visible?1:0)+(trail.visible?1:0)}),
-  dispose(){finish.dispose();moths.removeFromParent();trail.removeFromParent();mothGeometry.dispose();mothMaterial.dispose();trailGeometry.dispose();trailMaterial.dispose();}
+  dispose(){finish.dispose();moths.removeFromParent();trail.removeFromParent();mothTexture.dispose();mothGeometry.dispose();mothMaterial.dispose();trailGeometry.dispose();trailMaterial.dispose();}
  };
 }

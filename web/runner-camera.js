@@ -40,3 +40,14 @@ export function runnerCameraFraction(from,to,run=null,heights=null){
  }
  return clamp(fraction,0,1);
 }
+
+// Presentation-only shoulder/glance framing on foot: swings the chase boom
+// partially with the peek angle while aiming the lens up to ±0.52 rad.
+export function applyRunnerPeekCamera(baseYaw,peekYaw=0,peekPitch=0){
+ const clampedYaw=clamp(peekYaw,-.52,.52),clampedPitch=clamp(peekPitch,-.16,.16);
+ return {
+  boomYaw:baseYaw+clampedYaw*.55,
+  aimYaw:baseYaw+clampedYaw,
+  aimPitch:clampedPitch,
+ };
+}

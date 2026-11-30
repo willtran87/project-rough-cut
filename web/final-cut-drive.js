@@ -4,7 +4,7 @@ import {RIG} from './final-cut-course.js';
 // holds cutting speed and brakes
 // before folding the banks. Position owns progress, so copied encounter states
 // and checkpoint fixtures cannot acquire a second, drifting motion clock.
-export const CUT_ACCELERATION=2.4;
+export const CUT_ACCELERATION=7.5;
 const length=RIG.headland*2,peak=Math.min(RIG.speed,Math.sqrt(CUT_ACCELERATION*length));
 const ramp=peak/CUT_ACCELERATION,rampDistance=peak*ramp/2,cruiseDistance=length-2*rampDistance;
 export const CUT_DURATION=2*ramp+cruiseDistance/peak;

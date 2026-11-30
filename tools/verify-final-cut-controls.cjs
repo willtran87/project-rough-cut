@@ -13,7 +13,7 @@ const base=(process.env.GAME_URL||'http://127.0.0.1:4187').replace(/\/$/,'');
  assert.equal((await read()).bindings.interact,'KeyT');
  for(const [width,height]of [[2560,1600],[1280,720],[844,390],[390,844]]){await p.setViewportSize({width,height});await tick(0);await p.screenshot({path:`${out}/settings-${width}.png`});assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));}
  await p.reload();await ready();await tick(0);assert.equal((await read()).bindings.interact,'KeyT');assert((await read()).preferences.reduced);await p.click('#primary');
- await p.evaluate(()=>{Object.assign(__finalCut.run.player,{x:8.5,y:38,yaw:Math.atan2(-.5,1)});});await tick(0);assert.match(await p.locator('#use').innerText(),/^T/);
+ await p.evaluate(()=>{Object.assign(__finalCut.run.player,{x:-31,y:38,yaw:Math.atan2(-.5,1)});});await tick(0);assert.match(await p.locator('#use').innerText(),/^T/);
  await p.keyboard.press('e');await tick(17);assert(!(await read()).pump);await p.keyboard.press('t');await tick(17);assert((await read()).pump);checks.push('Real settings remap, persisted T prompt/action, old E inactive, four settings layouts');
  await p.evaluate(()=>{Object.assign(__finalCut.run.player,{x:16,y:8,yaw:0});window.pad={connected:true,axes:[0,0,0,0],buttons:Array.from({length:17},()=>({pressed:false,value:0}))};navigator.getGamepads=()=>[pad];});await tick(17);
  await p.evaluate(()=>{pad.axes[1]=-1;pad.buttons[7].pressed=true;pad.buttons[6].pressed=true;});await tick(500);assert(Math.abs((await read()).player.speed-2.4)<.02);assert((await read()).player.focus);

@@ -18,9 +18,9 @@ for(const hz of [30,60,120]){
 }
 checks.push('30/60/120 Hz: charge/release launches once; sound begins at actual landing; current pass stays committed and the next eligible path selects the ball’s lane');
 let r=fixture();const short=planChip(r,0),long=planChip(r,1);assert(long.end.y-short.end.y>17);r.player.pitch=.7;assert(planChip(r,1).end.y<long.end.y-8);r.player.pitch=0;r.player.yaw=Math.PI/2;assert(planChip(r,1).blocked);
-Object.assign(r.player,{x:10,y:38,yaw:0,pitch:0});assert(planChip(r,.5).blocked);chip(r,.6);assert.equal(r.ballCount,3);assert.equal(r.stats.balls,0);assert.match(r.message,/Shot held/);
+Object.assign(r.player,{x:10,y:13,yaw:0,pitch:0});assert(planChip(r,.5).blocked);chip(r,.6);assert.equal(r.ballCount,3);assert.equal(r.stats.balls,0);assert.match(r.message,/Shot held/);
 Object.assign(r.player,{x:12,y:38,yaw:Math.PI/2,pitch:0});assert(!planChip(r,.1).blocked);assert(planChip(r,1).blocked);
-Object.assign(r.player,{x:17,y:38,yaw:-Math.PI/2,pitch:0});assert.equal(planChip(r,1).obstacle,'pump-roof');
+Object.assign(r.player,{x:17,y:13,yaw:-Math.PI/2,pitch:0});assert.equal(planChip(r,1).obstacle,'pump-roof');
 checks.push('Yaw, pitch and held power change the predicted landing; actual walls, shelter roof and course boundaries reject blocked shots without spending a ball');
 r=fixture();step(r,{chipStart:true,chipHeld:true});tick(r,1.3,{chipHeld:true});const cached=r.ballAim.plan;tick(r,.5,{chipHeld:true});assert.equal(r.ballAim.plan,cached);step(r,{lookX:.1,chipHeld:true});assert.notEqual(r.ballAim.plan,cached);
 r=fixture();Object.assign(r.player,{x:-2,y:17.3});r.arrival.open=false;r.arrival.gate=0;step(r,{chipStart:true,chipHeld:true});tick(r,1.3,{chipHeld:true});assert(r.ballAim.plan.blocked);r.arrival.gate=1;step(r,{chipHeld:true});assert(!r.ballAim.plan.blocked);

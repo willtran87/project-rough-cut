@@ -98,18 +98,23 @@ export function buildFinalCutRefugeInteriors({mesh,unit,cylinder}){
  for(let col=63;col>=0;col--){const at=col/63*(profile.length-1),index=Math.floor(at),fraction=at-index,height=Math.round(((profile[index]||0)*(1-fraction)+(profile[Math.min(profile.length-1,index+1)]||0)*fraction)*64)/64;stainShape.lineTo((col+1)/64-.5,height);stainShape.lineTo(col/64-.5,height);}
  stainShape.closePath();
  const stain=new THREE.ShapeGeometry(stainShape);
- for(const [x,w,h]of [[6.4,.75,.80],[8.2,.55,.45],[13.2,.95,.66]])emit('refugeDamp',stain,x,.07,wallZ,w,h,1);
- for(const [x,w]of [[6.2,.55],[7.9,.42],[12.9,.8]])emit('refugeDamp',stain,x,.073,-41.35,w,.28,1,-Math.PI/2);
+ for(const [dx,w,h]of [[-3.6,.75,.80],[-1.8,.55,.45],[3.2,.95,.66]])emit('refugeDamp',stain,pump.x+dx,.07,wallZ,w,h,1);
+ for(const [dx,w]of [[-3.8,.55],[-2.1,.42],[2.9,.8]])emit('refugeDamp',stain,pump.x+dx,.073,-pump.y-pump.d/2+.65,w,.28,1,-Math.PI/2);
  // Faded, torn pennant ends remain attached to a real timber tie at the
  // pavilion's north end. Their lowest tips stay above standing head height.
- const clothShape=new THREE.Shape();clothShape.moveTo(-.5,0);for(const [x,y]of [[.5,0],[.5,-.64],[.29,-.64],[.29,-.80],[.15,-.80],[.15,-.71],[-.04,-.71],[-.04,-.96],[-.23,-.96],[-.23,-.78],[-.5,-.78]])clothShape.lineTo(x,y);clothShape.closePath();
- const cloth=new THREE.ExtrudeGeometry(clothShape,{depth:.005,bevelEnabled:false,steps:1,curveSegments:1}),pavilion=REFUGES.find(r=>r.id==='pavilion');
- const cp=cloth.attributes.position;for(let i=0;i<cp.count;i++)cp.setZ(i,cp.getZ(i)+.018*(1+Math.sin(cp.getX(i)*13))*cp.getY(i)*cp.getY(i));cloth.computeVertexNormals();
- for(const [offset,mat]of [[-2.5,'cream'],[-1.5,'green']]){
-  const x=pavilion.x+offset,z=-pavilion.y-2.95;
-  b('wood',x,2.61,z,.66,.065,.065);
-  emit(mat,cloth,x,2.585,z+.035,.58,.51,1);
-  for(const side of [-1,1])b('brass',x+side*.23,2.61,z+.044,.028,.028,.025);
+ const pavilion=REFUGES.find(r=>r.id==='pavilion');
+ let pennants=0;
+ if(pavilion){
+  const clothShape=new THREE.Shape();clothShape.moveTo(-.5,0);for(const [x,y]of [[.5,0],[.5,-.64],[.29,-.64],[.29,-.80],[.15,-.80],[.15,-.71],[-.04,-.71],[-.04,-.96],[-.23,-.96],[-.23,-.78],[-.5,-.78]])clothShape.lineTo(x,y);clothShape.closePath();
+  const cloth=new THREE.ExtrudeGeometry(clothShape,{depth:.005,bevelEnabled:false,steps:1,curveSegments:1});
+  const cp=cloth.attributes.position;for(let i=0;i<cp.count;i++)cp.setZ(i,cp.getZ(i)+.018*(1+Math.sin(cp.getX(i)*13))*cp.getY(i)*cp.getY(i));cloth.computeVertexNormals();
+  for(const [offset,mat]of [[-2.5,'cream'],[-1.5,'green']]){
+   const x=pavilion.x+offset,z=-pavilion.y-2.95;
+   b('wood',x,2.61,z,.66,.065,.065);
+   emit(mat,cloth,x,2.585,z+.035,.58,.51,1);
+   for(const side of [-1,1])b('brass',x+side*.23,2.61,z+.044,.028,.028,.025);
+   pennants++;
+  }
  }
- return {pieces,storedParts,furniture:bounds,stains:3,pennants:2,style:'Service storage, worn starter joinery, grounded fittings and localized damp'};
+ return {pieces,storedParts,furniture:bounds,stains:3,pennants,style:'Service storage, worn starter joinery, grounded fittings and localized damp'};
 }
