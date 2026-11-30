@@ -18,7 +18,7 @@ export function createFinalCutHydraulics(body,materials,audit){
    const entry={id:hydraulicPartId(sign,part),mesh,index:bucket.entries.length,bucket};bucket.entries.push(entry);return entry;
   });sides.push({sign,entries,angle:null});
  }
- for(const bucket of buckets.values()){bucket.scale=new THREE.InstancedBufferAttribute(new Float32Array(bucket.entries.length*3),3);bucket.scale.setUsage(THREE.DynamicDrawUsage);bucket.geometry.setAttribute('hydraulicScale',bucket.scale);const mesh=new THREE.InstancedMesh(bucket.geometry,bucket.material,bucket.entries.length);mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);body.add(mesh);bucket.mesh=mesh;for(const e of bucket.entries)audit(e.id,mesh,e.index);}
+ for(const bucket of buckets.values()){bucket.scale=new THREE.InstancedBufferAttribute(new Float32Array(bucket.entries.length*3),3);bucket.scale.setUsage(THREE.DynamicDrawUsage);bucket.geometry.setAttribute('hydraulicScale',bucket.scale);bucket.geometry.computeBoundingSphere();const mesh=new THREE.InstancedMesh(bucket.geometry,bucket.material,bucket.entries.length);mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);mesh.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,1.1,-.4),4.6);body.add(mesh);bucket.mesh=mesh;for(const e of bucket.entries)audit(e.id,mesh,e.index);}
  function update(left,right){
   let changed=false;
   for(const side of sides){const angle=side.sign<0?left:right;if(side.angle===angle)continue;side.angle=angle;changed=true;const pose=hydraulicLayout(angle,RIG_BANK);side.pose=pose;
@@ -30,7 +30,7 @@ export function createFinalCutHydraulics(body,materials,audit){
     mesh.updateMatrix();bucket.mesh.setMatrixAt(index,mesh.matrix);bucket.scale.setXYZ(index,mesh.scale.x,mesh.scale.y,mesh.scale.z);
    });
   }
-  if(changed)for(const bucket of buckets.values()){bucket.mesh.instanceMatrix.needsUpdate=true;bucket.scale.needsUpdate=true;bucket.mesh.computeBoundingSphere();}
+  if(changed)for(const bucket of buckets.values()){bucket.mesh.instanceMatrix.needsUpdate=true;bucket.scale.needsUpdate=true;}
  }
  update(1.15,1.15);
  return {update,stats(){return {batches:buckets.size,materials:1,newTextures:0,triangles:[...buckets.values()].reduce((n,b)=>n+b.geometry.index.count/3*b.entries.length,0),parts:sides.reduce((n,s)=>n+s.entries.length,0),sides:sides.map(s=>({side:s.sign,angle:s.angle,length:s.pose.length,extension:s.pose.extension,base:s.pose.base,wing:s.pose.wing,hoses:s.pose.hoses.map(points=>points.slice(1).reduce((sum,p,i)=>sum+Math.hypot(p.side-points[i].side,p.height-points[i].height,p.forward-points[i].forward),0))}))};},dispose(){for(const b of buckets.values()){b.mesh.dispose();b.geometry.dispose();}material.dispose();}};

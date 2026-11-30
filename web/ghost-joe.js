@@ -6,7 +6,7 @@ import { courseGhostSurfaceGLSL } from './course-ghost-surface.js';
 // shadows, collision, or AI. Level 1 opts into smooth translucent fades.
 export function createGhostJoe(parent,{muted=false,softFade=false}={}){
   const root=new THREE.Group();root.name='GhostJoe';root.position.y=-1000;parent.add(root);
-  const fade={value:0},travel={value:0},resolve={value:0},posture={value:new THREE.Vector2()},state={ready:false,error:null,visible:false,triangles:0,drawCalls:0};
+  const fade={value:0},travel={value:0},resolve={value:0},bleach={value:0},posture={value:new THREE.Vector2()},state={ready:false,error:null,visible:false,triangles:0,drawCalls:0};
   const headRotation={value:new THREE.Matrix3()},secondary={value:new THREE.Vector3()},headEuler=new THREE.Euler(),headMatrix=new THREE.Matrix4();
   const torsoRotation={value:new THREE.Vector2(1,0)};
   let disposed=false,asset=null,material=null,body=null;
@@ -28,11 +28,12 @@ export function createGhostJoe(parent,{muted=false,softFade=false}={}){
       material=new THREE.MeshBasicMaterial({map,side:muted&&softFade?THREE.FrontSide:THREE.DoubleSide,color:0xffffff,transparent:softFade,depthWrite:!softFade,forceSinglePass:true});
       material.onBeforeCompile=s=>{
         if(softFade){
-          s.vertexShader='varying vec3 ghostSurface;\n'+s.vertexShader;
-          s.fragmentShader='varying vec3 ghostSurface;\n'+s.fragmentShader;
+          s.vertexShader='varying vec3 ghostSurface;\nvarying float ghostRim;\n'+s.vertexShader;
+          s.fragmentShader='varying vec3 ghostSurface;\nvarying float ghostRim;\n'+s.fragmentShader;
         }
         s.uniforms.ghostFade=fade;
         s.uniforms.ghostTravel=travel;
+        s.uniforms.ghostBleach=bleach;
         s.uniforms.ghostResolve=resolve;s.uniforms.ghostPosture=posture;s.uniforms.ghostHeadRotation=headRotation;s.uniforms.ghostSecondary=secondary;s.uniforms.ghostTorsoRotation=torsoRotation;
         s.vertexShader='attribute vec3 _ghost_wheel;\nuniform float ghostTravel;\nuniform vec2 ghostPosture;\nuniform mat3 ghostHeadRotation;\nuniform vec3 ghostSecondary;\nuniform vec2 ghostTorsoRotation;\nvarying float ghostShade;\nvarying float ghostHeight;\nvarying float ghostFace;\n'+s.vertexShader;
         s.vertexShader=s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
@@ -58,12 +59,13 @@ export function createGhostJoe(parent,{muted=false,softFade=false}={}){
           transformed.xz=mix(transformed.xz,torsoPivot+torsoRotation*(transformed.xz-torsoPivot),smoothstep(1.10,1.36,position.y));
           ghostNormal=mix(ghostNormal,ghostHeadRotation*ghostNormal,neck);
           ghostNormal.xz=mix(ghostNormal.xz,torsoRotation*ghostNormal.xz,smoothstep(1.10,1.36,position.y));
+          ${softFade?'ghostRim=abs(normalize(normalMatrix*ghostNormal).z);':''}
           ghostShade=.48+.52*max(0.0,dot(normalize(mat3(modelMatrix)*ghostNormal),normalize(vec3(-.4,.8,.2))));
           float torso=smoothstep(.75,1.25,position.y);
           transformed.x+=ghostSecondary.x*torso;
           transformed.y+=ghostSecondary.y*position.x*torso;
           transformed.z-=max(0.0,position.y-.70)*ghostPosture.y;`);
-        s.fragmentShader='uniform float ghostFade;\nuniform float ghostResolve;\nvarying float ghostShade;\nvarying float ghostHeight;\nvarying float ghostFace;\n'+s.fragmentShader;
+        s.fragmentShader='uniform float ghostFade;\nuniform float ghostResolve;\nuniform float ghostBleach;\nvarying float ghostShade;\nvarying float ghostHeight;\nvarying float ghostFace;\n'+s.fragmentShader;
         s.fragmentShader=s.fragmentShader.replace('#include <alphatest_fragment>',`#include <alphatest_fragment>
           ${softFade?courseGhostSurfaceGLSL:`
           vec2 cell=mod(floor(gl_FragCoord.xy),4.0);
@@ -79,8 +81,21 @@ export function createGhostJoe(parent,{muted=false,softFade=false}={}){
           float tone=floor(mix(pow(ink,.42),facialTone,ghostFace*(.45+.55*ghostResolve))*12.0+.5)/12.0;
           diffuseColor.rgb=mix(dark,pale,tone)*mix(ghostShade,max(.78,ghostShade),ghostResolve);`);
       };
-      if(muted){const compile=material.onBeforeCompile;material.onBeforeCompile=s=>{compile(s);s.fragmentShader=s.fragmentShader.replace('vec3 pale=mix(vec3(.70,.92,.82),vec3(.90,.96,1.0),ghostResolve);','vec3 pale=vec3(.24,.34,.29);').replace('diffuseColor.rgb=mix(dark,pale,tone)', 'tone=mix(tone,min(tone,.66),smoothstep(1.35,1.50,ghostHeight)); diffuseColor.rgb=mix(dark,pale,tone)');};}
-      material.customProgramCacheKey=()=> 'pixel-ghost-joe-attention-v7'+(muted?'-muted':'')+(softFade?'-body-dissolve-v2':'');
+      if(muted){const compile=material.onBeforeCompile;material.onBeforeCompile=s=>{compile(s);s.fragmentShader=s.fragmentShader.replace('vec3 pale=mix(vec3(.70,.92,.82),vec3(.90,.96,1.0),ghostResolve);',softFade?'vec3 pale=mix(vec3(.18,.26,.25),vec3(.28,.30,.29),ghostBleach);':'vec3 pale=vec3(.24,.34,.29);').replace('diffuseColor.rgb=mix(dark,pale,tone)',softFade?`tone=mix(tone,min(tone,.66),smoothstep(1.35,1.50,ghostHeight));
+          // Body-attached vertical pixel-cluster edge dissolution & artificial-light bleaching:
+          // clearest in dark moonlit mist; thinned and washed out under bright lamps/headlights.
+          vec2 gColCell=floor(ghostSurface.xz*28.0);
+          float gRowCell=floor(ghostSurface.y*22.0);
+          float gColSeed=fract(sin(dot(gColCell,vec2(127.1,311.7)))*43758.5453);
+          float gCluster=fract(sin(dot(vec2(floor(ghostSurface.x*26.0)+floor(ghostSurface.z*26.0)*13.0,gRowCell),vec2(41.3,289.1)))*24634.6345);
+          float gHem=smoothstep(.04+.24*gColSeed,.26+.28*gColSeed,ghostHeight);
+          float gCrown=1.0-.30*smoothstep(1.50+.14*gColSeed,1.74,ghostHeight)*step(.42,gCluster);
+          float gEdge=smoothstep(.10+.24*gColSeed*(.5+.8*ghostBleach),.52+.22*ghostBleach,ghostRim);
+          float gClusterMask=mix(1.0,smoothstep(.14+.52*ghostBleach,.56+.34*ghostBleach,gCluster*(.52+.48*gEdge)),.48+.52*ghostBleach);
+          float gOverheadThin=mix(1.0,.58,ghostBleach*smoothstep(.88,1.62,ghostHeight));
+          diffuseColor.a*=clamp(gHem*gCrown*mix(.34,1.0,gEdge)*gClusterMask,0.0,1.0)*mix(.76,.16,ghostBleach)*gOverheadThin;
+          diffuseColor.rgb=mix(dark,pale,tone)`:'tone=mix(tone,min(tone,.66),smoothstep(1.35,1.50,ghostHeight)); diffuseColor.rgb=mix(dark,pale,tone)');};}
+      material.customProgramCacheKey=()=> 'pixel-ghost-joe-attention-v8'+(muted?'-muted':'')+(softFade?'-body-dissolve-v3':'');
       source.dispose();o.material=material;o.castShadow=o.receiveShadow=false;
       state.triangles+=(o.geometry.index?.count||o.geometry.attributes.position.count)/3;
     });
@@ -90,6 +105,7 @@ export function createGhostJoe(parent,{muted=false,softFade=false}={}){
     state.visible=state.ready&&!!anchor&&alpha>(softFade?.002:.04);state.alpha=alpha;state.softFade=softFade;
     root.visible=state.visible;state.drawCalls=state.visible?1:0;fade.value=alpha;
     travel.value=motion?.distance||0;
+    bleach.value=THREE.MathUtils.clamp(motion?.bleach||0,0,1);
     resolve.value=THREE.MathUtils.clamp(motion?.resolve||0,0,1);
     posture.value.set(motion?.headTilt||0,motion?.bodyLean||0);
     headEuler.set(motion?.headNod||0,motion?.headYaw||0,-posture.value.x);
@@ -97,7 +113,7 @@ export function createGhostJoe(parent,{muted=false,softFade=false}={}){
     secondary.value.set(motion?.sway||0,motion?.shoulderRoll||0,motion?.jawDrop||0);
     const torsoTurn=motion?.torsoTurn||0;torsoRotation.value.set(Math.cos(torsoTurn),Math.sin(torsoTurn));state.torsoTurn=torsoTurn;
     state.headYaw=headEuler.y;state.headNod=headEuler.x;state.sway=secondary.value.x;state.shoulderRoll=secondary.value.y;state.jawDrop=secondary.value.z;
-    state.resolve=resolve.value;state.headTilt=posture.value.x;state.bodyLean=posture.value.y;
+    state.resolve=resolve.value;state.bleach=bleach.value;state.headTilt=posture.value.x;state.bodyLean=posture.value.y;
     if(anchor){root.position.set(anchor.x,anchor.y,anchor.z);root.rotation.y=anchor.yaw;}
     if(body?.morphTargetInfluences){
       const weights=body.morphTargetInfluences,names=body.morphTargetDictionary;weights.fill(0);

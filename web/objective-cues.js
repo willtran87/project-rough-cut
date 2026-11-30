@@ -28,16 +28,17 @@ export function objectiveCueState(completed=[],hasKey=false,valveOpen=false){
 }
 export function createObjectiveCues(parent,data,{scale,xScale}){
  const canvas=document.createElement('canvas');canvas.width=ATLAS_WIDTH;canvas.height=ATLAS_HEIGHT;const g=canvas.getContext('2d');
+ const frameRect=(x,y,w,h,t,color)=>{g.fillStyle=color;g.fillRect(x,y,w,t);g.fillRect(x,y+h-t,w,t);g.fillRect(x,y,t,h);g.fillRect(x+w-t,y,t,h);};
  function text(value,x,y,size,color){g.fillStyle=color;for(const [n,ch]of [...value].entries())for(const [row,line]of (LETTERS[ch]||[]).entries())for(let col=0;col<5;col++)if(line[col]==='1')g.fillRect(x+n*6*size+col*size,y+row*size,size,size);}
  for(let row=0;row<3;row++)for(let i=0;i<5;i++){
   const x=i*192,y=row*96,done=row===1,ink=done?'#99af91':'#d4bc83';g.fillStyle='#1b2b26';g.fillRect(x,y,192,96);
   for(let k=0;k<160;k++){g.fillStyle=k%2?'#24352d':'#17251f';g.fillRect(x+(k*71)%192,y+(k*43)%96,2,1);}
-  g.strokeStyle=done?'#526b58':'#9c8759';g.lineWidth=2;g.strokeRect(x+5,y+5,182,86);
+  frameRect(x+4,y+4,184,88,2,done?'#526b58':'#9c8759');
   g.fillStyle='#3c4530';g.fillRect(x+13,y+16,38,56);
   if(done){g.fillStyle=ink;for(let j=0;j<4;j++)g.fillRect(x+19+j*4,y+44+j*4,5,5);for(let j=0;j<6;j++)g.fillRect(x+31+j*3,y+56-j*5,4,5);}
   else if(i<3)text(String(i+1),x+21,y+26,4,ink);
-  else if(i===3){g.strokeStyle=ink;g.lineWidth=4;g.strokeRect(x+22,y+26,16,14);g.fillStyle=ink;g.fillRect(x+28,y+40,5,23);g.fillRect(x+32,y+52,9,4);g.fillRect(x+32,y+60,9,4);}
-  else {g.strokeStyle=ink;g.lineWidth=4;g.strokeRect(x+21,y+31,23,24);g.fillStyle=ink;g.fillRect(x+30,y+24,5,38);g.fillRect(x+16,y+40,33,5);}
+  else if(i===3){frameRect(x+20,y+24,20,18,4,ink);g.fillStyle=ink;g.fillRect(x+28,y+40,5,23);g.fillRect(x+32,y+52,9,4);g.fillRect(x+32,y+60,9,4);}
+  else {frameRect(x+19,y+29,27,28,4,ink);g.fillStyle=ink;g.fillRect(x+30,y+24,5,38);g.fillRect(x+16,y+40,33,5);}
   text(NAMES[i][0],x+64,y+21,2,ink);text(NAMES[i][1],x+64,y+43,2,ink);
   text(done?(i<3?'FILED':i===3?'TAKEN':'OPEN'):row===2?'THIS WAY':i<3?'FIELD CHECK':'EXIT ACCESS',x+64,y+74,1,ink);
   if(row===2&&i<3){const left=i===1;g.fillStyle=ink;g.fillRect(x+153,y+60,24,4);for(let k=0;k<5;k++)g.fillRect(x+(left?150+k*3:178-k*3),y+60-k*3,4,4);for(let k=0;k<5;k++)g.fillRect(x+(left?150+k*3:178-k*3),y+60+k*3,4,4);}
@@ -47,10 +48,10 @@ export function createObjectiveCues(parent,data,{scale,xScale}){
  for(let route=0;route<2;route++)for(let phase=0;phase<6;phase++){
   const cell=15+route*6+phase,x=cell%5*192,y=Math.floor(cell/5)*96,ready=phase>=3,ink=ready?'#d5d3a1':'#bba77f';
   g.fillStyle='#182b25';g.fillRect(x,y,192,96);for(let k=0;k<160;k++){g.fillStyle=k%2?'#22352c':'#15241e';g.fillRect(x+(k*71)%192,y+(k*43)%96,2,1);}
-  g.strokeStyle=ready?'#a1ac7f':'#75674c';g.lineWidth=2;g.strokeRect(x+5,y+5,182,86);
+  frameRect(x+4,y+4,184,88,2,ready?'#a1ac7f':'#75674c');
   g.fillStyle=ready?'#3d5037':'#493c2a';g.fillRect(x+13,y+17,38,55);g.fillStyle=ink;
   if(ready){g.fillRect(x+21,y+25,4,39);g.fillRect(x+21,y+25,23,4);g.fillRect(x+40,y+25,4,39);g.fillRect(x+29,y+43,20,4);for(let j=0;j<4;j++){g.fillRect(x+45-j*3,y+43-j*3,4,4);g.fillRect(x+45-j*3,y+43+j*3,4,4);}}
-  else {g.fillRect(x+21,y+39,24,22);g.strokeStyle=ink;g.lineWidth=4;g.strokeRect(x+26,y+26,14,18);g.fillStyle='#493c2a';g.fillRect(x+31,y+45,4,9);}
+  else {g.fillRect(x+21,y+39,24,22);frameRect(x+24,y+24,18,22,4,ink);g.fillStyle='#493c2a';g.fillRect(x+31,y+45,4,9);}
   text(route?'DRAIN EXIT':'SHED EXIT',x+64,y+19,2,ink);
   const status=['LOCKED',route?'VALVE':'NEED KEY','CHECKS','READY','FILING','OPENING'][phase];
   const detail=[route?'3 CHECKS AND VALVE':'3 CHECKS AND KEY',route?'OPEN THE DRAIN VALVE':'FIND THE SHED KEY','FINISH ALL 3 CHECKS','USE AND STAY STILL','STAY STILL TO FILE','RELEASE GRANTED'][phase];
@@ -59,11 +60,10 @@ export function createObjectiveCues(parent,data,{scale,xScale}){
  // Five cells distinguish optional supplies and the shot-only practice target.
  for(let phase=0;phase<5;phase++){
   const cell=27+phase,x=cell%5*192,y=Math.floor(cell/5)*96,done=phase===1||phase>=3,ink=done?'#8b9c89':'#c7ba8c';
-  g.fillStyle='#1b2b26';g.fillRect(x,y,192,96);g.strokeStyle=done?'#516354':'#8e825d';g.lineWidth=2;g.strokeRect(x+5,y+5,182,86);
+  g.fillStyle='#1b2b26';g.fillRect(x,y,192,96);frameRect(x+4,y+4,184,88,2,done?'#516354':'#8e825d');
   for(let k=0;k<100;k++){g.fillStyle=k%2?'#24352d':'#17251f';g.fillRect(x+k*71%192,y+k*43%96,2,1);}
-  g.strokeStyle=ink;g.lineWidth=3;
-  if(phase<2){g.strokeRect(x+16,y+26,33,34);g.fillStyle=ink;g.fillRect(x+20,y+37,25,3);g.fillRect(x+29,y+48,9,3);}
-  else {for(const radius of [17,9])g.strokeRect(x+33-radius,y+44-radius,radius*2,radius*2);g.fillStyle=ink;g.fillRect(x+30,y+41,6,6);}
+  if(phase<2){frameRect(x+15,y+25,35,36,3,ink);g.fillStyle=ink;g.fillRect(x+20,y+37,25,3);g.fillRect(x+29,y+48,9,3);}
+  else {for(const radius of [17,9])frameRect(x+33-radius-1,y+44-radius-1,radius*2+2,radius*2+2,3,ink);g.fillStyle=ink;g.fillRect(x+30,y+41,6,6);}
   text(phase<2?'SUPPLY':'PRACTICE',x+64,y+19,2,ink);
   text(['READY','CLAIMED','CHIP','COMPLETE','CLOSED'][phase],x+64,y+43,2,ink);
   text(['USE FOR BALL','SUPPLIES CLAIMED','LAND BALL IN RING','PRACTICE FINISHED','LESSON SKIPPED'][phase],x+14,y+70,1,ink);
@@ -72,7 +72,7 @@ export function createObjectiveCues(parent,data,{scale,xScale}){
  // Early approach sign names the required destination before the optional
  // practice ring. Its arrow follows the existing northbound lantern path.
  {const x=2*192,y=6*96,ink='#e2d1a1';g.fillStyle='#1b2b26';g.fillRect(x,y,192,96);
-  g.strokeStyle='#9c8759';g.lineWidth=2;g.strokeRect(x+5,y+5,182,86);
+  frameRect(x+4,y+4,184,88,2,'#9c8759');
   text('1',x+17,y+18,4,ink);text('AUDIT',x+55,y+17,3,ink);text('BELL',x+55,y+43,3,ink);
   text('FOLLOW LANTERNS',x+16,y+77,1,ink);
   g.fillStyle=ink;g.fillRect(x+166,y+36,4,27);for(let k=0;k<5;k++){g.fillRect(x+166-k*3,y+36+k*3,4,4);g.fillRect(x+166+k*3,y+36+k*3,4,4);}

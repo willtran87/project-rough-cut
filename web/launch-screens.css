@@ -1,7 +1,7 @@
 /* Static chapter chrome, scoped away from the pre-menu reveal and lead-in. */
 :is(.rc-launch,#course-loading,#opening-story,#final-cut-story){
  --rc-ink:#eee5cb;--rc-muted:#b9c5b5;--rc-edge:#8b8057;--rc-brass:#ccb580;
- --rc-grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96'%3E%3Cpath fill='%23d6c797' fill-opacity='.08' d='M4 8h7v1H4zM41 22h2v1h-2zM75 7h9v1h-9zM20 58h3v1h-3zM67 71h11v1H67zM8 88h2v2H8z'/%3E%3C/svg%3E");
+ --rc-grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='256' height='256'%3E%3Cpath fill='%23d6c797' fill-opacity='.032' d='M11 17h1v1h-1zM53 9h2v1h-2zM97 26h1v1h-1zM142 13h1v2h-1zM189 31h2v1h-2zM234 19h1v1h-1zM27 58h2v1h-2zM74 47h1v1h-1zM121 66h1v1h-1zM167 52h2v1h-2zM213 71h1v2h-1zM247 44h1v1h-1zM16 103h1v2h-1zM62 91h1v1h-1zM108 114h2v1h-2zM154 98h1v1h-1zM199 121h1v1h-1zM238 106h2v1h-2zM38 149h1v1h-1zM85 138h2v1h-2zM133 161h1v2h-1zM179 146h1v1h-1zM224 167h2v1h-2zM19 197h2v1h-2zM69 214h1v1h-1zM116 193h1v1h-1zM163 226h2v1h-2zM209 208h1v2h-1zM46 243h1v1h-1z'/%3E%3C/svg%3E");
  color:var(--rc-ink);font-family:'Segoe UI',sans-serif;
 }
 .rc-brief-scroll,.rc-brief-native,.rc-brief-footer:where(:not(#panel-footer)){display:contents}
@@ -49,10 +49,11 @@
 .rc-launch .rc-brief-footer :is(#save-note,#checkpoint-note,[data-brief-safe]){grid-column:1;font:12px/1.5 'Segoe UI',sans-serif;margin:0;color:var(--rc-muted);max-width:55ch}
 .rc-launch .rc-brief-actions{grid-column:2;grid-row:1/3;display:flex;align-items:center;flex-wrap:wrap;justify-content:flex-end;gap:12px;margin:0!important}
 .rc-launch .rc-brief-actions #primary,.rc-launch .rc-brief-actions [data-brief-start]{order:10}
-.rc-launch .rc-brief-actions>a{font:13px/1.4 'Segoe UI',sans-serif;color:var(--rc-muted);padding:12px 4px;min-height:44px;box-sizing:border-box}
+.rc-launch .rc-brief-actions>a{font:600 14px/1.4 'Segoe UI',sans-serif;color:var(--rc-ink);background:#14261c;border:1px solid #7c8060;padding:10px 16px;min-height:44px;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box}
+.rc-launch .rc-brief-actions>a:hover{border-color:#e0c88d;background:#1c3326;color:#fff4d2}
 :is(.rc-launch,#opening-story,#final-cut-story) button{font:600 14px/1.4 'Segoe UI',sans-serif;border-radius:0;min-height:44px;border:1px solid #7d8053;background:#15271c;color:var(--rc-ink);padding:10px 16px;cursor:pointer}
 :is(#panel,#night-order).rc-launch .rc-brief-actions :is(#primary,[data-brief-start]),#opening-story [data-opening=next],#final-cut-story [data-story=next]{background:var(--rc-grain),linear-gradient(115deg,#d9c38e,#baa16a 60%,#d0bb86);color:#152316;border:1px solid #e1cd99;box-shadow:inset 0 2px #f0dfae55,inset 0 -3px #8f794d,0 3px #030c08;font:700 14px/1.4 'Segoe UI',sans-serif;letter-spacing:.06em;padding:16px 22px;min-height:54px}
-:is(#panel,#night-order).rc-launch .rc-brief-actions :is(#primary,[data-brief-start]){background-image:var(--rc-emblem),var(--rc-grain),linear-gradient(115deg,#d9c38e,#baa16a 60%,#d0bb86);background-size:22px 22px,96px 96px,auto;background-position:18px center,0 0,0 0;background-repeat:no-repeat,repeat,no-repeat;padding-left:54px;min-width:210px}
+:is(#panel,#night-order).rc-launch .rc-brief-actions :is(#primary,[data-brief-start]){background-image:var(--rc-emblem),var(--rc-grain),linear-gradient(115deg,#d9c38e,#baa16a 60%,#d0bb86);background-size:22px 22px,256px 256px,auto;background-position:18px center,0 0,0 0;background-repeat:no-repeat,repeat,no-repeat;padding-left:54px;min-width:210px}
 :is(.rc-launch,#opening-story,#final-cut-story) button:disabled{opacity:.5;cursor:wait}
 :is(.rc-launch,#opening-story,#final-cut-story) :is(button,a,summary,input,select):focus-visible,:is(.rc-launch,#opening-story,#final-cut-story)[data-gamepad] :focus{outline:2px solid #f1d698;outline-offset:4px}
 :is(.rc-launch,#opening-story,#final-cut-story) button:hover:not(:disabled){border-color:#f0dda6;box-shadow:inset 0 0 0 1px #dec48d}
@@ -91,7 +92,7 @@
  :is(#panel,#night-order).rc-launch .rc-brief-actions :is(#primary,[data-brief-start]){grid-column:1/-1;width:100%;min-width:0}
  .rc-launch .rc-brief-footer :is(#save-note,#checkpoint-note,[data-brief-safe]){font-size:11px;line-height:1.4}
  .rc-launch .rc-brief-actions button:not(.rc-begin){font-size:12px;padding:8px;min-height:36px}
- .rc-launch .rc-brief-actions>a{min-height:36px;padding:8px 4px}
+ .rc-launch .rc-brief-actions>a{min-height:36px;padding:8px 12px;font-size:12px}
  .opening-caption,.fc-story-caption{display:block;padding:16px 20px}.fc-story-copy{margin-top:12px}
  .opening-header,.opening-footer,.fc-story-layout>header,.fc-story-layout>footer{padding:10px 14px;gap:10px}
  #opening-copy p,.fc-story-copy p{font-size:16px;line-height:1.4}

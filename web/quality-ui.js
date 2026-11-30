@@ -1,8 +1,69 @@
 /* Lightweight DOM overlay: no full-canvas texture upload during ordinary gameplay. */
 (() => {
   const shell=document.getElementById('game-shell'),canvas=document.getElementById('game'),root=document.createElement('div');
-  root.id='quality-hud';root.hidden=true;root.innerHTML='<div class="q-objective"><small data-q="zone"></small><strong data-q="goal"></strong></div><div class="q-threat" data-q="threat"></div><button class="q-map" type="button">Map</button><div class="q-reticle">·</div><div class="q-target" hidden></div><div class="q-messages" tabindex="0" aria-label="Messages and captions"><div class="q-caption" data-q="caption"></div><div class="q-danger-action" hidden><strong data-q="action"></strong><span data-q="consequence"></span></div><div class="q-context"><span data-q="context"></span><small class="q-progress-label" data-q="progressLabel" hidden></small><progress max="1" value="0" aria-label="Action progress" hidden></progress></div></div><div class="q-resources" data-q="resources"></div><svg class="q-touch" viewBox="0 0 1280 720" aria-hidden="true"></svg>';
+  root.id='quality-hud';root.hidden=true;root.innerHTML='<div class="q-objective"><small data-q="zone"></small><strong data-q="goal"></strong></div><div class="hud-tools"><button type="button" id="q-sound" aria-label="Toggle sound" aria-pressed="false">Sound on</button><button type="button" id="q-pause">Pause</button></div><div class="q-threat" data-q="threat"></div><button class="q-map" type="button">Map</button><div class="q-reticle">·</div><div class="q-target" hidden></div><div class="q-messages" tabindex="0" aria-label="Messages and captions"><div class="q-caption" data-q="caption"></div><div class="q-danger-action" hidden><strong data-q="action"></strong><span data-q="consequence"></span></div><div class="q-context"><span data-q="context"></span><small class="q-progress-label" data-q="progressLabel" hidden></small><progress max="1" value="0" aria-label="Action progress" hidden></progress></div></div><div class="q-resources" data-q="resources"></div><svg class="q-touch" viewBox="0 0 1280 720" aria-hidden="true"></svg>';
   shell.append(root);const fields=Object.fromEntries([...root.querySelectorAll('[data-q]')].map(e=>[e.dataset.q,e]));
+  const hudTools=root.querySelector('.hud-tools'),soundButton=root.querySelector('#q-sound'),pauseButton=root.querySelector('#q-pause');
+  for(const ev of ['pointerdown','mousedown','touchstart'])hudTools.addEventListener(ev,e=>e.stopPropagation());
+  const audioGates=new Map();let hudMuted=false;
+  function readStoredMute(){
+    try{
+      for(const key of ['rough-cut.campaign.v1','rough-cut.settings.v1']){
+        const raw=localStorage.getItem(key);if(!raw)continue;
+        const parsed=JSON.parse(raw);
+        if(parsed&&typeof parsed==='object'){
+          if(typeof parsed.muted==='boolean')return parsed.muted;
+          if(typeof parsed.muteAll==='boolean')return parsed.muteAll;
+        }
+      }
+    }catch{}
+    return hudMuted;
+  }
+  function applyHudMute(muted){
+    hudMuted=Boolean(muted);
+    soundButton.textContent=hudMuted?'Sound off':'Sound on';
+    soundButton.setAttribute('aria-pressed',String(hudMuted));
+    for(const gain of audioGates.values()){try{gain.gain.value=hudMuted?0:1;}catch{}}
+    for(const media of document.querySelectorAll('audio,video')){try{media.muted=hudMuted;}catch{}}
+  }
+  if(typeof AudioNode!=='undefined'&&AudioNode.prototype.connect){
+    const nativeConnect=AudioNode.prototype.connect;
+    AudioNode.prototype.connect=function(dest,...rest){
+      try{
+        const ctx=this.context;
+        if(ctx&&dest===ctx.destination&&rest.length<=2){
+          let gate=audioGates.get(ctx);
+          if(!gate){gate=ctx.createGain();gate.gain.value=hudMuted?0:1;nativeConnect.call(gate,ctx.destination);audioGates.set(ctx,gate);}
+          if(this!==gate){nativeConnect.call(this,gate,...rest);return dest;}
+        }
+      }catch{}
+      return nativeConnect.call(this,dest,...rest);
+    };
+  }
+  applyHudMute(readStoredMute());
+  soundButton.onclick=e=>{
+    e.stopPropagation();
+    const next=!hudMuted;applyHudMute(next);
+    window.roughCutRebuild?.setMuted?.(next);
+    try{
+      for(const key of ['rough-cut.campaign.v1','rough-cut.settings.v1']){
+        const raw=localStorage.getItem(key);if(!raw)continue;
+        const parsed=JSON.parse(raw);
+        if(parsed&&typeof parsed==='object'&&('muted' in parsed||key==='rough-cut.campaign.v1')){parsed.muted=next;localStorage.setItem(key,JSON.stringify(parsed));}
+      }
+    }catch{}
+    if(e.detail>0)canvas.focus({preventScroll:true});
+  };
+  pauseButton.onclick=e=>{
+    e.stopPropagation();
+    if(root.hidden||root.dataset.pause==='true'||root.dataset.result==='true'||root.dataset.map==='true')return;
+    if(document.pointerLockElement){try{document.exitPointerLock();}catch{}}
+    queueMicrotask(()=>{
+      if(root.dataset.pause==='true'||!pausePanel.hidden)return;
+      window.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',code:'Escape',bubbles:true,cancelable:true}));
+      window.dispatchEvent(new KeyboardEvent('keyup',{key:'Escape',code:'Escape',bubbles:true,cancelable:true}));
+    });
+  };
   // The HUD is rebuilt from game state every frame. Write a DOM property,
   // data attribute or style only when its value changes, so an unchanged
   // HUD costs no attribute mutations or style invalidation.
@@ -100,6 +161,7 @@
     const nextMessageKey=[data.context,data.caption,data.action,data.consequence,canvas.clientWidth,canvas.clientHeight,data.scale,Boolean(data.touch)].join('|');
     if(nextMessageKey!==messageKey){const messages=root.querySelector('.q-messages');if(!data.listening)messages.scrollTop=messages.scrollHeight;messageKey=nextMessageKey;}
     ds(root,'danger',data.danger?'true':'false');put(svg,'hidden',!data.touch);css(svg,'display',data.touch?'block':'none');
+    css(hudTools,'right',data.touch?.pause&&shell.dataset.coursePortrait!=='true'?((1280-data.touch.pause.x)/12.8+1.2).toFixed(2)+'%':'');
     if(data.touch){
       const w=canvas.clientWidth,h=canvas.clientHeight,sx=w/1280,sy=h/720;
       const key=w+':'+h+':'+JSON.stringify(data.touch);
@@ -139,11 +201,16 @@
     const appearing=brief.hidden||start.disabled;brief.hidden=false;root.hidden=true;
     launch.update('briefing',data.ready);
     const safe=data.overtime?'OVERTIME: 2 balls · faster Joe. Time waits until you begin.':'Time waits until you begin.',label=data.ready?'Begin chapter':'Preparing the course…';
-    if(briefControls.textContent!==data.controls)briefControls.textContent=data.controls;
+    let controlsText=data.controls||'';
+    if(/WASD/i.test(controlsText)&&!/Shift run/i.test(controlsText)){
+      controlsText=controlsText.replace(/(Mouse[^·]*look)/i,'$1 · Shift run · C crouch · Q rear · R listen');
+      if(!/Shift run/i.test(controlsText))controlsText+=' · Shift run · C crouch · Q rear · R listen';
+    }
+    if(briefControls.textContent!==controlsText)briefControls.textContent=controlsText;
     if(briefSafe.textContent!==safe)briefSafe.textContent=safe;
     if(start.textContent!==label)start.textContent=label;start.disabled=!data.ready;
     if(appearing&&data.ready)start.focus({preventScroll:true});
   }
   window.RCGameTheme?.night();
-  window.RCQualityUI={render,map,pause,result,scrollResult:amount=>{resultPanel.querySelector('.course-result-scroll').scrollTop+=amount;},scrollMap:amount=>{mapPanel.querySelector('.course-map-scroll').scrollTop+=amount;},briefing,hide:()=>{hidePending=true;queueMicrotask(()=>{if(hidePending){hidePending=false;put(root,'hidden',true);}});},mode:(mode,briefingVisible=false)=>{const entered=mode!==lastMode;lastMode=mode;if(!['victory','defeat'].includes(mode)){wasResult=false;put(resultPanel,'hidden',true);ds(root,'result','false');if(entered){const journal=document.getElementById('study-launch');if(journal&&resultPanel.contains(journal))shell.append(journal);}}if(mode!=='paused'){wasPaused=false;put(pausePanel,'hidden',true);ds(root,'pause','false');if(entered){for(const id of ['controls-launch','study-launch']){const button=document.getElementById(id);if(button&&pausePanel.contains(button))shell.append(button);}{const photo=document.getElementById('photo-launch');if(photo&&pausePanel.contains(photo)){shell.append(photo);photo.hidden=true;}}}}if(mode!=='first_hole'||root.dataset.map!=='true')wasMap=false;if(mode!=='first_hole'||!briefingVisible)put(brief,'hidden',true);put(settings,'hidden',!['menu','paused','settings'].includes(mode));if(mode==='first_hole'&&dialog.open)dialog.close();},isDialogOpen:()=>dialog.open};
+  window.RCQualityUI={render,map,pause,result,scrollResult:amount=>{resultPanel.querySelector('.course-result-scroll').scrollTop+=amount;},scrollMap:amount=>{mapPanel.querySelector('.course-map-scroll').scrollTop+=amount;},briefing,hide:()=>{hidePending=true;queueMicrotask(()=>{if(hidePending){hidePending=false;put(root,'hidden',true);}});},mode:(mode,briefingVisible=false)=>{const entered=mode!==lastMode;lastMode=mode;if(entered&&mode==='first_hole')applyHudMute(readStoredMute());if(!['victory','defeat'].includes(mode)){wasResult=false;put(resultPanel,'hidden',true);ds(root,'result','false');if(entered){const journal=document.getElementById('study-launch');if(journal&&resultPanel.contains(journal))shell.append(journal);}}if(mode!=='paused'){wasPaused=false;put(pausePanel,'hidden',true);ds(root,'pause','false');if(entered){for(const id of ['controls-launch','study-launch']){const button=document.getElementById(id);if(button&&pausePanel.contains(button))shell.append(button);}{const photo=document.getElementById('photo-launch');if(photo&&pausePanel.contains(photo)){shell.append(photo);photo.hidden=true;}}}}if(mode!=='first_hole'||root.dataset.map!=='true')wasMap=false;if(mode!=='first_hole'||!briefingVisible)put(brief,'hidden',true);put(settings,'hidden',!['menu','paused','settings'].includes(mode));if(mode==='first_hole'&&dialog.open)dialog.close();},isDialogOpen:()=>Boolean(dialog.open||document.querySelector('dialog[open]'))};
 })();

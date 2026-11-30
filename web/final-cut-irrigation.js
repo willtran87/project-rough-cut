@@ -75,12 +75,11 @@ export function createFinalCutIrrigation(scene,{materials,software=false}){
  };waterMaterial.customProgramCacheKey=()=> 'final-cut-rising-water-1';
  const waterSurface=new THREE.Mesh(groundGeometry,waterMaterial);waterSurface.position.copy(ground.position);root.add(waterSurface);
 
- // The existing feed pipe reaches this manifold at x17/y74. A hinged end
- // tears open at the saved rupture beat; it never becomes lethal debris.
- piece(pipe,materials.metal,17,.43,-74,.13,.46,.13);
- const manifold=piece(pipe,materials.metal,17,.65,-74,.13,.7,.13);manifold.rotation.z=Math.PI/2;
- const cap=new THREE.Group();cap.position.set(17.35,.77,-74);root.add(cap);piece(box,materials.brass,-.02,-.12,0,.06,.28,.3,cap);
- const nozzles=[70,72,74].map(y=>{piece(pipe,materials.brass,17,.36,-y,.07,.32,.07);return {x:17,y,z:-y};});
+ // Subterranean brass bubbler grates feed the nursery swale from underground;
+ // no above-ground pipe or manifold stands on the fairway.
+ const nozzlePipes=new THREE.InstancedMesh(pipe,materials.brass,3);
+ const nozzles=[71.5,74,76.5].map((y,i)=>{dummy.position.set(13.4,.03,-y);dummy.rotation.set(0,0,0);dummy.scale.set(.09,.05,.09);dummy.updateMatrix();nozzlePipes.setMatrixAt(i,dummy.matrix);return {x:13.4,y,z:-y};});
+ nozzlePipes.computeBoundingSphere();nozzlePipes.updateMatrix();nozzlePipes.matrixAutoUpdate=false;root.add(nozzlePipes);
 
  const jetSegments=12,jetCount=6,streams=new THREE.InstancedMesh(pipe,flow,jetSegments*jetCount),droplets=new THREE.InstancedMesh(drop,glint,software?48:90);
  streams.frustumCulled=droplets.frustumCulled=false;root.add(streams,droplets);
@@ -89,17 +88,18 @@ export function createFinalCutIrrigation(scene,{materials,software=false}){
  const clodCount=16,bottoms=new THREE.InstancedMesh(clod,mud,clodCount),tops=new THREE.InstancedMesh(clodTop,materials.grass,clodCount);bottoms.frustumCulled=tops.frustumCulled=false;root.add(bottoms,tops);
  const stains=new THREE.InstancedMesh(box,wet,3);root.add(stains);
  for(let k=0;k<3;k++){const seat=burstSeat(k);dummy.position.set(seat.x,seat.height+.008,-seat.y);dummy.rotation.set(0,0,0);dummy.scale.set(.58,.012,.62);dummy.updateMatrix();stains.setMatrixAt(k,dummy.matrix);}stains.computeBoundingSphere();
- let state={water:0,ready:false,rupture:false,streams:0,droplets:0,clods:0,wheels:[],wetSeats:false};
+ const instanced=[nozzlePipes,streams,droplets,bottoms,tops,stains],emptyWheels=[];
+ let state={water:0,ready:false,rupture:false,streams:0,droplets:0,clods:0,wheels:emptyWheels,wetSeats:false};
  function pointOnJet(index,t,pressure,target){
-  if(index<3){const n=nozzles[index];return target.set(n.x-t*4.4,.48+Math.sin(t*Math.PI)*.85-t*.43,n.z-t*.6);}
+  if(index<3){const n=nozzles[index];return target.set(n.x-t*2.8,.06+Math.sin(t*Math.PI)*.42-t*.03,n.z-t*.35);}
   return burstPoint(index-3,t,pressure,target);
  }
  function update(r,reduced=false){
   const fill=clamp(r.water,0,1),age=r.won?r.ending.age:0,clock=r.won?age:r.elapsed,ruptured=r.won&&age>=3.2,pressure=ruptured?1-.8*clamp((age-8)/8,0,1):0,grow=clamp((age-3.2)/.65,0,1),damage=r.won?clamp(age/4,0,1):0;
   uniforms.water.value=fill;uniforms.clock.value=reduced?0:clock;uniforms.damage.value=damage;uniforms.heading.value.set(Math.sin(r.rig.yaw),-Math.cos(r.rig.yaw));
   waterSurface.visible=fill>0;
-  const wheels=r.won?RIG_WHEELS.map(w=>worldPart(r.rig,w)):[];for(let i=0;i<4;i++)uniforms.wheels.value[i].set((wheels[i]?.x||0)-SWALE.x,-(wheels[i]?.y||0)+SWALE.y);
-  cap.rotation.z=ruptured?-clamp((age-3.2)/.3,0,1)*1.35:0;
+  const wheels=r.won?RIG_WHEELS.map(w=>{const p=worldPart(r.rig,w);return {x:p.x,y:p.y};}):emptyWheels;
+  for(let i=0;i<4;i++)uniforms.wheels.value[i].set((wheels[i]?.x||0)-SWALE.x,-(wheels[i]?.y||0)+SWALE.y);
   let streamCount=0;
   if(r.pump&&(fill>0||ruptured))for(let j=0;j<jetCount;j++){
    if(j>=3&&(!ruptured||reduced))continue;
@@ -110,7 +110,7 @@ export function createFinalCutIrrigation(scene,{materials,software=false}){
     dummy.position.copy(mid);dummy.quaternion.setFromUnitVectors(up,delta.normalize());const radius=j<3?.015:(.036-k*.0015)*pressure;dummy.scale.set(radius,Math.max(.0001,length),radius);dummy.updateMatrix();streams.setMatrixAt(streamCount++,dummy.matrix);
    }
   }
-  streams.count=streamCount;streams.visible=streamCount>0;streams.instanceMatrix.needsUpdate=true;
+  streams.count=streamCount;streams.visible=streamCount>0;if(streamCount>0)streams.instanceMatrix.needsUpdate=true;
   droplets.visible=r.pump&&(fill>0||ruptured)&&!reduced;
   if(droplets.visible){for(let i=0;i<droplets.count;i++){const j=i%(ruptured?6:3),t=(clock*.7+i*.137)%1,p=pointOnJet(j,t*(j<3?clamp(fill*6,0,1):grow),pressure,jetDrop);p.x+=Math.sin(i*7)*t*.14;p.z+=Math.cos(i*3)*t*.2;dummy.position.copy(p);dummy.rotation.set(i,t*6,0);dummy.scale.setScalar((j<3?.025:.045)*(1-t*.4));dummy.updateMatrix();droplets.setMatrixAt(i,dummy.matrix);}droplets.instanceMatrix.needsUpdate=true;}
   tops.visible=bottoms.visible=r.won;let clods=0;
@@ -122,7 +122,7 @@ export function createFinalCutIrrigation(scene,{materials,software=false}){
   }
   if(r.won){bottoms.instanceMatrix.needsUpdate=true;tops.instanceMatrix.needsUpdate=true;}
   stains.visible=r.won&&age>=4.2;
-  state={water:fill,waterHeight:.022+fill*.065,ready:fill>=1,rupture:ruptured,pressure,streams:streamCount,droplets:droplets.visible?droplets.count:0,clods,wetSeats:stains.visible,wheels:wheels.map(w=>({x:w.x,y:w.y})),reduced};
+  state={water:fill,waterHeight:.022+fill*.065,ready:fill>=1,rupture:ruptured,pressure,streams:streamCount,droplets:droplets.visible?droplets.count:0,clods,wetSeats:stains.visible,wheels,reduced};
  }
- return {update,stats:()=>state,dispose(){scene.remove(root);geometries.forEach(g=>g.dispose());owned.forEach(m=>m.dispose());}};
+ return {update,stats:()=>state,dispose(){scene.remove(root);instanced.forEach(m=>m.dispose());geometries.forEach(g=>g.dispose());owned.forEach(m=>m.dispose());}};
 }

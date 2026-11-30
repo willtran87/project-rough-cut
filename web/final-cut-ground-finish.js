@@ -57,8 +57,24 @@ export function finishFinalCutGround(materials){
  const mask=new THREE.DataTexture(data,width,height,THREE.RGBAFormat);mask.minFilter=mask.magFilter=THREE.LinearFilter;mask.needsUpdate=true;
  const turfWidth=256,turfHeight=512,turfData=new Uint8Array(turfWidth*turfHeight*4);let conditioned=0;
  for(let row=0;row<turfHeight;row++)for(let col=0;col<turfWidth;col++){
-  const values=turfConditionAt(TURF_RANGE.left+(col+.5)/turfWidth*TURF_RANGE.width,TURF_RANGE.bottom+(row+.5)/turfHeight*TURF_RANGE.depth),offset=(row*turfWidth+col)*4;
-  values.forEach((v,i)=>turfData[offset+i]=Math.round(v*255));turfData[offset+3]=255;if(values.some(v=>v>.05))conditioned++;
+  const gx=TURF_RANGE.left+(col+.5)/turfWidth*TURF_RANGE.width,gy=TURF_RANGE.bottom+(row+.5)/turfHeight*TURF_RANGE.depth;
+  const values=turfConditionAt(gx,gy),offset=(row*turfWidth+col)*4;
+  if(values.some(v=>v>.05))conditioned++;
+  // Pre-bake static macro turf variation, damp hollows, approach wear & condition tints into RGB (0..2x range) and soil blend into A.
+  const macro=.5+.5*(Math.sin(gx*.19+gy*.11)*.5+Math.cos(gy*.17-gx*.13)*.5);
+  let mr=.94+.12*macro,mg=.96+.08*macro,mb=.92+.06*macro;
+  const hAx=(gx+8)/7.5,hAy=(gy-26)/5.5,hBx=(gx-8)/7.5,hBy=(gy-50)/5.5,sDx=(gx-8)/10.5,sDy=(gy-74)/6.2;
+  const damp=clamp(Math.max(Math.max(Math.exp(-(hAx*hAx+hAy*hAy)*1.6),Math.exp(-(hBx*hBx+hBy*hBy)*1.6))*.75,Math.exp(-(sDx*sDx+sDy*sDy)*1.5)*.9))*.28;
+  mr*=1-.24*damp;mg*=1-.14*damp;mb*=1-.16*damp;
+  const wear=Math.max(Math.exp(-(((gy-15.5)/2.6)**2))*Math.exp(-(((gx+3)/9)**2)),Math.exp(-(((gy-40)/2.8)**2))*Math.exp(-(((gx-8)/10)**2)))*.16;
+  mr*=1+.08*wear;mg*=1-.03*wear;mb*=1-.16*wear;
+  mr*=(1+.65*values[0])*(1-.41*values[1]);
+  mg*=(1+.12*values[0])*(1-.21*values[1]);
+  mb*=(1-.35*values[0])*(1-.17*values[1]);
+  turfData[offset]=Math.round(clamp(mr*.5)*255);
+  turfData[offset+1]=Math.round(clamp(mg*.5)*255);
+  turfData[offset+2]=Math.round(clamp(mb*.5)*255);
+  turfData[offset+3]=Math.round(clamp(values[2])*255);
  }
  const turfMask=new THREE.DataTexture(turfData,turfWidth,turfHeight,THREE.RGBAFormat);turfMask.minFilter=turfMask.magFilter=THREE.LinearFilter;turfMask.needsUpdate=true;
  const gravel=Art.texture('final-cut-ground-materials-v1',[0,512,512,512],null,true);
@@ -82,12 +98,11 @@ export function finishFinalCutGround(materials){
     if(vFinalGround.y<.18){
      vec2 groundXY=vec2(vFinalGround.x,-vFinalGround.z);
      ${turf?`if(groundXY.x>=-24.0&&groundXY.x<=24.0&&groundXY.y>=4.0&&groundXY.y<=100.0){
-      vec3 condition=texture2D(finalTurfMask,(groundXY-vec2(-24.0,4.0))/vec2(48.0,96.0)).rgb;
-      diffuseColor.rgb*=mix(vec3(1.0),vec3(1.65,1.12,.65),condition.r);
-      diffuseColor.rgb*=mix(vec3(1.0),vec3(.59,.79,.83),condition.g);
-      if(condition.b>.004){
+      vec4 condition=texture2D(finalTurfMask,(groundXY-vec2(-24.0,4.0))/vec2(48.0,96.0));
+      diffuseColor.rgb*=condition.rgb*(2.0*255.0/254.0);
+      if(condition.a>.004){
        vec3 wornEarth=pow(texture2D(finalGroundSoil,vFinalGround.xz/1.35).rgb*vec3(.80,.83,.78),vec3(.7));
-       diffuseColor.rgb=mix(diffuseColor.rgb,wornEarth,condition.b);
+       diffuseColor.rgb=mix(diffuseColor.rgb,wornEarth,condition.a);
       }
      }`:''}
      vec2 maskUv=(groundXY-vec2(-46.0,-20.0))/vec2(92.0,136.0);
@@ -105,7 +120,7 @@ export function finishFinalCutGround(materials){
     }
     #include <alphamap_fragment>`);
   };
-  material.customProgramCacheKey=()=>key+'-ground-margins-turf-3';
+  material.customProgramCacheKey=()=>key+'-ground-margins-turf-5';
  }
  return {stats:()=>({mask:[width,height],maskBytes:data.byteLength,paths:paths.length,refuges:REFUGES.length,coveredTexels:covered,turfMask:[turfWidth,turfHeight],turfMaskBytes:turfData.byteLength,turfPatches:TURF_CONDITION_PATCHES.length,turfConditionedTexels:conditioned,soilSource:'ground-earth',physicalHeightChange:0,liveTireMarks:false}),dispose(){mask.dispose();turfMask.dispose();}};
 }

@@ -16,8 +16,14 @@ export function shadeVergeNormals(shader){
 }
 export function createCourseVergeSurface(map){
   const geometry=shapeVergeNormals(new THREE.PlaneGeometry(1,1,1,2));
-  const material=new THREE.MeshLambertMaterial({map,color:0x9eaba0,alphaTest:.2,side:THREE.DoubleSide});
-  material.onBeforeCompile=shadeVergeNormals;
-  material.customProgramCacheKey=()=> 'course-verge-lit-v1';
+  const material=new THREE.MeshLambertMaterial({map,color:0x7c8770,alphaTest:.2,side:THREE.DoubleSide});
+  material.userData.courseVergeTuft=true;
+  material.onBeforeCompile=shader=>{
+    shadeVergeNormals(shader);
+    // Ground unlit sky/ambient fill on low tufts so they do not glow cyan on
+    // dark dirt paths, while keeping full warm practical lantern illumination.
+    shader.fragmentShader=shader.fragmentShader.replace('#include <lights_fragment_end>','#include <lights_fragment_end>\nreflectedLight.indirectDiffuse*=vec3(0.58,0.62,0.50);');
+  };
+  material.customProgramCacheKey=()=> 'course-verge-lit-v2';
   return {geometry,material};
 }

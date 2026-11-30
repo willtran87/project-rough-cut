@@ -21,11 +21,13 @@ export function buildUnderGreenDistricts({scene,materials,layout,box,put,cyl,bal
  materials.soil.color.setHex(0xb4a991);materials.soil.userData.drainWorldUV=true;
  shadeDrainMaterial(materials.soil);finishBunkerSandEdges(materials.bankSand,materials.soil);
  const galleryRibs=buildGalleryMasonryRibs(put);
- for(const y of [12,20,28]){
+ for(const [yi,y]of [12,20,28].entries()){
   // At y 20 the east strand would hang across the LOW FLOW plate (x ±0.96); it grows just past the plate edge instead.
-  for(const x of [-1.8,y===20?1.25:.7]){
-   const points=[new THREE.Vector3(0,4.15,0),new THREE.Vector3(.17,3.82,.09),new THREE.Vector3(-.06,3.49,.19),new THREE.Vector3(.16,3.24,.31)];
-   putSecondaryRoot(put,points,.055,[x,0,-y]);
+  for(const [xi,x]of [-1.8,y===20?1.25:.7].entries()){
+   const mirror=(yi+xi)%2?-1:1,turn=(yi*.7+xi*1.1)-.6,cs=Math.cos(turn),sn=Math.sin(turn),tip=3.24+(yi*.07+xi*.05);
+   const raw=[[0,4.15,0],[.17*mirror,3.84,.09],[-.07*mirror,3.52,.18],[.15*mirror,tip,.29]];
+   const points=raw.map(([px,py,pz])=>new THREE.Vector3(px*cs-pz*sn,py,px*sn+pz*cs));
+   putSecondaryRoot(put,points,.05+.008*((yi+xi)%3),[x,0,-y]);
   }
   // Sprinkler risers disappear through a supported, gridded ceiling collar.
   put(cyl,'iron',1.9,4.02,-y,.29,.26,.29);

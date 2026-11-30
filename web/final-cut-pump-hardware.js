@@ -69,28 +69,25 @@ export function buildFinalCutPumpHardware({box,mesh,unit,cylinder,scene,material
  b('dark',.28,1.42,.301,.12,.12,.03);
  const indicatorGeometry=new THREE.BoxGeometry(.07,.07,.018),indicator=new THREE.Mesh(indicatorGeometry,materials.dark);indicator.position.set(PUMP.x+.28,1.42,-PUMP.y+.326);root.add(indicator);
  for(const side of [-1,1])b('metal',.28+side*.047,1.42,.335,.012,.11,.018);
- // Cylindrical outlet joins the original x17 feed. Flanges, gasket seams and
- // saddles replace the disconnected rectangular bars without raising the pipe.
+ // Cylindrical outlet drops straight into the subterranean irrigation main
+ // inside the pump shelter so all course water runs underground.
  const tube=(x,h,z,r,length,rz=0,rx=0)=>{parts++;mesh('metal',cylinder,x,h,z,r,length,r,null,rx,0,rz);};
- tube(12.74,.2,-39,.14,8.52,Math.PI/2);
- tube(17,.2,-56.5,.14,35,0,Math.PI/2);
- // A rounded elbow fills the meeting of both actual pipe centrelines.
- const elbowGeometry=new THREE.SphereGeometry(.14,12,8);parts++;mesh('metal',elbowGeometry,17,.2,-39,1,1,1);
+ tube(PUMP.x+.72,.2,-PUMP.y,.14,.56,Math.PI/2);
+ tube(PUMP.x+1.0,.1,-PUMP.y,.14,.22);
+ const elbowGeometry=new THREE.SphereGeometry(.14,12,8);parts++;
+ mesh('metal',elbowGeometry,PUMP.x+1.0,.2,-PUMP.y,1,1,1);
  const flange=(x,z,axis)=>{
   flanges++;
-  const rot=axis==='x'?[0,Math.PI/2]:[Math.PI/2,0];
-  for(const offset of [-.032,.032]){parts++;mesh('metal',cylinder,x+(axis==='x'?offset:0),.2,z+(axis==='z'?offset:0),.193,.048,.193,null,rot[0],0,rot[1]);}
-  parts++;mesh('dark',cylinder,x,.2,z,.186,.014,.186,null,rot[0],0,rot[1]);
+  const rot=axis==='x'?[0,Math.PI/2]:axis==='y'?[0,0]:[Math.PI/2,0];
+  for(const offset of [-.032,.032]){parts++;mesh('metal',cylinder,x+(axis==='x'?offset:0),.2+(axis==='y'?offset-.13:0),z+(axis==='z'?offset:0),.193,.048,.193,null,rot[0],0,rot[1]);}
+  parts++;mesh('dark',cylinder,x,.2+(axis==='y'?-.13:0),z,.186,.014,.186,null,rot[0],0,rot[1]);
   for(let k=0;k<6;k++){
-   const a=k*Math.PI/3,across=Math.cos(a)*.164,h=.2+Math.sin(a)*.164;
-   parts++;bolts++;mesh('brass',cylinder,x+(axis==='z'?across:0),h,z+(axis==='x'?across:0),.022,.125,.022,null,rot[0],0,rot[1]);
+   const a=k*Math.PI/3,c1=Math.cos(a)*.164,s1=Math.sin(a)*.164;
+   const fx=axis==='x'?x:x+c1,fy=axis==='y'?.07:.2+s1,fz=axis==='x'?z+c1:axis==='y'?z+s1:z;
+   parts++;bolts++;mesh('brass',cylinder,fx,fy,fz,.022,.125,.022,null,rot[0],0,rot[1]);
   }
  };
- flange(8.62,-39,'x');flange(16.7,-39,'x');
- for(const y of [43,52,61,70]){
-  flange(17,-y,'z');box('dark',17,.027,-y,.46,.054,.45);parts++;
-  for(const side of [-1,1]){box('metal',17+side*.17,.11,-y,.045,.17,.18);box('brass',17+side*.17,.201,-y,.05,.025,.18);parts+=2;}
- }
+ flange(PUMP.x+.62,-PUMP.y,'x');flange(PUMP.x+1.0,-PUMP.y,'y');
  let state={fill:0,open:false,needle:2.3};
  return {update(r){const fill=clamp(r.gauge??r.water,0,1);needle.rotation.z=2.3-fill*4.6;indicator.material=materials[fill>=1?'mint':r.pump?'amber':'dark'];state={fill,open:r.pump,needle:needle.rotation.z};},stats:()=>({...state,parts,flanges,bolts,gaugePixels:128}),dispose(){scene.remove(root);texture.dispose();dialMaterial.dispose();dialGeometry.dispose();needleGeometry.dispose();needleMaterial.dispose();hub.geometry.dispose();indicatorGeometry.dispose();}};
 }

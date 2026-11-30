@@ -16,7 +16,7 @@ for(const seed of [0,1,2]){
  // saved but no checkpoint, so every plan still has its opening strips left,
  // and flood the swale with a real valve Use before ringing.
  const r=createRun({seed,openingSeen:true,basins:{spent:['near','far']}});r.mode='playing';r.pump=true;assert(r.schedule.openingRemaining===CUT_PLANS[seed].opening);
- Object.assign(r.player,{x:.8,y:77.7,yaw:Math.PI});assert.equal(nearbyAction(r).id,'valve-swale');step(r,{use:true});assert.equal(r.basins.swale.state,'filling');
+ Object.assign(r.player,{x:.8,y:77.7,yaw:Math.PI});assert.equal(nearbyAction(r).id,'valve-swale');step(r,{use:true,useHeld:true});tick(r,3.5,{useHeld:true});assert.equal(r.basins.swale.state,'filling');
  Object.assign(r.player,{x:BELL.x,y:BELL.y+.9,yaw:Math.PI});Object.assign(r.rig,{phase:'disengage',age:2.3,deployment:0});
  assert.equal(nearbyAction(r).id,'bell');step(r,{use:true});assert.equal(r.rig.evidence,'groundskeeping bell');assert.equal(r.rig.lane,2);assert(r.rig.trapApproach);const remaining=r.schedule.openingRemaining;
  tick(r,60);assert(r.won);assert.equal(r.mode,'aftermath');assert.equal(r.checkpoint,2);traps.push({seed,openingRemainingAtLure:remaining,won:r.won});

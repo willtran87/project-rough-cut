@@ -12,7 +12,74 @@ export function preloadFinalCutJoeFinish(){
  if(!joeFinishMaps){const loader=new THREE.TextureLoader();joeFinishMaps=JOE_FINISH_JOBS.map(({name,folder})=>{const map=loader.loadAsync(new URL(`./assets/optimized/${folder}/${name}.webp`,import.meta.url).href);map.catch(()=>{});return map;});}
  return joeFinishMaps;
 }
+function contourJoeForearms(actor){
+ actor.updateWorldMatrix(true,true);
+ const bones=new Map();actor.traverse(o=>{if(o.isBone)bones.set(o.name,o);});
+ const sides=['L','R'].map(s=>({forearm:bones.get('Forearm'+s),hand:bones.get('Hand'+s)})).filter(s=>s.forearm&&s.hand);
+ if(!sides.length)return;
+ const v=new THREE.Vector3(),axis=new THREE.Vector3(),rel=new THREE.Vector3(),proj=new THREE.Vector3();
+ actor.traverse(o=>{
+  if(!o.isSkinnedMesh||!o.geometry?.attributes?.position||!o.skeleton)return;
+  const g=o.geometry,pos=g.attributes.position,si=g.attributes.skinIndex,sw=g.attributes.skinWeight;
+  if(!si||!sw)return;
+  const mats=Array.isArray(o.material)?o.material:[o.material];
+  const groups=g.groups?.length?g.groups:[{start:0,count:g.index?g.index.count:pos.count,materialIndex:0}];
+  const vMat=new Int16Array(pos.count).fill(-1);
+  for(const grp of groups){
+   const mIdx=grp.materialIndex||0;
+   if(g.index){const idx=g.index;for(let k=grp.start;k<grp.start+grp.count;k++)vMat[idx.getX(k)]=mIdx;}
+   else for(let k=grp.start;k<grp.start+grp.count;k++)vMat[k]=mIdx;
+  }
+  const inv=o.matrixWorld.clone().invert();
+  const segments=sides.map(({forearm,hand})=>{
+   const fIdx=o.skeleton.bones.indexOf(forearm),hIdx=o.skeleton.bones.indexOf(hand);
+   const a=forearm.getWorldPosition(new THREE.Vector3()).applyMatrix4(inv);
+   const b=hand.getWorldPosition(new THREE.Vector3()).applyMatrix4(inv);
+   return {fIdx,hIdx,a,b,lenSq:Math.max(1e-6,a.distanceToSquared(b))};
+  });
+  let changed=false;
+  for(let i=0;i<pos.count;i++){
+   v.fromBufferAttribute(pos,i);
+   if(v.y<.88)continue;
+   const matName=mats[vMat[i]]?.name||'';
+   if(matName!=='Sweater'&&matName!=='Skin')continue;
+   for(const seg of segments){
+    if(seg.fIdx<0||seg.hIdx<0||Math.sign(v.x)!==Math.sign(seg.a.x))continue;
+    let fW=0,hW=0;
+    for(let k=0;k<4;k++){const bi=si.getComponent(i,k),bw=sw.getComponent(i,k);if(bi===seg.fIdx)fW+=bw;else if(bi===seg.hIdx)hW+=bw;}
+    axis.subVectors(seg.b,seg.a);rel.subVectors(v,seg.a);
+    const t=rel.dot(axis)/seg.lenSq;
+    proj.copy(seg.a).addScaledVector(axis,Math.max(0,Math.min(1.15,t)));
+    const radial=v.clone().sub(proj),r=radial.length();
+    if(matName==='Sweater'&&(fW+hW>.05||(t>.42&&t<1.22&&r<.13))){
+     if(hW>0){
+      // Sweater cuffs belong physically to the forearm, never twisting with palm grip.
+      let merged=false;
+      for(let k=0;k<4;k++)if(si.getComponent(i,k)===seg.fIdx&&!merged){sw.setComponent(i,k,sw.getComponent(i,k)+hW);merged=true;}
+      for(let k=0;k<4;k++)if(si.getComponent(i,k)===seg.hIdx){if(!merged){si.setComponent(i,k,seg.fIdx);merged=true;}else sw.setComponent(i,k,0);}
+      sw.needsUpdate=true;si.needsUpdate=true;
+     }
+     if(t>.48&&t<1.25){
+      const tc=Math.min(t,1.0),u=Math.max(0,Math.min(1,(tc-.48)/.52));
+      const maxR=.051-.014*u*u*(3-2*u);
+      proj.copy(seg.a).addScaledVector(axis,tc);
+      if(r>maxR||t>1.0){
+       radial.multiplyScalar(r>1e-5?Math.min(1,maxR/r):0);
+       pos.setXYZ(i,proj.x+radial.x,proj.y+radial.y,proj.z+radial.z);changed=true;
+      }
+     }
+    }else if(matName==='Skin'&&hW>.2&&t>.82&&t<1.45&&r>.043){
+     proj.copy(seg.a).addScaledVector(axis,t);
+     radial.copy(v).sub(proj).multiplyScalar(.043/r);
+     pos.setXYZ(i,proj.x+radial.x,proj.y+radial.y,proj.z+radial.z);changed=true;
+    }
+   }
+  }
+  if(changed){pos.needsUpdate=true;g.computeVertexNormals();}
+ });
+}
 export async function finishFinalCutJoe(actor){
+ contourJoeForearms(actor);
  const originals=new Set(),materials=new Set(),textures=new Set(),skeletons=new Set();
  let skinMap=null,faceMap=null,faceMeshes=0,expression={from:'search',to:'search',blend:1};
  actor.traverse(o=>{
@@ -64,7 +131,7 @@ export async function finishFinalCutJoe(actor){
      outgoingLight=joeShade*joeShade;
      #include <opaque_fragment>`);
    };
-   material.customProgramCacheKey=()=>`final-cut-joe-finish-3-${face?'face':skin?'skin':garment?m.name:'body'}`;
+   material.customProgramCacheKey=()=>`final-cut-joe-finish-4-${face?'face':skin?'skin':garment?m.name:'body'}`;
    materials.add(material);return material;
   });
   o.material=Array.isArray(o.material)?next:next[0];

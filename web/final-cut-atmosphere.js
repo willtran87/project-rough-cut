@@ -3,6 +3,7 @@ import {REFUGES,WALLS,SECTORS,inside,isCut} from './final-cut-course.js';
 import {OVERLOOK} from './final-cut-arrival-layout.js';
 import {RIG_HEADLAMPS,RIG_BANK,CUT_HALF_WIDTH} from './final-cut-rig.js';
 import {headlampOrigin} from './final-cut-lamps.js';
+import {searchlightPan} from './final-cut-lighting.js';
 
 // Championship staging made only from unlit additive/alpha meshes. Nothing
 // here is a real light, no mesh is ever hidden or shown, and every pool has a
@@ -28,9 +29,12 @@ const bankLevel='float bankLevel(float bank,vec4 banks){return bank<-.5?1.:dot(b
 const beamVertex=`attribute float along;attribute vec3 tint;attribute vec3 gain;varying float vAlong;varying vec3 vTint;varying vec3 vNormal;varying vec3 vView;varying vec3 vWorld;uniform float wash;uniform vec4 banks;${bankLevel}
 void main(){vAlong=along;vTint=tint*(gain.x*wash*bankLevel(gain.z,banks)+gain.y);vec4 world=modelMatrix*vec4(position,1.);vWorld=world.xyz;vec4 mv=viewMatrix*world;vView=-mv.xyz;vNormal=normalMatrix*normal;gl_Position=projectionMatrix*mv;}`;
 const beamFragment=`varying float vAlong;varying vec3 vTint;varying vec3 vNormal;varying vec3 vView;varying vec3 vWorld;uniform float time;
-void main(){float range=length(vView),rim=abs(dot(normalize(vNormal),vView/max(range,.001)));
- float body=pow(rim,1.7)*pow(1.-vAlong,1.35)*smoothstep(0.,.05,vAlong)*smoothstep(.4,3.5,range);
- float dust=.8+.2*sin(vWorld.x*.83+vWorld.y*1.9+vWorld.z*.57+time*.4)*sin(vWorld.z*.31-time*.23+vWorld.y);
+void main(){float range=length(vView),rim=clamp(abs(dot(normalize(vNormal),vView/max(range,.001))),0.,1.);
+ // Lateral UV/radial feathering and natural distance falloff anchored right at the aperture.
+ float lateral=pow(rim,2.35)*smoothstep(.04,.52,rim);
+ float axial=exp(-vAlong*1.75)*(1.-smoothstep(.64,1.,vAlong))*smoothstep(0.,.006,vAlong);
+ float body=lateral*axial*smoothstep(.35,3.2,range);
+ float dust=.84+.16*sin(vWorld.x*.83+vWorld.y*1.9+vWorld.z*.57+time*.4)*sin(vWorld.z*.31-time*.23+vWorld.y);
  gl_FragColor=vec4(vTint*body*dust,1.);}`;
 const poolVertex=`attribute vec2 disc;attribute vec3 tint;attribute vec3 gain;varying vec2 vDisc;varying vec3 vTint;uniform float wash;uniform vec4 banks;${bankLevel}
 void main(){vDisc=disc;vTint=tint*(gain.x*wash*bankLevel(gain.z,banks)+gain.y);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`;
@@ -62,13 +66,18 @@ const clothFragment=`varying vec3 vTint;void main(){gl_FragColor=vec4(vTint,1.);
 
 function coneBuilder(){
  const position=[],normal=[],along=[],tint=[],gain=[],index=[],d=new THREE.Vector3(),u=new THREE.Vector3(),v=new THREE.Vector3(),n=new THREE.Vector3(),p=new THREE.Vector3();
- return {add(apex,target,radius,color,weights,segments=28,rings=6){
+ return {add(apex,target,radius,color,weights,segments=28,rings=6,aperture=null){
   d.set(target[0]-apex[0],target[1]-apex[1],target[2]-apex[2]);const length=d.length(),first=position.length/3;d.normalize();
-  u.set(Math.abs(d.y)>.9?1:0,Math.abs(d.y)>.9?0:1,0).cross(d).normalize();v.crossVectors(d,u);
+  // Keep u horizontal across the lamp bank and v perpendicular in the vertical plane.
+  if(Math.abs(d.y)<.98){u.set(0,1,0).cross(d).normalize();v.crossVectors(d,u).normalize();}
+  else{u.set(1,0,0).cross(d).normalize();v.crossVectors(d,u).normalize();}
+  const rx0=aperture?aperture[0]:radius*.045,ry0=aperture?aperture[1]:radius*.045;
   for(let ring=0;ring<=rings;ring++)for(let seg=0;seg<=segments;seg++){
-   const t=ring/rings,a=seg/segments*Math.PI*2,r=radius*(.03+.97*t);n.copy(u).multiplyScalar(Math.cos(a)).addScaledVector(v,Math.sin(a));
-   p.set(apex[0],apex[1],apex[2]).addScaledVector(d,length*t).addScaledVector(n,r);position.push(p.x,p.y,p.z);
-   n.multiplyScalar(length).addScaledVector(d,-radius).normalize();normal.push(n.x,n.y,n.z);along.push(t);tint.push(...color);gain.push(weights[0],weights[1],weights[2]??-1);
+   const frac=ring/rings,t=Math.pow(frac,1.45),a=seg/segments*Math.PI*2,ca=Math.cos(a),sa=Math.sin(a);
+   const rx=rx0+(radius-rx0)*t,ry=ry0+(radius-ry0)*t;
+   p.set(apex[0],apex[1],apex[2]).addScaledVector(d,length*t).addScaledVector(u,ca*rx).addScaledVector(v,sa*ry);position.push(p.x,p.y,p.z);
+   n.copy(u).multiplyScalar(ca/Math.max(rx,.02)).addScaledVector(v,sa/Math.max(ry,.02)).normalize().multiplyScalar(length).addScaledVector(d,-(radius-rx0)).normalize();
+   normal.push(n.x,n.y,n.z);along.push(t);tint.push(...color);gain.push(weights[0],weights[1],weights[2]??-1);
    if(ring<rings&&seg<segments){const q=first+ring*(segments+1)+seg;index.push(q,q+1,q+segments+1,q+1,q+segments+2,q+segments+1);}
   }
  },build(){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(position,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(normal,3));g.setAttribute('along',new THREE.Float32BufferAttribute(along,1));g.setAttribute('tint',new THREE.Float32BufferAttribute(tint,3));g.setAttribute('gain',new THREE.Float32BufferAttribute(gain,3));g.setIndex(index);g.computeBoundingSphere();return g;}};
@@ -82,9 +91,15 @@ export function createFinalCutAtmosphere(scene,body,{clippingGeometry,clippingMa
  const time={value:0},wash={value:0},haze={value:0},dawn={value:0},banks={value:new THREE.Vector4(1,1,1,1)},beam={value:0},calm={value:1},resources=[];
  const keep=(...items)=>{resources.push(...items);return items[0];};
  const place=(mesh,name,order)=>{mesh.name=name;mesh.frustumCulled=false;mesh.renderOrder=order;mesh.matrixAutoUpdate=false;return mesh;};
- // Tournament floodlight shafts and the refuge doorway cones share one draw.
+ // Tournament floodlight shafts originate right on each aimed lamp-bank lens aperture.
  const cones=coneBuilder(),warm=[1,.72,.4],flood=[.66,.7,.56];
- FLOOD_MASTS.forEach((m,i)=>{if(!lite||i>1)cones.add([m.x,9.9,-m.y],[m.aim.x,0,-m.aim.y],Math.hypot(m.aim.x-m.x,m.aim.y-m.y,9.9)*.34,flood,[.42,0,i],lite?14:28,lite?3:6);});
+ FLOOD_MASTS.forEach((m,i)=>{
+  if(!lite||i>1){
+   const dx=m.aim.x-m.x,dz=-m.aim.y-(-m.y),horiz=Math.max(.01,Math.hypot(dx,dz)),ux=dx/horiz,uz=dz/horiz;
+   const apex=[m.x+ux*.24,10.26,-m.y+uz*.24];
+   cones.add(apex,[m.aim.x,0,-m.aim.y],Math.hypot(dx,m.aim.y-m.y,10.26)*.32,flood,[.46,0,i],lite?16:32,lite?5:8,[.88,.42]);
+  }
+ });
  for(const s of REFUGES){const x=s.x+s.w/2+.23;cones.add([x,2.19,-s.y],[x+.35,0,-s.y],1.5,warm,[0,.3],20,4);}
  const shafts=place(new THREE.Mesh(keep(cones.build()),keep(additive(beamVertex,beamFragment,{time,wash,banks}))),'FinalCutLightShafts',20);scene.add(shafts);
  // Two slow searchlights stand beyond the public road end of the hole.
@@ -120,7 +135,7 @@ export function createFinalCutAtmosphere(scene,body,{clippingGeometry,clippingMa
  // One billboard draw: fixed lamp glows first, then pooled exhaust and mulch.
  const glows=[];
  const glow=(x,y,z,size,color,stretch=1,power=2.4,push=.3,lit=0)=>glows.push({x,y,z,size,color,stretch,power,push,lit})-1;
- FLOOD_MASTS.forEach((m,i)=>{for(const side of [-1,1])glow(m.x,10.2,-m.y+side*.3,7.5,[.5,.47,.34],1.9,3,.5,i+1);});
+ FLOOD_MASTS.forEach((m,i)=>{const dx=m.aim.x-m.x,dz=-m.aim.y-(-m.y),h=Math.max(.01,Math.hypot(dx,dz));glow(m.x+dx/h*.28,10.26,-m.y+dz/h*.28,6.2,[.5,.47,.34],1.85,3.1,.45,i+1);});
  for(const dx of [-2.6,0,2.6])glow(OVERLOOK_SIGN.x+dx,OVERLOOK_SIGN.height+.5,OVERLOOK_SIGN.z+.33,1.7,[.5,.38,.2],1.5,2.2,.25);
  for(const s of REFUGES){glow(s.x+s.w/2+.23,2.2,-s.y,2.2,[.5,.34,.16]);glow(s.x,2.42,-s.y,2.6,[.42,.28,.13]);}
  for(const w of REFUGE_WASHES)glow(w.x+w.nx*.12,2.52,w.z+w.nz*.12,.95,[.42,.3,.15],1,2.2,.15);
@@ -152,9 +167,10 @@ export function createFinalCutAtmosphere(scene,body,{clippingGeometry,clippingMa
   for(const {mesh,spec}of searchlights)mesh.rotation.set(.4+Math.sin(clock*.11+spec.phase)*.24,0,spec.lean+Math.sin(clock*.083+spec.phase*1.7)*.34);
   for(let i=0;i<fixed;i++)if(glows[i].lit){const level=courseWash*banks.value.getComponent(glows[i].lit-1);tint[i*4+3]=0;tint[i*4]=glows[i].color[0]*level;tint[i*4+1]=glows[i].color[1]*level;tint[i*4+2]=glows[i].color[2]*level;}
   const sink=body.position.y;
+  headBeams.rotation.y=-searchlightPan(r);
   for(const {spec,slot}of headGlow){const o=headlampOrigin(spec),k=slot*4;spot[k]=j.x+o[0]*cs-o[2]*sn;spot[k+1]=o[1]+sink;spot[k+2]=-j.y+o[0]*sn+o[2]*cs;spot[k+3]=3.1*lampBeam;}
-  // Exhaust: idle wisps, working plumes, heavy smoke while bogged, then steam.
-  const bogged=r.won&&r.ending.age<7,rate=engine<=0?0:r.won?(bogged?24:2.5):j.speed>0?13:5;
+  // Exhaust: idle wisps, working plumes, Stage 2 radiator strain, heavy smoke while bogged, then steam.
+  const bogged=r.won&&r.ending.age<7,rate=engine<=0?0:r.won?(bogged?24:2.5):j.speed>0?(13+(r.stage||0)*4):5+(r.stage||0)*2;
   puffDebt=Math.min(4,puffDebt+rate*dt);
   while(puffDebt>=1){puffDebt--;const e=EXHAUSTS[puffs.next%2],lift=bogged?2.4:1.5;emit(puffs,j.x+e[0]*cs-e[2]*sn,e[1]+sink,-j.y+e[0]*sn+e[2]*cs,.5+random()*.5,lift+random()*.7,.25*(random()-.5),bogged?3.2:2.3+random()*.6);}
   // Cuttings leave the reels only where standing rough is actually being cut.

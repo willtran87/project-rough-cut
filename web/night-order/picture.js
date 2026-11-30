@@ -34,16 +34,15 @@ export function createNightPicture(THREE,{now=()=>performance.now()}={}){
    if(gameplay&&lastPresented)quality.frame(t-lastPresented);
    lastPresented=gameplay?t:0;
    const level=software?'off':FORCED||quality.preset.finish;
-   if(level==='off')return false;
    if(!finish||finishRenderer!==renderer){finish?.dispose();finish=createScreenFinish(THREE,renderer,{look:LOOKS.nightOrder,level});finishRenderer=renderer;}
    const p=frame?.polish||null;
    // Ease tension so the vignette never steps between frames.
    tension+=((p?.tension||0)-tension)*.08;
-   mood.tension=tension;mood.pulse=p?.pulse||0;mood.flash=p?.flash||0;
+   mood.tension=tension;mood.pulse=p?.pulse||0;mood.flash=p?.flash||0;mood.fade=p?.fade??1;
    const film=p?p.grain!==false:grain;grain=film;
    finish.setLevel(level);finish.setReduced(!!frame?.reducedMotion);
    finish.setLook({grain:film?LOOKS.nightOrder.grain:0});
-   finish.setTension(mood.tension);finish.setPulse(mood.pulse);finish.setFlash(mood.flash,p?.flashColor??mood.flashColor);
+   finish.setTension(mood.tension);finish.setPulse(mood.pulse);finish.setFlash(mood.flash,p?.flashColor??mood.flashColor);finish.setFade(mood.fade);
    return finish.apply(t/1000);
   },
   stats(){return {choice:quality.choice,level:quality.level,autoSteps:quality.autoSteps,finish:software?'off':FORCED||quality.preset.finish,applied:finish?.applied||0,grain,tension:+tension.toFixed(3),pulse:mood.pulse,flash:mood.flash,viewScale:quality.preset.viewScale,shadows:quality.preset.shadows,effects:quality.preset.effects,resolution:quality.preset.resolution};},

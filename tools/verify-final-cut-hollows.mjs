@@ -12,18 +12,24 @@ import {finaleOutcome} from '../web/final-cut-outcome.js';
 
 const checks=[],dt=1/60;
 const wait=(r,seconds,input={})=>{for(let t=0;t<seconds&&['playing','aftermath'].includes(r.mode);t+=dt)step(r,input,dt);};
-const fresh=()=>{const r=createRun({checkpoint:1,openingSeen:true});r.mode='playing';Object.assign(r.player,{x:10,y:38});return r;};
+const fresh=()=>{const r=createRun({checkpoint:1,openingSeen:true});r.mode='playing';Object.assign(r.player,{x:10,y:13});return r;};
 const near=basinById('near'),swale=basinById('swale');
 
-// Pressure, one basin at a time, and it does not stay.
+// Pressure, one basin at a time, and hold-to-crank quarter-turn ratchets.
 {
  const dry=createRun({openingSeen:true});dry.mode='playing';assert(!valveState(dry,near).ok,'no pressure before the pump is primed');
  const r=fresh();assert(valveState(r,near).ok);assert(!valveState(r,swale).ok,'the nursery valve is locked before two holds');
- openValve(r,near);wait(r,T.fill-.2);assert.equal(r.basins.near.state,'filling');wait(r,.4);assert.equal(r.basins.near.state,'full');assert(!valveState(r,near).ok);
+ // Test hold-to-crank with quarter-turn saved notch when releasing early to dodge!
+ Object.assign(r.player,{x:near.valve.x,y:near.valve.y+.7,yaw:Math.PI});
+ step(r,{use:true,useHeld:true},dt);assert.equal(r.basins.near.state,'dry','tap starts cranking, does not instantly open');
+ wait(r,1.1,{useHeld:true});assert.equal(r.basins.near.notch,1,'first quarter-turn notch locked');assert.equal(r.lastNoise?.source,'valve','valve squeal alerts Joe while cranking');
+ wait(r,.4,{});assert.equal(r.basins.near.crank,.25,'releasing snaps back to saved quarter-turn notch');
+ wait(r,2.7,{useHeld:true});assert.equal(r.basins.near.state,'filling','holding through 4/4 turns opens the valve');
+ wait(r,T.fill-.2);assert.equal(r.basins.near.state,'filling');wait(r,.4);assert.equal(r.basins.near.state,'full');assert(!valveState(r,near).ok);
  openValve(r,basinById('middle'));assert.equal(r.basins.near.state,'draining','a second valve takes the pressure');
  wait(r,T.drain+.2);assert.equal(r.basins.near.state,'dry');wait(r,T.fill+T.hold+T.drain+.5);assert.equal(r.basins.middle.state,'dry','standing water drains by itself');
  assert.equal(r.water,0);assert.equal(stageOf(r),0);
- checks.push('Valves need the pump, feed one basin at a time, and every flood drains');
+ checks.push('Valves require 3.4s hold-to-crank with saved quarter-turn notches, squeal to alert Joe, feed one basin at a time, and drain');
 }
 // A full hollow holds him; a half-full one only slows him; a used one is finished.
 {
@@ -47,8 +53,8 @@ const near=basinById('near'),swale=basinById('swale');
 }
 // The bell stands in the open, and the breaker blinds him at a distance.
 {
- const r=fresh();Object.assign(r.player,{x:-11.6,y:85,yaw:Math.PI/2});assert(refuge(r.player));assert.notEqual(nearbyAction(r)?.id,'bell','the bell cannot be rung from inside the pavilion');
- assert(Math.hypot(BELL.x+11,BELL.y-85)>4);
+ const r=fresh();Object.assign(r.player,{x:10,y:13,yaw:0});assert(refuge(r.player));assert.notEqual(nearbyAction(r)?.id,'bell','the bell cannot be rung from inside a shelter');
+ assert(Math.hypot(BELL.x+12,BELL.y-88)>4);
  Object.assign(r.player,{x:BREAKER.x+.8,y:BREAKER.y,yaw:-Math.PI/2});assert.equal(nearbyAction(r)?.id,'breaker');
  Object.assign(r.rig,{x:-20,y:50});Object.assign(r.player,{x:5,y:50});const lit=seesPlayer(r);
  Object.assign(r.player,{x:BREAKER.x+.8,y:BREAKER.y,yaw:-Math.PI/2});step(r,{use:true},dt);assert(r.blackout.until>r.time);assert.equal(r.lastNoise.source,'breaker');
@@ -57,22 +63,22 @@ const near=basinById('near'),swale=basinById('swale');
  wait(r,BLACKOUT.seconds+BLACKOUT.restore+.2);assert.equal(lightsDown(r),0);
  checks.push('The bell needs open ground; the breaker drops the lights, makes noise and comes back by itself');
 }
-// A scripted player wins on every cutting plan by flooding the strip he commits to.
+// A scripted player wins on every cutting plan by cranking open the strip he commits to.
 const rounds=[];
 for(const seed of [0,1,2]){
  const r=createRun({seed});r.mode='playing';Object.assign(r.arrival,{reached:true,ready:true,requested:true});Object.assign(r.player,{x:-3.5,y:3});
  for(let n=0;n<6000&&!r.arrival.open;n++)step(r,{},dt);assert(r.arrival.open);
- r.pump=true;r.checkpoint=1;Object.assign(r.player,{x:10,y:38});
- const use=()=>step(r,{use:true},dt),spot=b=>({x:b.valve.x,y:b.valve.y+(b.valve.y>b.y?.7:-.7),yaw:b.valve.y>b.y?Math.PI:0});
+ r.pump=true;r.checkpoint=1;Object.assign(r.player,{x:10,y:13});
+ const crank=b=>{Object.assign(r.player,spot(b));step(r,{use:true,useHeld:true},dt);while(!['filling','full'].includes(r.basins[b.id].state)&&r.mode==='playing')step(r,{useHeld:true},dt);},use=()=>step(r,{use:true},dt),spot=b=>({x:b.valve.x,y:b.valve.y+(b.valve.y>b.y?.7:-.7),yaw:b.valve.y>b.y?Math.PI:0});
  let last=r.rig.phase,bell=-99;
  for(let n=0;n<60*400&&r.mode==='playing';n++){
   const j=r.rig;
   if(j.phase!==last){last=j.phase;
-   if(j.phase==='turn'&&r.stage<2&&j.attack?.axis!=='y'){const b=BASINS.find(b=>!b.final&&b.lane===j.lane&&r.basins[b.id].state==='dry');if(b){Object.assign(r.player,spot(b));use();Object.assign(r.player,{x:10,y:38});}}
+   if(j.phase==='turn'&&r.stage<2&&(!j.attack||j.attack.axis==='x')){const b=BASINS.find(b=>!b.final&&b.lane===j.lane&&r.basins[b.id].state==='dry');if(b){crank(b);Object.assign(r.player,{x:10,y:13});}}
   }
   if(r.stage>=2){
-   if(r.basins.swale.state==='dry'&&j.phase==='turn'){Object.assign(r.player,spot(swale));use();}
-   if(swaleArmed(r)&&r.time-bell>6&&!j.trapApproach){Object.assign(r.player,{x:BELL.x,y:BELL.y+.9,yaw:Math.PI});use();bell=r.time;Object.assign(r.player,{x:-16,y:86});}
+   if(r.basins.swale.state==='dry'&&j.phase==='turn'){crank(swale);Object.assign(r.player,{x:10,y:13});}
+   if(swaleArmed(r)&&r.time-bell>6&&!j.trapApproach){Object.assign(r.player,{x:BELL.x,y:BELL.y+.9,yaw:Math.PI});use();bell=r.time;Object.assign(r.player,{x:10,y:13});}
   }
   step(r,{},dt);
  }

@@ -46,8 +46,8 @@ function fixtureGeometry({w,h,d}){
  return {shell:merge(shell),glass:merge(glass)};
 }
 
-export function createFinalCutLamps(materials,audit){
- const metal=createMachineFinishMaterial(),geometries=new Map(),fixtures=[];
+export function createFinalCutLamps(materials,audit,sharedMaterial=null){
+ const metal=sharedMaterial||createMachineFinishMaterial(),geometries=new Map(),fixtures=[];
  materials.headLamp.vertexColors=materials.wingLamp.vertexColors=true;
  function add(parent,spec,channel='headLamp',rotation=0,id=spec.id){
   const key=[spec.w,spec.h,spec.d].join('|');
@@ -64,5 +64,5 @@ export function createFinalCutLamps(materials,audit){
  return {fixtures,add,addHeadlamps(body){for(const spec of RIG_HEADLAMPS)add(body,spec);},
   addCab(cab){return add(cab,CAB_LAMP,'headLamp',-Math.PI/2);},
   stats:()=>({fixtures:fixtures.length,meshes:fixtures.length*2,geometries:geometries.size*2,materials:3,ownedMaterials:1,sharedLensMaterials:2,triangles:fixtures.reduce((n,f)=>n+f.group.children.reduce((t,m)=>t+m.geometry.index.count/3,0),0),uniqueTriangles:[...geometries.values()].reduce((n,g)=>n+(g.shell.index.count+g.glass.index.count)/3,0)}),
-  dispose(){metal.dispose();}};
+  dispose(){if(!sharedMaterial)metal.dispose();}};
 }

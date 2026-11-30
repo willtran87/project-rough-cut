@@ -3,9 +3,12 @@ import * as THREE from './vendor/three/three.module.js';
 // Painted estate enamel and paper use a discrete source grid. Text is fitted
 // at that grid before integer enlargement, never squeezed with fillText's
 // maxWidth argument. Keep distress at the rim, away from directions and clues.
+let scratchCanvas=null,scratchCtx=null;
 export function paintFinalCutSign(ctx,text,{width,height,color='#ded3a9',bg='#172c27',kind='direction'}={}){
- const scale=width<1?8:width<3?4:width<8?2:1,w=ctx.canvas.width/scale,h=ctx.canvas.height/scale;
- const source=document.createElement('canvas');source.width=w;source.height=Math.ceil(h);const c=source.getContext('2d');
+ const scale=width<1?8:width<3?4:width<8?2:1,w=ctx.canvas.width/scale,h=ctx.canvas.height/scale,sh=Math.ceil(h);
+ if(!scratchCanvas){scratchCanvas=document.createElement('canvas');scratchCtx=scratchCanvas.getContext('2d');}
+ if(scratchCanvas.width!==w||scratchCanvas.height!==sh){scratchCanvas.width=w;scratchCanvas.height=sh;}
+ const source=scratchCanvas,c=scratchCtx;
  const paper=kind==='paper',board=kind==='board',warning=kind==='warning',identity=kind==='identity';
  const ink=paper?'#29362e':color,face=paper?'#d3c69f':bg,rim=Math.max(1,Math.round(Math.min(w,h)*.045));
  c.fillStyle=paper?'#695c3e':'#091512';c.fillRect(0,0,w,h);
