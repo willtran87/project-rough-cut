@@ -15,12 +15,24 @@ float joeRib(float coord){float a=1.0-smoothstep(.25,.7,fwidth(coord));return .5
 export function joeGarmentFinish(name){
  if(name==='Sweater')return `
   float elbow=joeWear(vec3(.27,1.16,.18),vec3(.095,.105,.10));
-  float cuff=joeWear(vec3(.225,1.075,-.085),vec3(.075,.065,.065));
+  float cuff=joeWear(vec3(.225,1.075,-.085),vec3(.082,.072,.075));
+  float cuffWelt=smoothstep(-.04,-.095,joeRest.z)*step(.13,abs(joeRest.x))*step(.96,joeRest.y)*(1.0- step(1.19,joeRest.y));
   float hem=(1.0-smoothstep(.97,1.015,joeRest.y))*smoothstep(.01,.12,joeRest.z);
-  float ribs=mix(joeRib(joeRest.y/.0045),joeRib(joeRest.z/.0045),cuff);
-  diffuseColor.rgb*=1.0-.16*max(cuff,hem)+.06*ribs*max(cuff,hem);
+  float ribs=mix(joeRib(joeRest.y/.0045),joeRib((atan(joeRestNormal.y,joeRestNormal.x)+3.14159)*.055),max(cuff,cuffWelt));
+  diffuseColor.rgb*=1.0-.20*max(max(cuff,cuffWelt*.85),hem)+.07*ribs*max(max(cuff,cuffWelt),hem);
+  diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.78,.84,.72),cuffWelt*.45);
   float nap=dot(diffuseColor.rgb,vec3(.299,.587,.114));
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(nap)*1.18,elbow*.34);
+ `;
+ if(name==='Skin')return `
+  float handMask=smoothstep(-.062,-.098,joeRest.z)*step(.13,abs(joeRest.x))*step(.94,joeRest.y)*(1.0-step(1.19,joeRest.y));
+  if(handMask>.001){
+   float stitch=joeRib(joeRest.x/.006)*joeRib(joeRest.z/.006);
+   float welt=(1.0-smoothstep(-.098,-.068,joeRest.z))*handMask;
+   vec3 glove=mix(vec3(.30,.26,.18),vec3(.22,.19,.13),clamp(.5-.5*joeRestNormal.y,0.0,1.0))*(.94+.10*stitch);
+   glove=mix(glove,vec3(.16,.21,.17),welt*.55);
+   diffuseColor.rgb=mix(diffuseColor.rgb,glove,handMask*.92);
+  }
  `;
  if(name==='Trousers')return `
   float knee=joeWear(vec3(.11,.53,.30),vec3(.095,.14,.09));

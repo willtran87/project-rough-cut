@@ -2,7 +2,7 @@ import {lineClear} from './final-cut-course.js';
 import {scoreFrame} from './final-cut-drama.js';
 import {uneaseFrame} from './final-cut-unease.js';
 import {approachingCut} from './final-cut-messages.js';
-import {createFinalCutVoice,loadJoeAssets} from './final-cut-voice.js';
+import {createFinalCutVoice,loadJoeAssets} from './final-cut-voice.js?v=20261129-nowalls1';
 import {announcementClip,PA_POSITION} from './final-cut-announcement.js';
 import {createFinalCutFootsteps} from './final-cut-footsteps.js';
 import {ambushTell,reedsOcclude} from './final-cut-ambush.js';
@@ -50,8 +50,8 @@ export function createFinalCutAudio(preferences,initialRun){
   const dx=r.rig.x-r.player.x,dy=r.rig.y-r.player.y,d=Math.hypot(dx,dy),yaw=r.player.yaw+r.player.rearAngle,pan=(dx*Math.cos(yaw)-dy*Math.sin(yaw))/Math.max(1,d);
   const clear=lineClear(r.player,r.rig,.9)&&!reedsOcclude(r.player,r.rig),occluded=(r.player.focus?1.1:1)*(clear?1:.45),attenuation=1/(1+d*.055),j=r.rig,disabled=j.phase==='disabled'||!r.arrival.ready,bog=j.phase==='bogged';stats.machineryOccluded=!clear;
   value(voices.engine.pan.pan,pan);value(voices.reels.pan.pan,pan);
-  value(voices.engine.source.frequency,disabled?23:bog?Math.max(24,50-j.age*3):j.phase==='pass'?64:39+Math.min(16,j.speed||0));
-  value(voices.engine.filter.frequency,disabled?80:clear?280:140);value(voices.engine.gain.gain,disabled?0:attenuation*.18*occluded);
+  value(voices.engine.source.frequency,disabled?23:bog?Math.max(24,50-j.age*3):j.phase==='stalk'?31:j.phase==='pass'?64+r.stage*4:39+r.stage*2+Math.min(16,j.speed||0));
+  value(voices.engine.filter.frequency,disabled?80:j.phase==='stalk'?115:clear?280+r.stage*30:140);value(voices.engine.gain.gain,disabled?0:attenuation*(j.phase==='stalk'?.09*(r.player.focus?2.2:1):.18*occluded));
   value(voices.reels.gain.gain,(j.phase==='pass'?attenuation*.24:bog?Math.max(0,.2-j.age*.03):disabled?0:.008)*(clear?1:.65));value(voices.reels.filter.frequency,j.phase==='pass'?(clear?1800:650):500);
   const tell=ambushTell(r),rx=(tell?.x??j.x)-r.player.x,ry=(tell?.y??j.y)-r.player.y,rd=Math.hypot(rx,ry);
   value(voices.rustle.pan.pan,(rx*Math.cos(yaw)-ry*Math.sin(yaw))/Math.max(1,rd));
@@ -76,11 +76,11 @@ export function createFinalCutAudio(preferences,initialRun){
   value(voices.traffic.gain.gain,road?.012+.025*passing:0);value(voices.traffic.pan.pan,Math.sin(r.time*.11));
   value(voices.breath.gain.gain,road?.012*Math.pow(Math.max(0,Math.sin(r.time*2)),2):0);
   stats.roadMix=road;stats.arrivalSound=sluice?'sluice drips':r.route==='garage'&&r.player.y<-10?'garage service walk':null;stats.engineStarted=r.arrival.ready;stats.finalApplause=r.won&&r.ending.age>=8&&r.ending.age<9.2;
-  for(const e of r.events){const id=e.time+':'+e.type+':'+(e.id||'');if(e.time<r.time-.12||heard.has(id))continue;if(['break-prop','protected-pass','manifold-rupture','rig-shutdown','gate-latched','garage-latch'].includes(e.type)){
-   heard.add(id);if(heard.size>128)heard.delete(heard.values().next().value);stats.events++;const v=voices[e.type==='break-prop'?'crack':'scrape'],ex=(e.x??j.x)-r.player.x,ey=(e.y??j.y)-r.player.y,dist=Math.hypot(ex,ey);
-   v.pan.pan.setValueAtTime((ex*Math.cos(yaw)-ey*Math.sin(yaw))/Math.max(1,dist),ctx.currentTime);v.gain.gain.cancelScheduledValues(ctx.currentTime);v.gain.gain.setValueAtTime(.22/(1+dist*.06),ctx.currentTime);v.gain.gain.exponentialRampToValueAtTime(.0001,ctx.currentTime+(e.type==='break-prop'||e.type==='gate-latched'?.35:1.3));
-  }else if(['bell','ball-land','pump','victory'].includes(e.type)){
-   heard.add(id);if(heard.size>128)heard.delete(heard.values().next().value);stats.events++;const v=voices.bell,ex=(e.x??r.player.x)-r.player.x,ey=(e.y??r.player.y)-r.player.y,dist=Math.hypot(ex,ey);v.pan.pan.setValueAtTime((ex*Math.cos(yaw)-ey*Math.sin(yaw))/Math.max(1,dist),ctx.currentTime);v.source.frequency.setValueAtTime(e.type==='bell'?890:e.type==='ball-land'?1250:e.type==='pump'?280:105,ctx.currentTime);v.gain.gain.cancelScheduledValues(ctx.currentTime);v.gain.gain.setValueAtTime((e.type==='ball-land'?.09:.15)/(1+dist*.06),ctx.currentTime);v.gain.gain.exponentialRampToValueAtTime(.0001,ctx.currentTime+(e.type==='bell'?2.4:.5));
+  for(const e of r.events){const id=e.time+':'+e.type+':'+(e.id||'')+':'+(e.notch||'');if(e.time<r.time-.12||heard.has(id))continue;if(['break-prop','protected-pass','manifold-rupture','rig-shutdown','gate-latched','garage-latch','ball-ricochet','cab-rattled','turf-slide','dispatch-file','dispatch-keep','valve-crank-start'].includes(e.type)){
+   heard.add(id);if(heard.size>128)heard.delete(heard.values().next().value);stats.events++;const v=voices[['break-prop','ball-ricochet','cab-rattled'].includes(e.type)?'crack':'scrape'],ex=(e.x??j.x)-r.player.x,ey=(e.y??j.y)-r.player.y,dist=Math.hypot(ex,ey);
+   v.pan.pan.setValueAtTime((ex*Math.cos(yaw)-ey*Math.sin(yaw))/Math.max(1,dist),ctx.currentTime);v.gain.gain.cancelScheduledValues(ctx.currentTime);v.gain.gain.setValueAtTime(.22/(1+dist*.06),ctx.currentTime);v.gain.gain.exponentialRampToValueAtTime(.0001,ctx.currentTime+(e.type==='valve-crank-start'?.85:['break-prop','gate-latched','ball-ricochet','cab-rattled','turf-slide','dispatch-file','dispatch-keep'].includes(e.type)?.35:1.3));
+  }else if(['bell','ball-land','pump','victory','telemetry-ping','scoreboard-override','valve-notch','valve'].includes(e.type)){
+   heard.add(id);if(heard.size>128)heard.delete(heard.values().next().value);stats.events++;const v=voices.bell,ex=(e.x??r.player.x)-r.player.x,ey=(e.y??r.player.y)-r.player.y,dist=Math.hypot(ex,ey);v.pan.pan.setValueAtTime((ex*Math.cos(yaw)-ey*Math.sin(yaw))/Math.max(1,dist),ctx.currentTime);v.source.frequency.setValueAtTime(e.type==='bell'?890:e.type==='valve-notch'?360+(e.notch||1)*110:e.type==='valve'?580:e.type==='telemetry-ping'?1080:e.type==='scoreboard-override'?740:e.type==='ball-land'?1250:e.type==='pump'?280:105,ctx.currentTime);v.gain.gain.cancelScheduledValues(ctx.currentTime);v.gain.gain.setValueAtTime((e.type==='ball-land'?.09:e.type==='valve-notch'?.12:.16)/(1+dist*.06),ctx.currentTime);v.gain.gain.exponentialRampToValueAtTime(.0001,ctx.currentTime+(e.type==='bell'?2.4:e.type==='scoreboard-override'?1.4:e.type==='valve-notch'?.28:.5));
   }}running=live;
  }
  // The live context and category buses, for the chapter's extra sound layers.

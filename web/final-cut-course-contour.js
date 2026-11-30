@@ -1,11 +1,11 @@
 import * as THREE from './vendor/three/three.module.js';
 
-// The hole bends past the pump, then returns alongside the low nursery swale.
-// This is short maintained turf: only the existing tall sectors conceal a player.
+// The championship fairway sweeps across the wide-open central expanse, then
+// bends west of the low nursery swale into the 18th putting green.
 export const FAIRWAY_PROFILE=[
- {y:4,x:-2,w:6},{y:18,x:4,w:16},{y:26,x:13,w:18},
- {y:32,x:19,w:8},{y:44,x:19,w:8},{y:58,x:16,w:10},
- {y:60,x:16,w:10},{y:68,x:-3,w:10},{y:80,x:-3,w:10},{y:84,x:0,w:12}
+ {y:4,x:-2,w:6},{y:18,x:1,w:18},{y:26,x:5,w:24},
+ {y:38,x:2,w:28},{y:50,x:-1,w:26},{y:58,x:3,w:26},
+ {y:64,x:1,w:20},{y:70,x:-4,w:13},{y:80,x:-3,w:12},{y:84,x:0,w:13}
 ];
 export const FINISH_GREEN={x:0,y:88,rx:8,ry:5,collar:1.15};
 export function fairwaySection(y){
@@ -59,12 +59,23 @@ export function createFinalCutCourseContour(scene,grassMaterial){
   shader.vertexShader='attribute float turfSmoothness; varying float vTurfSmoothness;\n'+shader.vertexShader;
   shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvTurfSmoothness=turfSmoothness;');
   shader.fragmentShader='varying float vTurfSmoothness;\n'+shader.fragmentShader;
-  shader.fragmentShader=shader.fragmentShader.replace('diffuseColor*=courseTexel;','diffuseColor*=mix(courseTexel,vec4(.13,.17,.065,1.0),vTurfSmoothness*.25);');
+  shader.fragmentShader=shader.fragmentShader.replace('diffuseColor*=courseTexel;',`{
+   vec2 cXY=vec2(vFinalGround.x,-vFinalGround.z);
+   // World-space championship mowing-stripe bands & cross-cut roller nap.
+   float bend=sin(clamp((cXY.y-4.0)/80.0,0.0,1.0)*3.14159)*5.5;
+   float passBand=.5+.5*cos((cXY.x-bend)*1.82);
+   float crossBand=.5+.5*cos(cXY.y*.98);
+   float putts=.5+.5*cos((cXY.x*.92+cXY.y*.39)*2.65);
+   float stripeMix=mix(smoothstep(.28,.72,passBand)*.09+smoothstep(.3,.7,crossBand)*.055,smoothstep(.25,.75,putts)*.10,smoothstep(.38,.58,vTurfSmoothness));
+   vec4 mowedTexel=mix(courseTexel,vec4(.13,.17,.065,1.0),vTurfSmoothness*.22);
+   mowedTexel.rgb*=1.0+(stripeMix-.065)*clamp(vTurfSmoothness*2.4,0.0,1.0);
+   diffuseColor*=mowedTexel;
+  }`);
   // Match the surrounding turf's color correction: vertex tint must enter
   // before that correction, just as the original material's diffuse tint does.
   shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>','').replace('diffuseColor.rgb=pow','#include <color_fragment>\ndiffuseColor.rgb=pow');
  };
- material.customProgramCacheKey=()=> 'final-cut-authored-course-contour-2';
+ material.customProgramCacheKey=()=> 'final-cut-authored-course-contour-3';
  const mesh=new THREE.Mesh(geometry,material);mesh.name='ChampionshipCourseContour';mesh.receiveShadow=true;scene.add(mesh);
  return {mesh,stats:()=>({triangles:positions.length/9,materials:1,profile:FAIRWAY_PROFILE,green:FINISH_GREEN}),dispose(){scene.remove(mesh);geometry.dispose();material.dispose();}};
 }

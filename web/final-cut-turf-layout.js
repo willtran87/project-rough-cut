@@ -17,14 +17,12 @@ export const TURF_CONDITION_PATCHES=[
  {id:'road-east-shoulder',kind:0,x:18,y:91,rx:3.9,ry:4.3,yaw:.4,strength:.38},
  {id:'west-reed-drain',kind:1,x:-23.2,y:43,rx:1.5,ry:15,yaw:0,strength:.52},
  {id:'west-reed-drain-lower',kind:1,x:-23.1,y:71,rx:1.4,ry:9,yaw:0,strength:.42},
- {id:'pump-damp-skirt',kind:1,x:6,y:43.2,rx:4.6,ry:1.6,yaw:-.1,strength:.40},
+ {id:'pump-damp-skirt',kind:1,x:10,y:17.8,rx:4.6,ry:1.5,yaw:-.08,strength:.38},
  {id:'nursery-west-drain',kind:1,x:1.3,y:74,rx:1.8,ry:5.3,yaw:.08,strength:.55},
  {id:'nursery-east-drain',kind:1,x:14.8,y:74,rx:2.1,ry:5.2,yaw:-.05,strength:.53},
- {id:'pavilion-damp-skirt',kind:1,x:-17,y:91.2,rx:4.4,ry:1.4,yaw:0,strength:.35},
  // Short scuffed entrances remain inside already traversable approaches.
- {id:'bunker-footwear',kind:2,x:-4.9,y:15.4,rx:.58,ry:1.3,yaw:0,strength:.48},
- {id:'pump-footwear',kind:2,x:16.2,y:39.1,rx:1.8,ry:.66,yaw:-.12,strength:.54},
- {id:'pavilion-footwear',kind:2,x:-9.8,y:86.1,rx:1.1,ry:.82,yaw:.2,strength:.47},
+ {id:'bunker-footwear',kind:2,x:-4.9,y:13.0,rx:.58,ry:1.3,yaw:0,strength:.48},
+ {id:'pump-footwear',kind:2,x:15.6,y:13.0,rx:1.5,ry:.66,yaw:0,strength:.50},
 ];
 const clamp=v=>Math.max(0,Math.min(1,v));
 const smooth=v=>{const t=clamp(v);return t*t*(3-2*t);};

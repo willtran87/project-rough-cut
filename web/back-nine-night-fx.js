@@ -11,9 +11,38 @@ const hash=n=>{const s=Math.sin(n*127.1+311.7)*43758.5453;return s-Math.floor(s)
 const clamp01=v=>Math.max(0,Math.min(1,v)),smooth=(a,b,x)=>{const t=clamp01((x-a)/(b-a));return t*t*(3-2*t);};
 const wrap=(v,span)=>((v%span)+span)%span;
 const BAND=36,LEAF_X=38,LEAF_Y=46,RAIN_X=24,RAIN_Z=28,RAIN_H=4.6;
+const MOTH_ROWS=['.WW..WW.','WHW..WHW','WHWAAWHW','.WWBBWW.','.SWBBWS.','..SBBS..','...TT...','........'];
+const MOTH_PIXELS={W:[240,228,192,245],H:[255,248,224,255],S:[200,184,144,218],A:[144,120,88,228],B:[108,88,62,246],T:[94,76,54,196]};
+function createBackNineMothTexture(){
+ const data=new Uint8Array(8*8*4);
+ for(let r=0;r<8;r++)for(let c=0;c<8;c++){const px=MOTH_PIXELS[MOTH_ROWS[r][c]];if(px)data.set(px,((7-r)*8+c)*4);}
+ const t=new THREE.DataTexture(data,8,8,THREE.RGBAFormat,THREE.UnsignedByteType);
+ t.colorSpace=THREE.SRGBColorSpace;t.magFilter=t.minFilter=THREE.NearestFilter;t.generateMipmaps=false;t.needsUpdate=true;return t;
+}
 
 export function createBackNineNightFx({scene,camera,software=false,lanterns=[],fixtures=[]}){
  const lamps=createLampUniforms(),sprites=createGlowSprites(scene,lamps,software?216:560);
+ // Attach an 8x8 pixel-art V-winged moth DataTexture to the shared glow batch
+ // so path-lantern moths have crisp winged silhouettes at zero extra draw calls.
+ const mothTexture=createBackNineMothTexture(),glowMesh=scene.getObjectByName('BackNineGlowSprites');
+ const glowMoth=glowMesh?new THREE.InstancedBufferAttribute(new Float32Array(sprites.capacity*2),2):null;
+ const touchedMothSlots=[];let spriteSlot=0;
+ if(glowMesh&&glowMoth&&glowMesh.material?.fragmentShader?.includes('gl_FragColor=vec4(vGlowColor*falloff,1.0);')){
+  glowMoth.setUsage(THREE.DynamicDrawUsage);glowMesh.geometry.setAttribute('glowMoth',glowMoth);
+  glowMesh.material.uniforms.tMoth={value:mothTexture};
+  glowMesh.material.vertexShader='attribute vec2 glowMoth;varying vec2 vGlowMoth;\n'+glowMesh.material.vertexShader.replace('vGlowUv=position.xy;','vGlowUv=position.xy;vGlowMoth=glowMoth;');
+  glowMesh.material.fragmentShader='uniform sampler2D tMoth;varying vec2 vGlowMoth;\n'+glowMesh.material.fragmentShader.replace('gl_FragColor=vec4(vGlowColor*falloff,1.0);',
+   `if(vGlowMoth.x>0.5){float cs=cos(vGlowMoth.y),sn=sin(vGlowMoth.y);vec2 mu=vec2(vGlowUv.x*cs-vGlowUv.y*sn,vGlowUv.x*sn+vGlowUv.y*cs)*.5+.5;vec4 mp=(mu.x>=0.0&&mu.x<=1.0&&mu.y>=0.0&&mu.y<=1.0)?texture2D(tMoth,clamp(mu,.001,.999)):vec4(0.0);gl_FragColor=vec4(vGlowColor*mp.rgb*mp.a,1.0);}else gl_FragColor=vec4(vGlowColor*falloff,1.0);`);
+  glowMesh.material.needsUpdate=true;
+  const rawBegin=sprites.begin.bind(sprites),rawPush=sprites.push.bind(sprites),rawEnd=sprites.end.bind(sprites);
+  sprites.begin=()=>{while(touchedMothSlots.length){const k=touchedMothSlots.pop()*2;glowMoth.array[k]=glowMoth.array[k+1]=0;}spriteSlot=0;rawBegin();};
+  sprites.push=(x,y,z,size,r,g,bl,alpha,aspect=1,lit=0,floor=0,near=0)=>{if(alpha>.002&&spriteSlot<sprites.capacity)spriteSlot++;rawPush(x,y,z,size,r,g,bl,alpha,aspect,lit,floor,near);};
+  sprites.end=sceneFog=>{if(spriteSlot)glowMoth.needsUpdate=true;rawEnd(sceneFog);};
+ }
+ function pushMoth(x,y,z,size,r,g,bl,alpha,flap=1,bank=0){
+  if(glowMoth&&alpha>.002&&spriteSlot<sprites.capacity){const idx=spriteSlot;touchedMothSlots.push(idx);glowMoth.array[idx*2]=1;glowMoth.array[idx*2+1]=bank;}
+  sprites.push(x,y,z,size*flap,r,g,bl,alpha,1/flap);
+ }
  let halos=new Float32Array(0),mowerBody=null;
  // A hollow additive cone follows the mower's lamp bar. Its silhouette fades
  // by view angle, so it reads as lit air and never as a solid surface.
@@ -138,14 +167,15 @@ export function createBackNineNightFx({scene,camera,software=false,lanterns=[],f
    sprites.push(x,halos[i+1],z,1.15,1,.69,.36,.3*sag);haloCount++;
   }
   for(const f of fixtures){if(Math.hypot(f.x-cx,f.z+cy)>100)continue;sprites.push(f.x,f.y,f.z,f.size,1,.72,.42,f.alpha*(1-dip*.3));haloCount++;}
-  // Moths: three pale flecks circle each nearby path lantern on restless,
+  // Moths: three winged moths circle each nearby path lantern on restless,
   // uneven orbits. They scatter outward for a moment as the mower passes.
   mothCount=0;
   if(effects&&!software)for(let i=0;i<halos.length&&mothCount<36;i+=3){
    const x=halos[i],z=halos[i+2],range=Math.hypot(x-cx,z+cy);if(range>34||range<1.2)continue;
    const near=1-smooth(24,34,range),scare=1+2.2*(1-smooth(4,11,Math.hypot(x-joe.x,z+joe.y)));
    for(let m=0;m<3;m++){const s=i*1.7+m*4.1,a=reducedMotion?s:time*(3.1+hash(s)*2.4)*(m%2?1:-1)+s,r=(.16+.2*hash(s+.3)+.07*Math.sin(time*(1.3+hash(s+.6))+s))*scare,b=reducedMotion?s:time*(4.3+hash(s+.9)*2)+s;
-    sprites.push(x+Math.cos(a)*r,halos[i+1]+.06+Math.sin(b)*.13*scare,z+Math.sin(a)*r,.04,.95,.86,.62,.7*near);mothCount++;}
+    const flap=reducedMotion?1:.52+.56*Math.abs(Math.sin(time*34+s)),bank=reducedMotion?0:Math.sin(a+s)*.34;
+    pushMoth(x+Math.cos(a)*r,halos[i+1]+.06+Math.sin(b)*.13*scare,z+Math.sin(a)*r,.046,.96,.88,.66,.82*near,flap,bank);mothCount++;}
   }
   // Leaves.
   // Leaves ride the actor's ground height: one terrain query for the whole field.
@@ -187,5 +217,5 @@ export function createBackNineNightFx({scene,camera,software=false,lanterns=[],f
   mount(body){mowerBody=body;halos=new Float32Array(lanterns.length*3);lanterns.forEach((p,i)=>{halos[i*3]=p.x;halos[i*3+1]=terrainHeight(p.x,-p.z)+.4;halos[i*3+2]=p.z;});},
   warm(){sprites.warm();beam.visible=true;leaves.visible=true;},
   stats:()=>({sprites:sprites.stats(),beam:{power:beamPower,length:beamLength,visible:beam.visible},exhaust:{active:exhaustActive,capacity:exhaust.length},chaff:{active:chaffActive,capacity:chaff.length},fogPuffs,halos:haloCount,haloSources:lanterns.length+fixtures.length,tirePlume:plume,dust:{active:dustActive,capacity:dust.length},moths:mothCount,leaves:{capacity:leafCapacity,streak:leafStretch},rain:{active:rain,capacity:rainCapacity},clock:{value:clock,scale:clockScale},captureFlash:flashPower,lights:0}),
-  dispose(){sprites.dispose();scene.remove(beam,leaves);beamGeometry.dispose();beamMaterial.dispose();leaves.dispose();leafGeometry.dispose();leafMaterial.dispose();}};
+  dispose(){mothTexture.dispose();sprites.dispose();scene.remove(beam,leaves);beamGeometry.dispose();beamMaterial.dispose();leaves.dispose();leafGeometry.dispose();leafMaterial.dispose();}};
 }

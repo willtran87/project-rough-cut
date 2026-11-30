@@ -9,10 +9,10 @@ const hook=`window.__signAudit={read:()=>({labels:staticSigns.map(({mesh:m,canva
  await p.goto('http://127.0.0.1:4187/final-cut.html?test',{waitUntil:'domcontentloaded'});await p.waitForFunction(()=>window.__signAudit&&JSON.parse(render_game_to_text()).ready);
  const fixture=async v=>{await p.evaluate(async v=>{const {createRun}=await import('./final-cut-sim.js'),{SECTORS}=await import('./final-cut-course.js');const r=createRun(v.dark?{}:{checkpoint:1,cut:SECTORS.map(s=>s.id)});r.mode='playing';r.time=.5;Object.assign(r.player,{x:v.x,y:v.y,yaw:Math.atan2(v.tx-v.x,v.ty-v.y),pitch:v.pitch||0});if(!v.dark)Object.assign(r.rig,{x:39,y:50,phase:'disabled'});__finalCut.run=r;await advanceTime(0);},v);const state=await p.evaluate(()=>JSON.parse(render_game_to_text()));await p.screenshot({path:out+'/'+v.name+'.png'});views.push({name:v.name,player:state.player,render:[state.graphics.width,state.graphics.height],draws:state.graphics.draws,triangles:state.graphics.triangles,textures:state.graphics.textures,overflow:await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth)});};
  const fixtures=[{name:'overlook-dark',x:-2,y:0,tx:-2,ty:90,dark:true},{name:'overlook-lit',x:-2,y:0,tx:-2,ty:90},
- {name:'bunker',x:-10,y:5,tx:-10,ty:11,pitch:-.05},{name:'pump',x:10,y:28,tx:10,ty:34,pitch:-.1},
- {name:'pavilion',x:-16,y:76,tx:-16,ty:82,pitch:-.12},{name:'bank',x:3,y:53,tx:-2,ty:58},
- {name:'pump-record',x:11.5,y:35.1,tx:11.5,ty:36.5,pitch:.15},{name:'scoreboard',x:12,y:76,tx:12,ty:95,pitch:-.28},
- {name:'receipt',x:-3.7,y:0,tx:-7.7,ty:0,pitch:.02},{name:'fork',x:14.2,y:58.4,tx:10.6,ty:58.4},
+ {name:'bunker',x:-11,y:5,tx:-11,ty:9,pitch:-.05},{name:'pump',x:22,y:13,tx:14.5,ty:13,pitch:-.08},
+ {name:'green-bell',x:-6,y:76,tx:-6,ty:80.4,pitch:-.08},{name:'override-post',x:-.4,y:98.8,tx:2.35,ty:98.8,pitch:.04},
+ {name:'pump-record',x:11.5,y:10.1,tx:11.5,ty:11.5,pitch:.15},{name:'scoreboard',x:12,y:76,tx:12,ty:95,pitch:-.28},
+ {name:'receipt',x:-3.7,y:0,tx:-7.7,ty:0,pitch:.02},{name:'fork',x:-20.5,y:57.5,tx:-23.9,ty:57.5},
  {name:'sponsor',x:-23,y:7,tx:-30,ty:17,pitch:-.25}];
  for(const v of fixtures)await fixture(v);
  const art=await p.evaluate(()=>__signAudit.read());

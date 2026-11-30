@@ -3,7 +3,7 @@ import {offsetRangePanelUV} from './under-green-range-panel-uv.js';
 import {createDrainPracticalShadows} from './under-green-practical-shadows.js';
 import {mergeDrainWallBoxes} from './under-green-wall-occluders.js';
 import {drainLampProfile} from './under-green-lamp-direction.js';
-import {buildDrainChannelEdges} from './under-green-channel-edges.js';
+import {buildDrainChannelEdges,buildDrainChannelCorners} from './under-green-channel-edges.js';
 import {createJoeCastShadow} from './under-green-cast-shadow-scene.js';
 import {createDrainFillLights} from './under-green-fill-light.js';
 import {createDrainTonalGrade} from './under-green-tonal-grade.js';
@@ -158,7 +158,7 @@ export async function createUnderGreenScene(canvas,onProgress=()=>{},{captureBuf
  materials.bankSand=materials.sand.clone();materials.bankSand.map=crafted.sets.bankSand.map;materials.bankSand.specularMap=crafted.sets.bankSand.wet;
  materials.bankSand.color.setHex(0xa79b7e);materials.bankSand.shininess=8;materials.bankSand.specular.setHex(0x282822);materials.bankSand.userData.drainWorldUV=true;
  shadeDrainMaterial(materials.bankSand);
- const signArt=createDrainSignArt();
+ const signArt=createDrainSignArt({anisotropy:software?1:Math.min(8,renderer.capabilities.getMaxAnisotropy())});
  const wallShadowProxies=[],structureMeshes=[],signGroups=[],batches=new Map(),unit=new THREE.BoxGeometry(1,1,1),dummy=new THREE.Object3D();
  function put(g,type,x,y,z,sx=1,sy=1,sz=1,rx=0,ry=0,rz=0,parent=null){
   // Sand also serves legacy pipe insulation and gallery collars. Only the
@@ -322,11 +322,40 @@ export async function createUnderGreenScene(canvas,onProgress=()=>{},{captureBuf
     }
     box('iron',0,2.685,z,2.13,.05,.06,group);
    }
-   else if(ceiling)box('iron',0,3.36,z,.08,1.58,.12,group);
+   else if(ceiling){
+    box('iron',0,3.36,z,.08,1.58,.12,group);
+    // Asymmetric conduit, junction box and diagonal brace per crossing bay;
+    // keeps every piece above 2.38 m and well clear of the signal lenses.
+    const bay=(waterObjects.length*3+(end>0?1:2))%4,bSide=((waterObjects.length+(end>0?0:1))%2)?1:-1;
+    box('iron',bSide*.66,2.52+(bay%2)*.07,z,.12,.16,.11,group);
+    box('rust',bSide*.66,2.61+(bay%2)*.07,z,.14,.025,.13,group);
+    put(cyl,'brass',bSide*.58,2.50,z,.018,.04,.018,0,0,Math.PI/2,group);
+    put(cyl,'iron',bSide*.66,3.36,z,.016,1.54,.016,0,0,0,group);
+    box('iron',bSide*.66,4.11,z,.14,.05,.14,group);
+    if(bay!==1){
+     const brace=unit.clone();
+     put(brace,bay===2?'rust':'iron',bSide*.27,3.18,z,.045,.82,.05,0,0,bSide*.62,group);brace.dispose();
+    }else box('rust',-bSide*.22,2.82,z,.52,.07,.04,group);
+   }
    else{
     box('iron',postX,1.4,z,.12,2.8,.12,group);
     box('iron',postX/2,2.75,z,Math.abs(postX),.12,.14,group);
     box('iron',0,2.67,z,.08,.16,.12,group);
+    // Asymmetric range/bunker bay framing: diagonal knee strut, junction box,
+    // conduit clamps and weathered header tab, all above 2.34 m clearance.
+    const bay=(waterObjects.length*5+(end>0?2:1))%4,inward=-Math.sign(postX);
+    const kneeY=2.36+(bay%2)*.10,spanX=Math.min(.72,Math.abs(postX)*.42);
+    const dx=inward*spanX,dy=2.74-kneeY,len=Math.hypot(dx,dy),strut=unit.clone();
+    put(strut,bay%2?'rust':'iron',postX+dx*.5,kneeY+dy*.5,z,.055,len,.075,0,0,-Math.atan2(dx,dy),group);strut.dispose();
+    box('rust',postX+inward*.05,kneeY,z,.14,.12,.15,group);
+    box('iron',Math.sign(postX)*.65,2.51,z,.12,.16,.11,group);
+    put(cyl,'brass',Math.sign(postX)*.58,2.50,z,.018,.04,.018,0,0,Math.PI/2,group);
+    put(cyl,'rubber',(postX+Math.sign(postX)*.65)/2,2.83,z,.014,Math.abs(postX-.65*Math.sign(postX)),.014,0,0,Math.PI/2,group);
+    for(const f of [.28,.68])box('brass',postX*f,2.82,z,.035,.05,.16,group);
+    if(bay!==3){
+     const tab=unit.clone();
+     put(tab,bay===0?'rust':'iron',(bay===1?-.24:.26),2.845,z,.38,.085,.032,0,0,(bay-1)*.045,group);tab.dispose();
+    }
    }
    const stop=new THREE.CircleGeometry(.135,8),warning=new THREE.CircleGeometry(.145,3);warning.rotateZ(Math.PI/2);
    const arrow=new THREE.Shape();arrow.moveTo(-.12,.03);arrow.lineTo(0,-.1);arrow.lineTo(.12,.03);arrow.lineTo(.065,.085);arrow.lineTo(0,.02);arrow.lineTo(-.065,.085);arrow.closePath();
@@ -376,6 +405,7 @@ export async function createUnderGreenScene(canvas,onProgress=()=>{},{captureBuf
  districtDetails.lampFinish=finishDrainLamps({lamps,box,put,cyl});
  const atmosphere=buildDampAtmosphere({scene,layout,materials,put,lamps,barkTexture:crafted.sets.bark.map,mudTexture:crafted.sets.mud.map,barkRelief:crafted.sets.bark.bump,barkWet:crafted.sets.bark.wet,mudRelief:crafted.sets.mud.bump,mudWet:crafted.sets.mud.wet,lowDetail:software,contactShade});contactShade.finish();
  districtDetails.channelEdges=buildDrainChannelEdges({waters:WATERS,put});
+ districtDetails.channelCorners=buildDrainChannelCorners({waters:WATERS,put});
  districtDetails.galleryRootGround=buildGalleryRootGround({put});
  const curvedGalleryPut=galleryRoofFinishPut(put);
  districtDetails.galleryPlaster=buildGalleryPlaster({materials,put:curvedGalleryPut});

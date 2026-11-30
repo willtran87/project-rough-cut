@@ -42,16 +42,65 @@ export function finishHeadlightGround(material,optimize=false){
  material.customProgramCacheKey=()=>key+'-headlight-ground-v1'+(optimize?'-finite-spots-v1':'');
 }
 
+function createCartDrizzleConesGeometry(){
+ const positions=[],colors=[],indices=[];
+ // Twin bumper lamp housings sit at x = ±0.544, y = 0.83, z = -1.49 in cart.body space.
+ // Two concentric soft open shells per housing connect the lenses to the forward beam pool.
+ const radial=16,axial=10,shells=[[0.052,0.28,2.85,0.068],[0.092,0.54,3.30,0.042]];
+ let vertexOffset=0;
+ for(const side of [-1,1])for(const [r0,r1,len,peak]of shells){
+  const lx=side*0.544,ly=0.83,lz=-1.485,drop=0.054;
+  for(let j=0;j<=axial;j++){
+   const t=j/axial,z=lz-t*len,y=ly-t*len*drop,r=r0+(r1-r0)*Math.pow(t,0.92);
+   // Smooth ramp out of the lamp bezel and soft cubic fade into the drizzle ahead.
+   const entry=t<0.12?t/0.12*(2-t/0.12):1;
+   const fade=entry*Math.pow(1-t,2.35)*peak;
+   for(let i=0;i<=radial;i++){
+    const a=i/radial*Math.PI*2,ca=Math.cos(a),sa=Math.sin(a);
+    // Slightly flatten bottom near turf and soften upper scatter crown.
+    const ry=r*(sa>0?0.88:0.78);
+    positions.push(lx+ca*r,y+sa*ry,z);
+    const crownFade=0.82+0.18*(0.5-0.5*sa);
+    const w=fade*crownFade;
+    colors.push(w*0.95,w*0.92,w*0.76);
+    if(j<axial&&i<radial){
+     const a0=vertexOffset+j*(radial+1)+i,b0=a0+radial+1;
+     indices.push(a0,b0,a0+1,b0,b0+1,a0+1);
+    }
+   }
+  }
+  vertexOffset+=(axial+1)*(radial+1);
+ }
+ const g=new THREE.BufferGeometry();
+ g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+ g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+ g.setIndex(indices);
+ g.computeBoundingSphere();
+ return g;
+}
+
 // One broad source represents each pair of closely spaced vehicle lamps.
 // It is attached at the midpoint of the actual lenses, in body coordinates.
 // The red roof beacon remains a separate, omnidirectional warning source.
-export function createBackNineHeadlights(scene,cover){
+export function createBackNineHeadlights(scene,cover,{software=false}={}){
  const player=new THREE.SpotLight(0xe4dfb9,85,27,.58,.6,2);
  const mower=new THREE.SpotLight(0xffbd72,125,32,.55,.6,2);
  player.name='PlayerHeadlight';mower.name='MowerHeadlight';
  scene.add(player,player.target,mower,mower.target);
  const shadows=[createLampShadow(scene,player,cover,30),createLampShadow(scene,mower,cover,31)];
  const torch=new THREE.Group(),torchGeometry=new THREE.BoxGeometry(1,1,1);
+ let effectsEnabled=!software;
+ const drizzleGeometry=software?null:createCartDrizzleConesGeometry();
+ const drizzleMaterial=software?null:new THREE.MeshBasicMaterial({color:0xffffff,vertexColors:true,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide,toneMapped:false});
+ const drizzleCones=software?null:new THREE.Mesh(drizzleGeometry,drizzleMaterial);
+ if(drizzleCones){
+  drizzleCones.name='CartHeadlightCones';
+  drizzleCones.matrixAutoUpdate=false;
+  drizzleCones.castShadow=false;
+  drizzleCones.receiveShadow=false;
+  drizzleCones.renderOrder=5;
+  scene.add(drizzleCones);
+ }
  const offset=new THREE.Vector3(),aim=new THREE.Vector3();
  function attach(light,body,height,front,reach,across=0){
   body.updateWorldMatrix(true,false);
@@ -65,6 +114,11 @@ export function createBackNineHeadlights(scene,cover){
    attach(player,torch,1.28,.24,11,-.18);
    player.intensity=42;player.distance=19;player.angle=.64;
   }else{attach(player,cart.body,.83,1.49,17);player.intensity=85;player.distance=27;player.angle=.58;}
+  if(drizzleCones){
+   const intact=!run.foot&&(run.cart?.health??100)>0&&effectsEnabled&&player.intensity>0;
+   drizzleCones.visible=intact;
+   if(intact){cart.body.updateWorldMatrix(true,false);drizzleCones.matrix.copy(cart.body.matrixWorld);drizzleCones.matrixWorldNeedsUpdate=true;}
+  }
   attach(mower,joe.body,1.15,1.94,21);
   // Keep the emitter/light inventory fixed across ejection, pause and retry.
   // A distant mower contributes zero; don't draw its shadow until nearby.
@@ -73,14 +127,14 @@ export function createBackNineHeadlights(scene,cover){
   player.updateMatrixWorld();player.target.updateMatrixWorld();mower.updateMatrixWorld();mower.target.updateMatrixWorld();
   shadows.forEach(s=>s.update(run.time));
  }
- return {player,mower,update,mountRunner(runner,materials){
+ return {player,mower,update,setEffects(enabled){effectsEnabled=!software&&!!enabled;if(drizzleCones&&!effectsEnabled)drizzleCones.visible=false;},mountRunner(runner,materials){
   // A clipped work light makes the on-foot source visible. Reuse the scene's
   // painted metal, rubber and lamp materials; create it before preparation.
   for(const [m,x,y,z,sx,sy,sz]of [[materials.rubber,-.18,1.28,-.18,.105,.17,.025],[materials.iron,-.18,1.28,-.21,.085,.115,.065],[materials.lamp,-.18,1.28,-.245,.06,.065,.009]]){
    const mesh=new THREE.Mesh(torchGeometry,m);mesh.position.set(x,y,z);mesh.scale.set(sx,sy,sz);torch.add(mesh);
   }
   torch.name='RunnerWorkLight';runner.attachUpperBody(torch);
- },addCaster(object){shadows.forEach(s=>s.addCaster(object));},stats:()=>({player:describe(player),mower:describe(mower),shadows:shadows.map(s=>s.stats())}),dispose(){shadows.forEach(s=>s.dispose());torch.removeFromParent();torchGeometry.dispose();scene.remove(player,player.target,mower,mower.target);}};
+ },addCaster(object){shadows.forEach(s=>s.addCaster(object));},stats:()=>({player:describe(player),mower:describe(mower),shadows:shadows.map(s=>s.stats())}),dispose(){shadows.forEach(s=>s.dispose());if(drizzleCones){drizzleCones.removeFromParent();drizzleGeometry.dispose();drizzleMaterial.dispose();}torch.removeFromParent();torchGeometry.dispose();scene.remove(player,player.target,mower,mower.target);}};
 }
 function describe(light){return {position:light.position.toArray(),target:light.target.position.toArray(),intensity:light.intensity,range:light.distance,angle:light.angle,penumbra:light.penumbra};}
 

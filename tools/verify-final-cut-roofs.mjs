@@ -32,7 +32,7 @@ const stats=buildFinalCutRoofDetail({refuges:REFUGES,unit,cylinder,mesh:(mat,g,x
  assert(REFUGES.some(s=>vertices.every(([x,,z])=>Math.abs(x-s.x)<s.w/2+.7&&Math.abs(z+s.y)<s.d/2+.7)),'Every ornament belongs to its own roof');
  parts.push({mat,vertices:vertices.length});
 }});
-const run=createRun({checkpoint:1});Object.assign(run.player,{x:-15,y:-5,yaw:0,pitch:-.5});assert(!solid(run.player));
+const run=createRun({checkpoint:1});Object.assign(run.player,{x:-15,y:-7,yaw:0,pitch:-.5});assert(!solid(run.player));
 const shot=planChip(run,1);assert(shot.blocked);assert.equal(shot.obstacle,'bunker-roof');assert(shot.target.z>3.1,'Former flat ceiling let this real roof-edge shot pass');
 unit.dispose();cylinder.dispose();
 fs.mkdirSync('output/final-cut/roof-identity',{recursive:true});fs.writeFileSync('output/final-cut/roof-identity/geometry.json',JSON.stringify({passed:true,results,stats,parts:parts.length,blockedShot:shot.target},null,2));console.log(JSON.stringify({passed:true,results,stats,parts:parts.length}));

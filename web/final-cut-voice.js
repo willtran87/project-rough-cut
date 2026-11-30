@@ -10,7 +10,7 @@ export function createFinalCutVoice(context,destination,assets){
  const gain=context.createGain(),pan=context.createStereoPanner(),filter=context.createBiquadFilter();gain.gain.value=0;filter.type='lowpass';filter.frequency.value=3200;filter.connect(gain);gain.connect(pan);pan.connect(destination);
  const buffers=new Map(),report={ready:false,decoded:0,errors:[],playing:false,starts:0,resumes:0,activeSources:0,maxSources:0,offset:0,id:null};
  let source=null,owner=null,key=null,started=false,skipped=false,ended=false,offset=0,at=0,disposed=false;
- const ready=assets.then(async result=>{report.errors.push(...result.errors);await Promise.all([...result.clips].map(async([id,data])=>{try{const buffer=await context.decodeAudioData(data.slice(0));if(!disposed)buffers.set(id,buffer);}catch(error){report.errors.push(`${id}: ${error.message}`);}}));report.decoded=buffers.size;report.ready=true;});
+ const ready=assets.then(async result=>{report.errors.push(...result.errors);for(const [id,data]of result.clips){if(disposed)break;try{const buffer=await context.decodeAudioData(data.slice(0));if(!disposed)buffers.set(id,buffer);}catch(error){report.errors.push(`${id}: ${error.message}`);}}report.decoded=buffers.size;report.ready=true;});
  function stop(){if(source){const old=source;source=null;old.onended=null;old.stop();old.disconnect();}report.playing=false;report.activeSources=0;}
  function update(frame){
   if(disposed)return;

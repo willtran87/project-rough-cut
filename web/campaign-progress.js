@@ -50,8 +50,42 @@
   if(!available(id,p)&&!earned){location.replace('./index.html');return false;}
   p.entered[id]=true;p.current=id;if(id==='final-cut'&&earned)p.finalRoute=from;save(p);return true;
  }
+ const PROGRESS_KEYS=[
+  KEY,'rough-cut.career.v1','rough-cut.night-order-receipts.v1','rough-cut.fieldnotes.v1',
+  'rough-cut.back-nine.v1','rough-cut.back-nine-dialogue.v1','rough-cut.under-green.v1',
+  'rough-cut.final-cut.v1','rough-cut.final-cut-career.v1','rough-cut.run-records.v1',
+  'rough-cut.opening-story.v1','rough-cut.back-nine-opening.v1','rough-cut.under-green-opening.v1','rough-cut.final-cut-story.v1',
+  'rough-cut.defeat-dialogue.v1','rough-cut.level-one-defeats.v1'
+ ];
+ function reset({reload=true}={}){
+  for(const storage of [local(),session()])for(const k of PROGRESS_KEYS)try{storage?.removeItem(k);}catch{}
+  memory=fresh();
+  for(const storage of [local(),session()])try{storage?.setItem(KEY,JSON.stringify(memory));}catch{}
+  window.dispatchEvent(new Event('rc-progress'));
+  if(reload)location.assign('./index.html');
+  return memory;
+ }
+ let resetDialog=null;
+ function promptReset(){
+  if(!resetDialog){
+   resetDialog=document.createElement('dialog');
+   resetDialog.id='rc-reset-dialog';
+   resetDialog.setAttribute('aria-labelledby','rc-reset-title');
+   resetDialog.innerHTML='<div class="study-heading"><div><small>ROUGH CUT · SAVE DATA</small><h2 id="rc-reset-title">Reset campaign progress?</h2></div></div><p>This erases all unlocked chapters, active checkpoints, recovered records, best times, and achievements.</p><p class="rc-reset-keep">Your audio, camera, display, and control bindings will be kept.</p><div class="rc-reset-actions"><button type="button" data-reset-cancel>Cancel</button><button type="button" data-reset-confirm class="rc-danger-button">Erase progress &amp; restart</button></div>';
+   document.body.append(resetDialog);
+   const cancel=resetDialog.querySelector('[data-reset-cancel]'),confirm=resetDialog.querySelector('[data-reset-confirm]');
+   cancel.onclick=()=>resetDialog.close();
+   confirm.onclick=()=>{resetDialog.close();reset({reload:true});};
+   resetDialog.addEventListener('click',e=>{if(e.target===resetDialog)resetDialog.close();});
+   resetDialog.addEventListener('keydown',e=>{if(e.key!=='Escape'&&e.key!=='Tab')e.stopPropagation();});
+  }
+  if(!resetDialog.open){
+   resetDialog.showModal();
+   resetDialog.querySelector('[data-reset-cancel]')?.focus({preventScroll:true});
+  }
+ }
  const reason=id=>id==='back-nine'?'Escape Night Order through the shed, then continue into this route.':id==='under-green'?'Escape Night Order through the drain, then continue into this route.':'Finish either Chapter 02 route, then continue into the final round.';
  function menuHref(id){if(!available(id))return null;const p=state();return `./${id}.html${p.completed[id]?'?replay=1':''}`;}
- window.RCProgression={state,available,next,continuation,complete,enter,admit,reason,menuHref};
+ window.RCProgression={state,available,next,continuation,complete,enter,admit,reset,promptReset,reason,menuHref};
  state();
 })();

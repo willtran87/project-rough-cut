@@ -6,7 +6,7 @@ import {createBackNineHorizon} from './back-nine-horizon.js';
 
 // A separate far scene keeps decorative depth independent of gameplay collision,
 // target projection and the near scene's draw distance.
-export function createParallax({travelScale=1,showEstate=true,storm=0,night=0,stormCanopy=false,estateHorizon=false,courseSky=false}={}) {
+export function createParallax({travelScale=1,showEstate=true,estatePlacements=null,estateInfluence=.65,horizonFloor=null,storm=0,night=0,stormCanopy=false,estateHorizon=false,courseSky=false}={}) {
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(58, 16 / 9, .1, 1200);
   const layers = [], clouds = [];
   let motionTime = 0, lastTime = null,coverage=0,nightfallProgress=0;
@@ -54,17 +54,23 @@ export function createParallax({travelScale=1,showEstate=true,storm=0,night=0,st
     const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, height, 96, 1, true), new THREE.MeshBasicMaterial({ map, color, side: THREE.BackSide, alphaTest: .12 }));
     mesh.position.y = bottom + height / 2; entry.root.add(mesh); entry.anchor.set(0, height + bottom, -radius);
   };
+  if(horizonFloor!==null){
+    const floor=new THREE.Mesh(new THREE.CircleGeometry(420,64),new THREE.MeshBasicMaterial({color:horizonFloor,depthWrite:false,fog:false}));
+    floor.rotation.x=-Math.PI/2;floor.position.y=-2.2;floor.renderOrder=-8;sky.root.add(floor);
+  }
   const horizon=estateHorizon?createBackNineHorizon(layer):null;
   if(!horizon){
     ring(layer('ridge', .08), 'rough-cut-far-ridge-v1', [0, 620, 1672, 321], 360, 57, -17, 3, 0x62737b);
     ring(layer('distant-trees', .30), 'rough-cut-distant-treeline-v1', [0, 350, 1672, 385], 180, 27, -8, 4, 0x41575e);
   }
-  const estate = layer('estate', .65);
-  for (const [x, z, turn] of (showEstate?[[-60, -128, .25], [105, 32, -1.8]]:[])) {
-    const house = Art.card('rough-cut-distant-clubhouse-v1', [80, 280, 1525, 465], 62, 18.9, { color: 0x899789 });
-    house.position.set(x, 8, z); house.rotation.y = turn; estate.root.add(house);
+  const estate = layer('estate', estateInfluence);
+  const placements = showEstate ? (estatePlacements || [[-60, -128, .25, 8, 62, 18.9], [105, 32, -1.8, 8, 62, 18.9]]) : [];
+  for (const [x, z, turn, y = 8, w = 62, h = 18.9] of placements) {
+    const house = Art.card('rough-cut-distant-clubhouse-v1', [80, 280, 1525, 465], w, h, { color: 0x899789 });
+    house.position.set(x, y, z); house.rotation.y = turn; estate.root.add(house);
   }
-  estate.anchor.set(-60, 12, -128);
+  if (placements.length) estate.anchor.set(placements[0][0], (placements[0][3] ?? 8) + 4, placements[0][1]);
+  else estate.anchor.set(-60, 12, -128);
 
   function update(view, time, reducedMotion, paused, nightfall=null) {
     nightfallProgress=nightfall?.progress||0;

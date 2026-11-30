@@ -178,10 +178,44 @@ function flush(){
     staticRoot.add(new THREE.Mesh(geometry,shared));}
   batches.clear();
 }
+function parseHexRgb(hex){
+  const v=hex.startsWith('#')?hex.slice(1):hex,n=parseInt(v.length===3?v.replace(/(.)/g,'$1$1'):v,16);
+  return Number.isFinite(n)?[(n>>16)&255,(n>>8)&255,n&255]:[232,220,182];
+}
 function label(text,width=2,color='#e8dcb6'){
-  const c=document.createElement('canvas');c.width=512;c.height=128;const g=c.getContext('2d',{willReadFrequently:true});
-  const paint=image=>{g.fillStyle=pixelStyle?'#302e23':'#152b27';g.fillRect(0,0,512,128);if(image){g.drawImage(image,710,583,190,60,0,0,512,128);g.fillStyle='rgba(13,23,20,.66)';g.fillRect(0,0,512,128);}g.strokeStyle=pixelStyle?'#71694e':'#b2a47a';g.lineWidth=pixelStyle?3:6;g.strokeRect(7,7,498,114);if(pixelStyle){for(let i=0;i<18;i++){g.fillStyle=i%2?'rgba(198,176,119,.12)':'rgba(0,0,0,.15)';g.fillRect(12+rand(i)*480,12+rand(i+45)*103,20+rand(i+2)*65,2);}for(const x of [18,494])for(const y of [18,110]){g.fillStyle='#ad9260';g.fillRect(x-2,y-2,4,4);}}g.fillStyle=color;g.font='bold 35px monospace';g.textAlign='center';g.textBaseline='middle';g.fillText(text,256,65,456);};paint();
-  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.minFilter=THREE.LinearMipmapLinearFilter;
+  const W=1024,H=256,c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d',{willReadFrequently:true});
+  const mask=document.createElement('canvas');mask.width=W;mask.height=H;const mg=mask.getContext('2d',{willReadFrequently:true});
+  const [ir,ig,ib]=parseHexRgb(color);
+  const paint=image=>{
+    g.imageSmoothingEnabled=false;
+    g.fillStyle=pixelStyle?'#302e23':'#152b27';g.fillRect(0,0,W,H);
+    if(image){g.drawImage(image,710,583,190,60,0,0,W,H);g.fillStyle='rgba(13,23,20,.66)';g.fillRect(0,0,W,H);}
+    const bw=pixelStyle?6:10;g.fillStyle=pixelStyle?'#71694e':'#b2a47a';
+    g.fillRect(14,14,W-28,bw);g.fillRect(14,H-14-bw,W-28,bw);g.fillRect(14,14,bw,H-28);g.fillRect(W-14-bw,14,bw,H-28);
+    if(pixelStyle){
+      for(let i=0;i<18;i++){g.fillStyle=i%2?'rgba(198,176,119,.12)':'rgba(0,0,0,.15)';g.fillRect((12+Math.floor(rand(i)*480))*2,(12+Math.floor(rand(i+45)*103))*2,(20+Math.floor(rand(i+2)*65))*2,4);}
+      for(const x of [36,W-36])for(const y of [36,H-36]){g.fillStyle='#1d241d';g.fillRect(x-6,y-6,12,12);g.fillStyle='#ad9260';g.fillRect(x-4,y-4,8,8);}
+    }
+    mg.clearRect(0,0,W,H);
+    let font=70;do{mg.font=`bold ${font}px monospace`;if(mg.measureText(text).width<=912)break;font-=2;}while(font>24);
+    mg.textAlign='center';mg.textBaseline='middle';mg.fillStyle='#fff';mg.fillText(text,W/2,H/2+2);
+    if(pixelStyle){
+      const px=mg.getImageData(0,0,W,H),d=px.data,out=g.createImageData(W,H),od=out.data;
+      // Snap glyph coverage to crisp 2x2 pixel-art blocks with a 2px stamped relief shadow.
+      for(let y=0;y<H;y+=2)for(let x=0;x<W;x+=2){
+        const a=(d[(y*W+x)*4+3]+d[(y*W+x+1)*4+3]+d[((y+1)*W+x)*4+3]+d[((y+1)*W+x+1)*4+3])*.25;
+        if(a<118)continue;
+        for(let dy=0;dy<2;dy++)for(let dx=0;dx<2;dx++){
+          const sy=y+2+dy,sx=x+dx;if(sy<H){const si=(sy*W+sx)*4;if(od[si+3]<255){od[si]=10;od[si+1]=16;od[si+2]=13;od[si+3]=190;}}
+          const oi=((y+dy)*W+sx)*4;od[oi]=ir;od[oi+1]=ig;od[oi+2]=ib;od[oi+3]=255;
+        }
+      }
+      mg.putImageData(out,0,0);g.drawImage(mask,0,0);
+    }else{g.fillStyle=color;g.font=mg.font;g.textAlign='center';g.textBaseline='middle';g.fillText(text,W/2,H/2+2,912);}
+  };paint();
+  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;
+  t.minFilter=pixelStyle?THREE.NearestMipmapLinearFilter:THREE.LinearMipmapLinearFilter;
+  t.anisotropy=softwareRenderer?1:Math.min(8,renderer?.capabilities?.getMaxAnisotropy?.()||4);
   if(pixelStyle){t.magFilter=THREE.NearestFilter;PixelArt.source('rough-cut-course-obstacle-kit-v1').then(image=>{if(image){paint(image);t.needsUpdate=true;frozenFrame='';}});}
   return new THREE.Mesh(new THREE.PlaneGeometry(width,width/4),new THREE.MeshBasicMaterial({map:t,side:THREE.DoubleSide}));
 }

@@ -1,13 +1,13 @@
 import * as THREE from './vendor/three/three.module.js';
 import {groundHeight} from './final-cut-arrival-layout.js';
-import {BOUNDS,lineClear} from './final-cut-course.js';
+import {BOUNDS,inPlayableBounds,lineClear} from './final-cut-course.js';
 import {rigHit} from './final-cut-rig.js';
 
 // Staged camera moves for the round start, a capture and the escape. They
 // only repose the render camera after the normal view is computed: the
 // simulation, saves, timers and panel text never see them. Wall-clock timed,
 // so they are skipped under reduced motion and the deterministic test clock.
-export const CUE_MS=Object.freeze({start:1400,caught:1500,complete:17500,mired:2600,bogged:5200});
+export const CUE_MS=Object.freeze({start:1400,caught:2400,complete:17500,mired:2600,bogged:5200});
 // The escape closes the whole game: crane over the 18th, settle on the public
 // road, then the floodlight banks go down in this order as first light comes.
 export const FINALE=Object.freeze({crane:5.5,settle:[6.2,11.2],banksOff:[8.6,9.9,11.2,12.5],bankFade:.55,dawn:[11.4,17]});
@@ -30,9 +30,9 @@ export function createFinalCutCameraCues(now=()=>performance.now()){
    const turn=(k+1>>1)*(k%2?1:-1)*Math.PI/8,a=ideal+turn,sx=Math.sin(a),sy=Math.cos(a);let reach=0;
    // Longest clear throw first. The start may touch the rig (that is the
    // capture), so only the resting point has to be clear of its footprint.
-   for(let d=1.7;d>.25&&!reach;d-=.28){
+   for(let d=1.85;d>.25&&!reach;d-=.28){
     probe.x=p.x+sx*(d+.4);probe.y=p.y+sy*(d+.4);
-    if(!lineClear(p,probe,.9)||!lineClear(p,probe,1.7)||Math.abs(groundHeight(probe)-level)>.2||Math.abs(probe.x)>BOUNDS.right-.3||probe.y<BOUNDS.start+.3||probe.y>BOUNDS.end-.3)continue;
+    if(!lineClear(p,probe,.9)||!lineClear(p,probe,1.7)||Math.abs(groundHeight(probe)-level)>.2||!inPlayableBounds(probe,.3))continue;
     probe.x=p.x+sx*d;probe.y=p.y+sy*d;if(!rigHit(probe,j,.5))reach=d;
    }
    const score=reach-Math.abs(turn)*.32;if(score>best){best=score;thrown.x=sx;thrown.z=-sy;thrown.reach=reach;}
@@ -43,7 +43,7 @@ export function createFinalCutCameraCues(now=()=>performance.now()){
   active:()=>!!kind&&progress()<1,
   // Ambience clock for the frozen world behind a shot. A capture runs it at a
   // fifth speed after the first tenth of a second: cuttings and smoke hang.
-  seconds(){if(!kind)return 0;const s=(now()-began)/1000;return kind==='caught'?Math.min(s,.1)+Math.max(0,s-.1)*.2:s;},
+  seconds(){if(!kind)return 0;const s=(now()-began)/1000;return kind==='caught'?Math.min(s,.12)+Math.max(0,s-.12)*.18:s;},
   finale:()=>finale,
   apply(camera,r,prefs){
    if(!kind){settleFinale();return false;}
@@ -64,15 +64,15 @@ export function createFinalCutCameraCues(now=()=>performance.now()){
     camera.position.copy(eye);camera.quaternion.copy(from).slerp(to,hold*(kind==='bogged'?1:.8));camera.fov=base*(1-(kind==='bogged'?.38:.24)*hold);return true;
    }
    if(kind==='caught'){
-    // Impact, then a slow hang: the view is wrenched up onto Joe while the
-    // body is thrown clear and the legs go. The lens lurches at the machine as
-    // the camera leaves it, so the rig looms without the camera entering it.
+    // Impact, violent knock-down onto the wet turf, and an unskippable low-angle
+    // hold looking up at Joe in the floodlit cab as the cutting reels loom above.
     if(thrown.for!==began)solveThrow(r);
-    const j=r.failure?.rig||r.rig,side=r.failure?.side||1,jolt=Math.exp(-s*9)*Math.sin(s*58),snap=outCubic(clamp01(s/.24)),lunge=outCubic(clamp01(s/1.15)),fall=clamp01((s-.3)/1.2)**2;
-    target.set(j.x,2.7,-j.y);camera.position.copy(eye);camera.position.x+=thrown.x*thrown.reach*lunge;camera.position.z+=thrown.z*thrown.reach*lunge;
-    probe.x=camera.position.x;probe.y=-camera.position.z;camera.position.y=Math.max(groundHeight(probe)+.7,eye.y-.7*fall)+jolt*.05;
-    look.lookAt(camera.position,target,up);to.setFromRotationMatrix(look);roll.setFromAxisAngle(forward,side*(.16*lunge+.1*fall)+jolt*.06);to.multiply(roll);
-    camera.quaternion.copy(from).slerp(to,snap);camera.fov=base*(1-.24*lunge)-jolt*2.2;return true;
+    const j=r.failure?.rig||r.rig,side=r.failure?.side||1,jolt=Math.exp(-s*6.2)*Math.sin(s*58),rumble=Math.sin(s*37)*Math.exp(-Math.max(0,s-.35)*1.4)*.012;
+    const snap=outCubic(clamp01(s/.22)),lunge=outCubic(clamp01(s/1.05)),fall=smoother(clamp01((s-.16)/.95));
+    target.set(j.x,2.45-.2*fall,-j.y);camera.position.copy(eye);camera.position.x+=thrown.x*thrown.reach*lunge;camera.position.z+=thrown.z*thrown.reach*lunge;
+    probe.x=camera.position.x;probe.y=-camera.position.z;camera.position.y=Math.max(groundHeight(probe)+.36,eye.y-1.26*fall)+jolt*.07+rumble;
+    look.lookAt(camera.position,target,up);to.setFromRotationMatrix(look);roll.setFromAxisAngle(forward,side*(.18*lunge+.16*fall)+jolt*.08);to.multiply(roll);
+    camera.quaternion.copy(from).slerp(to,snap);camera.fov=base*(1-.26*lunge)-jolt*2.8;return true;
    }
    // Victory: turn back to the course, rise and pull away over the 18th, then
    // come down to stand on the public road while the grounds go dark.

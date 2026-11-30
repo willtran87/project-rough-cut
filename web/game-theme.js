@@ -28,16 +28,21 @@
  function closing(panel,view){
   panel.dataset.closing=view;
   for(const actions of panel.querySelectorAll('.rc-closing-actions'))actions.hidden=actions.dataset.view!==view;
+  panel._syncWin?.();
  }
  function settings(root){
   if(!root)return;
   if(root.dataset.themed){
    const body=root.querySelector(':scope>.rc-settings-body');if(!body)return;
    for(const child of [...body.children])root.append(child);
-   root.querySelector(':scope>.rc-settings-tabs')?.remove();root.querySelector(':scope>.rc-settings-footer')?.remove();body.remove();
+   root.querySelector(':scope>.rc-settings-tabs')?.remove();root.querySelector(':scope>.rc-settings-footer')?.remove();root.querySelector(':scope>.rc-reset-section')?.remove();body.remove();
    for(const node of root.querySelectorAll('.rc-category-hidden'))node.classList.remove('rc-category-hidden');
   }
   root.dataset.themed='true';root.classList.add('rc-settings');settingRows(root);
+  const resetSection=document.createElement('div');resetSection.className='rc-reset-section';resetSection.dataset.themeCategory='Chapter';
+  resetSection.innerHTML='<strong>Campaign save data</strong><p>Erase unlocked chapters, checkpoints, recovered records, and achievements while keeping your audio, camera, and control settings.</p><button type="button" data-reset-campaign class="rc-danger-button">Reset campaign progress…</button>';
+  resetSection.querySelector('[data-reset-campaign]').onclick=()=>window.RCProgression?.promptReset?.();
+  root.append(resetSection);
   // Keep live help nodes and handlers, but let editable controls lead the form.
   const helpNodes=[...root.querySelectorAll(':scope>#control-guide,:scope>#comfort-controls,:scope>#replay-intro')];
   if(helpNodes.length){
@@ -77,8 +82,8 @@
   const details=document.createElement('details');details.className='rc-report';details.innerHTML='<summary></summary>';details.querySelector('summary').textContent=label;
   nodes[0].before(details);for(const node of nodes)details.append(node);return details;
  }
- // Reparent existing content only on loss/exit transitions. Markers restore the
- // original victory, pause and launch layouts and preserve every input handler.
+ // Reparent existing content only on loss/victory transitions. Markers restore
+ // original pause, closing and launch layouts and preserve every input handler.
  function lossStage(root,parent,selectors){
   const stage=document.createElement('div');stage.className='rc-loss-stage';stage.hidden=true;
   stage.innerHTML='<div class="rc-loss-image"></div><section class="rc-loss-copy"><header></header><div class="rc-loss-voice"></div><div class="rc-loss-tip"></div><details class="rc-loss-details"><summary>Loss details & controls</summary></details></section>';
@@ -91,7 +96,23 @@
      const node=root.querySelector(selector);if(!node)continue;
      const marker=document.createComment('loss-content');node.before(marker);moved.push({node,marker});stage.querySelector(slot).append(node);
     }
-   }else for(const {node,marker}of moved.splice(0)){marker.replaceWith(node);}
+   }else for(const {node,marker}of moved.splice(0).reverse()){marker.replaceWith(node);}
+  };
+ }
+ function winStage(root,parent,selectors,onToggle){
+  if(!parent)return ()=>{};
+  const stage=document.createElement('div');stage.className='rc-win-stage';stage.hidden=true;
+  stage.innerHTML='<div class="rc-win-image"></div><section class="rc-win-copy"><header class="rc-win-header"></header><div class="rc-win-body"></div><div class="rc-win-extras"></div></section>';
+  parent.append(stage);const moved=[];let shown=false;
+  return active=>{
+   if(active===shown)return;shown=active;root.classList.toggle('rc-win',active);stage.hidden=!active;
+   onToggle?.(active);
+   if(active){
+    for(const [slot,list]of Object.entries(selectors))for(const selector of list){
+     const node=root.querySelector(selector);if(!node)continue;
+     const marker=document.createComment('win-content');node.before(marker);moved.push({node,marker});stage.querySelector(slot).append(node);
+    }
+   }else for(const {node,marker}of moved.splice(0).reverse()){marker.replaceWith(node);}
   };
  }
  let nightLoss=null;
@@ -127,15 +148,37 @@
   });
   if(id==='back-nine'){const logs=report(panel,'#field-log','Recovered crew logs');logs?.classList.add('rc-record');}
   const journal=panel.querySelector('#journal');if(journal){journal.classList.add('rc-record');if(id==='under-green'){const heading=document.createElement('h3');heading.textContent=journal.querySelector('summary').textContent;journal.querySelector('summary').textContent='Recovered records';journal.querySelector('summary').after(heading);}}
+  let winArt=panel.querySelector('#ending-art');const ownsWinArt=!winArt&&(id==='back-nine'||id==='under-green');
+  if(ownsWinArt&&native){
+   winArt=document.createElement('figure');winArt.className='rc-win-art';winArt.hidden=true;
+   const winCaption=id==='back-nine'?'CLUBHOUSE SERVICE GARAGE · SHUTTER SECURED':'KEEPER’S SLUICE · DRAIN ROUTE CLEARED';
+   winArt.innerHTML=`<img src="./assets/menu/${id}-scene.webp" width="1672" height="941" alt="" decoding="async"><figcaption>${winCaption}</figcaption>`;
+   native.prepend(winArt);
+  }else if(winArt){winArt.classList.add('rc-win-art');}
   if(id==='final-cut'){
-   report(panel,'#completion-details','Round record');
    for(const [selector,view]of [['#final-credits','credits'],['#post-credits','notice']]){const actions=panel.querySelector(selector+' .actions');actions.classList.add('rc-closing-actions');actions.dataset.view=view;actions.hidden=true;panel.querySelector('.rc-brief-footer').prepend(actions);}
   }
-  let previous='';
-  return {update(mode){if(mode===previous)return;previous=mode;
-   presentLoss(mode==='caught');
+  const presentWin=winStage(panel,native,{
+   '.rc-win-image':['.rc-win-art'],
+   '.rc-win-header':id==='back-nine'?['.bn-heading']:['.eyebrow','#title','#tagline'],
+   '.rc-win-body':id==='back-nine'?['#story','#escape-record','#run-summary']:id==='under-green'?['#result','#retry-progress','#retry-advice','#run-summary','#best-run']:['#record-choice','#result','#retained','#round-plan','#completion-details'],
+   '.rc-win-extras':id==='back-nine'?['.rc-record','#chase-comfort','#controls']:['#journal','#comfort']
+  },active=>{if(ownsWinArt&&winArt)winArt.hidden=!active;});
+  let previous='',currentMode='';
+  function syncWin(){
+   const closingSubView=panel.dataset.closing==='credits'||panel.dataset.closing==='notice';
+   presentWin(currentMode==='complete'&&!closingSubView);
+  }
+  panel._syncWin=syncWin;
+  return {update(mode){if(mode===previous)return;previous=mode;currentMode=mode;
+   if(mode!=='complete'){delete panel.dataset.closing;for(const actions of panel.querySelectorAll('.rc-closing-actions'))actions.hidden=true;}
+   if(mode!=='caught')presentLoss(false);
+   if(mode!=='complete')presentWin(false);
+   if(mode==='caught')presentLoss(true);
    panel.dataset.screen=mode;panel.classList.toggle('rc-runtime',['paused','caught','complete'].includes(mode));
+   if(mode==='complete')syncWin();
    if(comfort)comfort.open=false;if(notes)notes.open=false;
+   const mastery=panel.querySelector('#mastery');if(mastery)mastery.open=false;
    for(const detail of panel.querySelectorAll('.rc-report'))detail.open=false;
   }};
  }

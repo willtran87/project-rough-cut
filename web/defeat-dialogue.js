@@ -83,19 +83,67 @@ export const CHAPTER_DEFEAT_LINES={
   ['We have reached the end of the backlog.','Time to mulch the evidence.']
  ]
 };
+// Dedicated 12-line Under the Green contextual taunt pool (dry Product Owner
+// calm + drainage/roots/scythe/keeper-sluice dark humor). Kept separate from
+// DEFEAT_LINES (38 Back Nine entries) and CHAPTER_DEFEAT_LINES (voiced corpus).
+export const UNDER_GREEN_TAUNTS=[
+ {id:'ug-0',context:'water',lines:['You found the drainage backlog.','Everything ends up down here eventually.']},
+ {id:'ug-1',context:'water',lines:['Sub-surface drainage was out of scope for your role.','Please remain in the runoff channel.']},
+ {id:'ug-2',context:'water',lines:['The surge window was clearly documented.','You failed the hydration review.']},
+ {id:'ug-3',context:'cornered',lines:['Root cause identified.','Let’s close the ticket down here.']},
+ {id:'ug-4',context:'cornered',lines:['I reviewed your route through the roots.','We are cutting that branch.']},
+ {id:'ug-5',context:'cornered',lines:['I promised a leaner cutting process.','One blade. No meetings.']},
+ {id:'ug-6',context:'sluice',lines:['The sluice can hold back water.','It cannot hold back the next review.']},
+ {id:'ug-7',context:'sluice',lines:['Your escape had one outstanding dependency.','The scythe has resolved it.']},
+ {id:'ug-8',context:'sluice',lines:['So close to the keeper’s sluice.','I rejected your pull request at the grate.']},
+ {id:'ug-9',context:'general',lines:['The roots asked for a product owner.','I am very hands-on.']},
+ {id:'ug-10',context:'general',lines:['There is no free drop below the green.','Play it where it lies.']},
+ {id:'ug-11',context:'general',lines:['Aeration happens from below this season.','Thank you for volunteering your sprint.']},
+];
+export const underGreen=UNDER_GREEN_TAUNTS;
+export function underGreenContext(evidence={}){
+ if(evidence.nearSluice||evidence.sluice||evidence.nearExit)return 'sluice';
+ if(evidence.waterHit||evidence.water)return 'water';
+ if(evidence.cornered)return 'cornered';
+ return 'general';
+}
 export function defeatContext(evidence={}){
  return evidence.nearExit?'near_exit':evidence.onFoot?'foot':evidence.shortcut?'shortcut':evidence.damage?'damage':evidence.objectives?'objectives':'general';
 }
 const KEY='rough-cut.defeat-dialogue.v1';
 export function createDefeatPicker({storage,random=Math.random,chapter='back-nine'}={}){
- const storageKey=chapter==='back-nine'?KEY:KEY+'.'+chapter;
+ const isUnderGreen=chapter==='under-green'||chapter==='underGreen';
+ const normalizedChapter=isUnderGreen?'under-green':chapter;
+ const storageKey=normalizedChapter==='back-nine'?KEY:KEY+'.'+normalizedChapter;
  let history={};try{storage??=globalThis.localStorage;history=JSON.parse(storage?.getItem(storageKey)||'{}')||{};}catch{}
  if(typeof history!=='object'||Array.isArray(history))history={};
  const bags=history.bags&&typeof history.bags==='object'&&!Array.isArray(history.bags)?history.bags:{};
  const selected=new WeakMap();
  return (run,evidence={})=>{
   if(selected.has(run))return selected.get(run);
-  const chapterPool=CHAPTER_DEFEAT_LINES[chapter],key=chapterPool?chapter:defeatContext(evidence),pool=chapterPool?chapterPool.map((lines,i)=>({id:key+'-'+i,lines})):[...DEFEAT_LINES[key].map((lines,i)=>({id:key+'-'+i,lines})),...(key==='general'?[]:DEFEAT_LINES.general.map((lines,i)=>({id:'general-'+i,lines})))];
+  if(isUnderGreen){
+   const key='under-green',pool=UNDER_GREEN_TAUNTS,ids=pool.map(x=>x.id),wanted=underGreenContext(evidence);
+   const valid=Array.isArray(bags[key])&&bags[key].every(id=>ids.includes(id))&&new Set(bags[key]).size===bags[key].length;
+   let bag=valid?bags[key].slice():[];
+   if(!bag.length||bag.length===1&&bag[0]===history.last){
+    bag=ids.slice();
+    for(let i=bag.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[bag[i],bag[j]]=[bag[j],bag[i]];}
+   }
+   if(bag.at(-1)===history.last&&bag.length>1){const i=bag.findIndex(id=>id!==history.last);if(i>=0)[bag[i],bag[bag.length-1]]=[bag.at(-1),bag[i]];}
+   // Prefer an unseen line in the current shuffle bag matching the defeat context.
+   let pickIdx=-1;
+   for(let i=bag.length-1;i>=0;i--){
+    const candidate=pool.find(x=>x.id===bag[i]);
+    if(candidate?.context===wanted&&(bag[i]!==history.last||bag.length===1)){pickIdx=i;break;}
+   }
+   const id=pickIdx>=0?bag.splice(pickIdx,1)[0]:bag.pop();
+   const item=pool.find(x=>x.id===id)||pool[0],index=ids.indexOf(item.id);
+   const result={id:'defeat-'+item.id,lines:item.lines.slice(),tone:['CERTAIN','CRITICAL','DELIGHTED','COACHING','CALM','FINAL'][index%6],expression:index%6,context:wanted,matchedContext:item.context};
+   history={bags:{...bags,[key]:bag},last:item.id};Object.assign(bags,history.bags);selected.set(run,result);
+   try{storage?.setItem(storageKey,JSON.stringify(history));}catch{}
+   return result;
+  }
+  const chapterPool=CHAPTER_DEFEAT_LINES[normalizedChapter],key=chapterPool?normalizedChapter:defeatContext(evidence),pool=chapterPool?chapterPool.map((lines,i)=>({id:key+'-'+i,lines})):[...DEFEAT_LINES[key].map((lines,i)=>({id:key+'-'+i,lines})),...(key==='general'?[]:DEFEAT_LINES.general.map((lines,i)=>({id:'general-'+i,lines})))];
   const ids=pool.map(x=>x.id),valid=Array.isArray(bags[key])&&bags[key].every(id=>ids.includes(id))&&new Set(bags[key]).size===bags[key].length;
   let bag=valid?bags[key].slice():[];
   if(!bag.length||bag.length===1&&bag[0]===history.last){bag=ids.slice();for(let i=bag.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[bag[i],bag[j]]=[bag[j],bag[i]];}}

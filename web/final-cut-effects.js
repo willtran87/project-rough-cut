@@ -19,8 +19,8 @@ const CELLS=4,ROWS=2,CELL=64,POOL=150,FIXED=64,CAPACITY=POOL+FIXED;
 const SPRITE={puff:0,moth:1,drop:2,spark:3,chunk:4,bird:5,ring:6,streak:7};
 const LAMP_SITES=[...REFUGES.map(s=>({x:s.x,y:2.25,z:-s.y})),{x:-8,y:7.85,z:-4},{x:12,y:8.6,z:-94.5}];
 const MOTHS_PER_LAMP=5;
-// Where low mist gathers: over each hollow and along the swale.
-const MIST=BASINS.flatMap((b,i)=>[0,1,2].map(k=>({x:b.x+Math.sin(i*5.1+k*2.3)*b.w*.7,z:-b.y+Math.cos(i*3.7+k*1.9)*b.d*.6,size:7+((i*3+k*5)%4),phase:i*1.7+k*2.9})));
+// Where low mist gathers: ground-hugging ribbons over each hollow and along the swale.
+const MIST=BASINS.flatMap((b,i)=>[0,1,2].map(k=>({x:b.x+Math.sin(i*5.1+k*2.3)*b.w*.65,z:-b.y+Math.cos(i*3.7+k*1.9)*b.d*.55,size:2.1+((i*3+k*5)%4)*.28,phase:i*1.7+k*2.9})));
 const hex=c=>{const v=new THREE.Color(c);return [v.r,v.g,v.b];};
 const TINT={dust:hex('#8f8a78'),turf:hex('#5d7440'),mud:hex('#3d3626'),water:hex('#a9c9c4'),wood:hex('#7c6a48'),spark:hex('#ffd58a'),moth:hex('#e9dfbd'),bird:hex('#0d1316'),mint:hex('#9be6d1'),lamp:hex('#ffe1a4'),mistNight:hex('#4b6468'),mistLit:hex('#a3b8b1')};
 
@@ -36,6 +36,18 @@ function paintAtlas(){
  at(SPRITE.ring,()=>{g.strokeStyle='rgba(255,255,255,.95)';g.lineWidth=3.5;g.beginPath();g.arc(0,0,25,0,7);g.stroke();g.strokeStyle='rgba(255,255,255,.3)';g.lineWidth=8;g.beginPath();g.arc(0,0,25,0,7);g.stroke();});
  at(SPRITE.streak,()=>{const r=g.createRadialGradient(0,0,0,0,0,30);r.addColorStop(0,'rgba(255,255,255,1)');r.addColorStop(.3,'rgba(255,255,255,.5)');r.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=r;g.fillRect(-32,-32,64,64);});
  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.NoColorSpace;t.generateMipmaps=false;t.minFilter=t.magFilter=THREE.LinearFilter;return t;
+}
+function paintArmTexture(){
+ const c=document.createElement('canvas');c.width=32;c.height=32;const g=c.getContext('2d');
+ g.fillStyle='#eceee8';g.fillRect(0,0,32,32);
+ for(let y=0;y<32;y++)for(let x=0;x<32;x++){
+  const rib=(x+(y&1))%4===0,seam=y===5||y===26,edge=x===0||x===31||y===0||y===31;
+  if(edge){g.fillStyle='rgba(12,20,18,.22)';g.fillRect(x,y,1,1);}
+  else if(seam&&(x%3!==0)){g.fillStyle='rgba(255,252,236,.22)';g.fillRect(x,y,1,1);g.fillStyle='rgba(12,20,18,.24)';g.fillRect(x,y+1,1,1);}
+  else if(rib){g.fillStyle='rgba(18,28,24,.10)';g.fillRect(x,y,1,1);}
+  else if(((x*17+y*31)&7)===0){g.fillStyle='rgba(255,255,250,.08)';g.fillRect(x,y,1,1);}
+ }
+ const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.generateMipmaps=false;t.minFilter=t.magFilter=THREE.NearestFilter;return t;
 }
 const VERT=`attribute vec4 iPos,iCol,iInfo;varying vec2 vUv;varying vec4 vCol;varying float vAdd,vFog;uniform float fogNear,fogFar;
 void main(){
@@ -59,11 +71,15 @@ export function createFinalCutEffects(scene,camera,{lite=false}={}){
  const uniforms={map:{value:map},fogColor:{value:new THREE.Color()},fogNear:{value:42},fogFar:{value:138}};
  const material=new THREE.ShaderMaterial({uniforms,vertexShader:VERT,fragmentShader:FRAG,transparent:true,depthWrite:false,blending:THREE.CustomBlending,blendEquation:THREE.AddEquation,blendSrc:THREE.OneFactor,blendDst:THREE.OneMinusSrcAlphaFactor,blendSrcAlpha:THREE.OneFactor,blendDstAlpha:THREE.OneMinusSrcAlphaFactor});
  const mesh=new THREE.Mesh(geometry,material);mesh.name='FinalCutEffects';mesh.frustumCulled=false;mesh.renderOrder=6;scene.add(mesh);
- // The chipping club: sleeve, glove, shaft and head as four instances of one box.
- const clubMaterial=new THREE.MeshBasicMaterial({fog:false,depthTest:false,depthWrite:false,transparent:true}),club=new THREE.InstancedMesh(new THREE.BoxGeometry(),clubMaterial,4),clubPivot=new THREE.Group(),m4=new THREE.Object3D();
+ // The chipping club and interaction reach hand share pixel-textured sleeve/glove craft.
+ const armMap=paintArmTexture(),armBox=new THREE.BoxGeometry();
+ const clubMaterial=new THREE.MeshBasicMaterial({map:armMap,fog:false,depthTest:false,depthWrite:false,transparent:true}),club=new THREE.InstancedMesh(armBox,clubMaterial,4),clubPivot=new THREE.Group(),m4=new THREE.Object3D();
  [[.11,-.09,.13,.07,.34,.07,'#2f4a43'],[0,.02,0,.05,.09,.055,'#8f8a70'],[0,-.42,0,.014,.8,.014,'#8d9a99'],[.03,-.83,0,.09,.034,.045,'#c9d2cf']].forEach(([x,y,z,w,h,d,color],i)=>{m4.position.set(x,y,z);m4.scale.set(w,h,d);m4.rotation.set(i?0:2.19,0,i?0:-.6);m4.updateMatrix();club.setMatrixAt(i,m4.matrix);club.setColorAt(i,new THREE.Color(color));});
- club.name='FinalCutClub';club.frustumCulled=false;club.renderOrder=20;clubPivot.add(club);camera.add(clubPivot);if(!camera.parent)scene.add(camera);
- const particles=[],flushed=new WeakMap();let seed=90217,owner=null,last=0,stride=0,enabled=true,count=0,emitted=0,sprayDebt=0,swing=-1,raise=0,backswing=0,useDip=-1;
+ club.name='FinalCutClub';club.frustumCulled=false;club.renderOrder=20;clubPivot.add(club);camera.add(clubPivot);
+ const reachMaterial=new THREE.MeshBasicMaterial({map:armMap,fog:false,depthTest:false,depthWrite:false,transparent:true}),reach=new THREE.InstancedMesh(armBox,reachMaterial,5),reachPivot=new THREE.Group();
+ [[.13,-.15,.15,.074,.34,.074,2.10,0,-.52,'#2f4a43'],[.035,-.018,.034,.062,.056,.064,2.10,0,-.52,'#203630'],[0,.034,-.014,.058,.082,.048,1.62,0,-.18,'#969075'],[-.034,.036,-.020,.024,.052,.026,1.32,.34,.42,'#857f65'],[.004,.064,-.048,.054,.046,.042,.74,0,-.12,'#807a61']].forEach(([x,y,z,w,h,d,rx,ry,rz,color],i)=>{m4.position.set(x,y,z);m4.scale.set(w,h,d);m4.rotation.set(rx,ry,rz);m4.updateMatrix();reach.setMatrixAt(i,m4.matrix);reach.setColorAt(i,new THREE.Color(color));});
+ reach.name='FinalCutReachHand';reach.frustumCulled=false;reach.renderOrder=20;reach.visible=false;reachPivot.add(reach);camera.add(reachPivot);if(!camera.parent)scene.add(camera);
+ const particles=[],flushed=new WeakMap();let seed=90217,owner=null,last=0,stride=0,enabled=true,count=0,emitted=0,sprayDebt=0,swing=-1,raise=0,backswing=0,useDip=-1,reachAge=-1,reachDuration=.48,reachKind='';
  const random=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;},spread=v=>(random()-.5)*2*v;
  function emit(sprite,x,y,z,vx,vy,vz,{life=1,size=.1,grow=0,tint=TINT.dust,alpha=1,mode=0,gravity=9.8,drag=.6,spin=0,stretch=1,flap=0,ground=true}={}){
   const p=particles.length<POOL?(particles.push({}),particles.at(-1)):particles[emitted%POOL];emitted++;
@@ -89,10 +105,19 @@ export function createFinalCutEffects(scene,camera,{lite=false}={}){
    else if(e.type==='break-prop'){burst('wood',x,.5,z,12);burst('spark',x,.6,z,5);burst('dust',x,.3,z,3);}
    else if(e.type==='blocked-pass'){const f=world(j,3.2,0);burst('spark',f.x,.7,f.z,10);burst('dust',f.x,.4,f.z,2);}
    else if(e.type==='ball-land'){burst('turf',x,.06,z,4,.7);burst('dust',x,.1,z,1);}
+   else if(e.type==='ball-ricochet'){burst('spark',x,.9,z,8,.9);burst('dust',x,.8,z,3,.7);}
+   else if(e.type==='bell-shot'){burst('spark',x,1.9,z,16,1.25);}
+   else if(e.type==='cab-rattled'){burst('spark',x,2.4,z,14,1.15);burst('dust',x,2.2,z,4,.8);}
+   else if(e.type==='telemetry-ping'){burst('spark',x,.85,z,7,.65);useDip=0;reachKind='breaker';reachAge=0;reachDuration=.38;}
+   else if(e.type==='turf-slide'){burst('turf',x,.08,z,8,1.1);burst('dust',x,.06,z,4,.8);}
+   else if(e.type==='scoreboard-override'||e.type==='dispatch-file'||e.type==='dispatch-keep'){useDip=0;reachKind='breaker';reachAge=0;reachDuration=.46;}
    else if(e.type==='chip'){const p=r.player,v=p.yaw+p.rearAngle;burst('turf',p.x+Math.sin(v)*.7,groundHeight(p)+.05,-(p.y+Math.cos(v)*.7),4,.9);swing=0;}
-   else if(e.type==='valve'){burst('water',x,1.05,z,9,.6);useDip=0;}
+   else if(e.type==='valve'){burst('water',x,1.05,z,9,.6);useDip=0;reachKind='valve';reachAge=0;reachDuration=.54;}
    else if(e.type==='manifold-rupture')burst('water',x,.9,z,22,1.5);
-   else if(['pump','evidence','bell','blackout','ball-refill','ball-recovered'].includes(e.type))useDip=0;
+   else if(e.type==='pump'){useDip=0;reachKind='pump';reachAge=0;reachDuration=.48;}
+   else if(e.type==='blackout'){useDip=0;reachKind='breaker';reachAge=0;reachDuration=.42;}
+   else if(e.type==='bell'){useDip=0;reachKind='bell';reachAge=0;reachDuration=.45;}
+   else if(['evidence','ball-refill','ball-recovered'].includes(e.type))useDip=0;
   }
  }
  function write(i,sprite,x,y,z,size,rot,mode,stretch,tint,alpha,light=1){
@@ -100,15 +125,15 @@ export function createFinalCutEffects(scene,camera,{lite=false}={}){
  }
  const eye=new THREE.Vector3(),ringAt=new THREE.Vector3(),ringView=new THREE.Matrix4();
  return {
-  mesh,club,
-  setEnabled(value){enabled=!!value;mesh.visible=enabled;if(!enabled){particles.length=0;club.visible=false;}},
+  mesh,club,reach,
+  setEnabled(value){enabled=!!value;mesh.visible=enabled;if(!enabled){particles.length=0;club.visible=false;reach.visible=false;}},
   // feel: the caller's permission for motion additions (false under reduced
   // motion). Returns a small view offset for the Use dip and chip swing.
-  update(r,{reduced=false,wash=0,bankLevels=null,fog=null,action=null,birds=null,feel=true}={}){
-   const view={pitch:0,height:0};
-   if(owner!==r){owner=r;last=r.time;particles.length=0;stride=Math.floor((r.player.walk||0)/.8);swing=useDip=-1;raise=backswing=0;sprayDebt=0;}
+  update(r,{reduced=false,wash=0,bankLevels=null,fog=null,action=null,birds=null,feel=true,photo=false}={}){
+   const view={pitch:0,height:0},smooth=(a,b,v)=>{const q=Math.max(0,Math.min(1,(v-a)/(b-a)));return q*q*(3-2*q);};
+   if(owner!==r){owner=r;last=r.time;particles.length=0;stride=Math.floor((r.player.walk||0)/.8);swing=useDip=reachAge=-1;reachKind='';raise=backswing=0;sprayDebt=0;}
    const dt=Math.max(0,Math.min(.1,r.time-last)),from=last;last=r.time;
-   if(!enabled){club.visible=false;geometry.instanceCount=count=0;return view;}
+   if(!enabled){club.visible=false;reach.visible=false;geometry.instanceCount=count=0;return view;}
    if(fog){uniforms.fogColor.value.copy(fog.color);uniforms.fogNear.value=fog.near;uniforms.fogFar.value=fog.far;}
    const lit=.3+.7*wash,p=r.player,j=r.rig,t=reduced?0:r.time;
    if(dt>0&&!reduced){
@@ -125,6 +150,8 @@ export function createFinalCutEffects(scene,camera,{lite=false}={}){
      if(mired){emit(random()<.6?SPRITE.chunk:SPRITE.drop,at.x,.2,at.z,back.x*(2+random()*3)+spread(1.5),2+random()*3.2,back.z*(2+random()*3)+spread(1.5),{life:1+random()*.6,size:.07+random()*.08,tint:random()<.6?TINT.mud:TINT.water,spin:spread(10),drag:.3});}
      else emit(SPRITE.chunk,at.x,.12,at.z,back.x*(1.5+random()*2.5)+spread(.8),.9+random()*1.7,back.z*(1.5+random()*2.5)+spread(.8),{life:.7+random()*.5,size:.045+random()*.05,tint:random()<.75?TINT.turf:TINT.mud,spin:spread(10),drag:.5});
     }
+    // Strained port wing in Stage 1+ throws occasional hydraulic/verge sparks while moving.
+    if(r.stage>=1&&j.speed>2&&!r.won&&random()<dt*4.5){const sp=world(j,1.2,-2.8);emit(SPRITE.spark,sp.x,.35+random()*.2,sp.z,spread(2.8),1.4+random()*2,spread(2.8),{life:.28+random()*.3,size:.08+random()*.05,tint:TINT.spark,mode:2,gravity:7,drag:1.2});}
     if(birds)for(const b of birds){let seen=flushed.get(r);if(!seen)flushed.set(r,seen=new Set());if(seen.has(b.id))continue;seen.add(b.id);
      const away=Math.atan2(b.x-p.x,-b.y+p.y);for(let k=0;k<3;k++)emit(SPRITE.bird,b.x+spread(.8),1+random()*.6,-b.y+spread(.8),Math.sin(away+spread(.5))*(4+random()*2),3+random()*1.5,Math.cos(away+spread(.5))*(4+random()*2),{life:2.8,size:.5+random()*.15,tint:TINT.bird,alpha:.95,gravity:-.6,drag:.1,flap:13+random()*4,ground:false});
      burst('turf',b.x,.8,-b.y,5,.8);}
@@ -144,8 +171,8 @@ export function createFinalCutEffects(scene,camera,{lite=false}={}){
      write(n++,SPRITE.moth,L.x+Math.cos(a)*rad,L.y-.12+bob,L.z+Math.sin(a)*rad,.075,Math.sin(t*3+h)*.6,0,reduced?.8:.3+.7*Math.abs(Math.sin(t*34+h*5)),TINT.moth,.9,1);}
    }
    // Low mist over the hollows, tinted by whatever light is on.
-   if(!lite)for(const m of MIST){const dx=m.x-eye.x,dz=m.z-eye.z,d=Math.hypot(dx,dz);if(d>70)continue;const near=Math.min(1,Math.max(0,(d-2.5)/7));
-    write(n++,SPRITE.puff,m.x+Math.sin(t*.07+m.phase)*2.2,.75+Math.sin(t*.11+m.phase*2)*.12,m.z+Math.cos(t*.05+m.phase)*1.6,m.size,m.phase,0,1.7,[TINT.mistNight[0]+(TINT.mistLit[0]-TINT.mistNight[0])*wash,TINT.mistNight[1]+(TINT.mistLit[1]-TINT.mistNight[1])*wash,TINT.mistNight[2]+(TINT.mistLit[2]-TINT.mistNight[2])*wash],.15*near,1);}
+   if(!lite)for(const m of MIST){const dx=m.x-eye.x,dz=m.z-eye.z,d2=dx*dx+dz*dz;if(d2>52*52||d2<25)continue;const d=Math.sqrt(d2),near=Math.min(1,(d-5)/8)*(1-Math.max(0,(d-38)/14));
+    write(n++,SPRITE.puff,m.x+Math.sin(t*.07+m.phase)*1.8,.44+Math.sin(t*.11+m.phase*2)*.08,m.z+Math.cos(t*.05+m.phase)*1.4,m.size,0,0,3.1,[TINT.mistNight[0]+(TINT.mistLit[0]-TINT.mistNight[0])*wash,TINT.mistNight[1]+(TINT.mistLit[1]-TINT.mistNight[1])*wash,TINT.mistNight[2]+(TINT.mistLit[2]-TINT.mistNight[2])*wash],.16*near,1);}
    // Floodlight glints on standing water: the mirror point of each lit mast.
    for(const b of BASINS){const s=r.basins[b.id];if(b.final||s.state==='spent'||s.level<.3)continue;const h=.03+.035*s.level+.012;
     for(let i=0;i<FLOOD_MASTS.length;i++){const level=wash*(bankLevels?bankLevels[i]:1);if(level<.05||eye.y<=h)continue;const m=FLOOD_MASTS[i],k=(eye.y-h)/(eye.y+10.2-2*h),x=eye.x+(m.x-eye.x)*k,z=eye.z+(-m.y-eye.z)*k,spreadW=(.35+.65*s.level);
@@ -158,19 +185,45 @@ export function createFinalCutEffects(scene,camera,{lite=false}={}){
    if(action){ringAt.set(action.x,action.h,action.z).applyMatrix4(ringView.copy(camera.matrixWorld).invert());const depth=-ringAt.z,e=camera.projectionMatrix.elements;
     if(depth>.3){const size=Math.min(.52,.2*depth/e[5])*(1+(reduced?0:.09*Math.sin(r.time*4.2))),rx=size*.5*e[0]/depth,ry=size*.5*e[5]/depth,margin=Math.min(1-Math.abs(ringAt.x*e[0]/depth)-rx,1-Math.abs(ringAt.y*e[5]/depth)-ry),show=Math.max(0,Math.min(1,margin/.1));
      if(show>0)write(n++,SPRITE.ring,action.x,action.h,action.z,size,0,2,1,TINT.mint,.8*show,1);}}
-   count=n;geometry.instanceCount=n;aPos.needsUpdate=aCol.needsUpdate=aInfo.needsUpdate=true;
+   count=n;geometry.instanceCount=n;
+   if(n>0)for(const a of [aPos,aCol,aInfo]){a.clearUpdateRanges();a.addUpdateRange(0,n*4);a.needsUpdate=true;}
    // Chipping club: raise while aiming, draw back with power, swing on release.
    const aim=r.ballAim,moving=feel&&!reduced;
    if(swing>=0){swing+=dt;if(swing>.62)swing=-1;}
    if(useDip>=0){useDip+=dt;if(useDip>.32)useDip=-1;}
+   if(reachAge>=0){reachAge+=dt;if(reachAge>=reachDuration||!moving)reachAge=-1;}
    const target=aim.active||swing>=0&&swing<.4?1:0;raise=moving?raise+(target-raise)*Math.min(1,dt*14):target;if(aim.active)backswing=aim.power||0;
-   club.visible=raise>.02;
+   club.visible=!photo&&r.mode!=='caught'&&raise>.02;
    if(club.visible){const s=swing>=0?Math.min(1,swing/.16):0,ease=1-(1-s)*(1-s),back=-.1+backswing*.7,angle=swing>=0?back+(-1.15-back)*ease:back;
     clubPivot.scale.setScalar(.85);clubPivot.position.set(.2,-.1-(1-raise)*.45,-.5);clubPivot.rotation.set(.95,0,angle);clubMaterial.color.setScalar(.35+.65*wash);clubMaterial.opacity=Math.min(1,raise*1.5);}
+   reach.visible=!photo&&!club.visible&&moving&&r.mode!=='caught'&&reachAge>=0;
+   if(reach.visible){
+    const u=reachAge/reachDuration,enter=smooth(0,.24,u),leave=1-smooth(.74,1,u),env=enter*leave;
+    let px=.15,py=-.38+.24*env,pz=-.35-.11*env,rx=.88,ry=.08,rz=-.16;
+    if(reachKind==='valve'){
+     const crank=smooth(.20,.72,u);
+     px=.14-.06*env+Math.cos(crank*2.2)*.018*env;py=-.37+.23*env+Math.sin(crank*2.2)*.018*env;pz=-.34-.12*env;
+     rx=.86+.12*Math.sin(crank*Math.PI);ry=.12-.18*crank;rz=.26-.88*crank;
+    }else if(reachKind==='pump'){
+     const pull=smooth(.22,.70,u);
+     px=.15-.03*env;py=-.36+.28*enter-.14*pull-(1-leave)*.18;pz=-.35-.11*env;
+     rx=.94-.42*pull;ry=.06;rz=-.14-.12*pull;
+    }else if(reachKind==='breaker'){
+     const snap=smooth(.20,.50,u);
+     px=.16-.02*env;py=-.35+.26*enter-.13*snap-(1-leave)*.16;pz=-.34-.10*env;
+     rx=.92-.45*snap;ry=.05;rz=-.12-.08*snap;
+    }else if(reachKind==='bell'){
+     const tug=Math.sin(Math.max(0,Math.min(1,(u-.18)/.48))*Math.PI);
+     px=.13-.03*env;py=-.35+.29*env-.085*tug;pz=-.34-.10*env;
+     rx=.98-.26*tug;ry=.08;rz=-.14;
+    }
+    reachPivot.scale.setScalar(.88);reachPivot.position.set(px,py,pz);reachPivot.rotation.set(rx,ry,rz);
+    reachMaterial.color.setScalar(.38+.62*wash);reachMaterial.opacity=Math.min(1,env*1.65);
+   }
    if(moving){if(swing>=0&&swing<.3)view.pitch+=Math.sin(swing/.3*Math.PI)*.012;if(useDip>=0){const u=Math.sin(useDip/.32*Math.PI);view.pitch-=u*.018;view.height-=u*.025;}}
    return view;
   },
-  stats:()=>({enabled,instances:count,particles:particles.length,emitted,capacity:CAPACITY,draws:enabled?1+(club.visible?1:0):0,moths:LAMP_SITES.length*MOTHS_PER_LAMP,mist:lite?0:MIST.length,club:club.visible}),
-  dispose(){map.dispose();material.dispose();geometry.dispose();plane.dispose();club.geometry.dispose();clubMaterial.dispose();club.dispose();},
+  stats:()=>({enabled,instances:count,particles:particles.length,emitted,capacity:CAPACITY,draws:enabled?1+(club.visible?1:0)+(reach.visible?1:0):0,moths:LAMP_SITES.length*MOTHS_PER_LAMP,mist:lite?0:MIST.length,club:club.visible,reach:reach.visible,reachKind:reach.visible?reachKind:null}),
+  dispose(){map.dispose();armMap.dispose();material.dispose();geometry.dispose();plane.dispose();armBox.dispose();clubMaterial.dispose();reachMaterial.dispose();club.dispose();reach.dispose();},
  };
 }

@@ -17,6 +17,18 @@ function reflectorProfile(){
  const texture=new THREE.DataTexture(data,size,size);texture.name='Finale-work-light-reflector';texture.minFilter=texture.magFilter=THREE.LinearFilter;texture.generateMipmaps=false;texture.needsUpdate=true;return texture;
 }
 
+export function searchlightPan(r){
+ if(!r||r.won||(r.stage||0)<2)return 0;
+ const j=r.rig;
+ if(!['turn','align','announce'].includes(j.phase))return 0;
+ const fade=j.phase==='announce'?Math.max(0,1-j.age/.6):1;
+ if(r.lastNoise&&r.time-r.lastNoise.time<8){
+  const ang=Math.atan2(r.lastNoise.x-j.x,r.lastNoise.y-j.y),rel=Math.atan2(Math.sin(ang-j.yaw),Math.cos(ang-j.yaw));
+  return Math.max(-.26,Math.min(.26,rel*.7))*fade;
+ }
+ return Math.sin(r.time*2.2)*.22*fade;
+}
+
 // The rig's two shadow-casting headlights share its live position and roll.
 // The separate apron work light only illuminates the initial boarding beat.
 export function createFinalCutHeadlights(renderer,body,{software=false}={}){
@@ -33,13 +45,17 @@ export function createFinalCutHeadlights(renderer,body,{software=false}={}){
   light.shadow.autoUpdate=false;
   body.add(light,light.target);return light;
  });
- let previous='',updates=0;
- return {lights,update(r){
-  const intensity=HEADLIGHT_INTENSITY*rigLampState(r).beam;
+ let p0=NaN,p1=NaN,p2=NaN,p3=NaN,p4=NaN,p5=NaN,p6=NaN,p7=NaN,p8=NaN,p9=NaN,p10=NaN,updates=0;
+ return {lights,update(r,manual=false){
+  const intensity=HEADLIGHT_INTENSITY*rigLampState(r).beam,pan=Math.round(searchlightPan(r)*10000)/10000;
+  RIG_HEADLAMPS.forEach((spec,i)=>{lights[i].target.position.set(spec.side+Math.sin(pan)*14,.2,-22*Math.cos(pan));});
   // Wheel/reel rotation also changes the near-field shadow. Simulation time
   // is frozen by pause; reduced motion never removes this spatial cue.
-  const key=[r.rig.x,r.rig.y,r.rig.yaw,r.rig.deployment,r.rig.distance,r.rig.steering,r.rig.reelAngle,r.arrival.gate,r.ending.gate,r.won?r.ending.age:0].join('|');
-  for(const light of lights){light.intensity=intensity;if(intensity>0&&key!==previous)light.shadow.needsUpdate=true;}
-  if(intensity>0&&key!==previous){previous=key;updates++;}
+  const j=r.rig,wAge=r.won?r.ending.age:0;
+  const stationary=!manual&&j.x===p0&&j.y===p1&&j.yaw===p2&&pan===p7&&r.arrival.gate===p8&&r.ending.gate===p9&&wAge===p10;
+  const depKey=stationary?Math.round(j.deployment*14)/14:j.deployment;
+  const changed=j.x!==p0||j.y!==p1||j.yaw!==p2||depKey!==p3||j.distance!==p4||j.steering!==p5||j.reelAngle!==p6||pan!==p7||r.arrival.gate!==p8||r.ending.gate!==p9||wAge!==p10;
+  for(const light of lights){light.intensity=intensity;if(intensity>0&&changed)light.shadow.needsUpdate=true;}
+  if(intensity>0&&changed){p0=j.x;p1=j.y;p2=j.yaw;p3=depKey;p4=j.distance;p5=j.steering;p6=j.reelAngle;p7=pan;p8=r.arrival.gate;p9=r.ending.gate;p10=wAge;updates++;}
  },stats:()=>({lights:2,mapSize,filter:software?'basic':'pcf',updates,intensity:lights[0].intensity,peakIntensity:HEADLIGHT_INTENSITY,profile:[128,128],shadows:lights.every(l=>!!l.shadow.map)}),dispose(){profile.dispose();for(const light of lights){light.shadow.map?.dispose();light.shadow.mapPass?.dispose();}}};
 }

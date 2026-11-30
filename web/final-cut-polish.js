@@ -12,9 +12,9 @@ import {markFound,foundIn} from './run-records.js';
 export const FINAL_CUT_LOOK=Object.freeze({shadowTint:[.95,1.0,1.05],highTint:[1.08,1.01,.9],saturation:1.1,contrast:1.04,vignette:.2,grain:.026,bloom:.5,threshold:.68});
 
 // Optional things to find or do. Ids are stored by run-records.js.
-export const DISCOVERIES=Object.freeze(['record','breaker','bell-trap','ball-redirect','bird','both-hollows-first-try','route-garage','route-drain','route-direct','plan-0','plan-1','plan-2','records-filed','records-kept','hard']);
+export const DISCOVERIES=Object.freeze(['record','breaker','bell-trap','bell-shot','telemetry-ping','scoreboard-override','ball-redirect','bird','both-hollows-first-try','route-garage','route-drain','route-direct','plan-0','plan-1','plan-2','records-filed','records-kept','hard']);
 const ROOSTS=[{id:'west-near',x:-19,y:26},{id:'east-middle',x:19,y:50},{id:'west-far',x:-19,y:66}];
-const SHAKES={mired:.7,victory:.9,'tear-free':.6,slip:.3,'break-prop':.55,'blocked-pass':.45,'manifold-rupture':.55,'rig-shutdown':.25};
+const SHAKES={mired:.7,victory:.9,'tear-free':.6,slip:.3,'break-prop':.55,'blocked-pass':.45,'manifold-rupture':.55,'rig-shutdown':.25,'bell-shot':.3,'cab-rattled':.38,'turf-slide':.22};
 export const CHAPTER='final-cut';
 
 export function createFinalCutPolish({ambience=null,preferences={}}={}){
@@ -29,6 +29,8 @@ export function createFinalCutPolish({ambience=null,preferences={}}={}){
  function discover(run){
   if(run.loadLimit)markFound(CHAPTER,'record');
   if(run.stats.ballRedirects>0)markFound(CHAPTER,'ball-redirect');
+  if(run.stats.bellShots>0)markFound(CHAPTER,'bell-shot');
+  if(run.broadcastOverride)markFound(CHAPTER,'scoreboard-override');
   if(run.completed){markFound(CHAPTER,'route-'+run.route);markFound(CHAPTER,'plan-'+run.seed);if(run.recordChoice)markFound(CHAPTER,'records-'+run.recordChoice);if(run.difficulty==='hard')markFound(CHAPTER,'hard');if(run.captures===0&&run.stats.slips===0)markFound(CHAPTER,'both-hollows-first-try');}
  }
  return {
@@ -49,6 +51,9 @@ export function createFinalCutPolish({ambience=null,preferences={}}={}){
     if(e.type==='capture'){flash=.5;flashColor='#3a0703';armed=false;}
     else if(e.type==='blackout'){markFound(CHAPTER,'breaker');react(run,'blackout','long','A long blast on the horn answers the dark.');}
     else if(e.type==='bell'){if(run.lure?.trap)markFound(CHAPTER,'bell-trap');else react(run,'dry-bell','short','Joe answers the bell with one flat note. The swale is dry.');}
+    else if(e.type==='telemetry-ping'){markFound(CHAPTER,'telemetry-ping');note('A sharp telemetry chirp answers from the fairway stake.',3.5);}
+    else if(e.type==='cab-rattled'){react(run,'cab-hit','short','A furious blast on the horn answers your shot off his canopy.');}
+    else if(e.type==='scoreboard-override'){note('Relays clunk above the green. The 18th marquee lights up with Joe’s own audit trail.',5);}
     else if(e.type==='phase'&&e.phase==='disengage'&&j.evidence==='golf ball')react(run,'fooled','double','Two sharp notes on the horn. He found only a golf ball.');
    }
    if(run.saveSerial!==serial||run.completed!==done){serial=run.saveSerial;done=run.completed;discover(run);}
