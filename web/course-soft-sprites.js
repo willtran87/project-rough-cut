@@ -14,9 +14,11 @@ function masks(){
   const cell=x>>6,px=((x&63)-31.5)/31.5,py=(31.5-y)/31.5,r=Math.hypot(px,py),angle=Math.atan2(py,px),edge=Math.min(1,Math.max(0,(1-Math.max(Math.abs(px),Math.abs(py)))*8));
   let a=0;
   if(cell===SOFT_DROP){
-   // The leading head is up (+v); a thinning tail trails behind it.
-   const tail=Math.max(0,(py+1)/1.45);
-   a=py>.45?soft(py-.45,.3)*soft(px,.46):Math.pow(tail,1.6)*soft(px,.16+.3*tail);
+   // Crisp pixel-stepped water bead + broken trailing droplet wake instead of a smooth cone blur.
+   const qx=(Math.floor(((x&63)/2))*2+1-31.5)/31.5,qy=(31.5-(Math.floor(y/2)*2+1))/31.5;
+   const tail=Math.max(0,(qy+1)/1.45),beadBreak=.62+.38*step(-.15,.25,Math.sin(qy*13.5));
+   a=qy>.38?soft(qy-.46,.26)*soft(qx,.42)*1.12:Math.pow(tail,1.55)*soft(qx,.14+.24*tail)*beadBreak;
+   a=Math.floor(Math.min(1,a)*6+.35)/6;
   }else if(cell===SOFT_PUFF){
    const lobe=.82+.10*Math.sin(angle*3+.7)+.06*Math.cos(angle*5);
    a=Math.pow(Math.max(0,1-r/lobe),1.7)*(.72+.28*Math.sin(px*5+1)*Math.sin(py*4+2));

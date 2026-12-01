@@ -5,7 +5,7 @@ export function capturePresentation(r,contact){
  const kind=contact?.kind||'chassis',cutting=kind==='cutting-bank';
  return {kind,part:contact?.id,title:cutting?'Caught in the cut':kind==='wheel'?'Caught under the wheel':'Caught by the rig',
   cause:cutting?'The deployed cutting bank reached you.':kind==='wheel'?'A wheel reached you beside the central vehicle.':'The rig’s central chassis reached you.',
-  advice:cutting?(p.crouch?'Crouching hides you in standing rough; it cannot stop the reels. Cross behind the committed pass.':'Let the cutting bank pass, then cross through its wake toward stone shelter.'):'The chassis remains solid between cutting passes. Give the central vehicle room and cross after it moves clear.',
+  advice:cutting?(p.crouch?'Crouching in open grass or behind wooden cover cannot stop the reels—duck inside a sunken sand bunker or cross behind the pass toward stone shelter.':'Crouch inside a sunken sand bunker to let the cutting wings pass overhead, or cross behind his wake toward stone shelter.'):'The central tractor and wheels crush open ground and sand alike. Give the chassis room, watch his backup alarm, and use solid stone shelter.',
   phase:j.phase,side:side<0?-1:1,rig:{x:j.x,y:j.y,yaw:j.yaw},player:{x:p.x,y:p.y,crouch:!!p.crouch}};
 }
 

@@ -4,9 +4,12 @@
 // analytic in simulation time, so pause freezes them and every frame rate
 // shows the same motion. Cost: at most two draw calls (moths, trail).
 import * as THREE from './vendor/three/three.module.js';
+import {mergeGeometries} from './vendor/three/addons/utils/BufferGeometryUtils.js';
 import {createScreenFinish,LOOKS} from './screen-finish.js?v=20261129-polish';
 import {TRIMMER,trimmerSegment} from './under-green-trimmer.js';
 import {dampLampLevel} from './under-green-atmosphere.js';
+import {pumpProgress} from './under-green-pump.js';
+import {createPlayerViewAtlas,buildSingleDrawGlovedReachGeometry,attachReachArticulationShader} from './player-hand-craft.js';
 
 const MOTHS_PER_LAMP=3,TRAIL_STEPS=9,TRAIL_SECONDS=.13;
 const MOTH_ROWS=['.WW..WW.','WHW..WHW','WHWAAWHW','.WWBBWW.','.SWBBWS.','..SBBS..','...TT...','........'];
@@ -33,7 +36,7 @@ export function mothSample(lamp,index,time){
 }
 
 export function createDrainPolish({scene,camera,renderer,lamps,software=false,reduced=false,filmGrain=true}){
- const finish=createScreenFinish(THREE,renderer,{look:LOOKS.underGreen,level:software?'off':'high',reduced});
+ const finish=createScreenFinish(THREE,renderer,{look:LOOKS.underGreen,level:software?'off':'high',reduced,deferWarm:true});
  const baseGrain=LOOKS.underGreen.grain;if(!filmGrain)finish.setLook({grain:0});
  let effects=true,qualityFinish='high';
  // Moths: one instanced draw with a crisp 8x8 pixel-art V-winged silhouette.
@@ -46,6 +49,15 @@ export function createDrainPolish({scene,camera,renderer,lamps,software=false,re
  trailGeometry.setAttribute('position',new THREE.BufferAttribute(trailPositions,3).setUsage(THREE.DynamicDrawUsage));trailGeometry.setAttribute('color',new THREE.BufferAttribute(trailColors,3).setUsage(THREE.DynamicDrawUsage));trailGeometry.setIndex(trailIndex);
  const trailMaterial=new THREE.MeshBasicMaterial({color:0xffffff,vertexColors:true,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide,fog:false,forceSinglePass:true});// additive: pass order cannot change the sum
  const trail=new THREE.Mesh(trailGeometry,trailMaterial);trail.name='Scythe cutting trail';trail.frustumCulled=false;trail.visible=false;trail.renderOrder=4;scene.add(trail);
+ // First-person pixel-textured twill-sleeved, work-gloved operator hand during
+ // pump lever, record pickup and sluice actions (1 draw call, GPU wrist/finger curl).
+ const handAtlas=createPlayerViewAtlas(THREE);
+ renderer.initTexture(handAtlas);
+ const handCurl={value:new THREE.Vector2(0,0)};
+ const handGeometry=buildSingleDrawGlovedReachGeometry(THREE,mergeGeometries);
+ const handMaterial=new THREE.MeshBasicMaterial({map:handAtlas,vertexColors:true,fog:false});
+ attachReachArticulationShader(handMaterial,handCurl);
+ const reachHand=new THREE.Mesh(handGeometry,handMaterial);reachHand.name='PlayerInteractionHand';reachHand.frustumCulled=false;reachHand.visible=false;reachHand.renderOrder=6;scene.add(reachHand);
  const state={moths:0,trail:false,fovKick:0,shake:0,tension:0};
  let owner=null,lastTime=0,sprint=0,lastHits=0,hitAt=-9,sealAt=-9,sealed=false,missAt=-9;
  function updateMoths(r,calm){
@@ -94,21 +106,43 @@ export function createDrainPolish({scene,camera,renderer,lamps,software=false,re
    if(Number.isFinite(feel.missAt))missAt=feel.missAt;
    // The lamps dip as the service door is thrown open.
    const j=r.joe,dip=!calm&&!photo&&j.phase==='enter'&&j.age<.42?(Math.sin(j.age*47)>.1?.74:.93):1;finish.setFade(dip);
-   if(photo||calm){sprint=0;state.fovKick=state.shake=0;return;}
+   if(photo||calm){sprint=0;state.fovKick=state.shake=0;reachHand.visible=false;return;}
    // Running opens the view a little; impacts shake it briefly.
    sprint+=((p.sprinting&&p.speed>4?1:0)-sprint)*(1-Math.exp(-dt*6));
    const amount=clamp((prefs.cameraBob??.25)/.25),kick=sprint*2.6*amount;
    const pulse=(at,seconds,size)=>{const age=r.time-at;return age>=0&&age<seconds?size*(1-age/seconds)**2:0;};
    const shake=(pulse(hitAt,.45,.022)+pulse(sealAt,.5,.012)+pulse(missAt,.3,.014))*amount;
    state.fovKick=kick;state.shake=shake;
-   // Each Use action leans the view into the control for a moment.
-   const useAge=r.time-(feel.useAt??-9);if(useAge>=0&&useAge<.42){const lean=Math.sin(Math.PI*useAge/.42)**2*amount;camera.rotation.x-=.035*lean;camera.position.y-=.025*lean;state.useLean=lean;}else state.useLean=0;
+   // Each Use action leans the view into the control and extends the gloved operator hand.
+   const useAge=r.time-(feel.useAt??-9),leverP=pumpProgress(r),leverActive=leverP>0&&leverP<1;
+   if((useAge>=0&&useAge<.46)||leverActive){
+    const u=leverActive?leverP:clamp(useAge/.46);
+    const reach=leverActive?Math.min(1,u*5)*Math.min(1,(1-u)*5+.2):Math.sin(Math.PI*u);
+    const lean=reach*reach*amount;
+    camera.rotation.x-=.035*lean;camera.position.y-=.025*lean;state.useLean=lean;
+    const pull=leverActive?u*.11:Math.sin(Math.min(1,u*1.8)*Math.PI)*.05;
+    let localLamp=0;
+    for(let l=0;l<lamps.length;l++){
+     const d=Math.hypot(lamps[l].x-p.x,lamps[l].y-p.y);
+     if(d<14)localLamp=Math.max(localLamp,(1-d/14)**1.4*dampLampLevel(r.time,l,calm));
+    }
+    const shade=clamp(.34+.56*localLamp,0.28,0.92);
+    handMaterial.color.setRGB(shade,shade*.98,shade*.94);
+    const hx=camera.aspect<1?.11:.19,vmScale=.55;
+    const gripCurl=leverActive?-.62*Math.min(1,u*4):-.50*Math.sin(Math.min(1,u*1.6)*Math.PI);
+    const wristFlex=leverActive?-.22*u+.08*reach:-.16*Math.sin(Math.PI*u);
+    handCurl.value.set(wristFlex,gripCurl);
+    reachHand.visible=true;
+    reachHand.scale.setScalar(vmScale);
+    reachHand.position.set((hx-.02*pull)*vmScale,(-.36+.13*reach-.05*pull)*vmScale,(-.44-.08*reach+.04*pull)*vmScale).applyQuaternion(camera.quaternion).add(camera.position);
+    reachHand.quaternion.copy(camera.quaternion);reachHand.rotateY(.10*reach);reachHand.rotateX(.18*reach-.28*pull);reachHand.rotateZ(-.12+.06*reach);
+   }else{state.useLean=0;reachHand.visible=false;}
    if(kick>.01){camera.fov+=kick;camera.updateProjectionMatrix();}
    if(shake>0){camera.rotation.z+=Math.sin(r.time*83)*shake;camera.rotation.x+=Math.sin(r.time*67+1)*shake*.6;camera.position.y+=Math.sin(r.time*71)*shake*.5;}
   },
   // Call after the scene has been drawn to the screen.
   apply(r){return finish.apply(r.time);},
-  stats:()=>({...state,level:finish.level,applied:finish.applied,qualityFinish,effects,extraDraws:(moths.visible?1:0)+(trail.visible?1:0)}),
-  dispose(){finish.dispose();moths.removeFromParent();trail.removeFromParent();mothTexture.dispose();mothGeometry.dispose();mothMaterial.dispose();trailGeometry.dispose();trailMaterial.dispose();}
+  stats:()=>({...state,level:finish.level,applied:finish.applied,qualityFinish,effects,extraDraws:(moths.visible?1:0)+(trail.visible?1:0)+(reachHand.visible?1:0)}),
+  dispose(){finish.dispose();moths.removeFromParent();trail.removeFromParent();reachHand.removeFromParent();mothTexture.dispose();mothGeometry.dispose();mothMaterial.dispose();trailGeometry.dispose();trailMaterial.dispose();handAtlas.dispose();handGeometry.dispose();handMaterial.dispose();}
  };
 }

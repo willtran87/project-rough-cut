@@ -1,6 +1,6 @@
 import * as THREE from './vendor/three/three.module.js';
 import {SWALE,clamp} from './final-cut-course.js';
-import {RIG_WHEELS,worldPart} from './final-cut-rig.js';
+import {RIG_WHEELS,worldPart} from './final-cut-rig.js?v=20261201-review';
 import {burstSeat,burstPoint} from './final-cut-irrigation-layout.js';
 
 // One bounded presentation of the actual bypass, saturation and saved wreck.

@@ -71,6 +71,8 @@ import {createLocalLightCulling} from './local-light-culling.js';
 import {commitmentPose} from './chase-commitments.js';
 import {instanceVehicleParts} from './repeated-vehicle-parts.js';
 import {skinInfluenceMask,specializeSkinning} from './skin-influences.js';
+import {JOE_GARMENT_VERTEX,JOE_GARMENT_POSITION,JOE_GARMENT_FRAGMENT,joeGarmentFinish} from './final-cut-joe-garments.js';
+import {preloadJoeExpressions,createJoeExpressionRig,backNineJoeExpression} from './joe-expression-maps.js';
 import {createCourseBatchCulling} from './course-batch-culling.js';
 import {prepareRasterVisibility} from './raster-visibility.js';
 import {buildCourseStoryArt} from './back-nine-story-art.js';
@@ -104,7 +106,7 @@ export async function createChaseScene(renderer,software,onProgress=()=>{}){
  const batchCulling=createCourseBatchCulling({occlusion:solidOcclusion,sampleCoverage,retainOffscreen:true}),localLights=software?createLocalLightCulling({prepareFull:true,includeSpots:true}):null;
  let preparation={};
  const scene=new THREE.Scene();scene.background=null;scene.fog=new THREE.Fog(0x03080e,software?42:58,software?92:120);
- const beaconShadows=createChaseBeaconShadows(scene);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.BasicShadowMap;
+ const beaconShadows=createChaseBeaconShadows(scene);renderer.shadowMap.enabled=true;renderer.shadowMap.type=software?THREE.BasicShadowMap:THREE.PCFShadowMap;
  const dryFog=new THREE.Color(0x03080e),valleyFog=new THREE.Color(0x08131a);
  const camera=new THREE.PerspectiveCamera(64,16/9,.1,software?110:145),materials={},batches=new Map(),roadLights=[],pinePlacements=[];
  // Fetch/decode independent assets while the course is built; GPU uploads
@@ -120,6 +122,7 @@ export async function createChaseScene(renderer,software,onProgress=()=>{}){
  const scarSoilAsset=loadMowerScarSoil();scarSoilAsset.catch(()=>{});
  Art.source('rough-cut-needle-sprays-v1');Art.source('rough-cut-verge-atlas-v1');
  const riderAsset=loader.loadAsync('./assets/models/joe-riding-pixel.glb');riderAsset.catch(()=>{});
+ const riderExpressionJobs=preloadJoeExpressions();
  // The course ghosts are created after the scene is built; warm their model
  // in the HTTP cache now so that late request does not wait on the network.
  fetch('./assets/models/ghost-joe.glb?v=20261107-motion').then(response=>response.ok?response.arrayBuffer():null).catch(()=>{});
@@ -127,7 +130,7 @@ export async function createChaseScene(renderer,software,onProgress=()=>{}){
  // Exact ground tessellation for the authored layout; must be in place before
  // the first contoured patch. A missing or stale bake builds it live.
  const contourAsset=loadBakedContours();
- const backdrop=createParallax({travelScale:.08,showEstate:false,storm:.97,night:.92,stormCanopy:true,estateHorizon:true});
+ const backdrop=createParallax({travelScale:.08,showEstate:false,storm:.55,night:.35,estateHorizon:true,courseSky:true});
  const glassMap=Art.texture('back-nine-glass-v1',null,null,true);
  const groundMap=Art.texture('back-nine-short-turf-v2',null,null,true);
  const dryTurfMap=Art.texture('back-nine-weathered-turf-v1',null,null,true);
@@ -135,7 +138,7 @@ export async function createChaseScene(renderer,software,onProgress=()=>{}){
  const woodMap=Art.texture('rough-cut-architecture-surfaces-v1',[0,0,512,512],null,true);
  const leafMap=Art.texture('rough-cut-hedge-hide-v2',[280,275,190,190],null,true);
  const slateMap=Art.texture('rough-cut-architecture-surfaces-v1',[512,512,512,512],null,true);
- await Promise.all(['back-nine-weathered-turf-v1','back-nine-storm-density-v1','back-nine-glass-v1','back-nine-short-turf-v2','rough-cut-architecture-surfaces-v1','rough-cut-night-sky-v2','rough-cut-moon-v1','rough-cut-far-ridge-v1','rough-cut-distant-treeline-v1','rough-cut-hedge-hide-v2'].map(Art.source));
+ await Promise.all(['back-nine-weathered-turf-v1','rough-cut-cloud-atlas-v2','back-nine-glass-v1','back-nine-short-turf-v2','rough-cut-architecture-surfaces-v1','rough-cut-night-sky-v2','rough-cut-moon-v1','rough-cut-far-ridge-v1','rough-cut-distant-treeline-v1','rough-cut-hedge-hide-v2'].map(Art.source));
  const surfaces=await surfaceAssets;
  await contourAsset;
  const scarSoilMap=await scarSoilAsset;
@@ -351,7 +354,25 @@ export async function createChaseScene(renderer,software,onProgress=()=>{}){
  await yieldCpuPreparation();
  const landmarks=buildCourseLandmarks({THREE,box,put,cylinder});
  await yieldCpuPreparation();
- const courseFeatures=buildCourseFeatures({THREE,COURSE,box,put,cylinder,sphere,circle,scene,batchVehicleParts,addPlant:courseDetail.addPlant});
+ const parkedCartPieces=(()=>{
+  const matKey=new Map(Object.entries(materials).map(([k,m])=>[m,k]));
+  const template=vehicle(false,true),pieces=[];
+  template.root.updateMatrixWorld(true);
+  template.root.traverse(m=>{
+   if(!m.isMesh)return;
+   const type=matKey.get(m.material);if(!type)return;
+   const g=m.geometry.clone();g.applyMatrix4(m.matrixWorld);
+   if(!g.attributes.vergeTip)projectUV(g,'vehicle');
+   g.computeBoundingBox();
+   const cx=(g.boundingBox.min.x+g.boundingBox.max.x)*.5;
+   g.translate(-cx,0,0);
+   pieces.push({g,type,cx});
+  });
+  return pieces;
+ })();
+ const stampParkedCart=(fx,fz,featurePut)=>{for(const p of parkedCartPieces)featurePut(p.g,p.type,fx+p.cx,0,fz);};
+ const courseFeatures=buildCourseFeatures({THREE,COURSE,box,put,cylinder,sphere,circle,scene,batchVehicleParts,addPlant:courseDetail.addPlant,stampParkedCart});
+ for(const p of parkedCartPieces)p.g.dispose();
  await yieldCpuPreparation();
  const shiftRecords=buildShiftRecords({scene,materials,box,put,cylinder});
  await yieldCpuPreparation();
@@ -387,80 +408,167 @@ export async function createChaseScene(renderer,software,onProgress=()=>{}){
   for(const b of grouped.values()){const g=mergeIndexedGeometries(b.list);b.list.forEach(g=>g.dispose());group.add(new THREE.Mesh(g,b.mat));}
  }
  function rail(parent,points,r=.025,type='iron'){const curve=new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(...p)));put(new THREE.TubeGeometry(curve,points.length*3,r,6,false),type,0,0,0,1,1,1,0,parent);}
- // A rolled sheet-metal arch, with a turned-down outside lip. Its sparse
- // silhouette geometry merges into the existing paint batch, not a new draw.
- function wheelArch(parent,type,x,y,z,r,side){
-  const p=[],uv=[],indices=[];
-  for(let i=0;i<=10;i++){const a=-1.24+i*.248;for(let j=0;j<3;j++){const radius=r-(j===2?.055:0);p.push(x+side*[-.17,.17,.17][j],y+Math.cos(a)*radius,z+Math.sin(a)*radius);uv.push(j/2,i/10);}}
-  for(let i=0;i<10;i++)for(let j=0;j<2;j++){const a=i*3+j,b=a+3;indices.push(...(side>0?[a,b,a+1,a+1,b,b+1]:[a,a+1,b,a+1,b+1,b]));}
-  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(indices);g.computeVertexNormals();put(g,type,0,0,0,1,1,1,0,parent);
+ // A rolled sheet-metal arch, with a turned-down outside lip and optional
+ // molded rubber fender flare. Joins existing batches with zero extra draws.
+ function wheelArch(parent,type,x,y,z,r,side,flare=false){
+  const build=(matType,inX,outX,rOut,lipDrop)=>{
+   const p=[],uv=[],indices=[];
+   for(let i=0;i<=12;i++){const a=-1.26+i*.21;for(let j=0;j<3;j++){const radius=rOut-(j===2?lipDrop:0);p.push(x+side*[inX,outX,outX][j],y+Math.cos(a)*radius,z+Math.sin(a)*radius);uv.push(j/2,i/12);}}
+   for(let i=0;i<12;i++)for(let j=0;j<2;j++){const a=i*3+j,b=a+3;indices.push(...(side>0?[a,b,a+1,a+1,b,b+1]:[a,a+1,b,a+1,b+1,b]));}
+   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(indices);g.computeVertexNormals();put(g,matType,0,0,0,1,1,1,0,parent);
+  };
+  build(type,-.18,.165,r,.055);
+  if(flare)build('rubber',.145,.198,r+.012,.038);
  }
- function vehicle(mower){
-  const root=new THREE.Group(),body=new THREE.Group(),driver=new THREE.Group(),wheels=[],decks=[];scene.add(root);root.add(body);
+ function vehicle(mower,asTemplate=false){
+  const root=new THREE.Group(),body=new THREE.Group(),driver=new THREE.Group(),wheels=[],decks=[];if(!asTemplate)scene.add(root);root.add(body);
   const parts=mower?null:Object.fromEntries(['roof','hood','bumper','hatch','frame'].map(name=>{const g=new THREE.Group();g.name='cart-'+name;body.add(g);return [name,g];}));
   const width=mower?2.5:1.7,length=mower?3.7:2.8,wheelRadius=mower?.57:.36;
-  put(roofShape(width,mower?length-1:length,.22),mower?'mower':'paint',0,mower?.75:.57,mower?.5:0,1,1,1,0,body);
-  box('iron',0,.4,0,width*.7,.17,length*.78,0,body);
+  if(mower){
+   put(roofShape(width,length-1,.22),'mower',0,.75,.5,1,1,1,0,body);
+   box('iron',0,.4,0,width*.7,.17,length*.78,0,body);
+  }else{
+   // Boxed steel mainframe, step-through footwell tub, enclosed seat pedestal,
+   // and sculpted rear fender cheeks framing a recessed central bagwell.
+   for(const side of [-1,1])box('iron',side*.5,0.41,.04,.09,.13,2.56,0,body);
+   for(const z of [-1.18,-.52,.08,.72,1.28])box('iron',0,.41,z,1.08,.10,.09,0,body);
+   put(panelLoft(THREE,[[-1.41,.46,.42,.51],[-1.18,.56,.36,.46],[-.68,.62,.36,.46]],.02),'iron',0,0,0,1,1,1,0,body);
+   // Step-through cab floorboard and flared side rocker sills.
+   put(panelLoft(THREE,[[-.68,.78,.49,.63],[-.34,.82,.49,.63],[.06,.82,.49,.63]],.03),'paint',0,0,0,1,1,1,0,body);
+   box('rubber',0,.636,-.30,1.46,.018,.68,0,body);
+   // Enclosed sculpted seat pedestal & battery tub (eliminates hollow under-seat gap).
+   put(panelLoft(THREE,[[-.04,.79,.50,.93],[.12,.83,.50,.95],[.56,.83,.50,.95],[.76,.79,.51,.93]],.045),'paint',0,0,0,1,1,1,0,body);
+   // Recessed central rear bagwell floor & sculpted rear quarter-panel fender pods.
+   box('iron',0,.51,1.08,.86,.07,.70,0,body);
+   box('rubber',0,.552,1.10,.80,.018,.62,0,body);
+   for(const side of [-1,1]){
+    put(panelLoft(THREE,[[.68,.21,.53,.95],[.98,.22,.54,.96],[1.32,.21,.54,.94],[1.45,.18,.56,.90]],.038),'paint',side*.62,0,0,1,1,1,0,body);
+    box('rubber',side*.835,.585,-.24,.065,.032,.66,0,body);
+   }
+  }
   const seatW=mower?.48:.74,seatY=mower?1.22:.95;
-  put(panelLoft(THREE,[[-.07,seatW-.07,seatY-.09,seatY+.04],[.04,seatW,seatY-.1,seatY+.12],[.53,seatW,seatY-.1,seatY+.12],[.67,seatW-.06,seatY-.08,seatY+.04]]),'seat',0,0,0,1,1,1,0,body);
-  put(panelLoft(THREE,[[.52,seatW-.07,seatY,seatY+.58],[.61,seatW,seatY-.05,seatY+.66],[.71,seatW-.06,seatY,seatY+.59]]),'seat',0,0,0,1,1,1,0,body);
-  put(panelLoft(THREE,mower?[[-1.55,.91,.8,1.27],[-1.2,1.06,.77,1.48],[-.8,1.06,.77,1.48],[-.27,.85,.82,1.29]]:[[-1.43,.55,.68,.87],[-1.2,.73,.65,1.025],[-.78,.74,.67,1.05],[-.55,.63,.72,.98]],.07),mower?'mower':'paint',0,0,0,1,1,1,0,mower?body:parts.hood);
+  if(mower){
+   put(panelLoft(THREE,[[-.07,seatW-.07,seatY-.09,seatY+.04],[.04,seatW,seatY-.1,seatY+.12],[.53,seatW,seatY-.1,seatY+.12],[.67,seatW-.06,seatY-.08,seatY+.04]]),'seat',0,0,0,1,1,1,0,body);
+   put(panelLoft(THREE,[[.52,seatW-.07,seatY,seatY+.58],[.61,seatW,seatY-.05,seatY+.66],[.71,seatW-.06,seatY,seatY+.59]]),'seat',0,0,0,1,1,1,0,body);
+  }else{
+   // Plush two-person bolstered bench cushion and contoured twin-pad backrest.
+   put(panelLoft(THREE,[[-.06,.73,.90,1.02],[.08,.76,.90,1.05],[.48,.76,.90,1.05],[.62,.72,.91,1.02]],.045),'seat',0,0,0,1,1,1,0,body);
+   for(const side of [-1,1]){
+    put(panelLoft(THREE,[[-.03,.32,1.01,1.075],[.24,.33,1.01,1.085],[.50,.31,1.01,1.07]],.03),'seat',side*.36,0,0,1,1,1,0,body);
+    put(panelLoft(THREE,[[.52,.32,1.11,1.57],[.60,.33,1.09,1.61],[.68,.31,1.12,1.58]],.035),'seat',side*.36,0,0,1,1,1,0,body);
+   }
+   put(panelLoft(THREE,[[.54,.73,1.10,1.56],[.62,.75,1.08,1.59],[.70,.72,1.11,1.56]],.04),'seat',0,0,0,1,1,1,0,body);
+  }
+  put(panelLoft(THREE,mower?[[-1.55,.91,.8,1.27],[-1.2,1.06,.77,1.48],[-.8,1.06,.77,1.48],[-.27,.85,.82,1.29]]:[[-1.47,.70,.68,.945],[-1.32,.77,.64,1.00],[-1.02,.81,.62,1.05],[-.72,.82,.62,1.065],[-.55,.80,.63,1.05]],.065),mower?'mower':'paint',0,0,0,1,1,1,0,mower?body:parts.hood);
   for(const side of [-1,1]){
-   box('iron',side*width*.47,.65,-length*.47,.11,.15,.3,0,body);
-   box(mower?'mowerLamp':'lamp',side*width*.32,mower?1.15:.83,-length*.5-.06,.26,.15,.055,0,mower?body:parts.hood);box('red',side*width*.38,.75,length*.48,.18,.1,.05,0,body);
+   if(mower)box('iron',side*width*.47,.65,-length*.47,.11,.15,.3,0,body);
+   box(mower?'mowerLamp':'lamp',mower?side*width*.32:side*.48,mower?1.15:.815,mower?-length*.5-.06:-1.465,mower?.26:.23,mower?.15:.125,.045,0,mower?body:parts.hood);
+   if(mower)box('red',side*width*.38,.75,length*.48,.18,.1,.05,0,body);
    for(const z of [-length*.3,length*.3]){const wheel=new THREE.Group();wheel.position.set(side*width*.49,wheelRadius,z);root.add(wheel);const tire=new THREE.Mesh(vehicleTireGeometry(THREE,wheelRadius),materials.rubber);wheel.add(tire);const hub=new THREE.Mesh(new THREE.CylinderGeometry(wheelRadius*.48,wheelRadius*.48,.29,12),materials.iron);hub.rotation.z=Math.PI/2;wheel.add(hub);
-    for(let i=0;i<16;i++){const a=i*Math.PI/8,m=box('rubber',0,Math.cos(a)*(wheelRadius-.008),Math.sin(a)*(wheelRadius-.008),.27,.035,.065,0,wheel);m.rotation.x=a;}
+    for(let i=0;i<16;i++){const a=i*Math.PI/8,m=box('rubber',0,Math.cos(a)*(wheelRadius-(mower?.008:.014)),Math.sin(a)*(wheelRadius-(mower?.008:.014)),.27,mower?.035:.02,.055,0,wheel);m.rotation.x=a;}
     for(let i=0;i<5;i++){const a=i*Math.PI*2/5,m=put(cylinder,'iron',side*.155,Math.cos(a)*wheelRadius*.3,Math.sin(a)*wheelRadius*.3,.023,.022,.023,0,wheel);m.rotation.z=Math.PI/2;}
-    addWheelCraft({THREE,wheel,side,r:wheelRadius,mower,put,box,cylinder});batchVehicleParts(wheel);wheels.push(wheel);}
-   for(const z of [-length*.3,length*.3])wheelArch(body,mower?'mower':'paint',side*width*.49,wheelRadius,z,wheelRadius+.085,side);
+    addWheelCraft({THREE,wheel,side,r:wheelRadius,mower,put,box,cylinder});if(!asTemplate)batchVehicleParts(wheel);wheels.push(wheel);}
+   for(const z of [-length*.3,length*.3])wheelArch(body,mower?'mower':'paint',side*width*.49,wheelRadius,z,wheelRadius+(mower?.085:.095),side,!mower);
   }
   const steering=new THREE.Group();steering.name=mower?'joe-steering-wheel':'cart-steering-wheel';steering.rotation.x=Math.PI*.32;steering.position.set(mower?0:-.36,mower?1.48:1.18,mower?-.25:-.35);body.add(steering);
-  const steeringRim=new THREE.Mesh(new THREE.TorusGeometry(mower?.29:.24,.035,5,16),materials.iron);steering.add(steeringRim);
-  if(mower){for(const sign of [-1,1])box('iron',sign*.13,0,0,.26,.026,.024,0,steering);box('iron',0,-.13,0,.026,.26,.024,0,steering);const hub=put(cylinder,'iron',0,0,0,.06,.05,.06,0,steering);hub.rotation.x=Math.PI/2;batchVehicleParts(steering);rail(body,[[0,1.48,-.25],[0,.98,.07]],.025,'iron');box('iron',0,.98,.07,.18,.055,.16,0,body);}else{steeringRim.position.copy(steering.position);steeringRim.quaternion.copy(steering.quaternion);body.add(steeringRim);body.remove(steering);}
+  const steeringRim=new THREE.Mesh(new THREE.TorusGeometry(mower?.29:.24,.034,6,18),mower?materials.iron:materials.rubber);steering.add(steeringRim);
+  if(mower){for(const sign of [-1,1])box('iron',sign*.13,0,0,.26,.026,.024,0,steering);box('iron',0,-.13,0,.026,.26,.024,0,steering);const hub=put(cylinder,'iron',0,0,0,.06,.05,.06,0,steering);hub.rotation.x=Math.PI/2;batchVehicleParts(steering);rail(body,[[0,1.48,-.25],[0,.98,.07]],.025,'iron');box('iron',0,.98,.07,.18,.055,.16,0,body);}
+  else{
+   // Dished 3-spoke golf cart wheel with central scorecard holder & pencil clip.
+   for(const a of [-2.45,2.45,0]){
+    const spoke=box('iron',Math.sin(a)*.115,-Math.cos(a)*.115,-.018,.032,.21,.018,0,steering);spoke.rotation.z=a;
+   }
+   const hub=put(cylinder,'iron',0,0,-.022,.068,.048,.068,0,steering);hub.rotation.x=Math.PI/2;
+   box('paint',0,.005,.006,.105,.078,.008,0,steering);
+   box('brass',0,.036,.012,.058,.014,.010,0,steering);
+   if(!asTemplate){
+    batchVehicleParts(steering);steering.updateMatrix();
+    for(const m of [...steering.children]){m.geometry.applyMatrix4(steering.matrix);body.add(m);}
+    body.remove(steering);
+   }
+  }
   if(!mower){
-   for(const side of [-1,1])for(const z of [-.75,1])box('iron',side*.77,1.55,z,.045,1.75,.045,0,parts.frame);
-   put(panelLoft(THREE,[[-1.12,.83,2.46,2.52],[-.9,.97,2.47,2.56],[.1,.98,2.5,2.6],[1.15,.97,2.46,2.54],[1.38,.82,2.45,2.51]],.02),'paint',0,0,0,1,1,1,0,parts.roof);
-   // Open windshield, small instrument panel and footwell preserve sightlines.
-   box('iron',0,.95,-.6,1.5,.15,.22,0,body);box('lamp',-.36,1.05,-.57,.16,.045,.09,0,body);
-   // Framed roof, rear luggage basket, battery hatch, tread plates and gauges.
+   // Raked front A-pillar struts seated cleanly at the cowl-to-dash seam (z = -0.58),
+   // angled rear C-pillar struts, and folded lower split-windshield apron.
    for(const side of [-1,1]){
-    rail(parts.roof,[[side*.95,2.53,-1.02],[side*.95,2.56,0],[side*.95,2.53,1.25]],.018);
-    rail(body,[[side*.76,.77,1.25],[side*.76,1.45,1.25],[side*.76,1.45,.78]],.025);
-    box('iron',side*.82,.56,.12,.07,.06,1.7,0,body);
-    for(let i=0;i<6;i++)box('rubber',side*.64,.71,-.52+i*.13,.28,.018,.035,0,body);
+    rail(parts.frame,[[side*.765,1.04,-.59],[side*.772,1.76,-.66],[side*.778,2.47,-.73]],.026,'iron');
+    rail(parts.frame,[[side*.745,.93,.96],[side*.77,1.72,1.03],[side*.78,2.47,1.09]],.026,'iron');
+    // Interior A-pillar entry grab handles and upper roof corner gussets.
+    rail(parts.frame,[[side*.768,1.36,-.62],[side*.71,1.42,-.59],[side*.71,1.70,-.61],[side*.772,1.76,-.66]],.014,'rubber');
+    rail(parts.frame,[[side*.775,2.30,-.715],[side*.778,2.46,-.87]],.016,'iron');
+    rail(parts.frame,[[side*.776,2.31,1.08],[side*.78,2.46,.92]],.016,'iron');
    }
-   for(const y of [1.08,1.28,1.46])rail(body,[[-.76,y,1.25],[0,y,1.28],[.76,y,1.25]],.022);
-   for(const x of [-.5,0,.5])box('iron',x,1.26,1.27,.018,.4,.025,0,body);
-   box('iron',0,.63,1.42,.88,.22,.025,0,parts.hatch);box('paint',0,.64,1.44,.78,.16,.018,0,parts.hatch);box('iron',0,.67,1.46,.13,.025,.02,0,parts.hatch);
-   rail(parts.bumper,[[-.76,.43,-1.43],[0,.43,-1.49],[.76,.43,-1.43]],.035);
-   for(const x of [-.25,.13]){put(new THREE.TorusGeometry(.065,.012,4,12),'iron',x,1.055,-.54,1,1,1,0,body);box('lamp',x,1.06,-.52,.008,.055,.008,.35,body);}
-   for(const x of [.37,.57]){const ring=put(new THREE.TorusGeometry(.065,.015,4,12),'rubber',x,1.03,-.57,1,1,1,0,body);ring.rotation.x=Math.PI/2;}
-   // Broad roof channels and upholstery seams read from the chase camera.
-   for(const x of [-.66,-.33,0,.33,.66])box('paint',x,2.59,.12,.045,.035,2.05,0,parts.roof);
+   // Lower folded split-windshield skirt & rubber hinge seal at cowl scuttle.
+   box('paint',0,1.135,-.60,1.48,.135,.016,0,parts.frame);
+   box('rubber',0,1.208,-.605,1.52,.022,.026,0,parts.frame);
+   box('rubber',0,1.062,-.595,1.52,.022,.028,0,parts.frame);
+   for(const side of [-1,1])box('rubber',side*.768,1.22,-.605,.055,.06,.05,0,parts.frame);
+   // Crowned two-tier molded canopy roof with rain-gutter valence & interior grab handles.
+   put(panelLoft(THREE,[[-1.08,.82,2.45,2.52],[-.88,.95,2.46,2.565],[.08,.97,2.48,2.605],[1.06,.95,2.46,2.565],[1.34,.82,2.445,2.515]],.032),'paint',0,0,0,1,1,1,0,parts.roof);
+   put(panelLoft(THREE,[[-.94,.78,2.555,2.605],[.08,.81,2.58,2.63],[1.08,.78,2.55,2.60]],.022),'paint',0,0,0,1,1,1,0,parts.roof);
+   // Sculpted wraparound dash cowl, hooded gauge binnacle & footwell pedals.
+   put(panelLoft(THREE,[[-.66,.75,.86,1.06],[-.52,.76,.85,1.09],[-.42,.74,.88,1.05]],.03),'rubber',0,0,0,1,1,1,0,body);
+   put(panelLoft(THREE,[[-.62,.28,1.03,1.125],[-.45,.26,1.04,1.135]],.02),'rubber',-.26,0,0,1,1,1,0,body);
+   box('lamp',-.36,1.075,-.442,.15,.042,.02,0,body);
+   // Framed roof rails, upper utility sweater basket, battery hatch, and footwell ribs.
    for(const side of [-1,1]){
-    box('iron',side*.9,2.54,.12,.025,.03,2.15,0,parts.roof);
-    rail(body,[[side*.65,1.06,.6],[side*.71,1.09,.1],[side*.68,1.09,-.03]],.033,'seat');
-    // Inboard mirrors retain clearance through the cart-only gap.
-    box('iron',side*.87,1.94,-.73,.1,.025,.06,0,parts.frame);
-    box('rubber',side*.96,1.95,-.73,.16,.19,.065,-side*.2,parts.frame);
-    box('paint',side*.96,1.95,-.69,.12,.14,.018,-side*.2,parts.frame);
-    for(const y of [.53,.72])box('iron',side*.63,y,1.46,.07,.04,.03,0,body);
-    box('red',side*.66,.87,1.43,.19,.065,.03,0,body);
+    rail(parts.roof,[[side*.95,2.52,-1.02],[side*.96,2.55,.08],[side*.95,2.52,1.26]],.018);
+    // Upper utility sweater basket tucked cleanly behind the seatback (z = 0.72..1.00).
+    rail(body,[[side*.71,1.24,.72],[side*.71,1.24,1.00],[side*.71,1.45,1.00],[side*.71,1.45,.72]],.02);
+    box('iron',side*.83,.53,.10,.06,.055,1.62,0,body);
+    for(let i=0;i<7;i++)box('rubber',side*.52,.65,-.56+i*.095,.34,.014,.032,0,body);
    }
-   for(const x of [-.58,-.3,0,.3,.58]){
-    box('rubber',x,1.32,.697,.012,.48,.014,0,body);
-    box('rubber',x,1.067,.32,.012,.014,.52,0,body);
+   for(const y of [1.25,1.35,1.45])rail(body,[[-.71,y,1.00],[0,y,1.015],[.71,y,1.00]],.018);
+   for(const z of [.76,.84,.92])box('iron',0,1.24,z,1.40,.016,.022,0,body);
+   for(const x of [-.48,-.16,.16,.48])box('iron',x,1.345,1.008,.018,.21,.02,0,body);
+   // Breakaway rear battery service hatch with recessed T-latch & louvers.
+   box('iron',0,.66,1.425,.82,.25,.024,0,parts.hatch);box('paint',0,.66,1.442,.74,.20,.018,0,parts.hatch);
+   box('rubber',0,.72,1.454,.14,.055,.016,0,parts.hatch);box('iron',0,.72,1.464,.09,.022,.02,0,parts.hatch);
+   // Wraparound tubular front brush-guard bumper with rubber end-caps.
+   rail(parts.bumper,[[-.79,.43,-1.38],[-.64,.43,-1.48],[0,.43,-1.52],[.64,.43,-1.48],[.79,.43,-1.38]],.036);
+   rail(parts.bumper,[[-.62,.58,-1.44],[-.46,.61,-1.49],[.46,.61,-1.49],[.62,.58,-1.44]],.024);
+   for(const side of [-1,1]){
+    box('iron',side*.38,.52,-1.49,.042,.21,.05,0,parts.bumper);
+    box('rubber',side*.79,.43,-1.37,.085,.085,.09,0,parts.bumper);
    }
-   // A strapped service case and rolled rain cover make the rear basket useful.
-   put(roofShape(.61,.43,.23),'paint',-.37,.97,1.0,1,1,1,.04,body);
-   for(const x of [-.57,-.17])box('rubber',x,1.22,1,.035,.02,.44,0,body);
-   box('iron',-.37,1.13,1.24,.12,.08,.025,0,body);
-   rail(body,[[-.49,1.23,1],[-.47,1.29,1],[-.27,1.29,1],[-.25,1.23,1]],.016);
-   const cover=put(cylinder,'seat',.39,1.12,1.02,.11,.48,.11,0,body);cover.rotation.z=Math.PI/2;
-   for(const x of [.24,.54]){const strap=put(new THREE.TorusGeometry(.114,.012,4,10),'rubber',x,1.12,1.02,1,1,1,0,body);strap.rotation.y=Math.PI/2;}
-   // Hood trim and a recessed, non-emissive maker's badge.
-   box('iron',0,.88,-1.256,.3,.12,.025,0,parts.hood);box('paint',0,.88,-1.272,.19,.05,.012,0,parts.hood);
-   for(const side of [-1,1])box('iron',side*.64,1.027,-.93,.025,.015,.49,0,parts.hood);
+   box('rubber',0,.43,-1.535,.52,.078,.045,0,parts.bumper);
+   // Twin recessed illuminated gauges and center console dual cupholders.
+   for(const x of [-.38,-.15]){put(new THREE.TorusGeometry(.052,.011,5,14),'iron',x,1.08,-.435,1,1,1,0,body);box('lamp',x,1.08,-.44,.065,.065,.01,0,body);box('iron',x+.01,1.085,-.432,.007,.042,.008,.42,body);}
+   for(const x of [.16,.34]){const ring=put(new THREE.TorusGeometry(.058,.014,5,14),'rubber',x,1.055,-.52,1,1,1,0,body);ring.rotation.x=Math.PI/2;put(cylinder,'iron',x,1.01,-.52,.05,.07,.05,0,body);}
+   // Molded canopy drainage ribs, side gutters, mirrors, and recessed rear taillight pods.
+   for(const x of [-.60,-.30,0,.30,.60])box('paint',x,2.625,.08,.042,.026,2.04,0,parts.roof);
+   for(const side of [-1,1]){
+    box('iron',side*.91,2.53,.10,.026,.028,2.18,0,parts.roof);
+    rail(body,[[side*.66,1.05,.58],[side*.73,1.08,.12],[side*.69,1.07,-.03]],.026,'seat');
+    // Inboard twin-arm side mirrors retain clearance through narrow cart-only gaps.
+    box('iron',side*.84,1.82,-.665,.12,.022,.035,0,parts.frame);
+    box('iron',side*.84,1.73,-.655,.12,.022,.035,0,parts.frame);
+    box('rubber',side*.93,1.78,-.655,.14,.20,.055,-side*.22,parts.frame);
+    box('paint',side*.93,1.78,-.625,.108,.16,.016,-side*.22,parts.frame);
+    // Recessed rear taillight bezel, brake lens, reverse/amber pip & lower reflector.
+    box('iron',side*.63,.82,1.435,.24,.12,.035,0,body);
+    box('red',side*.60,.82,1.452,.13,.082,.02,0,body);
+    box('lamp',side*.69,.82,1.452,.055,.082,.02,0,body);
+    box('red',side*.63,.59,1.455,.16,.032,.018,0,body);
+   }
+   for(const x of [-.54,-.18,.18,.54]){
+    box('rubber',x,1.34,.698,.012,.44,.014,0,body);
+    box('rubber',x,1.075,.25,.012,.014,.52,0,body);
+   }
+   // Basket contents (z = 0.75..0.97, cleanly forward of the rear golf-bag alcove!):
+   // Left: latched groundskeeping service case; Right: strapped rolled rain cover.
+   put(roofShape(.52,.24,.18),'paint',-.35,1.25,.86,1,1,1,.03,body);
+   for(const x of [-.50,-.20])box('rubber',x,1.35,.86,.03,.022,.25,0,body);
+   for(const x of [-.47,-.23])box('brass',x,1.34,.985,.028,.045,.016,0,body);
+   rail(body,[[-.43,1.43,.86],[-.41,1.48,.86],[-.29,1.48,.86],[-.27,1.43,.86]],.013);
+   const cover=put(cylinder,'workCanvas',.34,1.34,.86,.092,.48,.092,0,body);cover.rotation.z=Math.PI/2;
+   for(const x of [.19,.49]){const strap=put(new THREE.TorusGeometry(.096,.012,4,12),'rubber',x,1.34,.86,1,1,1,0,body);strap.rotation.y=Math.PI/2;box('brass',x,1.36,.955,.026,.028,.014,0,body);}
+   // Raised central hood spine, recessed louvered front grille & brass-bordered fleet badge.
+   put(panelLoft(THREE,[[-1.42,.12,.92,.955],[-1.05,.15,1.035,1.075],[-.62,.14,1.05,1.08]],.018),'paint',0,0,0,1,1,1,0,parts.hood);
+   box('rubber',0,.79,-1.468,.40,.12,.022,0,parts.hood);
+   for(let i=-2;i<=2;i++)box('iron',0,.79+i*.022,-1.48,.36,.010,.014,0,parts.hood);
+   box('brass',0,.945,-1.41,.20,.06,.016,-.26,parts.hood);box('paint',0,.945,-1.416,.165,.038,.012,-.26,parts.hood);
+   for(const side of [-1,1])box('iron',side*.70,1.04,-.96,.022,.014,.52,0,parts.hood);
    // The same detailed actor occupies the seat and escapes on foot.
    body.add(driver);
   }else{
@@ -528,6 +636,7 @@ export async function createChaseScene(renderer,software,onProgress=()=>{}){
   }
   addVehicleDetail({THREE,mower,body,parts,box,put,cylinder,rail,openMouth:mower});
   addVehicleCraft({THREE,mower,body,parts,box,put,cylinder,rail});addChaseVehicleCraft({THREE,mower,body,box,put,cylinder});
+  if(asTemplate)return {root,body,driver,wheels,decks,steering,parts};
   const mouthCraft=mower?createMowerMouthCraft({THREE,root,body,deck:decks[1],materials,box,put,cylinder,rail,batch:batchVehicleParts}):null;
   const wear=parts?buildCartWear({THREE,parts,body,box,batchVehicleParts}):[];
   // Retain five breakaway assemblies; their details still batch by material.
@@ -538,15 +647,28 @@ export async function createChaseScene(renderer,software,onProgress=()=>{}){
   const finish=mower?finishMowerMaterials(root,materials,mowerSurfaceMaps):null;
   return {root,body,driver,wheels,decks,steering,repeated,damage,mouthCraft,finish,phase:0};
  }
- const cart=vehicle(false);await yieldCpuPreparation();const mowerSurfaceMaps=await mowerSurfaceAssets;const mower=vehicle(true);await yieldCpuPreparation();const runner=createChaseRunner(scene,materials,terrainHeight,await runnerClothAsset,await runnerFaceAsset,await runnerHairAsset,await runnerGearAsset);headlights.mountRunner(runner,materials);let runnerHead=null;runner.root.traverse(o=>{if(o.name==='head')runnerHead=o;});const runnerPeek=createRunnerPeek({canvas:renderer.domElement});let wasOnFoot=false;let rider=null,riderMotion=null;
+ const cart=vehicle(false);await yieldCpuPreparation();const mowerSurfaceMaps=await mowerSurfaceAssets;const mower=vehicle(true);await yieldCpuPreparation();const runner=createChaseRunner(scene,materials,terrainHeight,await runnerClothAsset,await runnerFaceAsset,await runnerHairAsset,await runnerGearAsset);headlights.mountRunner(runner,materials);let runnerHead=null;runner.root.traverse(o=>{if(o.name==='head')runnerHead=o;});const runnerPeek=createRunnerPeek({canvas:renderer.domElement});let wasOnFoot=false;let rider=null,riderMotion=null,riderExpressions=null;
  // Reuse Joe's authored high-resolution face, hair, shoulders and cloth. Only
  // his skeleton is seated; the old push mower is excluded from this level.
  try{
-  const gltf=await riderAsset;rider=gltf.scene;let skinMap=null;rider.traverse(o=>{if(o.material?.name==='Skin')skinMap=o.material.map;});
-  rider.traverse(o=>{if(o.name==='MowerRigidBody'||o.name.startsWith('Wheel'))o.visible=false;if(o.isMesh){const source=Array.isArray(o.material)?o.material:[o.material],skinMask=skinInfluenceMask(o.geometry);o.material=source.map(m=>{if(m.map){m.map.magFilter=THREE.NearestFilter;m.map.minFilter=THREE.NearestMipmapLinearFilter;}const n=new THREE.MeshLambertMaterial({map:m.map,color:m.color,side:THREE.DoubleSide});const face=m.name==='Face'&&!!o.geometry.attributes.color&&!!skinMap;n.onBeforeCompile=s=>{
+  const gltf=await riderAsset;rider=gltf.scene;let skinMap=null,faceMap=null;
+  rider.traverse(o=>{if(o.material?.name==='Skin')skinMap=o.material.map;if(o.material?.name==='Face')faceMap=o.material.map;});
+  riderExpressions=await createJoeExpressionRig(faceMap,riderExpressionJobs);
+  riderExpressions.prepare(renderer);
+  rider.traverse(o=>{if(o.name==='MowerRigidBody'||o.name.startsWith('Wheel'))o.visible=false;if(o.isMesh){const source=Array.isArray(o.material)?o.material:[o.material],skinMask=skinInfluenceMask(o.geometry);o.material=source.map(m=>{if(m.map){m.map.magFilter=THREE.NearestFilter;m.map.minFilter=THREE.NearestMipmapLinearFilter;}const n=new THREE.MeshLambertMaterial({map:m.map,color:m.color,side:THREE.DoubleSide});const face=m.name==='Face'&&!!o.geometry.attributes.color&&!!skinMap,garment=joeGarmentFinish(m.name,{gloves:true});n.onBeforeCompile=s=>{
     specializeSkinning(s,skinMask);
-    if(face){s.uniforms.joeSkinMap={value:skinMap};s.vertexShader='attribute vec3 color;\nvarying float joeFaceWeight;\nvarying vec2 joeSkinUv;\n'+s.vertexShader;s.vertexShader=s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\njoeFaceWeight=color.r;joeSkinUv=position.xy*1.2+vec2(.2);');s.fragmentShader='uniform sampler2D joeSkinMap;\nvarying float joeFaceWeight;\nvarying vec2 joeSkinUv;\n'+s.fragmentShader;}
-    s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\n'+(face?'diffuseColor.rgb=mix(texture2D(joeSkinMap,fract(joeSkinUv)).rgb,diffuseColor.rgb,clamp(joeFaceWeight,0.0,1.0));':'')+(m.name==='Collar'?'float luma=dot(diffuseColor.rgb,vec3(.299,.587,.114));diffuseColor.rgb=vec3(.24,.34,.43)*(.62+luma*.85);':'')+'\ndiffuseColor.rgb=pow(max(diffuseColor.rgb,vec3(0.0)),vec3(.78));');};n.customProgramCacheKey=()=> 'back-nine-joe-'+(face?'face':m.name==='Collar'?'collar':'surface')+'-skin-'+skinMask;return n;});if(!Array.isArray(source)||o.material.length===1)o.material=o.material[0];o.frustumCulled=false;}
+    s.vertexShader=JOE_GARMENT_VERTEX+s.vertexShader;
+    s.vertexShader=s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n'+JOE_GARMENT_POSITION);
+    s.fragmentShader=JOE_GARMENT_FRAGMENT+s.fragmentShader;
+    if(face){
+     s.uniforms.joeSkinMap={value:skinMap};Object.assign(s.uniforms,riderExpressions.uniforms);
+     s.vertexShader='attribute vec3 color;\nvarying float joeFaceWeight;\n'+s.vertexShader;
+     s.vertexShader=s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\njoeFaceWeight=color.r;');
+     s.fragmentShader='uniform sampler2D joeSkinMap;\nuniform sampler2D joeExpressionFrom;\nuniform sampler2D joeExpressionTo;\nuniform float joeExpressionBlend;\nvarying float joeFaceWeight;\n'+s.fragmentShader;
+    }
+    s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',(face?'diffuseColor *= mix(texture2D(joeExpressionFrom,vMapUv),texture2D(joeExpressionTo,vMapUv),joeExpressionBlend);':'#include <map_fragment>')+'\n'+(face?'diffuseColor.rgb=mix(joeSkinSample(joeSkinMap),diffuseColor.rgb,clamp(joeFaceWeight,0.0,1.0));':'')+(m.name==='Collar'?'float luma=dot(diffuseColor.rgb,vec3(.299,.587,.114));diffuseColor.rgb=vec3(.24,.34,.43)*(.62+luma*.85);':'')+(garment?'\n'+garment:'')+'\ndiffuseColor.rgb=pow(max(diffuseColor.rgb,vec3(0.0)),vec3(.78));');
+    s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>','float joeRim=pow(1.0-abs(dot(normal,normalize(vViewPosition))),3.0);outgoingLight+=min(vec3(.14),reflectedLight.directDiffuse*1.4)*joeRim;vec3 joeShade=floor(sqrt(max(outgoingLight,vec3(0.0)))*48.0+.5)/48.0;outgoingLight=joeShade*joeShade;\n#include <opaque_fragment>');
+   };n.customProgramCacheKey=()=> 'back-nine-joe-v2-'+(face?'face':m.name==='Collar'?'collar':garment?m.name:'surface')+'-skin-'+skinMask;return n;});if(!Array.isArray(source)||o.material.length===1)o.material=o.material[0];o.frustumCulled=false;}
    if(o.name.startsWith('Thigh'))o.rotateX(Math.PI/2);if(o.name.startsWith('Shin'))o.rotateX(-Math.PI/2);
   });rider.position.set(0,.28,.1);mower.body.add(rider);riderMotion=createBackNineRiderMotion(rider,mower.steering);
  }catch(error){throw new Error('Joe could not load. Reload to retry. '+error.message);}
@@ -580,7 +702,7 @@ export async function createChaseScene(renderer,software,onProgress=()=>{}){
  // (bloom, grade, vignette, grain), the quality preset's knobs, sprung cart
  // suspension, tyre traces and a little lens feel. Software rendering keeps
  // its measured path: no finish pass and no added draws.
- const cartMotion=createBackNineCartMotion(cart),finish=software?null:createScreenFinish(THREE,renderer,{look:LOOKS.backNine,level:'high'});
+ const cartMotion=createBackNineCartMotion(cart),finish=software?null:createScreenFinish(THREE,renderer,{look:LOOKS.backNine,level:'high',deferWarm:true});
  const quality={viewScale:1,shadows:true,effects:true},shadowOwed=new Set(),baseFar=camera.far;let tyreMarks=null,polishTriangles=0,speedFov=0,feelHeave=0,feelApplied=0,polishFrame=0,finishPulse=0,finishFlash=0,photoActive=false;
  const photoPose={yaw:0,pitch:.3,distance:7,fov:55,target:new THREE.Vector3()};
  // The HUD's own dread vignette already darkens the frame edge with tension,
@@ -609,11 +731,12 @@ export async function createChaseScene(renderer,software,onProgress=()=>{}){
   cartMotion.body(run,dt,{reducedMotion,rough:rumble.intensity});
   cart.damage.update(run,reducedMotion,rumble.mechanics);cartMotion.wheels(run);tyreMarks?.update(run);
   mower.mouthCraft.update(run,mouthPose,dt,reducedMotion);
-  cart.driver.visible=!run.foot;runner.update(run.foot,dt,reducedMotion,run.death,run.time);if(run.foot)runner.root.position.y+=terrainHeight(runner.root.position.x,-runner.root.position.z);if(!run.foot)runner.seated(cart.driver,run.cart,reducedMotion,run.time);if(!!run.foot!==wasOnFoot){wasOnFoot=!!run.foot;runnerPeek.reset();}
+  cart.driver.visible=!run.foot;runner.update(run.foot,dt,reducedMotion,run.death,run.time);if(run.foot)runner.root.position.y+=terrainHeight(runner.root.position.x,-runner.root.position.z);if(!run.foot)runner.seated(cart.driver,run.cart,reducedMotion,run.time);if(!!run.foot!==wasOnFoot){wasOnFoot=!!run.foot;runnerPeek.reset();if(reducedMotion)initialized=false;}
   const peek=runnerPeek.update(dt,{onFoot:!!run.foot&&!run.death,drivingMode:run.mode==='driving'&&!photoActive,reducedMotion,rear:rear||(run.foot?.rearBlend||0)>.01});
   if(run.foot&&!run.death&&runnerHead&&peek.yaw){runnerHead.rotation.y-=peek.yaw*.52;runnerHead.rotation.x+=peek.pitch*.35;}
   cart.repeated.update();mower.repeated.update();
   riderMotion.update(run,{ram,commit,surge,rev,reducedMotion});
+  riderExpressions?.set(backNineJoeExpression(run,{ram,commit,surge}));
   const footClearance=run.foot?clamp((distance(c,run.cart)-3.5)/4,0,1):1;
   // Briefly widen the escape view so the player sees the collapse while
   // retaining immediate running control and the same movement heading.
@@ -762,8 +885,13 @@ export async function createChaseScene(renderer,software,onProgress=()=>{}){
  if(!software){tyreMarks=createBackNineTyreMarks(scene);tyreMarks.warm();}
  const instanceCulling=software?(/swiftshader/i.test(rendererInfo?context.getParameter(rendererInfo.UNMASKED_RENDERER_WEBGL):'')?createRigidVertexBatches(scene):createRigidInstanceCulling(scene)):null;instanceCulling?.update(camera);
  releaseBakedContours();
+ const warmHidden=[];scene.traverse(o=>{if(!o.isLight&&(!o.visible||(o.isInstancedMesh&&o.count===0)))warmHidden.push([o,o.visible,o.frustumCulled,o.isInstancedMesh?o.count:0]);});
+ for(const [o]of warmHidden){o.visible=true;if(o.isMesh)o.frustumCulled=false;if(o.isInstancedMesh)o.count=Math.max(1,o.instanceMatrix?.count||1);}
  const programsReady=(async()=>{await renderer.compileAsync(backdrop.scene,backdrop.camera);await renderer.compileAsync(scene,camera);})();programsReady.catch(()=>{});
- const texturePreparation=await prepareCourseTextures(renderer,maps,()=>closed);await programsReady;onProgress('Preparing course details…');preparation=await prepareCourseBuffers(renderer,scene,camera,()=>closed);const skyPreparation=await prepareCourseBuffers(renderer,backdrop.scene,backdrop.camera,()=>closed);preparation.textures=texturePreparation;preparation.surfaces=surfaces.stats();preparation.batches+=skyPreparation.batches;preparation.maxBytes=Math.max(preparation.maxBytes,skyPreparation.maxBytes);if(localLights)scene.remove(localLights.preparation);pines.finishWarm();tracks.finishWarm();courseFeatures.finishWarm();staffSighting.finishWarm();pines.update(camera,localSources);if(closed)throw new Error('Level closed');beaconShadows.warm(renderer,camera);await waitForGPU(renderer,()=>closed);
+ let texturePreparation;
+ try{texturePreparation=await prepareCourseTextures(renderer,maps,()=>closed);await programsReady;}
+ finally{for(const [o,vis,culled,cnt]of warmHidden){o.visible=vis;if(o.isMesh)o.frustumCulled=culled;if(o.isInstancedMesh)o.count=cnt;}}
+ onProgress('Preparing course details…');preparation=await prepareCourseBuffers(renderer,scene,camera,()=>closed);const skyPreparation=await prepareCourseBuffers(renderer,backdrop.scene,backdrop.camera,()=>closed);preparation.textures=texturePreparation;preparation.surfaces=surfaces.stats();preparation.batches+=skyPreparation.batches;preparation.maxBytes=Math.max(preparation.maxBytes,skyPreparation.maxBytes);if(localLights)scene.remove(localLights.preparation);pines.finishWarm();tracks.finishWarm();courseFeatures.finishWarm();staffSighting.finishWarm();pines.update(camera,localSources);if(closed)throw new Error('Level closed');beaconShadows.warm(renderer,camera);await waitForGPU(renderer,()=>closed);
  const runoverVisible=()=>wasOnFoot&&runner.root.visible&&presentedDeath!==null;
  return {scene,camera,update,draw(){
   instanceCulling?.update(camera);
@@ -794,5 +922,5 @@ export async function createChaseScene(renderer,software,onProgress=()=>{}){
     camera.position.y=Math.max(camera.position.y,terrainHeight(camera.position.x,-camera.position.z)+.35);camera.lookAt(p.target);if(camera.fov!==p.fov){camera.fov=p.fov;camera.updateProjectionMatrix();}camera.updateMatrixWorld();batchCulling.update(camera,rasterSize.x,rasterSize.y);pines.update(camera,localSources);},
    end(){photoActive=false;initialized=false;feelApplied=0;runnerPeek.reset();},
    get active(){return photoActive;}},
-  finish,staffSightingActive:()=>staffSighting.active(),drainRunnerContacts(){return runner.drainContacts();},resetCamera(){initialized=false;runnerPeek.reset();},stats:()=>({instanceCulling:instanceCulling?.stats(),wind:environmentWind.stats(),encounterVistas,breakFragments:breakFragments.stats(),greenFlags:greenFlags.stats(),sceneryContacts:sceneryContacts.stats(),garageMotion:garageMotion.stats(),practicalLights:practicalLights.stats(),windbreakArt:windbreakArt.stats(),localMist:localMist.stats(),turfCondition:{areas:TURF_CONDITION_AREAS.length,dryMap:'back-nine-weathered-turf-v1',fieldBytes:turfConditionField.image.data.byteLength,worldField:true},contactShadows:contactShadows.stats(),routeMargins:routeMargins.stats(),districtScenery,architecture,experience:experienceArt.stats(),courseDetail:courseDetail.stats(),mowerClippings:clippings.stats(),irrigation:irrigationState,irrigationArt:irrigationArt.stats(),nightFx:nightFx.stats(),transitions:{intro:introPose,sealZoom,captureSlow},weather:{drizzle:true,wetSheenMaterials,gameplay:false},tireSpray:{active:spray.count,capacity:32},ghosts:ghosts.stats(),terrain:{forms:TERRAIN_FORMS.length,cartHeight:cart.root.position.y,joeHeight:mower.root.position.y,runnerHeight:runner.root.position.y},destruction:destructionArt.stats(),mowerMouth:{...mouthPose,mechanism:mower.mouthCraft.stats()},riderCulling:riderCulling.stats(),shiftRecords:shiftRecords.stats(),staffSighting:staffSighting.stats(),beaconShadows:beaconShadows.stats(),headlights:headlights.stats(),landmarks,routeClues,alarmMeters:alarmMeters.map(m=>m.bars),serviceMeters:storyArt.stats(),cameraHeight:camera.position.y,nightShadows:nightShadows.stats(),skySkippedRows,landscape:{...landscape,lanterns:lanterns.length},atmosphere:{...atmospherePose},mowerTracks:tracks.stats(),beacon:{...beaconPose},cameraClearance,courseFeatures:courseFeatures.count,destructibleFeatures:courseFeatures.stats(),impactFeedback:{...impactPose},cartDamage:cart.damage.stats(),pursuitFeedback:{...approachPose},runOver:runoverVisible(),runOverCamera:runner.root.visible&&runoverVisible()?{...deathPose}:null,onFoot:runner.root.visible&&wasOnFoot,ejection:runner.stats(),localLights:localLights?.stats(),vehicleInstancing:{batches:cart.repeated.batches+mower.repeated.batches,savedDraws:cart.repeated.savedDraws+mower.repeated.savedDraws},mowerVisible:mower.root.visible,batchCulling:batchCulling.stats(),preparation,rider:!!rider,riderMotion:riderMotion.stats(),horrorLights:3,ramWindup:ramPose,hurdlePieces:hurdleArt.stats().pieces,hurdleUploads:hurdleArt.stats().uploads,impactParticles:impactSparks.count,impactRecoil,cartRumble:rumbleIntensity,cartRumbleHeave:rumbleMotion,cartBodyRoll:cart.body.rotation.z,artStyle:'shared-level-one',parallax:backdrop.stats(),pines:pines.stats(),roadLampBatches:roadLights.length,staticBatches:batches.size,programs:renderer.info.programs.length,textures:renderer.info.memory.textures,draws:drawCalls,triangles:finish?polishTriangles:renderer.info.render.triangles,polish:{finish:finish?{level:finish.level,applied:finish.applied,pulse:finishPulse,flash:finishFlash}:null,quality:{...quality,far:camera.far},cartMotion:cartMotion.stats(),tyreMarks:tyreMarks?.stats()||null,speedFov,heave:feelHeave,runnerPeek:runnerPeek.stats()}}),dispose(){closed=true;runnerPeek.dispose();finish?.dispose();tyreMarks?.dispose();instanceCulling?.dispose();garageMotion.dispose();sceneryContacts.dispose();greenFlags.dispose();breakFragments.dispose();practicalLights.dispose();contactShadows.dispose();courseDetail.dispose();scarSoilMap.dispose();turfConditionField.dispose();mower.mouthCraft.dispose();mower.finish.dispose();irrigationArt.dispose();nightFx.dispose();experienceArt.dispose();clippings.dispose();ghosts.dispose();shiftRecords.dispose();staffSighting.dispose();headlights.dispose();beaconShadows.dispose();hurdleArt.dispose();destructionArt.dispose();nightShadows.dispose();tracks.dispose();runner.dispose();localLights?.dispose();cart.repeated.dispose();mower.repeated.dispose();backdrop.dispose();pines.dispose();surfaces.dispose();scene.traverse(o=>{o.geometry?.dispose();});Object.values(materials).forEach(m=>m.dispose());roadLights.forEach(l=>l.material.dispose());}};
+  finish,staffSightingActive:()=>staffSighting.active(),drainRunnerContacts(){return runner.drainContacts();},resetCamera(){initialized=false;runnerPeek.reset();},stats:()=>({instanceCulling:instanceCulling?.stats(),wind:environmentWind.stats(),encounterVistas,breakFragments:breakFragments.stats(),greenFlags:greenFlags.stats(),sceneryContacts:sceneryContacts.stats(),garageMotion:garageMotion.stats(),practicalLights:practicalLights.stats(),windbreakArt:windbreakArt.stats(),localMist:localMist.stats(),turfCondition:{areas:TURF_CONDITION_AREAS.length,dryMap:'back-nine-weathered-turf-v1',fieldBytes:turfConditionField.image.data.byteLength,worldField:true},contactShadows:contactShadows.stats(),routeMargins:routeMargins.stats(),districtScenery,architecture,experience:experienceArt.stats(),courseDetail:courseDetail.stats(),mowerClippings:clippings.stats(),irrigation:irrigationState,irrigationArt:irrigationArt.stats(),nightFx:nightFx.stats(),transitions:{intro:introPose,sealZoom,captureSlow},weather:{drizzle:true,wetSheenMaterials,gameplay:false},tireSpray:{active:spray.count,capacity:32},ghosts:ghosts.stats(),terrain:{forms:TERRAIN_FORMS.length,cartHeight:cart.root.position.y,joeHeight:mower.root.position.y,runnerHeight:runner.root.position.y},destruction:destructionArt.stats(),mowerMouth:{...mouthPose,mechanism:mower.mouthCraft.stats()},riderCulling:riderCulling.stats(),shiftRecords:shiftRecords.stats(),staffSighting:staffSighting.stats(),beaconShadows:beaconShadows.stats(),headlights:headlights.stats(),landmarks,routeClues,alarmMeters:alarmMeters.map(m=>m.bars),serviceMeters:storyArt.stats(),cameraHeight:camera.position.y,nightShadows:nightShadows.stats(),skySkippedRows,landscape:{...landscape,lanterns:lanterns.length},atmosphere:{...atmospherePose},mowerTracks:tracks.stats(),beacon:{...beaconPose},cameraClearance,courseFeatures:courseFeatures.count,destructibleFeatures:courseFeatures.stats(),impactFeedback:{...impactPose},cartDamage:cart.damage.stats(),pursuitFeedback:{...approachPose},runOver:runoverVisible(),runOverCamera:runner.root.visible&&runoverVisible()?{...deathPose}:null,onFoot:runner.root.visible&&wasOnFoot,ejection:runner.stats(),localLights:localLights?.stats(),vehicleInstancing:{batches:cart.repeated.batches+mower.repeated.batches,savedDraws:cart.repeated.savedDraws+mower.repeated.savedDraws},mowerVisible:mower.root.visible,batchCulling:batchCulling.stats(),preparation,rider:!!rider,riderMotion:riderMotion.stats(),horrorLights:3,ramWindup:ramPose,hurdlePieces:hurdleArt.stats().pieces,hurdleUploads:hurdleArt.stats().uploads,impactParticles:impactSparks.count,impactRecoil,cartRumble:rumbleIntensity,cartRumbleHeave:rumbleMotion,cartBodyRoll:cart.body.rotation.z,artStyle:'shared-level-one',parallax:backdrop.stats(),pines:pines.stats(),roadLampBatches:roadLights.length,staticBatches:batches.size,programs:renderer.info.programs.length,textures:renderer.info.memory.textures,draws:drawCalls,triangles:finish?polishTriangles:renderer.info.render.triangles,polish:{finish:finish?{level:finish.level,applied:finish.applied,pulse:finishPulse,flash:finishFlash}:null,quality:{...quality,far:camera.far},cartMotion:cartMotion.stats(),tyreMarks:tyreMarks?.stats()||null,speedFov,heave:feelHeave,runnerPeek:runnerPeek.stats()}}),dispose(){closed=true;riderExpressions?.dispose();runnerPeek.dispose();finish?.dispose();tyreMarks?.dispose();instanceCulling?.dispose();garageMotion.dispose();sceneryContacts.dispose();greenFlags.dispose();breakFragments.dispose();practicalLights.dispose();contactShadows.dispose();courseDetail.dispose();scarSoilMap.dispose();turfConditionField.dispose();mower.mouthCraft.dispose();mower.finish.dispose();irrigationArt.dispose();nightFx.dispose();experienceArt.dispose();clippings.dispose();ghosts.dispose();shiftRecords.dispose();staffSighting.dispose();headlights.dispose();beaconShadows.dispose();hurdleArt.dispose();destructionArt.dispose();nightShadows.dispose();tracks.dispose();runner.dispose();localLights?.dispose();cart.repeated.dispose();mower.repeated.dispose();backdrop.dispose();pines.dispose();surfaces.dispose();scene.traverse(o=>{o.geometry?.dispose();});Object.values(materials).forEach(m=>m.dispose());roadLights.forEach(l=>l.material.dispose());}};
 }

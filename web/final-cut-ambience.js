@@ -1,4 +1,5 @@
 import {SWALE} from './final-cut-course.js';
+import {lightsDown} from './final-cut-basins.js';
 
 // Extra sound layers for the final round, synthesised into the chapter's
 // existing category buses (so every volume slider, mute and pause already
@@ -45,21 +46,23 @@ export function createFinalCutAmbience(){
   g.gain.setValueAtTime(0,t);for(let k=0;k<7;k++){g.gain.linearRampToValueAtTime(.09*level*(1-k/9),t+k*.075+.02);g.gain.linearRampToValueAtTime(.004,t+k*.075+.06);}g.gain.linearRampToValueAtTime(0,t+.62);
   s.connect(f);f.connect(g);g.connect(p);p.connect(buses.effects);s.start(t);s.stop(t+.7);
  }
- function update(r,{tension=0,frequency=82.41,reduced=false}={}){
+ function update(r,{tension=0,frequency=82.41,reduced=false,dread=null}={}){
   if(!ctx)return;
   const p=r.player,j=r.rig,yaw=p.yaw+p.rearAngle,live=['playing','aftermath'].includes(r.mode),dt=owner===r?Math.max(0,Math.min(.1,r.time-lastTime)):0;owner=r;lastTime=r.time;
   const panTo=(x,y)=>{const dx=x-p.x,dy=y-p.y;return (dx*Math.cos(yaw)-dy*Math.sin(yaw))/Math.max(1,Math.hypot(dx,dy));};
-  // Breath: builds with running and with pressure, settles when still.
+  // Breath: builds with running, pressure and near-miss adrenaline, settles when still.
   const running=p.speed>4.6;exertion=Math.max(0,Math.min(1,exertion+dt*(running?.11:-.07)));
-  const air=Math.max(exertion*.8,tension>.5?(tension-.5)*1.6:0),rate=1.7+air*2.4,cycle=Math.sin(r.time*rate),breath=live&&!r.won&&!p.focus?air*.03*Math.pow(Math.abs(cycle),1.5):0;
-  set(nodes.breath.gain.gain,breath,.04);set(nodes.breath.filter.frequency,cycle>0?900:620,.05);stats.breath=+breath.toFixed(4);
+  const breathCatch=dread?.breathCatch||0;
+  const air=Math.max(exertion*.8,tension>.5?(tension-.5)*1.6:0),rate=1.7+air*2.4,cycle=Math.sin(r.time*rate),breath=live&&!r.won&&!p.focus?air*.03*Math.pow(Math.abs(cycle),1.5)+breathCatch*.055:0;
+  set(nodes.breath.gain.gain,breath,.04);set(nodes.breath.filter.frequency,breathCatch>.15?1120:cycle>0?900:620,.05);stats.breath=+breath.toFixed(4);
   // Frogs sit in the swale and stop when the machine or the player is on them.
   const dFrog=Math.hypot(SWALE.x-p.x,SWALE.y-p.y),threat=Math.hypot(SWALE.x-j.x,SWALE.y-j.y)<17&&!['waiting','disabled'].includes(j.phase)||j.phase==='pass'&&Math.hypot(j.x-p.x,j.y-p.y)<22||dFrog<5||r.won;
   quiet=Math.max(0,Math.min(1,quiet+dt*(threat?2.5:-.22)));stats.frogsQuiet=quiet>.5;
-  const croakPhase=(r.time*.62+Math.sin(r.time*.13)*.5)%1,croak=croakPhase>0&&croakPhase<.2?Math.sin(croakPhase/.2*Math.PI)*(.55+.45*Math.sin(r.time*61)):0,frogs=live?croak*.05*(1-quiet)/(1+dFrog*.06)*(p.focus?1.4:1):0;
+  const blackoutHush=1-.55*lightsDown(r);
+  const croakPhase=(r.time*.62+Math.sin(r.time*.13)*.5)%1,croak=croakPhase>0&&croakPhase<.2?Math.sin(croakPhase/.2*Math.PI)*(.55+.45*Math.sin(r.time*61)):0,frogs=live?croak*.05*(1-quiet)*blackoutHush/(1+dFrog*.06)*(p.focus?1.4:1):0;
   set(nodes.frogs.gain.gain,frogs,.012);set(nodes.frogs.source.frequency,croakPhase<.1?168:196,.02);nodes.frogs.pan.pan.value=panTo(SWALE.x,SWALE.y);stats.frogs=+frogs.toFixed(4);
-  // Crickets hold the west treeline; they thin out under the floodlit pass.
-  const chirp=r.time%1.3<.42?Math.pow(Math.max(0,Math.sin(r.time*Math.PI*2*15)),2):0,crickets=live&&!r.won?chirp*.012*(1-quiet*.7)*(p.focus?1.5:1)/(1+Math.abs(-33-p.x)*.03):0;
+  // Crickets hold the west treeline; they thin out under the floodlit pass or sudden blackout.
+  const chirp=r.time%1.3<.42?Math.pow(Math.max(0,Math.sin(r.time*Math.PI*2*15)),2):0,crickets=live&&!r.won?chirp*.012*(1-quiet*.7)*blackoutHush*(p.focus?1.5:1)/(1+Math.abs(-33-p.x)*.03):0;
   set(nodes.crickets.gain.gain,crickets,.006);nodes.crickets.pan.pan.value=panTo(-33,p.y+6);stats.crickets=+crickets.toFixed(4);
   // Music: a fifth above the existing drone swells with pressure; a high
   // tremolo joins only while a pass is committed on the player.

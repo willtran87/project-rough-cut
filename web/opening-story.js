@@ -76,6 +76,7 @@ export function createOpeningStory({finish,onSlide,onGesture,reducedMotion,capti
     if(document.activeElement===next||document.activeElement===back)dialog.focus({preventScroll:true});
     evict();ready=false;next.disabled=true;back.disabled=index===0;retry.hidden=true;loading.hidden=false;loading.textContent='Loading illustration…';
     hold(generation);dialog.dataset.loading='true';dialog.dataset.slide=String(index);
+    dialog.style.setProperty('--rc-story-bg',`url("${slide.src}")`);
     dialog.querySelector('[data-opening-kicker]').textContent=slide.kicker;
     dialog.querySelector('h1').textContent=slide.title;
     dialog.querySelectorAll('#opening-copy p').forEach((p,n)=>p.textContent=slide.lines[n]);
@@ -87,7 +88,9 @@ export function createOpeningStory({finish,onSlide,onGesture,reducedMotion,capti
     try{
       const img=await load(index);if(generation!==token||!dialog.open)return;
       img.removeAttribute('style');img.alt=slide.alt;
-      art.replaceChildren(img);dialog.dataset.loading='false';loading.hidden=true;ready=true;next.disabled=false;release();
+      art.replaceChildren(img);dialog.dataset.loading='false';loading.hidden=true;ready=true;next.disabled=false;
+      if(document.activeElement===dialog)next.focus({preventScroll:true});
+      release();
       // One image ahead only, after the visible image finishes decoding.
       load(index+1).catch(()=>{});
     }catch{

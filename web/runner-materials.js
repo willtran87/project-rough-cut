@@ -125,11 +125,49 @@ export async function loadRunnerGear(){
  return t;
 }
 
-function applyMatteCharacterFinish(material,baseMaterial,kind,knee,ceiling){
+function applyMatteCharacterFinish(material,baseMaterial,kind,knee,ceiling,driverPose){
  const baseCompile=baseMaterial.onBeforeCompile;
  const baseKey=typeof baseMaterial.customProgramCacheKey==='function'?baseMaterial.customProgramCacheKey.bind(baseMaterial):()=>'';
  material.onBeforeCompile=function(shader,renderer){
   if(baseCompile)baseCompile.call(this,shader,renderer);
+  shader.uniforms.uRunnerDriverPose=driverPose;
+  shader.vertexShader='attribute float aSeatZone;\nuniform vec4 uRunnerDriverPose;\n'+shader.vertexShader;
+  shader.vertexShader=shader.vertexShader.replace('#include <beginnormal_vertex>',`#include <beginnormal_vertex>
+   if(aSeatZone>0.001&&(abs(uRunnerDriverPose.x)+abs(uRunnerDriverPose.y))>0.0001){
+    if(aSeatZone>1.5){
+     float hw=smoothstep(1.75,1.84,position.y);
+     float cy=cos(uRunnerDriverPose.y*hw),sy=sin(uRunnerDriverPose.y*hw);
+     objectNormal.xz=mat2(cy,-sy,sy,cy)*objectNormal.xz;
+    }else{
+     float aw=clamp(aSeatZone,0.0,1.0)*uRunnerDriverPose.x;
+     vec3 wAxis=normalize(vec3(0.0,0.52,0.854));
+     float ca=cos(aw),sa=sin(aw);
+     objectNormal=objectNormal*ca+cross(wAxis,objectNormal)*sa+wAxis*dot(wAxis,objectNormal)*(1.0-ca);
+    }
+   }`);
+  shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+   if(aSeatZone>0.001){
+    if(aSeatZone>1.5){
+     float hw=smoothstep(1.75,1.84,transformed.y);
+     vec3 neck=vec3(-0.36,1.80,0.028);
+     vec3 rel=transformed-neck;
+     float cy=cos(uRunnerDriverPose.y*hw),sy=sin(uRunnerDriverPose.y*hw);
+     rel.xz=mat2(cy,-sy,sy,cy)*rel.xz;
+     transformed=neck+rel;
+    }else{
+     float aw=clamp(aSeatZone,0.0,1.0);
+     float ang=uRunnerDriverPose.x*aw;
+     vec3 wheel=vec3(-0.36,1.248,-0.315);
+     vec3 wAxis=normalize(vec3(0.0,0.52,0.854));
+     vec3 rel=transformed-wheel;
+     float ca=cos(ang),sa=sin(ang);
+     transformed=wheel+rel*ca+cross(wAxis,rel)*sa+wAxis*dot(wAxis,rel)*(1.0-ca);
+    }
+   }
+   if(abs(uRunnerDriverPose.w)>0.0001){
+    float chestMask=smoothstep(1.30,1.52,transformed.y)*(1.0-smoothstep(1.68,1.78,transformed.y));
+    transformed.z-=uRunnerDriverPose.w*0.006*chestMask;
+   }`);
   // Prevent overhead shelter lamps and close headlights from blowing out hair,
   // skin, or work cloth into shiny Phong-like plastic hotspots; quantize softly
   // so pixel-art hair strands and woven jacket folds stay distinctly matte.
@@ -140,16 +178,23 @@ function applyMatteCharacterFinish(material,baseMaterial,kind,knee,ceiling){
      float matteScale=(runnerPeak/(1.0+runnerPeak*${knee.toFixed(3)}))*${ceiling.toFixed(3)}/runnerPeak;
      outgoingLight*=min(1.0,matteScale);
     }
+    ${kind==='cloth'?`{
+     // Damp storm-drizzle rim sheen along shoulders and sleeve folds in moonlight/headlights.
+     float wetRim=pow(1.0-abs(dot(normalize(vNormal),normalize(vViewPosition))),3.2);
+     float rainCell=step(.42,fract(sin(dot(floor(vViewPosition.xy*36.0),vec2(12.9898,78.233)))*43758.5453));
+     vec3 rimTint=min(vec3(.13,.17,.20),outgoingLight*0.55+vec3(.018,.032,.044));
+     outgoingLight+=wetRim*(.55+.45*rainCell)*rimTint;
+    }`:''}
     ${kind==='hair'?'outgoingLight=floor(outgoingLight*18.0+0.35)/18.0;':''}
    }
    #include <opaque_fragment>`);
  };
- material.customProgramCacheKey=()=>baseKey()+'-runner-matte-'+kind;
+ material.customProgramCacheKey=()=>baseKey()+'-runner-matte-v2-'+kind;
 }
 
 // Authored material maps decode concurrently during course preparation.
 export function runnerMaterials(base,clothMap,faceMap,hairMap,gearMap){
- const weave=clothMap,portrait=faceMap;
+ const weave=clothMap,portrait=faceMap,driverPose={value:new THREE.Vector4(0,0,0,0)};
  const shirt=base.cloth.clone();shirt.color.setHex(0xf4f6f7);shirt.map=weave;
  const trousers=shirt.clone();trousers.color.setHex(0x626b63);
  const hair=shirt.clone();hair.color.setHex(0xd8d2ca);hair.map=hairMap;
@@ -158,11 +203,11 @@ export function runnerMaterials(base,clothMap,faceMap,hairMap,gearMap){
  // their skin hue consistent with the face without a separate texture.
  const skinBody=base.skin.clone();skinBody.map=portrait;skinBody.color.setHex(0xf4efe9);
  const gear=base.cloth.clone();gear.name='RunnerWorkGear';gear.map=gearMap;gear.color.setHex(0xf5f5f5);
- applyMatteCharacterFinish(shirt,base.cloth,'cloth',0.85,0.92);
- applyMatteCharacterFinish(trousers,base.cloth,'cloth',0.85,0.92);
- applyMatteCharacterFinish(gear,base.cloth,'cloth',0.85,0.92);
- applyMatteCharacterFinish(hair,base.cloth,'hair',1.55,0.74);
- applyMatteCharacterFinish(skin,base.cloth,'skin',0.95,0.90);
- applyMatteCharacterFinish(skinBody,base.cloth,'skin',0.95,0.90);
- return {materials:{...base,cloth:shirt,trousers,face:skin,hair,skin:skinBody,gear},dispose(){shirt.dispose();trousers.dispose();hair.dispose();skin.dispose();skinBody.dispose();gear.dispose();weave.dispose();portrait.dispose();hairMap.dispose();gearMap?.dispose();}};
+ applyMatteCharacterFinish(shirt,base.cloth,'cloth',0.85,0.92,driverPose);
+ applyMatteCharacterFinish(trousers,base.cloth,'cloth',0.85,0.92,driverPose);
+ applyMatteCharacterFinish(gear,base.cloth,'cloth',0.85,0.92,driverPose);
+ applyMatteCharacterFinish(hair,base.cloth,'hair',1.55,0.74,driverPose);
+ applyMatteCharacterFinish(skin,base.cloth,'skin',0.95,0.90,driverPose);
+ applyMatteCharacterFinish(skinBody,base.cloth,'skin',0.95,0.90,driverPose);
+ return {materials:{...base,cloth:shirt,trousers,face:skin,hair,skin:skinBody,gear},driverPose,dispose(){shirt.dispose();trousers.dispose();hair.dispose();skin.dispose();skinBody.dispose();gear.dispose();weave.dispose();portrait.dispose();hairMap.dispose();gearMap?.dispose();}};
 }

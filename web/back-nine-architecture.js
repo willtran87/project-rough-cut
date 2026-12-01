@@ -76,10 +76,16 @@ export function buildBackNineArchitecture({THREE,box,put,cylinder,COURSE}){
  }
  // Garage roller mechanism stays above/alongside the existing opening.
  const shaft=new THREE.CylinderGeometry(.14,.14,11.4,12);shaft.rotateZ(Math.PI/2);p(shaft,'iron',-23,5.04,-800);shaft.dispose();
+ // Garage roller mechanism, safety bollards and concrete threshold curb frame the open bay.
+ b('stone',-23,.035,-799.85,10.6,.07,.52);
  for(const x of [-28.42,-17.58]){
   b('iron',x,2.53,-800.13,.12,4.94,.22);b('rust',x,2.53,-799.99,.035,4.9,.04);
   for(let h=.45;h<4.9;h+=.55)b('brass',x,h,-799.98,.065,.045,.025);
   b('iron',x,5.04,-800,.32,.4,.42);
+  // Heavy painted steel jamb bollard anchored strictly against the outer door pier.
+  b('stone',x,.11,-799.62,.34,.22,.34);
+  p(cylinder,'brass',x,.56,-799.62,.105,.88,.105);
+  for(const bh of [.38,.72])p(cylinder,'rubber',x,bh,-799.62,.109,.07,.109);
  }
  b('paint',-28.13,4.56,-800.25,.48,.55,.48);
  for(let n=0;n<5;n++)b('iron',-28.13,4.4+n*.075,-799.995,.34,.022,.025);
@@ -130,9 +136,11 @@ export function buildBackNineArchitecture({THREE,box,put,cylinder,COURSE}){
    }
    for(const dz of [-4,4]){
     beam('wood',[c.x+side*3.7,2.75,-c.y+dz],[c.x+side*3.05,3.38,-c.y+dz],.13);
-    // A socket, straps and recessed bolts attach the existing posts.
-    b('iron',c.x+side*3.7,.16,-c.y+dz,.30,.30,.30);
-    for(const h of [.22,3.12]){
+    // Stepped masonry foundation pad + iron socket, straps and bolts ground the relay posts.
+    b('masonry',c.x+side*3.7,.07,-c.y+dz,.54,.14,.54);
+    b('stone',c.x+side*3.7,.15,-c.y+dz,.42,.05,.42);
+    b('iron',c.x+side*3.7,.24,-c.y+dz,.30,.24,.30);
+    for(const h of [.28,3.12]){
      b('iron',c.x+side*3.7,h,-c.y+dz+.135,.21,.16,.025);
      for(const dx of [-.065,.065])b('brass',c.x+side*3.7+dx,h,-c.y+dz+.154,.035,.035,.018);
     }
@@ -166,6 +174,9 @@ export function buildBackNineArchitecture({THREE,box,put,cylinder,COURSE}){
  for(const o of (COURSE.obstacles||[])){
   if(o.kind!=='trailer')continue;
   // Stay strictly inside each immovable maintenance store's 5.0 x 6.4 footprint.
+  b('masonry',o.x,.08,-o.y,4.96,.16,6.36);
+  b('stone',o.x,.17,-o.y,4.98,.04,6.38);
+  b('roof',o.x,2.82,-o.y,4.98,.06,6.38);
   for(const side of [-1,1]){
    b('paint',o.x+side*2.47,2.755,-o.y,.04,.075,6.34);
    b('paint',o.x,2.755,-o.y+side*3.17,4.94,.075,.04);
@@ -178,6 +189,7 @@ export function buildBackNineArchitecture({THREE,box,put,cylinder,COURSE}){
   b('windowLamp',o.x,2.665,-o.y-.45,1.48,.02,.08);
  }
  for(const m of (COURSE.machinery||[])){
+  b('masonry',m.x,.07,-m.y,2.14,.14,1.44);
   b('roof',m.x,1.93,-m.y,2.14,.055,1.44);
   for(const side of [-1,1])b('paint',m.x,1.87,-m.y+side*.71,2.12,.045,.04);
   b('faultLamp0',m.x+.48,1.56,-m.y-.56,.26,.035,.018);

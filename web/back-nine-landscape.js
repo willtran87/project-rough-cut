@@ -167,6 +167,42 @@ function* estateGroundSteps({THREE,put,box,cylinder,circle,COURSE,turfColors}){
    const a=route[i-1],b=route[i],dx=b[0]-a[0],dy=b[1]-a[1],t=Math.max(0,Math.min(1,((tee[0]-a[0])*dx+(tee[1]-a[1])*dy)/(dx*dx+dy*dy))),p=[a[0]+dx*t,a[1]+dy*t],distance=Math.hypot(p[0]-tee[0],p[1]-tee[1]);if(distance<best){best=distance;join=p;}
   }
   if(best>4&&best<28){yield* courseRibbonSteps(THREE,put,'fairway',roundedCourseRoute([join,[(join[0]+tee[0])*.5,tee[1]-2],tee],1),1.25,.007);teeConnections++;}
+  // Flush fairway yardage plates & low collar distance markers along each hole.
+  for(const [mi,markT]of [.34,.68].entries()){
+   const pt=curve.getPointAt(markT),tan=curve.getTangentAt(markT),mx=pt.x,my=-pt.z,yaw=-Math.atan2(tan.x,-tan.z);
+   if(routeDistanceXY(mx,my,COURSE.paths)>4.8&&!COURSE.sand.some(s=>((mx-s.x)/(s.rx+1))**2+((my-s.y)/(s.ry+1))**2<1)){
+    box('stone',mx,.009,-my,.58,.012,.42,yaw);
+    box('iron',mx,.014,-my,.46,.009,.30,yaw);
+    box('brass',mx,.018,-my,.36,.007,.20,yaw);
+   }
+   for(const side of [-1,1]){
+    const [sx,,sz]=edge(markT,side*1.05),sy=-sz;
+    if(Math.abs(sx)<38.5&&routeDistanceXY(sx,sy,COURSE.paths)>4.6&&routeDistanceXY(sx,sy,COURSE.footPaths||[])>1.4&&!COURSE.sand.some(s=>((sx-s.x)/(s.rx+1))**2+((sy-s.y)/(s.ry+1))**2<1)){
+     put(cylinder,'paint',sx,.13,sz,.028,.26,.028);
+     put(cylinder,mi===0?'brass':'iron',sx,.225,sz,.031,.045,.031);
+    }
+   }
+  }
+ }
+ // Groundskeepers' practice chipping green & lawn drainage grates in the opening yard and open lawn margins.
+ {
+  const tint=k=>{const c=turfColors[k];return {r:c.r**.65,g:c.g**.65,b:c.b**.65};};
+  const px=-14.2,py=30.5,prx=5.0,pry=6.6;
+  const practice=courseColorPatch(THREE,9,[[0,tint('green')],[.88,tint('green')],[1,tint('green')],[1.05,tint('fairwayCut')],[1.16,tint('fairwayCut')],[1.26,tint('grass')]],2.2);
+  put(practice,'green',px,.008,-py,prx,1,pry);practice.dispose();
+  for(const [cx,cy]of [[px-.8,py-1.2],[px+1.1,py+1.8]]){
+   put(circle,'rubber',cx,.013,-cy,.095,1,.095);
+   put(cylinder,'paint',cx,.52,-cy,.015,1.04,.015);
+   put(cylinder,'brass',cx,1.02,-cy,.024,.05,.024);
+  }
+  yield* courseRibbonSteps(THREE,put,'fairway',roundedCourseRoute([[-4.6,21.5],[-8.8,24.8],[px+3.2,py-2.2]],1),1.35,.006);
+  const lawnDrains=[[-7.8,24.5],[8.2,26.5],[13.8,33.5],[-8.5,41.5],[-19.5,96],[14.5,134],[-10.5,292],[13.5,318],[-12.5,412],[12.5,528],[-13.5,616],[11.5,664],[-9.5,768]];
+  for(const [dx,dy]of lawnDrains){
+   if(routeDistanceXY(dx,dy,COURSE.paths)<4.8||COURSE.sand.some(s=>((dx-s.x)/(s.rx+1.2))**2+((dy-s.y)/(s.ry+1.2))**2<1)||COURSE_GREENS.some(g=>((dx-g.x)/(g.rx+1.5))**2+((dy-g.y)/(g.ry+1.5))**2<1))continue;
+   box('stone',dx,.012,-dy,.72,.018,.44);
+   for(let k=-2;k<=2;k++)box('iron',dx+k*.11,.022,-dy,.055,.010,.30);
+  }
+  yield;
  }
  for(const g of COURSE_GREENS){
   const tint=k=>{const c=turfColors[k];return {r:c.r**.65,g:c.g**.65,b:c.b**.65};};

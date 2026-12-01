@@ -21,7 +21,7 @@ checks.push('Both actual crew-log bits retain their identities; branch imports n
 for(const route of ['garage','drain','direct'])for(const loadLimit of [false,true])for(const groundskeeper of [false,true])for(const crewLogs of [0,1,2,3])for(const priorEvidence of [0,3]){
  const r=createRun({route,evidenceVersion:2,loadLimit,groundskeeper,crewLogs,priorEvidence}),o=finaleOutcome(r),has=loadLimit||groundskeeper||crewLogs||priorEvidence;
  assert.equal(o.id,has?'documented':'survived');assert.match(o.survival,/assignment is over/);assert.match(o.aftermath,/suspends the turf-telemetry pilot/);
- assert.equal(o.art,'./assets/optimized/final-cut-story/06-public-road.webp');assert.equal(o.records.length,+loadLimit + +groundskeeper + !!(crewLogs&1) + !!(crewLogs&2) + !!priorEvidence);
+ assert.equal(o.art,'./assets/optimized/final-cut-dawn-escape-v1.webp');assert.equal(o.records.length,+loadLimit + +groundskeeper + !!(crewLogs&1) + !!(crewLogs&2) + !!priorEvidence);
  assert.deepEqual(evidenceItems(createRun(readSave(JSON.stringify(snapshot(r))))),o.records);
 }
 checks.push('96 route/evidence combinations keep survival, source-specific aftermath, correct artwork and save round trips');

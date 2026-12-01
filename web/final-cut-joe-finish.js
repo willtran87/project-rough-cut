@@ -125,7 +125,9 @@ export async function finishFinalCutJoe(actor){
      diffuseColor.rgb=pow(max(diffuseColor.rgb,vec3(0.0)),vec3(.78));`);
     // The edge response uses actual direct light. It is not an emissive rim
     // and cannot light Joe through the reeds when the cab practical is off.
-    shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`float joeRim=pow(1.0-abs(dot(normal,normalize(vViewPosition))),3.0);
+    shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`vec3 joeView=vViewPosition/max(length(vViewPosition),1e-4);
+     float joeRimBase=clamp(1.0-abs(dot(normal,joeView)),0.0,1.0);
+     float joeRim=joeRimBase*joeRimBase*joeRimBase;
      outgoingLight+=min(vec3(.14),reflectedLight.directDiffuse*1.4)*joeRim;
      vec3 joeShade=floor(sqrt(max(outgoingLight,vec3(0.0)))*48.0+.5)/48.0;
      outgoingLight=joeShade*joeShade;

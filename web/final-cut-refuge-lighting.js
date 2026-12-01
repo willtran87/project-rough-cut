@@ -1,6 +1,6 @@
 import * as THREE from './vendor/three/three.module.js';
 import {REFUGES} from './final-cut-course.js';
-import {AMBUSH_REEDS} from './final-cut-ambush.js';
+import {AMBUSH_REEDS} from './final-cut-ambush.js?v=20261201-review';
 
 // Permanent entrance downlights. The small pools belong to the refuges, not
 // to the tournament floodlight circuit or Joe's hidden approach state.

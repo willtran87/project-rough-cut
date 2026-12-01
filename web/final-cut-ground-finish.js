@@ -100,27 +100,113 @@ export function finishFinalCutGround(materials){
      ${turf?`if(groundXY.x>=-24.0&&groundXY.x<=24.0&&groundXY.y>=4.0&&groundXY.y<=100.0){
       vec4 condition=texture2D(finalTurfMask,(groundXY-vec2(-24.0,4.0))/vec2(48.0,96.0));
       diffuseColor.rgb*=condition.rgb*(2.0*255.0/254.0);
+      float ax=abs(groundXY.x);
+      float fairwayMask=1.0-smoothstep(18.0,19.2,ax);
+      float collarMask=smoothstep(18.0,19.1,ax)*(1.0-smoothstep(21.45,22.15,ax));
+      float longBand=smoothstep(-.18,.18,sin(groundXY.x*.9817477));
+      float crossBand=smoothstep(-.20,.20,sin((groundXY.y*.92+groundXY.x*.21)*.785398));
+      float mowMix=(longBand-.5)*.145+(crossBand-.5)*.075;
+      diffuseColor.rgb*=mix(vec3(1.0),vec3(1.0+mowMix*1.16,1.0+mowMix*.96,1.0+mowMix*.54),fairwayMask);
+      float turfGrain=fract(sin(dot(floor(groundXY*24.0),vec2(127.1,311.7)))*43758.5453);
+      diffuseColor.rgb*=mix(vec3(1.0),vec3(.78,.84,.74)*(.93+.14*turfGrain),collarMask);
+      float clearPlay=smoothstep(20.2,21.6,groundXY.y)*(1.0-smoothstep(90.5,92.8,groundXY.y));
+      if(groundXY.x>-8.2&&groundXY.x<12.5&&groundXY.y>32.0&&groundXY.y<61.7){
+       float bMin=min(length((groundXY-vec2(-4.2,35.5))/vec2(3.35,2.85)),min(length((groundXY-vec2(8.5,41.8))/vec2(3.35,2.85)),length((groundXY-vec2(1.5,58.2))/vec2(3.35,2.85))));
+       clearPlay*=smoothstep(.96,1.16,bMin);
+      }
+      float laneDist=min(min(abs(groundXY.y-26.0),abs(groundXY.y-50.0)),min(abs(groundXY.y-66.0),min(abs(groundXY.y-38.0),abs(groundXY.y-78.0))));
+      float rutArg=(abs(laneDist-1.15))/.24;
+      float wheelRut=exp(-rutArg*rutArg)*clearPlay*fairwayMask;
+      diffuseColor.rgb*=1.0-.085*wheelRut;
+      vec2 dCell=floor(groundXY*1.35);
+      float dSeed=fract(sin(dot(dCell,vec2(93.7,157.3)))*31749.3);
+      if(dSeed>.93&&fairwayMask>.5&&clearPlay>.5&&groundXY.y<76.0){
+       vec2 dLocal=fract(groundXY*1.35)-vec2(.28+.44*fract(dSeed*17.3),.28+.44*fract(dSeed*43.7));
+       float divot=1.0-smoothstep(.055,.115,length(dLocal*vec2(1.65,.82)));
+       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.56,.54,.41)*(.9+.2*turfGrain),divot*.72);
+      }
+      float sideChalk=(1.0-smoothstep(.038,.085,abs(ax-21.15)))*step(.28,fract(groundXY.y*.5))*clearPlay;
+      float yMark=min(abs(groundXY.y-30.0),min(abs(groundXY.y-54.0),abs(groundXY.y-78.0)));
+      float hashSpan=step(15.6,ax)*(1.0-step(17.9,ax))+step(4.6,ax)*(1.0-step(5.9,ax));
+      float yardChalk=(1.0-smoothstep(.04,.09,yMark))*hashSpan*clearPlay;
+      float chalk=clamp(sideChalk*.68+yardChalk*.84,0.0,1.0)*(.62+.38*turfGrain);
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.82,.85,.77),chalk*.60);
       if(condition.a>.004){
-       vec3 wornEarth=pow(texture2D(finalGroundSoil,vFinalGround.xz/1.35).rgb*vec3(.80,.83,.78),vec3(.7));
+       vec3 wornEarth=pow(max(texture2D(finalGroundSoil,vFinalGround.xz/1.35).rgb*vec3(.80,.83,.78),vec3(0.0)),vec3(.7));
        diffuseColor.rgb=mix(diffuseColor.rgb,wornEarth,condition.a);
       }
      }`:''}
      vec2 maskUv=(groundXY-vec2(-46.0,-20.0))/vec2(92.0,136.0);
      vec4 weights=texture2D(finalGroundMask,maskUv);
      if(max(max(weights.r,weights.a),max(weights.g,weights.b))>.004){
-      vec3 gravelTex=pow(texture2D(finalGroundGravel,vFinalGround.xz/3.2).rgb*vec3(.59,.57,.49),vec3(.7));
-      vec3 dirtTex=pow(texture2D(finalGroundSoil,vFinalGround.xz/1.35).rgb*vec3(.80,.83,.78),vec3(.7));
-      vec3 leafTex=pow(texture2D(finalGroundLitter,vFinalGround.xz/1.9).rgb*vec3(.57,.61,.48),vec3(.7));
-      diffuseColor.rgb=mix(diffuseColor.rgb,gravelTex,weights.r);
-      diffuseColor.rgb=mix(diffuseColor.rgb,dirtTex,weights.g);
-      diffuseColor.rgb=mix(diffuseColor.rgb,leafTex,weights.b);
-      vec3 curbTex=vec3(dot(gravelTex,vec3(.2126,.7152,.0722)))*vec3(1.08,1.06,.98);
-      diffuseColor.rgb=mix(diffuseColor.rgb,curbTex,weights.a);
+      if(max(weights.r,weights.a)>.004){
+       vec3 gravelTex=pow(max(texture2D(finalGroundGravel,vFinalGround.xz/3.2).rgb*vec3(.59,.57,.49),vec3(0.0)),vec3(.7));
+       diffuseColor.rgb=mix(diffuseColor.rgb,gravelTex,weights.r);
+       if(weights.a>.004){
+        vec3 curbTex=vec3(dot(gravelTex,vec3(.2126,.7152,.0722)))*vec3(1.08,1.06,.98);
+        diffuseColor.rgb=mix(diffuseColor.rgb,curbTex,weights.a);
+       }
+      }
+      if(weights.g>.004){
+       vec3 dirtTex=pow(max(texture2D(finalGroundSoil,vFinalGround.xz/1.35).rgb*vec3(.80,.83,.78),vec3(0.0)),vec3(.7));
+       diffuseColor.rgb=mix(diffuseColor.rgb,dirtTex,weights.g);
+      }
+      if(weights.b>.004){
+       vec3 leafTex=pow(max(texture2D(finalGroundLitter,vFinalGround.xz/1.9).rgb*vec3(.57,.61,.48),vec3(0.0)),vec3(.7));
+       diffuseColor.rgb=mix(diffuseColor.rgb,leafTex,weights.b);
+      }
      }
     }
     #include <alphamap_fragment>`);
   };
-  material.customProgramCacheKey=()=>key+'-ground-margins-turf-5';
+  material.customProgramCacheKey=()=>key+'-ground-margins-turf-7';
+ }
+ // Wet aggregate macadam & warm gate-lantern puddle reflections on the Public Road (y = 94..111).
+ if(materials.road){
+  const rm=materials.road,rPrior=rm.onBeforeCompile,rKey=rm.customProgramCacheKey();
+  rm.onBeforeCompile=shader=>{
+   if(rPrior)rPrior(shader);
+   shader.uniforms.finalRoadLitter={value:litter};
+   shader.vertexShader='varying vec3 vRoadWorld;\n'+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+    vec4 roadPt=vec4(position,1.0);
+    #ifdef USE_INSTANCING
+     roadPt=instanceMatrix*roadPt;
+    #endif
+    vRoadWorld=(modelMatrix*roadPt).xyz;`);
+   shader.fragmentShader='varying vec3 vRoadWorld;uniform sampler2D finalRoadLitter;\nfloat roadHash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}\nvec2 gRoadCell;float gRoadGrain;float gRoadPuddle;\n'+shader.fragmentShader;
+   shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+    gRoadCell=floor(vRoadWorld.xz*26.0);
+    gRoadGrain=roadHash(gRoadCell);
+    gRoadPuddle=smoothstep(.42,.76,.5+.32*sin(vRoadWorld.x*.48+sin(vRoadWorld.z*.55))+.24*cos(vRoadWorld.z*.74-vRoadWorld.x*.31));
+    float cwArg=(vRoadWorld.z+102.5)/4.2;
+    float crownWear=exp(-cwArg*cwArg);
+    diffuseColor.rgb=mix(vec3(.075,.098,.104),vec3(.135,.162,.166),gRoadGrain*.55+.45*crownWear);
+    diffuseColor.rgb*=mix(1.0,.62,gRoadPuddle);
+    float kerbEdge=max(smoothstep(-96.6,-94.7,vRoadWorld.z),smoothstep(-108.2,-110.1,vRoadWorld.z));
+    if(kerbEdge>.02){
+     vec3 leaves=pow(max(texture2D(finalRoadLitter,vRoadWorld.xz/1.8).rgb*vec3(.62,.52,.36),vec3(0.0)),vec3(.8));
+     diffuseColor.rgb=mix(diffuseColor.rgb,leaves,kerbEdge*step(.64,gRoadGrain)*.65);
+    }`);
+   shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`{
+    vec3 eyeVec=cameraPosition-vRoadWorld;
+    vec3 eyeDir=eyeVec/max(length(eyeVec),1e-4);
+    vec3 rNorm=normalize(vec3((gRoadGrain-.5)*mix(.20,.05,gRoadPuddle),1.0,(roadHash(gRoadCell+9.1)-.5)*mix(.20,.05,gRoadPuddle)));
+    float graze=pow(clamp(1.0-max(eyeDir.y,0.0),0.0,1.0),3.8);
+    outgoingLight+=vec3(.028,.048,.062)*graze*(.35+.85*gRoadPuddle);
+    for(int li=0;li<2;li++){
+     vec3 lampPos=vec3(li==0?-2.62:2.62,3.62,-94.0);
+     vec3 toL=lampPos-vRoadWorld;
+     float dL=length(toL);
+     if(dL<26.0){
+      float att=pow(max(0.0,1.0-dL/26.0),1.8);
+      vec3 halfVec=toL/max(dL,1e-4)+eyeDir;
+      float spec=pow(max(dot(rNorm,halfVec/max(length(halfVec),1e-4)),0.0),mix(28.0,62.0,gRoadPuddle));
+      outgoingLight+=vec3(.42,.27,.11)*att*(spec*(.65+1.35*gRoadPuddle)+.06*gRoadPuddle);
+     }
+    }
+   }\n#include <opaque_fragment>`);
+  };
+  rm.customProgramCacheKey=()=>rKey+'-wet-public-road-v2';
  }
  return {stats:()=>({mask:[width,height],maskBytes:data.byteLength,paths:paths.length,refuges:REFUGES.length,coveredTexels:covered,turfMask:[turfWidth,turfHeight],turfMaskBytes:turfData.byteLength,turfPatches:TURF_CONDITION_PATCHES.length,turfConditionedTexels:conditioned,soilSource:'ground-earth',physicalHeightChange:0,liveTireMarks:false}),dispose(){mask.dispose();turfMask.dispose();}};
 }

@@ -23,30 +23,49 @@ export function createCourseConstructionYield(){
 // Warm the real layouts, in the real framebuffer format, using one triangle
 // and a tiny scissor. Share buffers even for instancing; never flood the GPU.
 export async function prepareCourseBuffers(renderer,scene,camera,cancelled=()=>false){
- const meshes=[];scene.traverse(o=>{if(o.isMesh)meshes.push(o);});
- const warm=new THREE.Scene();warm.fog=scene.fog;scene.traverseVisible(o=>{if(o.isLight)warm.add(o.clone());});
- const group=new THREE.Group();warm.add(group);
- const viewport=renderer.getViewport(new THREE.Vector4()),scissor=renderer.getScissor(new THREE.Vector4()),scissorTest=renderer.getScissorTest(),ranges=new Map();
+ scene.updateMatrixWorld(true);
+ const meshes=[];scene.traverse(o=>{if(o.isMesh){const g=o.geometry,c=g?.index?g.index.count:(g?.attributes?.position?.count||0);if(c>=3)meshes.push(o);}});
+ const warm=new THREE.Scene();warm.fog=scene.fog;warm.matrixWorldAutoUpdate=false;
+ scene.traverseVisible(o=>{if(o.isLight){const l=o.clone();l.matrixWorld.copy(o.matrixWorld);warm.add(l);}});
+ const lightCount=warm.children.length,autoClear=renderer.autoClear,shadowAuto=renderer.shadowMap.autoUpdate,shadowNeeds=renderer.shadowMap.needsUpdate;
+ const viewport=renderer.getViewport(new THREE.Vector4()),scissor=renderer.getScissor(new THREE.Vector4()),scissorTest=renderer.getScissorTest();
  let batches=0,maxBytes=0;
  try{
   for(let i=0;i<meshes.length;){
-   if(!await waitForPreparationTurn(cancelled))return {batches,maxBytes,cancelled:true};let bytes=0;
-   while(i<meshes.length&&group.children.length<16){
-    const source=meshes[i],g=source.geometry,size=Object.values(g.attributes).reduce((n,a)=>n+a.array.byteLength,g.index?.array.byteLength||0);
+   if(!await waitForPreparationTurn(cancelled))return {batches,maxBytes,cancelled:true};
+   const ranges=new Map(),states=[];let bytes=0;
+   while(i<meshes.length&&states.length<16){
+    const source=meshes[i],g=source.geometry,size=Object.values(g.attributes).reduce((n,a)=>n+(a.data?.array||a.array).byteLength,g.index?.array.byteLength||0);
     if(bytes&&bytes+size>2*1024*1024)break;i++;bytes+=size;
-    if(!ranges.has(g))ranges.set(g,{...g.drawRange});g.setDrawRange(0,3);
-    const proxy=source.clone(false);proxy.visible=true;proxy.frustumCulled=false;proxy.layers.enable(0);
-    proxy.customDepthMaterial=source.customDepthMaterial;proxy.customDistanceMaterial=source.customDistanceMaterial;
-    if(source.isInstancedMesh){proxy.instanceMatrix=source.instanceMatrix;proxy.instanceColor=source.instanceColor;proxy.count=1;}
-    group.add(proxy);
+    states.push([source,source.visible,source.frustumCulled,source.children,source.layers.mask,source.isInstancedMesh?source.count:0]);
+    source.children=[];
+    if(!ranges.has(g)){
+     ranges.set(g,{...g.drawRange,groups:g.groups});
+     if(g.groups.length)g.groups=g.groups.map(grp=>({...grp,count:Math.min(grp.count,3)}));
+    }
+    g.setDrawRange(0,g.groups.length?Infinity:3);
+    source.visible=true;source.frustumCulled=false;source.layers.enable(0);
+    if(source.isInstancedMesh)source.count=Math.max(1,Math.min(1,source.instanceMatrix?.count||1));
+    warm.children.push(source);
    }
-   renderer.setViewport(0,0,8,8);renderer.setScissor(0,0,8,8);renderer.setScissorTest(true);
-   renderer.render(warm,camera);batches++;maxBytes=Math.max(maxBytes,bytes);
-   for(const[g,r]of ranges)g.setDrawRange(r.start,r.count);ranges.clear();group.clear();
-   renderer.setViewport(viewport);renderer.setScissor(scissor);renderer.setScissorTest(scissorTest);
+   renderer.autoClear=false;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=false;
+   renderer.setViewport(0,0,1,1);renderer.setScissor(0,0,1,1);renderer.setScissorTest(true);
+   try{renderer.render(warm,camera);batches++;maxBytes=Math.max(maxBytes,bytes);}
+   finally{
+    for(const[g,r]of ranges){g.setDrawRange(r.start,r.count);g.groups=r.groups;}
+    for(const[m,vis,culled,children,mask,cnt]of states){m.visible=vis;m.frustumCulled=culled;m.children=children;m.layers.mask=mask;if(m.isInstancedMesh)m.count=cnt;}
+    warm.children.length=lightCount;
+    renderer.setViewport(viewport);renderer.setScissor(scissor);renderer.setScissorTest(scissorTest);
+    renderer.autoClear=autoClear;renderer.shadowMap.autoUpdate=shadowAuto;renderer.shadowMap.needsUpdate=shadowNeeds;
+   }
    await waitForGPU(renderer,cancelled);await new Promise(r=>setTimeout(r,8));
   }
- }finally{for(const[g,r]of ranges)g.setDrawRange(r.start,r.count);renderer.setViewport(viewport);renderer.setScissor(scissor);renderer.setScissorTest(scissorTest);warm.traverse(o=>{if(o.isLight)o.shadow?.dispose();});}
+ }finally{
+  warm.children.length=lightCount;
+  for(const o of warm.children)if(o.isLight)o.shadow?.dispose();
+  renderer.setViewport(viewport);renderer.setScissor(scissor);renderer.setScissorTest(scissorTest);
+  renderer.autoClear=autoClear;renderer.shadowMap.autoUpdate=shadowAuto;renderer.shadowMap.needsUpdate=shadowNeeds;
+ }
  return {batches,maxBytes};
 }
 

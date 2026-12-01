@@ -5,18 +5,32 @@ from PIL import Image
 root = Path(__file__).resolve().parents[1] / 'web/assets'
 out = root / 'menu'
 out.mkdir(exist_ok=True)
-sources = {
+scene_sources = {
     'night-order': 'level-one-opening/04-gate-closed.webp',
     'back-nine': 'back-nine-opening/02-one-cart-side-profile.webp',
     'under-green': 'under-green-opening/01-below-the-fairway.webp',
     'final-cut': 'final-cut-story/01-final-review.webp',
 }
-for name, source in sources.items():
-    original = Image.open(root / 'optimized' / source).convert('RGB')
-    for suffix, width, quality in [('scene', 1440, 80), ('thumb', 480, 78)]:
-        im = original.copy()
-        im.thumbnail((width, width), Image.Resampling.LANCZOS)
-        im.save(out / f'{name}-{suffix}.webp', quality=quality, method=6)
+thumb_sources = {
+    'night-order': 'level-one-opening/01-last-shift.webp',
+    'back-nine': 'back-nine-opening/01-other-side.webp',
+    'under-green': 'under-green-opening/02-the-keepers-route.webp',
+    'final-cut': 'final-cut-story/03-load-limit.webp',
+}
+for name, source in scene_sources.items():
+    im = Image.open(root / 'optimized' / source).convert('RGB')
+    im.thumbnail((1440, 1440), Image.Resampling.LANCZOS)
+    im.save(out / f'{name}-scene.webp', quality=80, method=6)
+for name, source in thumb_sources.items():
+    im = Image.open(root / 'optimized' / source).convert('RGB')
+    im.thumbnail((480, 480), Image.Resampling.LANCZOS)
+    im.save(out / f'{name}-thumb.webp', quality=80, method=6)
+
+backdrop_src = Path(__file__).resolve().parents[1] / 'assets/cutscenes/main-menu/clubhouse-grounds-v1.png'
+if backdrop_src.exists():
+    backdrop = Image.open(backdrop_src).convert('RGB')
+    backdrop.thumbnail((1440, 1440), Image.Resampling.LANCZOS)
+    backdrop.save(out / 'clubhouse-grounds.webp', quality=82, method=6)
 
 # Small, sharp pixel lettering, rendered once by the browser. No font download.
 glyphs = {

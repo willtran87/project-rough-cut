@@ -1,11 +1,11 @@
 import {createDefeatPicker,UNDER_GREEN_TAUNTS} from './defeat-dialogue.js?v=20261129-polish';
 const defeatQuote=createDefeatPicker({chapter:'under-green'});
-import {createJoeVoice} from './joe-voice.js?v=20261129-polish';
+import {createJoeVoice} from './joe-voice.js?v=20261201-review';
 import {createTouchJoystick} from './touch-joystick.js?v=20261129-polish';
 let voicedRun=null;
 import {floodPace,floodCrossingScale} from './under-green-flood.js';
 import {drainTransitions} from './under-green-transitions.js';
-import {createOpeningStory} from './opening-story.js?v=20261120-keys';
+import {createOpeningStory} from './opening-story.js?v=20261201-review';
 import {UNDER_GREEN_SLIDES} from './under-green-opening.js';
 import {observeJoe} from './under-green-senses.js';
 import {mountFinalCutLink} from './final-cut-campaign.js';
@@ -14,6 +14,7 @@ import {bindKeyboardSettings} from './keyboard-binding-settings.js';
 import {soundDescription,urgentThreatCaption} from './under-green-observation.js';
 import {hudObjective} from './under-green-hud.js';
 import {createDOMGamepadMenu} from './dom-gamepad-menu.js';
+import {createGamepadSession} from './gamepad-session.js';
 import {createTouchRunControl} from './touch-run-control.js';
 import {createLocalTelemetry} from './local-telemetry.js';
 import {campaignPreferences,readRecord,writeRecord,patchRecord,CAMPAIGN_KEY} from './preference-store.js';
@@ -33,6 +34,8 @@ import {createRumble,firstPad} from './pad-rumble.js?v=20261119-polish';
 import {recordRun,summaryRows,renderSummary,markFound,foundIn,chapterRecord,formatSeconds} from './run-records.js?v=20261119-polish';
 import {createPhotoMode} from './photo-mode.js?v=20261129-polish';
 import {createDrainFeel,PRESSURE_FOR,DIFFICULTY_FOR,DISCOVERIES} from './under-green-feel.js?v=20261119-polish';
+import {createCampaignDread} from './campaign-dread.js';
+const campaignDread=createCampaignDread({chapter:'under-green'});
 // Elements are looked up once per frame by paint(); keep each connected one.
 const elementCache=new Map(),$=id=>{let e=elementCache.get(id);if(!e?.isConnected){e=document.getElementById(id);if(e)elementCache.set(id,e);}return e;},canvas=$('game'),keys=new Set(),touch=new Set(),audio=createUnderGreenAudio(()=>shared),test=new URLSearchParams(location.search).has('test');
 const finalCutLink=mountFinalCutLink(document.querySelector('#panel .actions'),'drain');
@@ -115,12 +118,25 @@ const opening=createOpeningStory({slides:UNDER_GREEN_SLIDES,mount:$('shell'),sto
  onGesture:()=>audio.start(),onSlide:(_,index)=>audio.setStory(index,run),
  finish:()=>{run.mode=storyReturnMode;audio.setStory(-1,run);clearInput();dirty=true;paint();(run.mode==='briefing'?$('primary'):$('replay-intro')).focus({preventScroll:true});}
 });
-const storyMenu=createDOMGamepadMenu({root:$('opening-story'),onBack:()=>opening.action('skip'),onStart:()=>opening.action('skip')});
+const storyPadSession=createGamepadSession();let storyPadPrev=[],storyPadLeft=false,storyPadRight=false;
+function updateStoryPad(pad,active){
+ const f=storyPadSession.update(pad,active);
+ if(!f.connected){storyPadPrev=[];storyPadLeft=storyPadRight=false;return false;}
+ const b=f.buttons,ax=pad.axes?.[0]||0,left=!!b[14]||ax<-.55,right=!!b[15]||ax>.55;
+ if(f.boundary||!f.ready){storyPadPrev=b;storyPadLeft=left;storyPadRight=right;return active;}
+ if(active){
+  if((b[0]&&!storyPadPrev[0])||(right&&!storyPadRight))opening.action('next');
+  else if(left&&!storyPadLeft)opening.action('back');
+  else if((b[1]&&!storyPadPrev[1])||(b[9]&&!storyPadPrev[9]))opening.action('skip');
+ }
+ storyPadPrev=b;storyPadLeft=left;storyPadRight=right;return active;
+}
+const caughtCutscene=()=>run.mode==='caught'&&drainTransitions.holding()&&drainTransitions.kind()==='caught';
 function showIntro(){storyReturnMode=run.mode;run.mode='intro';clearInput();release();opening.open();dirty=true;}
-function primary(){if(!ready||opening.snapshot().active)return;beginEscape();}
+function primary(){if(!ready||opening.snapshot().active||caughtCutscene())return;beginEscape();}
 $('replay-intro').onclick=()=>showIntro(false);
 document.addEventListener('visibilitychange',()=>{if(opening.snapshot().active)audio.update(run);});
-function pause(){if(live()){run.resumeMode=run.mode;run.mode='paused';clearInput();release();}else if(run.mode==='paused'){run.mode=run.resumeMode||'playing';canvas.focus();}dirty=true;paint();audio.update(run);}
+function pause(){if(caughtCutscene())return;if(live()){run.resumeMode=run.mode;run.mode='paused';clearInput();release();}else if(run.mode==='paused'){run.mode=run.resumeMode||'playing';canvas.focus();}dirty=true;paint();audio.update(run);}
 const gamepadMenu=createDOMGamepadMenu({root:$('panel'),onStart:pause,onBack:()=>{if(run.mode==='paused')pause();},onDisconnect:()=>{if(inputMethod==='gamepad'&&live())pause();}});
 $('primary').onclick=primary;$('pause').onclick=pause;$('restart').onclick=()=>{const telemetryEnabled=run.telemetry?.enabled;reachedCheckpoint=0;carriedSeconds=0;run=createRun(0,false,run.difficulty);if(telemetryEnabled)run.telemetry=createLocalTelemetry();run.mode='playing';clearInput();persist();dirty=true;canvas.focus();};$('use').onclick=()=>{usePressed=true;audio.start();};
 function applyCampaignSettings(key){if(key==='graphicsQuality')quality.set(shared.graphicsQuality,{persist:false});if(key==='filmGrain')world?.setFilmGrain(shared.filmGrain!==false);if(key==='difficulty'){run.difficulty=PRESSURE_FOR[shared.difficulty]||'standard';$('pressure').value=run.difficulty;persist();}if(key==='muted')legacyMuted=false;if(key==='reducedMotion')legacyReduced=false;prefs.muted=shared.muted||legacyMuted;prefs.reduced=shared.reducedMotion||legacyReduced;audio.setMuted(prefs.muted);joeVoice.refresh();audio.update(run);$('legacy-comfort').hidden=!legacyMuted&&!legacyReduced;savePrefs();}
@@ -172,7 +188,7 @@ $('crossing-assist').checked=prefs.crossingAssist;
 $('crossing-assist').onchange=e=>{prefs.crossingAssist=e.target.checked;preferenceStatus('crossing',patchRecord('rough-cut.under-green-comfort.v1',{crossingAssist:prefs.crossingAssist}));dirty=true;paint();};
 $('sound').onclick=()=>campaignUI.set('muted',!prefs.muted);$('sound').setAttribute('aria-label','Toggle sound for all chapters');audio.setMuted(prefs.muted);
 $('pressure').value=run.difficulty;$('pressure').onchange=e=>{run.difficulty=e.target.value;persist();campaignUI.set('difficulty',DIFFICULTY_FOR[run.difficulty]||'standard');};
-document.addEventListener('keydown',e=>{if(!live()&&e.code==='Tab'){const list=[...$('panel').querySelectorAll('button:not(:disabled),a,summary,input,select,textarea')].filter(el=>el.getClientRects().length&&!el.closest('[hidden]')),index=list.indexOf(document.activeElement);if((e.shiftKey&&index<=0)||(!e.shiftKey&&index===list.length-1)){e.preventDefault();list[e.shiftKey?list.length-1:0]?.focus();}return;}if(e.target.matches('input,select,textarea,summary')&&e.code!=='Escape')return;if(!live()&&e.target.matches('button,a')&&!['Escape','KeyF','KeyP',bindings.interact].includes(e.code))return;if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();if(inputMethod==='touch')clearInput();inputMethod='keyboard';if(e.code==='Escape'||!e.repeat&&e.code===bindings.controls&&(live()||run.mode==='paused')){e.preventDefault();pause();return;}if(!e.repeat&&e.code==='KeyP'&&run.mode==='paused'&&ready){e.preventDefault();photo.toggle();return;}if(e.code==='KeyF'){if(document.fullscreenElement)document.exitFullscreen();else $('shell').requestFullscreen().catch(()=>{});return;}if((e.code==='Enter'||e.code===bindings.interact)&&!live()){e.preventDefault();if(e.code==='Enter'||!e.repeat)primary();return;}if(!e.repeat&&e.code===bindings.interact)usePressed=true;if(!e.repeat&&e.code===bindings.crouch&&feel.crouchToggle)toggleCrouch=!toggleCrouch;if(!e.repeat&&e.code===bindings.sprint&&feel.sprintToggle)toggleSprint=!toggleSprint;keys.add(e.code);});
+document.addEventListener('keydown',e=>{if(caughtCutscene()){if(e.code==='KeyF'&&!e.repeat){if(document.fullscreenElement)document.exitFullscreen();else $('shell').requestFullscreen().catch(()=>{});}e.preventDefault();return;}if(!live()&&e.code==='Tab'){const list=[...$('panel').querySelectorAll('button:not(:disabled),a,summary,input,select,textarea')].filter(el=>el.getClientRects().length&&!el.closest('[hidden]')),index=list.indexOf(document.activeElement);if((e.shiftKey&&index<=0)||(!e.shiftKey&&index===list.length-1)){e.preventDefault();list[e.shiftKey?list.length-1:0]?.focus();}return;}if(e.target.matches('input,select,textarea,summary')&&e.code!=='Escape')return;if(!live()&&e.target.matches('button,a')&&!['Escape','KeyF','KeyP',bindings.interact].includes(e.code))return;if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();if(inputMethod==='touch')clearInput();inputMethod='keyboard';if(e.code==='Escape'||!e.repeat&&e.code===bindings.controls&&(live()||run.mode==='paused')){e.preventDefault();pause();return;}if(!e.repeat&&e.code==='KeyP'&&run.mode==='paused'&&ready){e.preventDefault();photo.toggle();return;}if(e.code==='KeyF'){if(document.fullscreenElement)document.exitFullscreen();else $('shell').requestFullscreen().catch(()=>{});return;}if((e.code==='Enter'||e.code===bindings.interact)&&!live()){e.preventDefault();if(e.code==='Enter'||!e.repeat)primary();return;}if(!e.repeat&&e.code===bindings.interact)usePressed=true;if(!e.repeat&&e.code===bindings.crouch&&feel.crouchToggle)toggleCrouch=!toggleCrouch;if(!e.repeat&&e.code===bindings.sprint&&feel.sprintToggle)toggleSprint=!toggleSprint;keys.add(e.code);});
 document.addEventListener('keyup',e=>keys.delete(e.code));window.addEventListener('blur',()=>{if(live())pause();});document.addEventListener('visibilitychange',()=>{if(document.hidden&&live())pause();});
 canvas.addEventListener('click',()=>{if(live()&&inputMethod!=='touch'){audio.start();canvas.requestPointerLock?.()?.catch?.(()=>{});}});
 canvas.addEventListener('pointerdown',e=>{if(!live()||drag)return;inputMethod=e.pointerType==='touch'?'touch':'keyboard';audio.start();drag={id:e.pointerId,x:e.clientX,y:e.clientY};try{canvas.setPointerCapture(e.pointerId);}catch{}});
@@ -201,7 +217,8 @@ for(const b of document.querySelectorAll('[data-key]')){
 }
 function input(dt=1/60){
  const pad=Array.from(navigator.getGamepads?.()||[]).find(p=>p?.connected),pressed=pad?pad.buttons.map(b=>b.pressed):[];
- const storyActive=opening.snapshot().active;storyMenu.update(pad,storyActive,dt);if(storyActive)return {};
+ const storyActive=opening.snapshot().active;updateStoryPad(pad,storyActive);if(storyActive)return {};
+ if(caughtCutscene()){gamepadMenu.update(pad,false,dt);padButtons=pressed;return {};}
  const stick=RCFoundation.stick(pad?.axes[0]||0,-(pad?.axes[1]||0),deadzone);
  const wasMenu=!live();
  if(pad){
@@ -231,7 +248,10 @@ function input(dt=1/60){
 }
 const keyCache=new Map(),$key=name=>{let e=keyCache.get(name);if(!e?.isConnected){e=document.querySelector('[data-key='+name+']');if(e)keyCache.set(name,e);}return e;};
 const text=(id,value)=>{if($(id).textContent!==value)$(id).textContent=value;};
-let transitionMoving=false;
+let transitionMoving=false,canvasWidth=canvas.clientWidth||1280,canvasHeight=canvas.clientHeight||720;
+const syncCanvasMetrics=()=>{if(canvas.clientWidth>0&&canvas.clientHeight>0){canvasWidth=canvas.clientWidth;canvasHeight=canvas.clientHeight;}};
+addEventListener('resize',()=>{syncCanvasMetrics();dirty=true;});
+new ResizeObserver(entries=>{const {width,height}=entries[0].contentRect;if(width>0&&height>0){canvasWidth=width;canvasHeight=height;}dirty=true;}).observe(canvas);
 function paint(){drainTransitions.observe(run,performance.now(),prefs.reduced);document.body.classList.toggle('transition-hold',drainTransitions.holding());document.body.classList.toggle('impact-flash',drainTransitions.flashing());window.RCChapterLaunch.update(run.mode,ready);playtest?.observe(run,inputMethod);playtest?.refresh();const mode=run.mode,playing=live();finalCutLink.update(mode==='complete');document.body.dataset.mode=mode;document.body.classList.toggle('touch',inputMethod==='touch');$('hud').hidden=!playing;$('touch').hidden=!playing||inputMethod!=='touch';$('panel').hidden=playing;
  const runButton=$key('sprint'),runLabel=touchRun.active?'Run on':feel.touchSprintToggle?'Tap Run':'Run';if(runButton.textContent!==runLabel)runButton.textContent=runLabel;if(runButton.getAttribute('aria-pressed')!==String(touchRun.active))runButton.setAttribute('aria-pressed',String(touchRun.active));
  const listening=playing&&run.player.focus===true;$('focus-state').hidden=!listening;$key('focus').setAttribute('aria-pressed',String(listening));
@@ -240,16 +260,16 @@ function paint(){drainTransitions.observe(run,performance.now(),prefs.reduced);d
  text('hint',inputMethod==='gamepad'?'Left stick move · RT run · LB crouch · R3 rear · A use':inputMethod==='touch'?'Pad move · Drag look · Rear glance · Use':`${movementKeyLabel(bindings)} / arrows move · ${label('sprint')} run · ${label('crouch')} crouch · ${label('look_back')} rear · ${label('interact')} use`);
  const action=nearbyAction(run);document.body.classList.toggle('at-release',playing&&(action?.id==='gate'||run.closing));document.body.classList.toggle('closing',playing&&run.closing&&!run.finished);document.body.classList.toggle('can-use',playing&&!run.finished&&(!!action||run.closing));$('use-ring').style.setProperty('--hold',run.closing?run.gate.toFixed(3):'0');$('use').hidden=!action;text('use',(inputMethod==='gamepad'?'A':inputMethod==='touch'?'USE':label('interact'))+' · '+(action?.label||''));
  touchJoystick.syncActions({canUse:playing&&!run.finished&&(!!action||run.closing),crouching:!!run.player.crouched,running:!!touchRun.active,listening,canChip:true});
- const observedJoe=observeJoe(run,{fov:prefs.fov,aspect:canvas.clientWidth/Math.max(1,canvas.clientHeight)}),imminent=observedJoe.imminent;
+ const observedJoe=observeJoe(run,{fov:prefs.fov,aspect:canvasWidth/Math.max(1,canvasHeight)}),imminent=observedJoe.imminent;
  // The world presents actions. This slot is only for explicitly enabled
  // accessibility sound descriptions, never action narration or coaching.
  // The one exception is essential danger: an imminent scythe windup or sweep
  // (urgentThreatCaption) is always shown, like the other chapters' urgent cues.
  const urgent=playing?urgentThreatCaption(run,observedJoe):'';
- const caption=urgent||(shared.soundCaptions?(gratingCue.caption(run)||soundDescription(run,observedJoe)||(playing&&feelObserver.state.pulse>0&&feelObserver.state.tension>.5?'Your heartbeat pounds':'')):'');
+ const caption=urgent||(shared.soundCaptions?(gratingCue.caption(run)||soundDescription(run,observedJoe)||campaignDread.state.cueText||(playing&&feelObserver.state.pulse>0&&feelObserver.state.tension>.5?'Your heartbeat pounds':'')):'');
  text('caption',caption);$('caption').dataset.kind=urgent?'danger':caption?'sound':'';text('pursuit','');
  $('hint').hidden=run.elapsed>12||imminent;document.body.classList.toggle('imminent',imminent);
- const viewYaw=run.player.yaw+(run.player.rearAngle||0),viewCos=Math.cos(Math.atan(Math.tan(prefs.fov*Math.PI/360)*canvas.clientWidth/Math.max(1,canvas.clientHeight))+.04),water=!prefs.crossingAssist||run.closing?null:WATERS.filter(w=>{const dx=w.x-run.player.x,dy=w.y-run.player.y,forward=dx*Math.sin(viewYaw)+dy*Math.cos(viewYaw);return Math.hypot(dx,dy)<18&&lineClear(run.player,w,.02)&&(inWater(run.player,w,.5)||forward/Math.max(.01,Math.hypot(dx,dy))>viewCos);}).sort((a,b)=>distance(a,run.player)-distance(b,run.player))[0];$('water-read').hidden=!water||run.finished;
+ const viewYaw=run.player.yaw+(run.player.rearAngle||0),viewCos=Math.cos(Math.atan(Math.tan(prefs.fov*Math.PI/360)*canvasWidth/Math.max(1,canvasHeight))+.04),water=!prefs.crossingAssist||run.closing?null:WATERS.filter(w=>{const dx=w.x-run.player.x,dy=w.y-run.player.y,forward=dx*Math.sin(viewYaw)+dy*Math.cos(viewYaw);return Math.hypot(dx,dy)<18&&lineClear(run.player,w,.02)&&(inWater(run.player,w,.5)||forward/Math.max(.01,Math.hypot(dx,dy))>viewCos);}).sort((a,b)=>distance(a,run.player)-distance(b,run.player))[0];$('water-read').hidden=!water||run.finished;
  if(water){const state=waterState(water,run.time,run.bypass,run.bypassAt),floodScale=floodCrossingScale(run.elapsed),speed=(run.player.crossingSpeed||movementPace(run.player))*floodScale/floodPace(run.player.floodDepth),advice=crossingAdvice(run.player,water,state,speed);
   const runOption=runningCrossingOption(run.player,water,state,speed,MOVEMENT.sprint*floodScale);
   const walkOption=walkingCrossingOption(run.player,water,state,speed,MOVEMENT.walk*floodScale);
@@ -304,7 +324,18 @@ function paint(){drainTransitions.observe(run,performance.now(),prefs.reduced);d
  text('primary',!ready?'Preparing…':mode==='caught'?(retryCheckpoint()?`Retry from ${checkpointPlace(retryCheckpoint())}`:'Retry from the start'):mode==='complete'?'Continue to the Final Cut':mode==='paused'?'Resume escape':'Begin chapter');
  if(run.saveSerial!==lastSave&&ready){lastSave=run.saveSerial;persist();}
 }
-function update(dt){playtest?.observe(run,inputMethod);const i=input(dt);i.view={fov:prefs.fov,aspect:canvas.clientWidth/Math.max(1,canvas.clientHeight)};step(run,i,dt);playtest?.observe(run,inputMethod);observeCheckpoint();for(const e of feelObserver.observe(run))feelEvent(e);audio.setFeel(feelObserver.state);audio.update(run);if(run.events.length>50)run.events.splice(0,run.events.length-50);}
+function update(dt){playtest?.observe(run,inputMethod);const i=input(dt);const viewSpec={fov:prefs.fov,aspect:canvasWidth/Math.max(1,canvasHeight)};i.view=viewSpec;step(run,i,dt);playtest?.observe(run,inputMethod);observeCheckpoint();for(const e of feelObserver.observe(run))feelEvent(e);
+ const rearOn=Math.abs(run.player.rearAngle||0)>1.8,obs=run.mode==='playing'?observeJoe(run,viewSpec):{visible:false},gap=distance(run.player,run.joe);
+ campaignDread.update({
+  run,time:run.time,dt,live:run.mode==='playing',reducedMotion:!!prefs.reduced,
+  objectiveRatio:(run.bypass?.5:0)+(run.closing||run.finished?.5:0),baseTension:feelObserver.state.tension,
+  danger:['windup','sweep'].includes(run.joe.phase)||gap<5.5,
+  rearActive:rearOn,joeVisibleRear:rearOn&&!!obs.visible&&!['absent','blocked'].includes(run.joe.phase),joeDistance:gap,
+  joeCommitment:['windup','sweep'].includes(run.joe.phase)?'locked':(run.joe.closingRate>.22&&gap<16)?'closing':'stalking',
+  holdActive:!!run.closing&&!run.finished,holdProgress:clamp(run.gate||0,0,1),holdId:'keeper-sluice',
+  nearMissSerial:feelObserver.state.closeCalls+(audio.stats().counts?.bladeBlocked||0),
+ });
+ audio.setFeel({...feelObserver.state,dread:campaignDread.state});audio.update(run);if(run.events.length>50)run.events.splice(0,run.events.length-50);}
 // End-of-chapter summary, best-run record and optional goals (stored once per finished run).
 const summarised=new WeakSet();
 function showSummary(){
@@ -330,19 +361,18 @@ const photo=createPhotoMode({canvas,shell:$('shell'),name:'under-the-green',rend
  onZoom(direction){photoPose.fov=clamp(photoPose.fov+direction*4,24,85);photoView();},
  onMove(x,y,dt){const d=2.4*dt,next={x:photoPose.x+(Math.sin(photoPose.yaw)*y+Math.cos(photoPose.yaw)*x)*d,y:photoPose.y+(Math.cos(photoPose.yaw)*y-Math.sin(photoPose.yaw)*x)*d};if(solid(next,.25)||distance(next,run.player)>7)return;photoPose.x=next.x;photoPose.y=next.y;photoView();}});
 $('photo').onclick=()=>{if(run.mode==='paused'&&ready)photo.enter();};
-function draw(){if(world){world.setFeel(feelObserver.state);dirty=!world.draw(run,prefs,manual);if(!dirty){const contacts=world.drainJoeFootsteps();gratingCue.update(run,contacts);audio.footContacts(run,contacts);if(inputMethod==='gamepad'&&contacts.some(c=>distance(c,run.player)<5))rumble.pulse(firstPad(),{duration:60,strong:.22,weak:.08,kind:'joe-step'});}if(dirty&&!manual)presentationWake.request(Math.max(4,world.presentationDelay()));else presentationWake.cancel();}paint();}
-window.render_game_to_text=()=>JSON.stringify({...diagnostics(run),ready,opening:opening.snapshot(),inputMethod,touchRun:{toggle:feel.touchSprintToggle,active:touchRun.active},comfort:prefs,spatial:{...spatial,invertVertical:false},movementPreferences:{crouchToggle:feel.crouchToggle,sprintToggle:feel.sprintToggle},campaign:{...shared},graphics:world?.stats(),audio:audio.stats(),retryCheckpoint:retryCheckpoint(),feel:{...feelObserver.state,quality:{choice:quality.choice,level:quality.level,autoSteps:quality.autoSteps},rumble:rumble.stats,photo:photo.active}});
+function draw(){if($('shell').dataset.reduced!==String(!!prefs.reduced))$('shell').dataset.reduced=String(!!prefs.reduced);if(world){world.setFeel(feelObserver.state);dirty=!world.draw(run,prefs,manual);if(!dirty){const contacts=world.drainJoeFootsteps();gratingCue.update(run,contacts);audio.footContacts(run,contacts);if(inputMethod==='gamepad'&&contacts.some(c=>distance(c,run.player)<5))rumble.pulse(firstPad(),{duration:60,strong:.22,weak:.08,kind:'joe-step'});}if(dirty&&!manual)presentationWake.request(Math.max(4,world.presentationDelay()));else presentationWake.cancel();}paint();}
+window.render_game_to_text=()=>JSON.stringify({...diagnostics(run),ready,opening:opening.snapshot(),inputMethod,touchRun:{toggle:feel.touchSprintToggle,active:touchRun.active},comfort:prefs,spatial:{...spatial,invertVertical:false},movementPreferences:{crouchToggle:feel.crouchToggle,sprintToggle:feel.sprintToggle},campaign:{...shared},graphics:world?.stats(),audio:audio.stats(),retryCheckpoint:retryCheckpoint(),dread:campaignDread.stats(),feel:{...feelObserver.state,quality:{choice:quality.choice,level:quality.level,autoSteps:quality.autoSteps},rumble:rumble.stats,photo:photo.active}});
 window.advanceTime=ms=>{manual=true;presentationWake.cancel();const n=Math.max(0,Math.ceil(ms/(1000/60)));for(let i=0;i<n;i++)update(1/60);draw();};
 if(test)window.__underGreen={get run(){return run;},set run(v){run=v;uiMode='';dirty=true;},render:draw,async whenPresented(){await world.whenPresented();},setInput(v){for(const k of v)keys.add(k);},inspectClearance:points=>world.inspectClearance(points),inspectCameraClearance:poses=>world.inspectCameraClearance(poses),inspectGateTravel:()=>world.inspectGateTravel(),inspectJoeGeometry:()=>world.inspectJoeGeometry(),inspectCastShadow:()=>world.inspectCastShadow(),inspectJoeFooting:()=>world.inspectJoeFooting(),inspectView:points=>world.inspectView(points),inspectOverhead:points=>world.inspectOverhead(points),enableTelemetry(){run.telemetry=createLocalTelemetry();return run.telemetry;},clearInput};
-new ResizeObserver(()=>{dirty=true;}).observe(canvas);
 import {createMenuFrameGate} from './menu-frame-gate.js';
 const menuFrameDue=createMenuFrameGate();
-function frame(t){const dt=Math.min(.1,(t-last)/1000);last=t;{const moving=drainTransitions.observe(run,performance.now(),prefs.reduced);if(moving||transitionMoving)dirty=true;transitionMoving=moving;}if(ready&&!manual&&menuFrameDue(t,live())){world.poll(live());if(live()){accumulator+=dt;while(accumulator>=1/60){update(1/60);accumulator-=1/60;}draw();quality.frame(dt*1000);}else{accumulator=0;const previous=inputMethod;input(.05);if(inputMethod!==previous)dirty=true;if(dirty&&run.mode!=='intro')draw();}}requestAnimationFrame(frame);}
-requestAnimationFrame(frame);if(!opening.shouldSkip())showIntro(false);// Real stage progress: each stage reports as it starts; the bar never runs on a timer.
+function frame(t){const dt=Math.min(.1,(t-last)/1000);last=t;{const moving=drainTransitions.observe(run,performance.now(),prefs.reduced);if(transitionMoving&&!moving&&run.mode==='caught'&&!document.querySelector('dialog[open]'))$('primary').focus({preventScroll:true});if(moving||transitionMoving)dirty=true;transitionMoving=moving;}if(!manual&&(ready||opening.snapshot().active)&&menuFrameDue(t,ready&&live())){if(ready)world.poll(live());if(ready&&live()){accumulator+=dt;while(accumulator>=1/60){update(1/60);accumulator-=1/60;}draw();quality.frame(dt*1000);}else{accumulator=0;const previous=inputMethod;input(.05);if(inputMethod!==previous)dirty=true;if(ready&&dirty&&run.mode!=='intro')draw();}}requestAnimationFrame(frame);}
+opening.preloadFirst();requestAnimationFrame(frame);if(!opening.shouldSkip())showIntro(false);// Real stage progress: each stage reports as it starts; the bar never runs on a timer.
 const LOADING_STAGES=['Preparing wet stone','Preparing Joe','Preparing the underground pursuit','Warming the underground course'],LOADING_AT=[.12,.58,.7,.78];
-world=await createUnderGreenScene(canvas,m=>{text('loading',m);const stage=LOADING_STAGES.findIndex(name=>m.startsWith(name));if(stage>=0)$('loading-bar').value=LOADING_AT[stage];},{captureBuffer:test,initialRun:run,reduced:prefs.reduced,filmGrain:shared.filmGrain!==false});
-world.setQuality(quality.preset);$('loading-bar').value=.95;
+world=await createUnderGreenScene(canvas,m=>{text('loading',m);const stage=LOADING_STAGES.findIndex(name=>m.startsWith(name));if(stage>=0){$('loading-bar').value=LOADING_AT[stage];window.RCChapterLaunch?.progress?.(LOADING_AT[stage]);}},{captureBuffer:test,initialRun:run,reduced:prefs.reduced,filmGrain:shared.filmGrain!==false});
+world.setQuality(quality.preset);$('loading-bar').value=.95;window.RCChapterLaunch?.progress?.(.95);
 // Driver pipelines may defer work until the first real raster. Keep simulation
 // and Begin chapter gated until that frame has actually completed as well.
 world.draw(run,prefs,true);await world.whenPresented();
-ready=true;opening.preloadFirst();$('primary').disabled=false;text('loading','');paint();draw();
+ready=true;$('primary').disabled=false;text('loading','');paint();draw();

@@ -15,15 +15,15 @@ import * as THREE from './vendor/three/three.module.js';
 import * as Art from './pixel-art.js';
 import {createCraftedCourseSurfaces} from './course-crafted-surfaces.js';
 import {createAuditBellBody} from './course-audit-bell.js';
-import {createStationPaperFace,createStationInkGeometry} from './course-station-paper.js?v=20261114-station-ink';
+import {createStationPaperFace,createStationInkGeometry} from './course-station-paper.js';
 import {bindTreeWind,TREE_WIND_PADDING} from './course-tree-wind.js';
 import {buildCourseFloodlight,detailFloodlightLens} from './course-floodlight-craft.js';
 import {createPondBankGeometry,pondBankSeed} from './course-pond-bank.js';
 import {buildPondRunoff,runoffLayout} from './course-pond-runoff.js';
 import {shapeVergeNormals,shadeVergeNormals} from './course-verge-material.js';
 import { createBuildings } from './pixel-buildings.js?v=20261114-landmark-light';
-import { createTrees } from './pixel-trees.js?v=20261114-habitat-palette';
-import { createLandscape } from './pixel-landscape.js?v=20261114-habitat-palette';
+import { createTrees } from './pixel-trees.js';
+import { createLandscape } from './pixel-landscape.js';
 import { createSolidOcclusion } from './solid-occlusion.js';
 import { createIndexArray, compactVisibleIndices } from './visible-indices.js';
 import { createLocalLightCulling } from './local-light-culling.js?v=20261112-stable-material-order';
@@ -142,7 +142,37 @@ export function createPixelWorld(parent, { label, glow, economy=false,wind=null 
     // Foliage cards, roofs and open structures never serve as occluders.
     if(economy){const interior=[];for(const p of points)for(let i=0;i<8;i++){const a=i*Math.PI/4;interior.push(new THREE.Vector3(Math.cos(a)*p.x*rx*.98,1.04+(p.y-1.04)*.98,Math.sin(a)*p.x*rz*.98));}r.userData.solidInterior=interior;}
     if(stone){const courses=createStoneCourses(rx,rz,seed);courses.parts.forEach(({geometry,palette})=>mesh(r,geometry,'coursed-stone',[0xb4c0b3,0x99afa4,0xc5caba][palette]));r.userData.stoneCourses={stones:courses.stones,rows:5};}
-    if(!stone){const growth=createHedgeGrowth(rx,rz,seed);for(const g of growth.parts)mesh(r,g,'leaf',0xa3baa4);r.userData.hedgeGrowth={shoots:growth.shoots,leaves:growth.leaves};}
+    if(!stone){
+      const growth=createHedgeGrowth(rx,rz,seed);for(const g of growth.parts)mesh(r,g,'leaf',0xa3baa4);
+      // Irregular basal leaf-and-moss skirt clusters break up the straight lathe collar
+      // where each clipped hedge meets the damp turf, staying strictly inside its hull.
+      const skirtCount=Math.max(10,Math.min(18,Math.round((rx+rz)*4.2)));
+      for(let i=0;i<skirtCount;i++){
+        const a=(i+(random(seed*13+i)-.5)*.45)/skirtCount*Math.PI*2;
+        const rad=.84+random(seed*17+i+3)*.08;
+        const sx=.14+random(seed*19+i+5)*.13,sy=.09+random(seed*23+i+7)*.09,sz=.13+random(seed*29+i+9)*.11;
+        const tuft=new THREE.IcosahedronGeometry(1,0);tuft.scale(sx,sy,sz);
+        const m=mesh(r,tuft,'leaf',i%3===0?0x7f9a82:0x93ad96,Math.sin(a)*rx*rad,sy*.78+.02,Math.cos(a)*rz*rad);
+        m.rotation.y=a+random(seed+i)*.6;
+      }
+      r.userData.hedgeGrowth={shoots:growth.shoots,leaves:growth.leaves};
+    }
+    return r;
+  }
+  function pineUnderstory(x,z,rx,rz,seed=0){
+    const r=root('pine-understory',x,z,{shape:'ellipse',rx,rz});
+    const mound=new THREE.LatheGeometry([[0,.34],[.42,.30],[.78,.18],[.92,.04],[.94,0]].map(([rad,y])=>new THREE.Vector2(rad,y)),20);
+    mound.scale(rx,1,rz);mesh(r,mound,'forest-floor',0x58533f);
+    for(let tier=0;tier<3;tier++){
+      const count=10-tier*2,y=.36+tier*.38,radial=(.74-tier*.18);
+      for(let i=0;i<count;i++){
+        const a=i/count*Math.PI*2+tier*.55+(seed%7)*.19;
+        const bx=Math.cos(a)*rx*radial,bz=Math.sin(a)*rz*radial;
+        const bough=new THREE.ConeGeometry(Math.min(rx,rz)*(.34-tier*.05),.52-tier*.06,7);
+        const m=mesh(r,bough,'leaf',tier===0?0x465d49:tier===1?0x516a52:0x5d765b,bx,y,bz);
+        m.rotation.z=-Math.cos(a)*.28;m.rotation.x=Math.sin(a)*.28;
+      }
+    }
     return r;
   }
   function cart(x,z,length,width){
@@ -227,12 +257,20 @@ export function createPixelWorld(parent, { label, glow, economy=false,wind=null 
       box(moving,'brass',0,.11,.06,.22,.035,.06,0xc4b180);
       box(r,'iron',0,.10,.20,.94,.12,.72,0x64786c,.02);plateY=1.8;
     }else if(kind==='practice'){
-      // Low target gong, visibly unlike the tall hanging Audit Bell.
-      box(r,'wood',0,.66,-.15,.78,.94,.12,0x8e9b80,.025);
-      moving.position.set(.05,.83,.02);
-      const gong=mesh(moving,new THREE.CylinderGeometry(.33,.33,.055,24),'brass',0xccb47e);gong.rotation.x=Math.PI/2;
-      torus(moving,'paint',0,0,.035,.23,.022,0x3a5147);torus(moving,'paint',0,0,.04,.11,.020,0x3a5147);
-      cylinder(r,'iron',.05,1.11,.02,.018,.21,0x697d73);plateY=1.8;
+      // Striped canvas range yardage target frame, clearly distinct from the hanging brass Audit Bell.
+      for(const side of [-1,1]){
+        const leg=box(r,'wood',side*.42,.62,-.10,.09,1.22,.10,0xa99672,.015);leg.rotation.x=.14;
+      }
+      box(r,'wood',0,1.20,-.16,.98,.09,.12,0xb4a27d,.015);
+      moving.position.set(0,.84,.02);
+      box(moving,'wood',0,0,-.02,.90,.72,.05,0x8e9b80,.018);
+      box(moving,'paper',0,0,.016,.80,.62,.018,0xdad4b4,.006);
+      box(moving,'paint',0,0,.028,.54,.42,.012,0x3a5147,.004);
+      box(moving,'paper',0,0,.036,.28,.22,.010,0xdad4b4,.003);
+      box(moving,'brass',0,0,.043,.10,.08,.010,0xc9a95c,.002);
+      cylinder(r,'iron',.41,1.45,-.16,.014,.48,0x7c8a80);
+      box(r,'paint',.51,1.61,-.16,.20,.12,.018,0xd9b65c,.003);
+      plateY=1.8;
     }else if(kind==='log'){
       box(r,'iron',0,.63,0,.35,.97,.31,0xa9b2a3);box(r,'wood',0,1.02,.05,.91,.16,.61,0xe0c393);
       box(r,'iron',0,1.52,-.19,.94,.95,.16,0xb9c1ae,.05);
@@ -319,8 +357,8 @@ export function createPixelWorld(parent, { label, glow, economy=false,wind=null 
     // behind the overhang loses its lower text when approached or crouched.
     const hooded=kind==='log'||kind==='release',forward=hooded||kind==='bell';
     if(hooded)plateY=2.06;else if(kind==='bell')plateY=2.34;
-    const plateZ=hooded?.38:kind==='bell'?.03:-.13;
-    box(r,'iron',0,hooded?plateY-.02:plateY-.07,hooded?plateZ-.16:forward?plateZ-.08:-.16,.06,hooded?.06:.32,hooded?.40:forward?.20:.06,0x999b7e);
+    const plateZ=hooded?.38:kind==='bell'?.03:.01;
+    box(r,'iron',0,hooded?plateY-.02:plateY-.07,hooded?plateZ-.16:plateZ-.08,.06,hooded?.06:.32,hooded?.40:.20,0x999b7e);
     box(r,'wood',0,plateY,plateZ,1.0,.28,.09,0xb9ab86);
     const plate=label(kind==='supply'?'SUPPLIES':target.name||target.shortLabel||target.label||kind.toUpperCase(),.96);plate.position.set(0,plateY,plateZ+.052);r.add(plate);
     }
@@ -488,6 +526,7 @@ export function createPixelWorld(parent, { label, glow, economy=false,wind=null 
         if(performance.now()-slice>5){await yieldFrame();slice=performance.now();}
       }
       for(const o of remove){o.removeFromParent();o.geometry.dispose();}
+      if(!record.dynamic&&record.root.children.length===0){record.root.matrixAutoUpdate=false;record.root.matrixWorldAutoUpdate=false;}
       if(performance.now()-slice>8){await yieldFrame();slice=performance.now();}
     }
     for(const b of batches.values()){
@@ -503,7 +542,7 @@ export function createPixelWorld(parent, { label, glow, economy=false,wind=null 
       const indices=createIndexArray(b.vertices,b.indices.reduce((n,a)=>n+a.length,0));let indexOffset=0;
       for(const chunk of b.indices){indices.set(chunk,indexOffset);indexOffset+=chunk.length;}
       g.setIndex(new THREE.BufferAttribute(indices,1));
-      g.computeBoundingSphere();const m=new THREE.Mesh(g,b.material);m.castShadow=m.receiveShadow=true;if(b.material.userData.reedWind){wind?.bindGeometry(g);m.customDepthMaterial=reedDepth;g.boundingSphere.radius+=VEGETATION_PADDING;}parent.add(m);
+      g.computeBoundingSphere();const m=new THREE.Mesh(g,b.material);m.matrixAutoUpdate=false;m.updateMatrix();m.castShadow=m.receiveShadow=true;if(b.material.userData.reedWind){wind?.bindGeometry(g);m.customDepthMaterial=reedDepth;g.boundingSphere.radius+=VEGETATION_PADDING;}parent.add(m);
       if(b.material.userData.courseHedgeSurface)hedgeSurfaceMeshes.push(m);
       if(b.material.userData.treeWind){
         m.name='CourseWindTree';g.boundingSphere.radius+=TREE_WIND_PADDING;
@@ -563,5 +602,5 @@ export function createPixelWorld(parent, { label, glow, economy=false,wind=null 
   }
   const buildings=createBuildings({root,mesh,box,cylinder,torus,lanternAt,label});
   const landscape=createLandscape({root,mesh,cylinder,groundDetailClearance});
-  return {groundDetailClearance,cover,cart,station,irrigationHead,lantern,updateLanterns,updateReeds,reedStats:()=>({time:reedTime.value,wind:reedWind.value,contact:reedContact.stats()}),tree,reeds,pondRunoff,board,floodlight,post,boundaryRope,rearFence,...buildings,...landscape,drain,plank,finish,updateCulling,localLighting,stats,dispose};
+  return {groundDetailClearance,cover,pineUnderstory,cart,station,irrigationHead,lantern,updateLanterns,updateReeds,reedStats:()=>({time:reedTime.value,wind:reedWind.value,contact:reedContact.stats()}),tree,reeds,pondRunoff,board,floodlight,post,boundaryRope,rearFence,...buildings,...landscape,drain,plank,finish,updateCulling,localLighting,stats,dispose};
 }

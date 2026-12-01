@@ -1,4 +1,5 @@
 import * as THREE from './vendor/three/three.module.js';
+import {POT_BUNKERS,groundHeight} from './final-cut-arrival-layout.js';
 
 // The championship fairway sweeps across the wide-open central expanse, then
 // bends west of the low nursery swale into the 18th putting green.
@@ -32,18 +33,24 @@ function subtractConvex(poly,clip){
 
 export function createFinalCutCourseContour(scene,grassMaterial){
  const positions=[],colors=[],smoothness=[],g=FINISH_GREEN;
- const palette={outside:'#a6b294',fringe:'#b6c39f',stripeA:'#ced7b4',stripeB:'#bdcba5',green:'#d9dec0'};
- function polygon(points,name,smooth=0){
+ const palette={outside:'#a6b294',fringe:'#b6c39f',stripeA:'#ced7b4',stripeB:'#bdcba5',green:'#d9dec0',sand:'#dfd2aa',sodWall:'#544c38',berm:'#9aa985'};
+ function polygon(points,name,smooth=0,heightFn=null){
   const color=new THREE.Color(palette[name]);
   // Positive x/y winding produces upward normals after y becomes world -z.
   for(let i=1;i<points.length-1;i++)for(const p of [points[0],points[i],points[i+1]]){
-   positions.push(p[0],.006,-p[1]);colors.push(color.r,color.g,color.b);smoothness.push(smooth);
+   positions.push(p[0],heightFn?heightFn(p):.006,-p[1]);colors.push(color.r,color.g,color.b);smoothness.push(smooth);
   }
  }
- const ellipse=(rx,ry)=>Array.from({length:64},(_,i)=>{const a=i*Math.PI/32;return [g.x+Math.cos(a)*rx,g.y+Math.sin(a)*ry];});
- const outer=ellipse(g.rx+g.collar,g.ry+g.collar),inner=ellipse(g.rx,g.ry);
+ const ellipse=(cx,cy,rx,ry,n=64)=>Array.from({length:n},(_,i)=>{const a=i*Math.PI*2/n;return [cx+Math.cos(a)*rx,cy+Math.sin(a)*ry];});
+ const outer=ellipse(g.x,g.y,g.rx+g.collar,g.ry+g.collar,64),inner=ellipse(g.x,g.y,g.rx,g.ry,64);
+ const bunkerClips=POT_BUNKERS.map(b=>({b,clip:ellipse(b.x,b.y,b.rx*1.24,b.ry*1.24,24)}));
  function groundPatch(points,name,smooth){
-  for(const part of points.some(p=>p[1]>g.y-g.ry-g.collar)?subtractConvex(points,outer):[points])polygon(part,name,smooth);
+  let parts=points.some(p=>p[1]>g.y-g.ry-g.collar)?subtractConvex(points,outer):[points];
+  for(const {b,clip}of bunkerClips){
+   if(!parts.some(poly=>poly.some(p=>Math.abs(p[0]-b.x)<b.rx*1.4+4&&Math.abs(p[1]-b.y)<b.ry*1.4+4)))continue;
+   parts=parts.flatMap(poly=>subtractConvex(poly,clip));
+  }
+  for(const part of parts)polygon(part,name,smooth);
  }
  for(let y=4;y<100;y+=2){
   const a=fairwaySection(y),b=fairwaySection(y+2);
@@ -52,6 +59,18 @@ export function createFinalCutCourseContour(scene,grassMaterial){
   for(let k=0;k<5;k++)groundPatch([[left[k],y],[left[k+1],y],[right[k+1],y+2],[right[k],y+2]],k===2?(Math.floor(y/4)%2?'stripeA':'stripeB'):k===1||k===3?'fringe':'outside',k===2?.35:k===1||k===3?.15:0);
  }
  for(let i=0;i<64;i++){const n=(i+1)%64;polygon([outer[i],outer[n],inner[n],inner[i]],'fringe',.2);polygon([[g.x,g.y],inner[i],inner[n]],'green',.6);}
+ const bunkerHeight=p=>{const h=groundHeight({x:p[0],y:p[1]});return Math.abs(h)<.006?.006:h;};
+ for(const b of POT_BUNKERS){
+  const rings=[.68,.84,.96,1.10,1.24].map(u=>ellipse(b.x,b.y,b.rx*u,b.ry*u,24));
+  for(let i=0;i<24;i++){
+   const n=(i+1)%24;
+   polygon([[b.x,b.y],rings[0][i],rings[0][n]],'sand',-1,()=>-b.depth);
+   polygon([rings[0][i],rings[1][i],rings[1][n],rings[0][n]],'sodWall',-.5,bunkerHeight);
+   polygon([rings[1][i],rings[2][i],rings[2][n],rings[1][n]],'sodWall',-.5,bunkerHeight);
+   polygon([rings[2][i],rings[3][i],rings[3][n],rings[2][n]],'berm',.1,bunkerHeight);
+   polygon([rings[3][i],rings[4][i],rings[4][n],rings[3][n]],'fringe',.12,p=>i===n?0:Math.max(.006,groundHeight({x:p[0],y:p[1]})));
+  }
+ }
  const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geometry.setAttribute('turfSmoothness',new THREE.Float32BufferAttribute(smoothness,1));geometry.computeVertexNormals();geometry.computeBoundingSphere();
  const material=new THREE.MeshLambertMaterial({map:grassMaterial.map,vertexColors:true,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2});
  material.onBeforeCompile=shader=>{
@@ -61,21 +80,30 @@ export function createFinalCutCourseContour(scene,grassMaterial){
   shader.fragmentShader='varying float vTurfSmoothness;\n'+shader.fragmentShader;
   shader.fragmentShader=shader.fragmentShader.replace('diffuseColor*=courseTexel;',`{
    vec2 cXY=vec2(vFinalGround.x,-vFinalGround.z);
-   // World-space championship mowing-stripe bands & cross-cut roller nap.
-   float bend=sin(clamp((cXY.y-4.0)/80.0,0.0,1.0)*3.14159)*5.5;
-   float passBand=.5+.5*cos((cXY.x-bend)*1.82);
-   float crossBand=.5+.5*cos(cXY.y*.98);
-   float putts=.5+.5*cos((cXY.x*.92+cXY.y*.39)*2.65);
-   float stripeMix=mix(smoothstep(.28,.72,passBand)*.09+smoothstep(.3,.7,crossBand)*.055,smoothstep(.25,.75,putts)*.10,smoothstep(.38,.58,vTurfSmoothness));
-   vec4 mowedTexel=mix(courseTexel,vec4(.13,.17,.065,1.0),vTurfSmoothness*.22);
-   mowedTexel.rgb*=1.0+(stripeMix-.065)*clamp(vTurfSmoothness*2.4,0.0,1.0);
-   diffuseColor*=mowedTexel;
+   if(vTurfSmoothness<-.75){
+    float rake=.92+.08*sin(length(fract(cXY*.4)*2.-1.)*28.+cXY.x*6.);
+    float grain=.94+.12*fract(sin(dot(floor(cXY*24.),vec2(12.9898,78.233)))*43758.5453);
+    diffuseColor*=vec4(vec3(.34,.30,.21)*rake*grain,1.0);
+   }else if(vTurfSmoothness<-.25){
+    float strata=.86+.14*step(.45,fract(vFinalGround.y*9.5));
+    diffuseColor*=vec4(vec3(.14,.13,.09)*strata,1.0);
+   }else{
+    // World-space championship mowing-stripe bands & cross-cut roller nap.
+    float bend=sin(clamp((cXY.y-4.0)/80.0,0.0,1.0)*3.14159)*5.5;
+    float passBand=.5+.5*cos((cXY.x-bend)*1.82);
+    float crossBand=.5+.5*cos(cXY.y*.98);
+    float putts=.5+.5*cos((cXY.x*.92+cXY.y*.39)*2.65);
+    float stripeMix=mix(smoothstep(.28,.72,passBand)*.09+smoothstep(.3,.7,crossBand)*.055,smoothstep(.25,.75,putts)*.10,smoothstep(.38,.58,vTurfSmoothness));
+    vec4 mowedTexel=mix(courseTexel,vec4(.13,.17,.065,1.0),vTurfSmoothness*.22);
+    mowedTexel.rgb*=1.0+(stripeMix-.065)*clamp(vTurfSmoothness*2.4,0.0,1.0);
+    diffuseColor*=mowedTexel;
+   }
   }`);
   // Match the surrounding turf's color correction: vertex tint must enter
   // before that correction, just as the original material's diffuse tint does.
   shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>','').replace('diffuseColor.rgb=pow','#include <color_fragment>\ndiffuseColor.rgb=pow');
  };
- material.customProgramCacheKey=()=> 'final-cut-authored-course-contour-3';
+ material.customProgramCacheKey=()=> 'final-cut-authored-course-contour-4';
  const mesh=new THREE.Mesh(geometry,material);mesh.name='ChampionshipCourseContour';mesh.receiveShadow=true;scene.add(mesh);
  return {mesh,stats:()=>({triangles:positions.length/9,materials:1,profile:FAIRWAY_PROFILE,green:FINISH_GREEN}),dispose(){scene.remove(mesh);geometry.dispose();material.dispose();}};
 }

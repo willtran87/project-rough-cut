@@ -25,7 +25,7 @@ const {chromium}=require('playwright');
    await page.keyboard.press('e');await page.evaluate(()=>advanceTime(220));await page.screenshot({path:out+'/shed-filing.png'});// E is Use (4287b70); filing takes 4.2 s since b359221
    const filing=await page.evaluate(()=>({active:__structure.state.hole.escapeFiling.active,door:RCScene3D.stats().pixelWorld.objects.find(o=>o.kind==='shed-door')}));
    assert(filing.active,'Use starts the filing interaction');
-   for(let i=0;i<330;i++){await page.evaluate(()=>advanceTime(1000/60));if(await page.evaluate(()=>__structure.state.hole.escapeFiling.sealing))break;}
+   for(let i=0;i<560;i++){await page.evaluate(()=>advanceTime(1000/60));if(await page.evaluate(()=>__structure.state.hole.escapeFiling.sealing))break;}
    for(let i=0;i<45;i++)await page.evaluate(()=>advanceTime(1000/60));// the seal lasts 1.2 s since e9f6118 (was 0.48 s); keep the same share of it
    const sealing=await page.evaluate(()=>({active:__structure.state.hole.escapeFiling.sealing,door:RCScene3D.stats().pixelWorld.objects.find(o=>o.kind==='shed-door')}));
    assert(sealing.active,'Filing progresses to the seal stage');assert(sealing.door.rotation[1]>.2,'Real hinged door swings inward during sealing');await page.screenshot({path:out+'/shed-open.png'});

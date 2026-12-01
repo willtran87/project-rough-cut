@@ -1,6 +1,6 @@
 import {EXIT_CLEARANCE} from './chase-tactics.js';
 import {COURSE,distance} from './back-nine-course.js';
-export const GARAGE_HOLD_SECONDS=1.2;
+export const GARAGE_HOLD_SECONDS=4.2;
 export function insideGarage(actor,onFoot){
  const halfY=onFoot?.32:Math.abs(Math.cos(actor.yaw))*1.6+Math.abs(Math.sin(actor.yaw))*1.16;
  const halfX=onFoot?.32:Math.abs(Math.sin(actor.yaw))*1.6+Math.abs(Math.cos(actor.yaw))*1.16;

@@ -18,11 +18,18 @@ export function galleryWallFinishHeight(height){const seam=2.2,top=galleryRoofHe
 export function galleryRoofPanelGeometry(t){
  const left=t.x-t.w/2,right=t.x+t.w/2,near=t.y-t.d/2,far=t.y+t.d/2,xs=[left];
  for(let x=(Math.floor((left+5)/.125)+1)*.125-5;x<right-1e-7;x+=.125)xs.push(x);xs.push(right);
- const positions=[],uv=[],indices=[];
+ const positions=[],normals=[],uv=[],indices=[];
  const v=(x,h,y)=>new THREE.Vector3(x,h,-y);
+ const soffitNormal=x=>{const nx=THREE.MathUtils.clamp(x/5,-.985,.985)*GALLERY_ROOF.rise/5;return new THREE.Vector3(nx,-1,0).normalize();};
  function quad(points,normal,soffit=false){
   if(points[1].clone().sub(points[0]).cross(points[2].clone().sub(points[0])).dot(normal)<0)points=[points[0],points[3],points[2],points[1]];
-  const start=positions.length/3;for(const p of points){positions.push(...p.toArray());uv.push((soffit?galleryRoofArc(p.x):p.x)/2,soffit||Math.abs(normal.y)>.5?p.z/2:p.y/2);}indices.push(start,start+1,start+2,start,start+2,start+3);
+  const start=positions.length/3;
+  for(const p of points){
+   const n=soffit?soffitNormal(p.x):normal;
+   positions.push(...p.toArray());normals.push(n.x,n.y,n.z);
+   uv.push((soffit?galleryRoofArc(p.x):p.x)/2,soffit||Math.abs(normal.y)>.5?p.z/2:p.y/2);
+  }
+  indices.push(start,start+1,start+2,start,start+2,start+3);
  }
  for(let i=0;i<xs.length-1;i++){
   const a=xs[i],b=xs[i+1],ha=galleryRoofHeight(a),hb=galleryRoofHeight(b),top=GALLERY_ROOF.top;
@@ -31,7 +38,7 @@ export function galleryRoofPanelGeometry(t){
   for(const y of [near,far])quad([v(a,ha,y),v(b,hb,y),v(b,top,y),v(a,top,y)],new THREE.Vector3(0,0,y===near?1:-1));
  }
  for(const x of [left,right])quad([v(x,galleryRoofHeight(x),near),v(x,galleryRoofHeight(x),far),v(x,GALLERY_ROOF.top,far),v(x,GALLERY_ROOF.top,near)],new THREE.Vector3(x===left?-1:1,0,0));
- const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(indices);g.computeVertexNormals();g.userData.preserveDrainUV=true;return g;
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(normals,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(indices);g.userData.preserveDrainUV=true;return g;
 }
 
 // Clip each source triangle at the same x stations as the roof before bending.

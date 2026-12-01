@@ -7,6 +7,8 @@ import {COURSE,blocked,lineClear,mowerLineClear,planMowerRoute,navigationStats,d
 import {hullOverlap,constrainFeatureMotion,vehicleOverlap} from '../web/vehicle-contact.js';
 import {updateHunt} from '../web/back-nine-hunt.js';
 import {isDestructibleFeature} from '../web/course-destruction-state.js';
+import {EXIT_RELEASE_SECONDS,EXIT_OPEN_SECONDS,EXIT_CLEARANCE} from '../web/chase-tactics.js';
+import {GARAGE_HOLD_SECONDS} from '../web/chase-garage.js';
 const out='output/back-nine-route-choices';fs.mkdirSync(out,{recursive:true});const checks=[],gateResults=[],drives=[];
 const tick=(r,input={},n=1)=>{for(let i=0;i<n;i++)updateRun(r,input,1/60);};
 function trace(g,kind){let p={x:g.x,y:g.y-5,yaw:0,speed:8};for(let i=0;i<100;i++){const before={...p};p.y+=.1;if(blocked(p,kind==='foot'?.32:kind==='cart'?.85:1.65)){p=before;break;}if(constrainFeatureMotion(p,before,kind))break;}return p.y-g.y;}
@@ -43,8 +45,8 @@ for(let i=0;i<180&&!late.foot;i++)tick(late,{});
 assert(late.foot,'Actual ram ejects the player');assert(late.foot.invulnerable>4.9);assert.equal(late.events.filter(e=>e.type==='abandon-cart').length,1);assert(!blocked(late.foot,.32));assert(!vehicleOverlap(late.cart,late.joe));
 const route=[{...late.foot},...COURSE.footPaths[1].map(([x,y])=>({x,y})),{x:-23,y:795}];assert(drive(late,route,50),JSON.stringify({foot:late.foot,joe:late.joe,mode:late.mode}));
 // The garage shutter starts jammed: hold Use at its release, let it lift, then go inside.
-tick(late,{use:true},90);assert(late.exitRelease.released,'Use at the release frees the shutter');tick(late,{},80);
-assert(drive(late,[{...late.foot},{...COURSE.finish}],20),JSON.stringify({foot:late.foot,mode:late.mode}));tick(late,{use:true},400);assert.equal(late.mode,'complete');
+tick(late,{use:true},Math.ceil(EXIT_RELEASE_SECONDS*60)+12);assert(late.exitRelease.released,'Use at the release frees the shutter');tick(late,{},Math.ceil(EXIT_OPEN_SECONDS*EXIT_CLEARANCE*60)+18);
+assert(drive(late,[{...late.foot},{...COURSE.finish}],20),JSON.stringify({foot:late.foot,mode:late.mode}));tick(late,{use:true},Math.ceil((GARAGE_HOLD_SECONDS+5)*60));assert.equal(late.mode,'complete');
 const retry=createRun(late.checkpoint,late.story.collected);assert.equal(retry.cart.health,100);assert.equal(retry.foot,null);assert.equal(retry.checkpoint,2);
 checks.push('Late ram -> protected ejection -> small fence gap -> garage victory with live Joe; retry restores the cart');
 assert(navigationStats().baked);assert.equal(navigationStats().edgeChecks,0);

@@ -1,6 +1,6 @@
 export const COURSE_CIRCUITS=[
-  {id:'pond-circuit',label:'POND',x:18,y:231,radius:8,lights:['floodlight']},
-  {id:'range-circuit',label:'RANGE',x:0,y:582,radius:8,lights:['range-light-west','range-light-center','range-light-east']},
+  {id:'pond-circuit',label:'POND',x:18,y:232,poleX:18,poleY:242,radius:8,lights:['floodlight']},
+  {id:'range-circuit',label:'RANGE',x:0,y:583,poleX:0,poleY:594,radius:8,lights:['range-light-west','range-light-center','range-light-east']},
 ];
 export const CIRCUIT_SECONDS=16;
 export function circuitPower(circuits,lightId){

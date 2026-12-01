@@ -44,12 +44,12 @@ export function finishHeadlightGround(material,optimize=false){
 
 function createCartDrizzleConesGeometry(){
  const positions=[],colors=[],indices=[];
- // Twin bumper lamp housings sit at x = ±0.544, y = 0.83, z = -1.49 in cart.body space.
+ // Twin bumper lamp housings sit at x = ±0.48, y = 0.815, z = -1.485 in cart.body space.
  // Two concentric soft open shells per housing connect the lenses to the forward beam pool.
- const radial=16,axial=10,shells=[[0.052,0.28,2.85,0.068],[0.092,0.54,3.30,0.042]];
+ const radial=16,axial=10,shells=[[0.048,0.27,2.85,0.068],[0.088,0.52,3.30,0.042]];
  let vertexOffset=0;
  for(const side of [-1,1])for(const [r0,r1,len,peak]of shells){
-  const lx=side*0.544,ly=0.83,lz=-1.485,drop=0.054;
+  const lx=side*0.48,ly=0.815,lz=-1.485,drop=0.054;
   for(let j=0;j<=axial;j++){
    const t=j/axial,z=lz-t*len,y=ly-t*len*drop,r=r0+(r1-r0)*Math.pow(t,0.92);
    // Smooth ramp out of the lamp bezel and soft cubic fade into the drizzle ahead.

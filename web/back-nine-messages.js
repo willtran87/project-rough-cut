@@ -4,7 +4,7 @@ import {shortcutCaption} from './chase-shortcuts.js';
 import {courseAmbienceCaption} from './chase-course-ambience.js';
 import {utilityCaption,utilityBell} from './chase-utility.js';
 import {routeHint} from './chase-route-guidance.js';
-import {chaseActor} from './chase-player.js';
+import {chaseActor,swapCartCandidate,EXIT_CART_MAX_SPEED} from './chase-player.js';
 import {insideGarage} from './chase-garage.js';
 import {serviceCaption} from './chase-service.js';
 import {distance} from './back-nine-course.js';
@@ -27,7 +27,7 @@ const soundCues={
 
 // Pick instructions explicitly. Ambient engine/lighting prose can never
 // displace an interaction or objective update, even with sound captions on.
-export function chaseMessages(run,{soundCaptions=false,routeHints=false,coarse=false,method=coarse?'touch':'keyboard',bindings}={}){
+export function chaseMessages(run,{soundCaptions=false,routeHints=false,coarse=false,method=coarse?'touch':'keyboard',bindings,dread=null}={}){
  const actor=chaseActor(run),gap=distance(actor,run.joe),struck=run.impact.age<1.1;
  let banner='',sound='',dialogue='';
  // Confirm the checkpoint first, then expose the limited-reserve choice while
@@ -36,10 +36,10 @@ export function chaseMessages(run,{soundCaptions=false,routeHints=false,coarse=f
  const showObjective=!checkpointNotice||run.utility?.near<0||run.utility?.near===undefined||run.messageTime>=3;
  if(run.mode==='dying'||run.mode==='caught')banner='Run down by Joe.';
  else if(run.foot?.ejection&&run.time-run.foot.ejection.at<.86)banner=run.time-run.foot.ejection.at<.64?'CART WRECKED':'CART WRECKED · Getting back up…';
- else if(run.foot&&run.foot.invulnerable>0)banner='CART WRECKED · RUN! '+backNineMovement(method,bindings)+' '+(run.checkpoint<2?'Relays still work on foot.':'Hold Use inside the garage.');
+ else if(run.foot&&!run.foot.voluntary&&run.foot.invulnerable>0)banner='CART WRECKED · RUN! '+backNineMovement(method,bindings)+' '+(run.checkpoint<2?'Relays still work on foot.':'Hold Use inside the garage.');
  else if(run.mode==='sealing')banner=run.finale.latched?'Shutter secured.':'Stay inside · shutter closing.';
  else if(run.finishHold>0)banner=run.foot?'Hold Use · securing the shutter.':'Hold Use · parking inside.';
- else if(run.messageTime>0&&showObjective&&/^(?:Maintenance relay online|Both relays online|Checkpoint held|Brake, reverse|Crew log recovered|Hold drive to push|Keep moving into the loose rails)/.test(run.message))banner=run.message;
+ else if(run.messageTime>0&&showObjective&&/^(?:Maintenance relay online|Both relays online|Checkpoint held|Brake, reverse|Crew log recovered|Hold drive to push|Keep moving into the loose rails|On foot ·|Back in the cart|Swapped into fresh cart|No room to step out|Your cart is wrecked|Move closer to the parked cart|Reach a clear side|Joe wrecked your parked cart)/.test(run.message))banner=run.message;
  else if(run.messageTime>0&&/^Watch your /.test(run.message))banner=run.message.split('.')[0]+' · take cover.';
  else if(run.messageTime>0&&/^He overshot/.test(run.message))banner='CHARGE MISSED · cross behind him and reach cover.';
  else if(run.messageTime>0&&/^(?:He saw you|He hears your footsteps|Your motor gives you away)/.test(run.message))banner='Distraction lost · move to fresh cover.';
@@ -50,6 +50,7 @@ export function chaseMessages(run,{soundCaptions=false,routeHints=false,coarse=f
  else if(run.utility?.near>=0)banner=utilityCaption(run);
  else if(run.service?.near>=0&&(run.service.active>=0||gap>=18))banner=serviceCaption(run);
  else if(run.story?.near>=0&&gap>=18)banner=storyCaption(run);
+ else if(swapCartCandidate(run)){const cand=swapCartCandidate(run);banner=run.foot?`Hold Use · board fresh cart (${Math.ceil(cand.health)}% health)`:Math.abs(actor.speed)>EXIT_CART_MAX_SPEED?`Slow here · swap to ${Math.ceil(cand.health)}% health cart`:`Hold Use · swap to fresh cart (${Math.ceil(cand.health)}% health)`;}
  else if(run.decoys?.near>=0)banner=decoyCaption(run);
  else if(run.story?.cueTime>0&&run.story.cue.startsWith('Crew log recovered'))banner=run.story.cue;
  else if(run.messageTime>0&&run.decoys?.result==='failed'&&/alarm rings/i.test(run.message))banner='Distraction failed · keep moving.';
@@ -70,6 +71,7 @@ export function chaseMessages(run,{soundCaptions=false,routeHints=false,coarse=f
  else if(run.panic?.phase==='reveal')sound=mowerSoundCaption(run);
  else if(run.tension?.cueTime>0&&soundCues[run.tension.cue])sound=soundCues[run.tension.cue];
  else if(run.messageTime>0&&/^(?:Branches scrape|Timber cracks)/.test(run.message))sound='['+run.message+']';
+ else if(dread?.cueText)sound=dread.cueText;
  else sound=(gap>42?courseAmbienceCaption(run):'')||mowerSoundCaption(run);
  const described=experienceCaption(run,{descriptive:true});if(described)sound='['+described+']';
  }

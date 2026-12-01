@@ -55,7 +55,7 @@ export function prepareRendering(renderer, object, camera, scene, target=null, c
     object.traverse(o=>{
       if(!o.isMesh&&!o.isLine&&!o.isPoints&&!o.isSprite)return;
       const materials=Array.isArray(o.material)?o.material:[o.material];
-      for(const m of materials)for(const key of ['map','alphaMap','normalMap','roughnessMap','metalnessMap','emissiveMap','displacementMap'])if(m?.[key])textures.add(m[key]);
+      for(const m of materials)for(const key of ['map','alphaMap','normalMap','bumpMap','aoMap','roughnessMap','metalnessMap','emissiveMap','displacementMap'])if(m?.[key])textures.add(m[key]);
       if(o.isMesh&&o.castShadow&&renderer.shadowMap.enabled){
         const source=materials[0];
         let depth=o.customDepthMaterial||depthMaterials.get(source);
@@ -65,7 +65,9 @@ export function prepareRendering(renderer, object, camera, scene, target=null, c
           depthMaterials.set(source,depth);
         }
         o.customDepthMaterial=depth;
-        const proxy=o.clone(false);proxy.material=depth;proxy.castShadow=false;shadowGroup.add(proxy);
+        const proxy=o.clone(false);proxy.visible=true;proxy.frustumCulled=false;
+        if(o.isInstancedMesh){proxy.instanceMatrix=o.instanceMatrix;proxy.instanceColor=o.instanceColor;proxy.count=Math.max(1,o.instanceMatrix?.count||1);}
+        proxy.material=depth;proxy.castShadow=false;shadowGroup.add(proxy);
       }
     });
     async function compile(group,compileScene,renderTarget){
@@ -88,10 +90,22 @@ export function prepareRendering(renderer, object, camera, scene, target=null, c
       const batch=new THREE.Group();
       for(let start=0;start<objects.length;start+=64){
         if(!await waitForPreparationTurn(cancelled))return;
-        for(const o of objects.slice(start,start+64))batch.add(o.clone(false));
-        const old=renderer.getRenderTarget();let ready;renderer.setRenderTarget(renderTarget);
-        try{ready=renderer.compileAsync(batch,camera,compileScene);}finally{renderer.setRenderTarget(old);}
-        await ready;await finishPrograms();batch.clear();
+        const savedRanges=new Map();
+        for(const o of objects.slice(start,start+64)){
+          const g=o.geometry;
+          if(g?.groups?.length&&!savedRanges.has(g)&&(g.drawRange.start!==0||g.drawRange.count!==Infinity)){
+            savedRanges.set(g,{...g.drawRange});g.setDrawRange(0,Infinity);
+          }
+          const clone=o.clone(false);clone.visible=true;clone.frustumCulled=false;
+          if(o.isInstancedMesh){clone.instanceMatrix=o.instanceMatrix;clone.instanceColor=o.instanceColor;clone.count=Math.max(1,o.instanceMatrix?.count||1);}
+          batch.add(clone);
+        }
+        try{
+          const old=renderer.getRenderTarget();let ready;renderer.setRenderTarget(renderTarget);
+          try{ready=renderer.compileAsync(batch,camera,compileScene);}finally{renderer.setRenderTarget(old);}
+          await ready;
+        }finally{for(const [g,r]of savedRanges)g.setDrawRange(r.start,r.count);}
+        await finishPrograms();batch.clear();
         // compileAsync has already waited for this shader batch. An additional
         // GPU fence here forces redundant driver round trips without uploads.
         // (Keeping several batches in flight was measured: faster, but the
@@ -145,45 +159,71 @@ export function prepareRendering(renderer, object, camera, scene, target=null, c
 // options.drainBytes: upload volume between GPU completion waits (default 0:
 // wait after every slice). Slices stay at most 24 meshes / 2 MiB either way;
 // between waits the slices are separated by an ordinary task yield.
-export function prepareStaticBuffers(renderer,root,camera,scene,target,cancelled=()=>false,{drainBytes=0}={}){return enqueue(renderer,async()=>{
+export function prepareStaticBuffers(renderer,root,camera,scene,target,cancelled=()=>false,{drainBytes=0,includeDynamic=false,exclude=null}={}){return enqueue(renderer,async()=>{
   if(!await waitForPreparationTurn(cancelled))return;
-  const meshes=[];root.traverse(o=>{if(o.isMesh&&!o.isSkinnedMesh&&!o.isInstancedMesh)meshes.push(o);});
-  const warmScene=new THREE.Scene();warmScene.fog=scene.fog;
-  scene.traverseVisible(o=>{if(o.isLight)warmScene.add(o.clone());});
-  const previous=renderer.getRenderTarget(),shadowUpdate=renderer.shadowMap.needsUpdate;
-  const ranges=new Map(),group=new THREE.Group();warmScene.add(group);
+  root.updateMatrixWorld(true);
+  const meshes=[];
+  (function walk(node){
+    if(exclude?.has(node))return;
+    if(node.isMesh&&(includeDynamic||(!node.isSkinnedMesh&&!node.isInstancedMesh))){
+      const g=node.geometry,count=g?.index?g.index.count:(g?.attributes?.position?.count||0);
+      if(count>=3)meshes.push(node);
+    }
+    for(const child of node.children)walk(child);
+  })(root);
+  const warmScene=new THREE.Scene();warmScene.fog=scene.fog;warmScene.matrixWorldAutoUpdate=false;
+  scene.traverseVisible(o=>{if(o.isLight){const light=o.clone();light.matrixWorld.copy(o.matrixWorld);warmScene.add(light);}});
+  const lightCount=warmScene.children.length;
+  const previous=renderer.getRenderTarget(),autoClear=renderer.autoClear,shadowAuto=renderer.shadowMap.autoUpdate,shadowUpdate=renderer.shadowMap.needsUpdate;
+  const savedViewport=new THREE.Vector4(),savedTargetViewport=target?target.viewport.clone():null;
   const started=performance.now();let prepared=0,maxSliceMs=0,undrained=0;
   try{
-    renderer.shadowMap.needsUpdate=false;renderer.setRenderTarget(target);
     for(let start=0;start<meshes.length;){
       if(!await waitForPreparationTurn(cancelled))return;
-      const sliceStart=performance.now();
+      const sliceStart=performance.now(),ranges=new Map(),states=[];
       let bytes=0;
-      while(start<meshes.length&&group.children.length<24){
+      while(start<meshes.length&&states.length<24){
         const original=meshes[start];
         const geometry=original.geometry;
         const size=Object.values(geometry.attributes).reduce((sum,a)=>sum+(a.data?.array||a.array).byteLength,geometry.index?.array.byteLength||0);
-        if(group.children.length&&bytes+size>2*1024*1024)break;
+        if(states.length&&bytes+size>2*1024*1024)break;
         start++;bytes+=size;
-        if(!ranges.has(geometry))ranges.set(geometry,{...geometry.drawRange});
-        geometry.setDrawRange(0,0);
-        const proxy=new THREE.Mesh(geometry,original.material);proxy.matrix.copy(original.matrixWorld);proxy.matrixAutoUpdate=false;proxy.frustumCulled=false;group.add(proxy);
+        states.push([original,original.visible,original.frustumCulled,original.children,original.isInstancedMesh?original.count:0]);
+        original.children=[];
+        if(!ranges.has(geometry)){
+          ranges.set(geometry,{...geometry.drawRange,groups:geometry.groups});
+          if(geometry.groups.length)geometry.groups=geometry.groups.map(group=>({...group,count:Math.min(group.count,3)}));
+        }
+        geometry.setDrawRange(0,geometry.groups.length?Infinity:3);
+        original.visible=true;original.frustumCulled=false;
+        if(original.isInstancedMesh)original.count=Math.max(1,Math.min(1,original.instanceMatrix?.count||1));
+        warmScene.children.push(original);
       }
-      renderer.render(warmScene,camera);prepared+=group.children.length;
-      for(const [geometry,range]of ranges)geometry.setDrawRange(range.start,range.count);
-      ranges.clear();group.clear();maxSliceMs=Math.max(maxSliceMs,performance.now()-sliceStart);
-      // Restore shared renderer state before allowing another preparation job.
-      renderer.setRenderTarget(previous);renderer.shadowMap.needsUpdate=shadowUpdate;
+      renderer.autoClear=false;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=false;
+      if(target){savedTargetViewport.copy(target.viewport);target.viewport.set(0,0,1,1);renderer.setRenderTarget(target);}
+      else{renderer.getViewport(savedViewport);renderer.setRenderTarget(null);renderer.setViewport(0,0,1,1);}
+      try{
+        renderer.render(warmScene,camera);prepared+=states.length;
+      }finally{
+        for(const [geometry,range]of ranges){geometry.setDrawRange(range.start,range.count);geometry.groups=range.groups;}
+        for(const [mesh,visible,culled,children,count]of states){mesh.visible=visible;mesh.frustumCulled=culled;mesh.children=children;if(mesh.isInstancedMesh)mesh.count=count;}
+        warmScene.children.length=lightCount;
+        if(target)target.viewport.copy(savedTargetViewport);
+        else renderer.setViewport(savedViewport);
+        renderer.setRenderTarget(previous);renderer.autoClear=autoClear;renderer.shadowMap.autoUpdate=shadowAuto;renderer.shadowMap.needsUpdate=shadowUpdate;
+      }
+      maxSliceMs=Math.max(maxSliceMs,performance.now()-sliceStart);
       undrained+=bytes;
       if(undrained>=drainBytes||start>=meshes.length){await drainPreparation(renderer,cancelled,undrained);undrained=0;}
       else await yieldPreparation(cancelled);
       if(cancelled())return;
-      renderer.setRenderTarget(target);renderer.shadowMap.needsUpdate=false;
     }
   }finally{
-    for(const [geometry,range]of ranges)geometry.setDrawRange(range.start,range.count);
-    renderer.setRenderTarget(previous);renderer.shadowMap.needsUpdate=shadowUpdate;
+    warmScene.children.length=lightCount;
+    for(const o of warmScene.children)if(o.isLight)o.shadow?.dispose();
+    if(target&&savedTargetViewport)target.viewport.copy(savedTargetViewport);
+    renderer.setRenderTarget(previous);renderer.autoClear=autoClear;renderer.shadowMap.autoUpdate=shadowAuto;renderer.shadowMap.needsUpdate=shadowUpdate;
   }
   const report=reportFor(renderer);
-  report.staticBuffers=prepared;report.staticBufferMaxSliceMs=maxSliceMs;report.staticBufferMs=performance.now()-started;preparation.set(renderer,report);
+  report.staticBuffers=(report.staticBuffers||0)+prepared;report.staticBufferMaxSliceMs=Math.max(report.staticBufferMaxSliceMs||0,maxSliceMs);report.staticBufferMs=(report.staticBufferMs||0)+(performance.now()-started);preparation.set(renderer,report);
 });}

@@ -178,7 +178,11 @@ export function createDrainWater(scene,waters,camera,{software=false,renderHeigh
  // Dense aerated water: the body of each outlet jet and the boil it lands in.
  const frothPerChannel=software?32:72,frothPool=fadingWaterInstances(scene,waters.length*frothPerChannel+120,sprayTexture,{color:0xc9c8ba,opacity:.82,diffuseOnly:true,scatter:.45,gain:5}),froth=frothPool.mesh;froth.name='Drain outlet froth';
  drops.name='Drain droplets';rings.name='Drain contact ripples';mist.name='Drain impact spray';
- const dummy=new THREE.Object3D(),velocity=new THREE.Vector3(),viewVelocity=new THREE.Vector3(),viewPosition=new THREE.Vector3(),inverseCamera=new THREE.Quaternion(),color=new THREE.Color();
+ const pos=new THREE.Vector3(),scale=new THREE.Vector3(),quat=new THREE.Quaternion(),rotZ=new THREE.Quaternion(),mat4=new THREE.Matrix4(),zAxis=new THREE.Vector3(0,0,1),flatX=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),-Math.PI/2);
+ const velocity=new THREE.Vector3(),viewVelocity=new THREE.Vector3(),inverseCamera=new THREE.Quaternion(),color=new THREE.Color();
+ const dropSample={x:0,y:0,height:0,vx:0,vy:0,vh:0,width:0,length:0,alpha:0,t:0},cloudSample={x:0,y:0,height:0,width:0,tall:0,alpha:0,phase:0},pointScratch={x:0,y:0};
+ const composeBillboard=(px,py,pz,angle,sx,sy)=>{pos.set(px,py,pz);rotZ.setFromAxisAngle(zAxis,angle);quat.multiplyQuaternions(camera.quaternion,rotZ);scale.set(sx,sy,1);mat4.compose(pos,quat,scale);};
+ const composeFlat=(px,py,pz,angle,sx,sy)=>{pos.set(px,py,pz);rotZ.setFromAxisAngle(zAxis,angle);quat.multiplyQuaternions(flatX,rotZ);scale.set(sx,sy,1);mat4.compose(pos,quat,scale);};
  const random=n=>{const v=Math.sin(n*127.1+71.7)*43758.5453;return v-Math.floor(v);},nearDrip={x:0,y:0,height:NEAR_DRIP_HEIGHT,period:1,offset:0},bowPoint={x:0,y:0},wakeLast=new Float64Array(4);
  const seeds=Array.from({length:perChannel},(_,i)=>spraySeed(i));
  // Fixed per-instance color variation, not bright uniform foam.
@@ -192,7 +196,8 @@ export function createDrainWater(scene,waters,camera,{software=false,renderHeigh
    const foamStep=foamClock===null||r.time<foamClock||r.time-foamClock>.5?-1:r.time-foamClock;foamClock=r.time;
    const pixelHeight=renderHeight(),projectionY=camera.projectionMatrix.elements[5];
    const floodDepth=floodState(r.elapsed).depth;inverseCamera.copy(camera.quaternion).invert();
-   camera.updateMatrixWorld();plumeFrustum.setFromProjectionMatrix(plumeProjection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+   camera.updateMatrixWorld();const invElems=camera.matrixWorldInverse.elements;
+   plumeFrustum.setFromProjectionMatrix(plumeProjection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
    for(let k=0;k<surfaces.length;k++){
     const v=surfaces[k],s=states[k],channelDistance=distance(r.player,v.w),near=channelDistance<48;
     v.flowing=s.danger;v.group.visible=near;if(!near)continue;visibleChannels++;
@@ -209,36 +214,41 @@ export function createDrainWater(scene,waters,camera,{software=false,renderHeigh
     if(!s.danger||channelDistance>32||!plumeFrustum.intersectsBox(v.plumeBounds))continue;
     for(let j=0;j<v.jets.length;j++)v.impactHeights[j]=waterContactHeight(v.jetLandings[j],waters,states,floodDepth)??Math.max(floodDepth,channelSurfaceHeight(v.w,v.jets[j].end.x,v.jets[j].end.y,s.level));
     const density=THREE.MathUtils.clamp(1.1-(channelDistance-12)/24,.25,1.1);
+    const axisX=v.w.axis==='x',halfW=v.w.width/2-.03,halfD=v.w.depth/2-.22,maxSurfaceY=Math.max(floodDepth,.025+s.level*.08,SHALLOW_WATER_HEIGHT)+.004;
     for(let i=0;i<perChannel;i++){
      const seed=seeds[i];if(seed.lod>=density)continue;
      const lodFade=Math.min(1,(density-seed.lod)*10),jetIndex=i%v.jets.length,jet=v.jets[jetIndex],impactHeight=v.impactHeights[jetIndex];
-     const sample=sprayDrop(jet,seed,time.value+k*.713,impactHeight,i>=streamCount);
-     let {x,y,height:h}=sample;
+     const sample=sprayDrop(jet,seed,time.value+k*.713,impactHeight,i>=streamCount,dropSample);
+     let x=sample.x,y=sample.y,py=sample.height;
      if(i>=streamCount)splashes++;
-     velocity.set(v.w.axis==='x'?sample.vy:sample.vx,sample.vh,v.w.axis==='x'?sample.vx:-sample.vy).normalize();
-     x=THREE.MathUtils.clamp(x,-v.w.width/2+.03,v.w.width/2-.03);y=THREE.MathUtils.clamp(y,-v.w.depth/2+.22,v.w.depth/2-.22);
-     const point=waterPoint(v.w,x,y);
-     let localHeight=Math.max(floodDepth,channelSurfaceHeight(v.w,x,y,s.level));
-     if(localHeight<SHALLOW_WATER_HEIGHT)localHeight=Math.max(localHeight,shallowWaterHeight(point)??0);
-     dummy.position.set(point.x,Math.max(localHeight+.004,h),-point.y);
+     velocity.set(axisX?sample.vy:sample.vx,sample.vh,axisX?sample.vx:-sample.vy).normalize();
+     if(x<-halfW)x=-halfW;else if(x>halfW)x=halfW;
+     if(y<-halfD)y=-halfD;else if(y>halfD)y=halfD;
+     const wx=axisX?v.w.x+y:v.w.x+x,wy=axisX?v.w.y-x:v.w.y+y;
+     if(py<maxSurfaceY){
+      let localHeight=Math.max(floodDepth,channelSurfaceHeight(v.w,x,y,s.level));
+      if(localHeight<SHALLOW_WATER_HEIGHT){pointScratch.x=wx;pointScratch.y=wy;localHeight=Math.max(localHeight,shallowWaterHeight(pointScratch)??0);}
+      if(localHeight+.004>py)py=localHeight+.004;
+     }
      // Camera-facing droplets align to projected travel, preserving a small
      // rounded silhouette from front, side and rear instead of a diamond.
-     viewVelocity.copy(velocity).applyQuaternion(inverseCamera);dummy.quaternion.copy(camera.quaternion);dummy.rotateZ(-Math.atan2(viewVelocity.x,viewVelocity.y));
-     viewPosition.copy(dummy.position).applyMatrix4(camera.matrixWorldInverse);
-     const footprint=sprayFootprint(sample.width,sample.length,-viewPosition.z,projectionY,pixelHeight);
-     if(footprint>1.001)footprintBoosted++;maxFootprintScale=Math.max(maxFootprintScale,footprint);
-     dummy.scale.set(sample.width*footprint,sample.length*footprint,1);dummy.updateMatrix();drops.setMatrixAt(count,dummy.matrix);dropPool.alphas.setX(count++,sample.alpha*lodFade);
+     viewVelocity.copy(velocity).applyQuaternion(inverseCamera);
+     const pz=-wy,depth=-(invElems[2]*wx+invElems[6]*py+invElems[10]*pz+invElems[14]);
+     const footprint=sprayFootprint(sample.width,sample.length,depth,projectionY,pixelHeight);
+     if(footprint>1.001)footprintBoosted++;if(footprint>maxFootprintScale)maxFootprintScale=footprint;
+     composeBillboard(wx,py,pz,-Math.atan2(viewVelocity.x,viewVelocity.y),sample.width*footprint,sample.length*footprint);
+     drops.setMatrixAt(count,mat4);dropPool.alphas.setX(count++,sample.alpha*lodFade);
     }
     for(let i=0;i<12;i++){
-     const jetIndex=i%v.jets.length,jet=v.jets[jetIndex],impactHeight=v.impactHeights[jetIndex],t=(time.value*.9+i*.371)%1,point=v.jetLandings[jetIndex];
-     dummy.position.set(point.x,impactHeight+.004+i*.0001,-point.y);dummy.rotation.set(-Math.PI/2,0,i*2.399);
-     const diameter=.05+t*.52;dummy.scale.set(diameter,diameter*(.72+random(i)*.28),1);dummy.updateMatrix();rings.setMatrixAt(ringCount,dummy.matrix);ringPool.alphas.setX(ringCount++,(1-t)*(1-t));
+     const jetIndex=i%v.jets.length,impactHeight=v.impactHeights[jetIndex],t=(time.value*.9+i*.371)%1,point=v.jetLandings[jetIndex];
+     const diameter=.05+t*.52;composeFlat(point.x,impactHeight+.004+i*.0001,-point.y,i*2.399,diameter,diameter*(.72+random(i)*.28));
+     rings.setMatrixAt(ringCount,mat4);ringPool.alphas.setX(ringCount++,(1-t)*(1-t));
     }
     for(let i=0;i<v.jets.length*2;i++){
-     const jetIndex=i%v.jets.length,cloud=impactCloud(v.jets[jetIndex],i,time.value,v.impactHeights[jetIndex]);
-     const point=waterPoint(v.w,cloud.x,cloud.y);
-     dummy.position.set(point.x,cloud.height,-point.y);dummy.quaternion.copy(camera.quaternion);dummy.rotateZ(i*2.399+v.jets[jetIndex].start.x);
-     dummy.scale.set(cloud.width,cloud.tall,1);dummy.updateMatrix();mist.setMatrixAt(mistCount,dummy.matrix);mistPool.alphas.setX(mistCount++,cloud.alpha);
+     const jetIndex=i%v.jets.length,cloud=impactCloud(v.jets[jetIndex],i,time.value,v.impactHeights[jetIndex],cloudSample);
+     const wx=axisX?v.w.x+cloud.y:v.w.x+cloud.x,wy=axisX?v.w.y-cloud.x:v.w.y+cloud.y;
+     composeBillboard(wx,cloud.height,-wy,i*2.399+v.jets[jetIndex].start.x,cloud.width,cloud.tall);
+     mist.setMatrixAt(mistCount,mat4);mistPool.alphas.setX(mistCount++,cloud.alpha);
     }
     // A continuous white body follows each jet's own arc from nozzle to water,
     // widening as it breaks up, and three rolling heads of froth turn over at
@@ -247,17 +257,19 @@ export function createDrainWater(scene,waters,camera,{software=false,renderHeigh
     for(let j=0;j<v.jets.length;j++){
      const jet=v.jets[j],impactHeight=v.impactHeights[j];
      for(let n=0;n<bodySteps;n++){
-      const t=(n+.5+.32*Math.sin(time.value*11+j*2.1+n*1.7))/bodySteps,a=jetPoint(jet,Math.max(0,t-.09)),b=jetPoint(jet,Math.min(1,t+.09)),from=waterPoint(v.w,a.x,a.y),to=waterPoint(v.w,b.x,b.y);
+      const t=(n+.5+.32*Math.sin(time.value*11+j*2.1+n*1.7))/bodySteps,t0=Math.max(0,t-.09),t1=Math.min(1,t+.09);
+      const a=jetPoint(jet,t0),b=jetPoint(jet,t1);
+      const fx=axisX?v.w.x+a.y:v.w.x+a.x,fy=axisX?v.w.y-a.x:v.w.y+a.y,tx=axisX?v.w.x+b.y:v.w.x+b.x,ty=axisX?v.w.y-b.x:v.w.y+b.y;
       const fromHeight=a.height+(impactHeight-.12)*(t-.09)**2,toHeight=b.height+(impactHeight-.12)*(t+.09)**2;
-      dummy.position.set((from.x+to.x)/2,Math.max(impactHeight+.03,(fromHeight+toHeight)/2),-(from.y+to.y)/2);
-      velocity.set(to.x-from.x,toHeight-fromHeight,-(to.y-from.y));const reach=velocity.length();velocity.normalize();
-      viewVelocity.copy(velocity).applyQuaternion(inverseCamera);dummy.quaternion.copy(camera.quaternion);dummy.rotateZ(-Math.atan2(viewVelocity.x,viewVelocity.y));
-      dummy.scale.set(.1+t*.2,reach*1.7+.08,1);dummy.updateMatrix();froth.setMatrixAt(frothCount,dummy.matrix);frothPool.alphas.setX(frothCount++,flow*(.55+.3*Math.sin(time.value*14+n*2.3+j)**2)*(1-t*.35));
+      velocity.set(tx-fx,toHeight-fromHeight,-(ty-fy));const reach=velocity.length();velocity.normalize();
+      viewVelocity.copy(velocity).applyQuaternion(inverseCamera);
+      composeBillboard((fx+tx)/2,Math.max(impactHeight+.03,(fromHeight+toHeight)/2),-(fy+ty)/2,-Math.atan2(viewVelocity.x,viewVelocity.y),.1+t*.2,reach*1.7+.08);
+      froth.setMatrixAt(frothCount,mat4);frothPool.alphas.setX(frothCount++,flow*(.55+.3*Math.sin(time.value*14+n*2.3+j)**2)*(1-t*.35));
      }
      if(!software||j%2===0)for(let n=0;n<3;n++){
       const cycle=time.value*(1.25+n*.21)+j*.37+n*.31,phase=cycle-Math.floor(cycle),turn=(Math.floor(cycle)*2.399+j*1.3+n*2.1),radius=.06+phase*.42,landing=v.jetLandings[j];
-      dummy.position.set(landing.x+Math.cos(turn)*radius,impactHeight+.05+Math.sin(Math.PI*phase)*(.16+n*.05),-(landing.y+Math.sin(turn)*radius));dummy.quaternion.copy(camera.quaternion);dummy.rotateZ(turn);
-      dummy.scale.set(.26+phase*.42,.2+phase*.26,1);dummy.updateMatrix();froth.setMatrixAt(frothCount,dummy.matrix);frothPool.alphas.setX(frothCount++,flow*Math.sin(Math.PI*phase)**1.5*.9);
+      composeBillboard(landing.x+Math.cos(turn)*radius,impactHeight+.05+Math.sin(Math.PI*phase)*(.16+n*.05),-(landing.y+Math.sin(turn)*radius),turn,.26+phase*.42,.2+phase*.26);
+      froth.setMatrixAt(frothCount,mat4);frothPool.alphas.setX(frothCount++,flow*Math.sin(Math.PI*phase)**1.5*.9);
      }
     }
    }
@@ -265,7 +277,8 @@ export function createDrainWater(scene,waters,camera,{software=false,renderHeigh
     if(Math.hypot(drip.x-r.player.x,drip.y-r.player.y)>24)continue;
     const height=waterContactHeight(drip,waters,states,floodDepth);if(height===null)continue;
     const sample=drainDripSample(drip,r.time,height);if(!sample.falling)continue;
-    dummy.position.set(drip.x,sample.height,-drip.y);dummy.quaternion.copy(camera.quaternion);dummy.scale.set(.028,.055,1);dummy.updateMatrix();drops.setMatrixAt(count,dummy.matrix);dropPool.alphas.setX(count++,1);
+    pos.set(drip.x,sample.height,-drip.y);scale.set(.028,.055,1);mat4.compose(pos,camera.quaternion,scale);
+    drops.setMatrixAt(count,mat4);dropPool.alphas.setX(count++,1);
    }
    // Ceiling seepage around the player: one analytic drip per 2.4 m cell, so
    // a rear glance or a retry never restarts it. A drop that meets standing
@@ -278,10 +291,12 @@ export function createDrainWater(scene,waters,camera,{software=false,renderHeigh
     const landing=waterContactHeight(nearDrip,waters,states,floodDepth);
     if(cycle<NEAR_DRIP_FALL){
      if(landing===null&&(!onFloor(nearDrip.x,nearDrip.y)||solid(nearDrip,.05)))continue;
-     dummy.position.set(nearDrip.x,nearDrip.height-4.9*cycle*cycle,-nearDrip.y);dummy.quaternion.copy(camera.quaternion);dummy.scale.set(.03,.075,1);dummy.updateMatrix();drops.setMatrixAt(count,dummy.matrix);dropPool.alphas.setX(count++,.95);
+     pos.set(nearDrip.x,nearDrip.height-4.9*cycle*cycle,-nearDrip.y);scale.set(.03,.075,1);mat4.compose(pos,camera.quaternion,scale);
+     drops.setMatrixAt(count,mat4);dropPool.alphas.setX(count++,.95);
     }else if(landing!==null){
      const spread=(cycle-NEAR_DRIP_FALL)/1.1;
-     dummy.position.set(nearDrip.x,landing+.005,-nearDrip.y);dummy.rotation.set(-Math.PI/2,0,seed);dummy.scale.set(.06+spread*.7,.05+spread*.58,1);dummy.updateMatrix();rings.setMatrixAt(ringCount,dummy.matrix);ringPool.alphas.setX(ringCount++,.5*(1-spread)**2);
+     composeFlat(nearDrip.x,landing+.005,-nearDrip.y,seed,.06+spread*.7,.05+spread*.58);
+     rings.setMatrixAt(ringCount,mat4);ringPool.alphas.setX(ringCount++,.5*(1-spread)**2);
     }
    }
    for(const contact of contacts.update(r,states,actor)){
@@ -289,11 +304,11 @@ export function createDrainWater(scene,waters,camera,{software=false,renderHeigh
     const stride=contact.kind==='player'||contact.kind==='joe',age=(r.time-contact.time)/1.15,diameter=.08+age*(contact.kind==='blade'?.5:contact.kind==='joe'?1.9:stride?1.35:.75);
     if(Math.hypot(contact.x-r.player.x,contact.y-r.player.y)>24)continue;
     const currentHeight=waterContactHeight(contact,waters,states,floodDepth);if(currentHeight===null)continue;
-    dummy.position.set(contact.x,currentHeight+.005,-contact.y);dummy.rotation.set(-Math.PI/2,0,contact.serial*2.399);
-    dummy.scale.set(diameter,diameter*.82,1);dummy.updateMatrix();rings.setMatrixAt(ringCount,dummy.matrix);ringPool.alphas.setX(ringCount++,contact.strength*(1-age)**2*(reduced?.5:1));
+    composeFlat(contact.x,currentHeight+.005,-contact.y,contact.serial*2.399,diameter,diameter*.82);
+    rings.setMatrixAt(ringCount,mat4);ringPool.alphas.setX(ringCount++,contact.strength*(1-age)**2*(reduced?.5:1));
     // A stride leaves a second, later crest inside the first; Joe's heavier
     // tread also lifts a short-lived veil of spray that the lamps can catch.
-    if(stride&&age>.14){dummy.rotation.z+=1.9;dummy.scale.set(diameter*.56,diameter*.47,1);dummy.updateMatrix();rings.setMatrixAt(ringCount,dummy.matrix);ringPool.alphas.setX(ringCount++,contact.strength*.7*(1-age)**2);}
+    if(stride&&age>.14){composeFlat(contact.x,currentHeight+.005,-contact.y,contact.serial*2.399+1.9,diameter*.56,diameter*.47);rings.setMatrixAt(ringCount,mat4);ringPool.alphas.setX(ringCount++,contact.strength*.7*(1-age)**2);}
     // Wading pushes a low bow crest and a veil of spray ahead of the walker.
     // Both travel with the stride that made them, so they stay in a level
     // first-person view instead of being left under the camera.
@@ -302,21 +317,20 @@ export function createDrainWater(scene,waters,camera,{software=false,renderHeigh
      const bowX=contact.x+contact.vx/pace*ahead,bowY=contact.y+contact.vy/pace*ahead;bowPoint.x=bowX;bowPoint.y=bowY;
      const bowHeight=waterContactHeight(bowPoint,waters,states,floodDepth);
      if(bowHeight!==null){
-      dummy.position.set(bowX,bowHeight+.006,-bowY);dummy.rotation.set(-Math.PI/2,0,Math.atan2(-contact.vx,contact.vy));dummy.scale.set(1+push*1.5,.5+push*.6,1);dummy.updateMatrix();rings.setMatrixAt(ringCount,dummy.matrix);ringPool.alphas.setX(ringCount++,envelope);
-      dummy.position.set(bowX,bowHeight+.16+push*.34,-bowY);dummy.quaternion.copy(camera.quaternion);dummy.rotateZ(contact.serial*2.399);dummy.scale.set(.7+push*1.1,.34+push*.5,1);dummy.updateMatrix();froth.setMatrixAt(frothCount,dummy.matrix);frothPool.alphas.setX(frothCount++,envelope*.6);
+      composeFlat(bowX,bowHeight+.006,-bowY,Math.atan2(-contact.vx,contact.vy),1+push*1.5,.5+push*.6);rings.setMatrixAt(ringCount,mat4);ringPool.alphas.setX(ringCount++,envelope);
+      composeBillboard(bowX,bowHeight+.16+push*.34,-bowY,contact.serial*2.399,.7+push*1.1,.34+push*.5);froth.setMatrixAt(frothCount,mat4);frothPool.alphas.setX(frothCount++,envelope*.6);
      }
     }
-    if(contact.kind==='joe'&&age<.7)for(let layer=0;layer<2;layer++){const veil=age/.7;dummy.position.set(contact.x,currentHeight+.16+veil*(.3+layer*.42),-contact.y);dummy.quaternion.copy(camera.quaternion);dummy.rotateZ(contact.serial*2.399+layer*1.7);dummy.scale.set(.5+veil*(1.5-layer*.6),.34+veil*(.6+layer*.5),1);dummy.updateMatrix();froth.setMatrixAt(frothCount,dummy.matrix);frothPool.alphas.setX(frothCount++,Math.sin(Math.PI*veil**.6)**2*.75);}
+    if(contact.kind==='joe'&&age<.7)for(let layer=0;layer<2;layer++){const veil=age/.7;composeBillboard(contact.x,currentHeight+.16+veil*(.3+layer*.42),-contact.y,contact.serial*2.399+layer*1.7,.5+veil*(1.5-layer*.6),.34+veil*(.6+layer*.5));froth.setMatrixAt(frothCount,mat4);frothPool.alphas.setX(frothCount++,Math.sin(Math.PI*veil**.6)**2*.75);}
     if(!reduced)for(let i=0;i<CONTACT_SPLASH_DROPS;i++){
      const sample=contactSplashSample(contact,i,r.time);if(!sample)continue;
      const surface=waterContactHeight(sample,waters,states,floodDepth);
      if(surface===null||sample.height<surface)continue;
-     dummy.position.set(sample.x,sample.height,-sample.y);
      velocity.set(sample.vx,sample.vh,-sample.vy).normalize();viewVelocity.copy(velocity).applyQuaternion(inverseCamera);
-     dummy.quaternion.copy(camera.quaternion);dummy.rotateZ(-Math.atan2(viewVelocity.x,viewVelocity.y));
-     viewPosition.copy(dummy.position).applyMatrix4(camera.matrixWorldInverse);
-     const footprint=sprayFootprint(sample.width,sample.length,-viewPosition.z,projectionY,pixelHeight);
-     dummy.scale.set(sample.width*footprint,sample.length*footprint,1);dummy.updateMatrix();drops.setMatrixAt(count,dummy.matrix);dropPool.alphas.setX(count++,sample.alpha);
+     const pz=-sample.y,depth=-(invElems[2]*sample.x+invElems[6]*sample.height+invElems[10]*pz+invElems[14]);
+     const footprint=sprayFootprint(sample.width,sample.length,depth,projectionY,pixelHeight);
+     composeBillboard(sample.x,sample.height,pz,-Math.atan2(viewVelocity.x,viewVelocity.y),sample.width*footprint,sample.length*footprint);
+     drops.setMatrixAt(count,mat4);dropPool.alphas.setX(count++,sample.alpha);
      activeContactDrops++;lastContactDrop={kind:contact.kind,serial:contact.serial,origin:{x:contact.x,y:contact.y,height:contact.height},position:{x:sample.x,y:sample.y,height:sample.height}};
     }
    }

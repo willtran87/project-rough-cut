@@ -64,7 +64,7 @@ const {chromium}=require('playwright');
       if(s.mode!=='first_hole')break;
       if(s.tutorial){await input(['e'],2);continue;}
       if(s.filing.active||s.filing.sealing){await tick(10);continue;}
-      if(await page.evaluate(()=>Boolean(JSON.parse(window.render_game_to_text()).experience.quietLog))){await input(['c'],8);continue;}
+      if(await page.evaluate(()=>Boolean(JSON.parse(window.render_game_to_text()).experience.quietLog))){await input(['c','e'],8);continue;}
       const unwanted=route==='shed'?['sprinkler','drain-exit']:route==='drain'?['shed-key','maintenance-shed']:[];
       if(s.owner&&!unwanted.includes(s.owner.targetId)&&!(preAccess&&!(route==='shed'?s.key:s.drain)&&['audit-bell','field-log','release-review'].includes(s.owner.targetId))&&['audit-bell','field-log','release-review','shed-key','sprinkler','maintenance-shed','drain-exit'].includes(s.owner.targetId)){
         await input(s.owner.targetId==='field-log'||hedgeRelease&&s.owner.targetId==='release-review'?['c','e']:['e'],1);continue;

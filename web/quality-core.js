@@ -28,7 +28,7 @@
     if(!learned.look&&opportunity.freeLook!==false&&player.y<100)return {id:'look',goal:'Look around the tee'};
     if(!learned.cover&&opportunity.cover)return {id:'cover',goal:'Try nearby cover'};
     if(!learned.interact&&opportunity.welcome)return {id:'interact',goal:'Read the welcome board'};
-    if(!learned.chip&&h.practiceDrill.active&&!h.practiceDrill.completed&&player.y<90)return {id:'chip',goal:'Try the practice bell'};
+    if(!learned.chip&&h.practiceDrill.active&&!h.practiceDrill.completed&&player.y<96)return {id:'chip',goal:'Try the range target (optional)'};
     return null;
   }
   function instructionOwner(flags){
@@ -44,17 +44,17 @@
   // Authored route centerlines, verified against collision and course bounds. Geometry follows design,
   // rather than painting the pathfinder output onto the course.
   const paths=[
-    [{x:0,y:0},{x:0,y:70},{x:0,y:100},{x:0,y:130},{x:52,y:148},{x:86,y:148}],
-    [{x:0,y:65},{x:-42,y:82},{x:-72,y:104},{x:-76,y:122},{x:-30,y:130},{x:0,y:160},{x:86,y:148}],
+    [{x:0,y:0},{x:0,y:70},{x:0,y:100},{x:0,y:130},{x:52,y:148},{x:74,y:148}],
+    [{x:0,y:65},{x:-42,y:82},{x:-72,y:104},{x:-76,y:122},{x:-30,y:130},{x:0,y:160},{x:74,y:148}],
     [{x:0,y:160},{x:0,y:190},{x:-20,y:214},{x:-23,y:241},{x:-80,y:250}],
-    [{x:0,y:180},{x:-94,y:190}],
+    [{x:0,y:180},{x:-82,y:190}],
     [{x:-23,y:241},{x:-66,y:280},{x:-66,y:295},{x:0,y:295},{x:0,y:330},{x:0,y:350}],
-    [{x:0,y:350},{x:-40,y:365},{x:-40,y:397},{x:-90,y:397},{x:-98,y:420}],
-    [{x:0,y:350},{x:-108,y:353},{x:-108,y:400},{x:-98,y:420}],
-    [{x:-98,y:420},{x:-110,y:430},{x:-108,y:451},{x:-110,y:470},{x:0,y:460},{x:0,y:515},{x:0,y:545}],
-    [{x:0,y:545},{x:0,y:565},{x:30,y:570},{x:38,y:586},{x:95,y:578},{x:95,y:614}],
-    [{x:0,y:545},{x:0,y:565},{x:-30,y:565},{x:-93,y:560},{x:-105,y:600},{x:-80,y:612},{x:24,y:612},{x:24,y:642},{x:95,y:645},{x:95,y:614}],
-    [{x:95,y:614},{x:95,y:645},{x:10,y:668},{x:-18,y:695}],
+    [{x:0,y:350},{x:-40,y:365},{x:-40,y:397},{x:-86,y:397},{x:-86,y:414}],
+    [{x:0,y:350},{x:-10,y:360},{x:-108,y:362},{x:-108,y:400},{x:-86,y:406},{x:-86,y:414}],
+    [{x:-86,y:414},{x:-86,y:434},{x:-108,y:451},{x:-110,y:470},{x:0,y:460},{x:0,y:515},{x:0,y:545}],
+    [{x:0,y:545},{x:0,y:565},{x:30,y:570},{x:38,y:586},{x:85,y:582},{x:86,y:618}],
+    [{x:0,y:545},{x:0,y:565},{x:-30,y:565},{x:-93,y:560},{x:-105,y:600},{x:-80,y:604},{x:24,y:604},{x:24,y:642},{x:85,y:642},{x:86,y:618}],
+    [{x:86,y:618},{x:85,y:642},{x:10,y:668},{x:-18,y:695}],
     [{x:10,y:668},{x:-78,y:682},{x:-78,y:699}],
   ];
   window.RCQuality=Object.freeze({scale,groundAim,visibleTarget,stanceHeight,lesson,paths,instructionOwner,chipPosition,soundPan});

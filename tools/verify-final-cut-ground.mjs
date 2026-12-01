@@ -6,7 +6,7 @@ import {EXIT_END} from '../web/final-cut-ending.js';
 import {groundSnapshot,restoreGroundFeet,createGroundFeet,groundHomes} from '../web/final-cut-footwork.js';
 const checks=[],runs=[];
 for(const hz of [30,60,120])for(const kind of ['arrival','ending','late-gate','opposite-low','opposite-high']){
- const r=createRun(kind==='arrival'?{}:{checkpoint:2,ending:{age:EXIT_END,...(kind.startsWith('opposite')?{wreck:{x:kind==='opposite-low'?2.2:13.8,y:74,yaw:Math.PI/2}}:{})}});r.mode=kind==='arrival'?'playing':'aftermath';const end=kind==='arrival'?BOARD_WALK+BOARD_TURN:65;let prior=null,locked=0,swings=0,maxDrift=0,maxReach=0;
+ const r=createRun(kind==='arrival'?{arrival:{age:0,reached:true}}:{checkpoint:2,ending:{age:EXIT_END,...(kind.startsWith('opposite')?{wreck:{x:kind==='opposite-low'?2.2:13.8,y:74,yaw:Math.PI/2}}:{})}});r.mode=kind==='arrival'?'playing':'aftermath';const end=kind==='arrival'?BOARD_WALK+BOARD_TURN:65;let prior=null,locked=0,swings=0,maxDrift=0,maxReach=0;
  for(let n=0;n<end*hz;n++){
   if(kind==='ending'||kind.startsWith('opposite')||kind==='late-gate'&&n/hz>38)r.player.y=101;
   step(r,{},1/hz);const j=kind==='arrival'?r.arrival.joe:r.ending.joe;if(kind==='arrival'&&j.climb>0)break;const feet=j.feet,homes=groundHomes(j);for(let i=0;i<2;i++){maxReach=Math.max(maxReach,Math.hypot(feet[i].x-homes[i].x,feet[i].y-homes[i].y));}assert(maxReach<.4,'Root outruns its ground supports');

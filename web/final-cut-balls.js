@@ -1,16 +1,17 @@
 import {clamp,distance,wrap,WALLS,FIXTURES,BREAKABLES,REFUGES,ROAD_FENCE,BOUNDS,inPlayableBounds,BELL,TELEMETRY_STAKES,LANES,isCut,solid,lineClear} from './final-cut-course.js';
 import {groundHeight,ACCESS_FENCE,ACCESS_GATE} from './final-cut-arrival-layout.js';
 import {refugeRoofEnvelopes} from './final-cut-architecture-layout.js';
-import {rigHit} from './final-cut-rig.js';
-import {swaleArmed} from './final-cut-basins.js';
+import {rigHit} from './final-cut-rig.js?v=20261201-review';
+import {swaleArmed,FAIRWAY_HYDRANTS,ringHydrant,basinById} from './final-cut-basins.js';
 
 export const BALL_CAPACITY=3,MAX_WORLD_BALLS=12,CHARGE_SECONDS=1.2;
 export const freshAim=()=>({active:false,held:0,power:0,plan:null});
 const radius=.055;
 const roofObstacles=refugeRoofEnvelopes(REFUGES);
 const BELL_TARGET={id:'bell-target',x:BELL.x,y:BELL.y,w:.86,d:.86,bottom:1.52,h:2.34};
+const HYDRANT_TARGETS=FAIRWAY_HYDRANTS.map(h=>({id:'hydrant-'+h.id,basin:h.id,x:h.x,y:h.y,w:.82,d:.82,bottom:.15,h:2.1}));
 const STAKE_TARGETS=TELEMETRY_STAKES.map(s=>({id:s.id,lane:s.lane,x:s.x,y:s.y,w:.62,d:.62,bottom:0,h:1.18}));
-const STATIC_CHIP_OBSTACLES=[...WALLS,...FIXTURES,...ROAD_FENCE,...ACCESS_FENCE,...roofObstacles];
+const STATIC_CHIP_OBSTACLES=[...WALLS,...FIXTURES.filter(f=>!f.id?.startsWith('valve-')||f.id==='valve-swale'),...ROAD_FENCE,...ACCESS_FENCE,...roofObstacles];
 const gateObstacle={...ACCESS_GATE};
 // The visible preview and moving ball sample this same piecewise trajectory.
 export function flightPoint(plan,t){
@@ -48,13 +49,14 @@ export function planChip(r,power=0){
  const p=r.player,yaw=p.yaw+p.rearAngle,range=(6+18*clamp(power,0,1))*clamp((1-Math.min(.15,p.pitch)*.65)*.15/Math.max(.15,p.pitch),.08,1.3),from={x:p.x,y:p.y,z:groundHeight(p)+.12};
  const end={x:p.x+Math.sin(yaw)*range,y:p.y+Math.cos(yaw)*range};end.z=groundHeight(end)+radius;
  const baseParabolic=(t)=>({x:from.x+(end.x-from.x)*t,y:from.y+(end.y-from.y)*t,z:from.z+(end.z-from.z)*t+4*clamp(1.2+power*1.5-p.pitch*.7,.5,3.4)*t*(1-t)});
- const plan={from,end,loft:clamp(1.2+power*1.5-p.pitch*.7,.5,3.4),duration:.6+.5*power,blocked:false,bellHit:false,stakeHit:null,ricochet:false,rolled:false,reason:'',points:[from]};
+ const plan={from,end,loft:clamp(1.2+power*1.5-p.pitch*.7,.5,3.4),duration:.6+.5*power,blocked:false,bellHit:false,hydrantHit:null,cabAim:false,stakeHit:null,ricochet:false,rolled:false,reason:'',points:[from]};
  gateObstacle.x=ACCESS_GATE.x-4*r.arrival.gate;
  const obstacles=[...STATIC_CHIP_OBSTACLES,gateObstacle,...BREAKABLES.filter(b=>!r.broken.includes(b.id))];
  let previous=from;
  for(let k=1;k<=48;k++){
   const point=baseParabolic(k/48);
-  // Check skill-shot bell strike and telemetry stake strike first!
+  if(!r.won&&!['waiting','disabled','bogged'].includes(r.rig.phase)&&point.z>1.85&&point.z<3.9&&Math.hypot(point.x-r.rig.x,point.y-r.rig.y)<1.45)plan.cabAim=true;
+  // Check skill-shot bell strike and pressurized hydrant strike first!
   const bellT=hitBox(previous,point,BELL_TARGET);
   if(bellT!==null&&Math.hypot(point.x-from.x,point.y-from.y)>2.5){
    const hitPt={x:previous.x+(point.x-previous.x)*bellT,y:previous.y+(point.y-previous.y)*bellT,z:previous.z+(point.z-previous.z)*bellT};
@@ -62,6 +64,17 @@ export function planChip(r,power=0){
    const dropEnd={x:BELL.x+(from.x-BELL.x)*.08,y:BELL.y+(from.y-BELL.y)*.08};dropEnd.z=groundHeight(dropEnd)+radius;
    for(let s=1;s<=6;s++){const u=s/6;plan.points.push({x:hitPt.x+(dropEnd.x-hitPt.x)*u,y:hitPt.y+(dropEnd.y-hitPt.y)*u,z:hitPt.z+(dropEnd.z-hitPt.z)*(u*u)});}
    plan.bellHit=true;plan.end=dropEnd;plan.samples=plan.points;plan.target=dropEnd;return plan;
+  }
+  if(r.pump)for(const hyd of HYDRANT_TARGETS){
+   if(r.basins?.[hyd.basin]?.state==='spent')continue;
+   const ht=hitBox(previous,point,hyd);
+   if(ht!==null&&Math.hypot(point.x-from.x,point.y-from.y)>2.2){
+    const hitPt={x:previous.x+(point.x-previous.x)*ht,y:previous.y+(point.y-previous.y)*ht,z:previous.z+(point.z-previous.z)*ht};
+    plan.points.push(hitPt);
+    const dropEnd={x:hyd.x+(from.x-hyd.x)*.12,y:hyd.y+(from.y-hyd.y)*.12};dropEnd.z=groundHeight(dropEnd)+radius;
+    for(let s=1;s<=5;s++){const u=s/5;plan.points.push({x:hitPt.x+(dropEnd.x-hitPt.x)*u,y:hitPt.y+(dropEnd.y-hitPt.y)*u,z:hitPt.z+(dropEnd.z-hitPt.z)*(u*u)});}
+    plan.hydrantHit=hyd.basin;plan.end=dropEnd;plan.samples=plan.points;plan.target=dropEnd;return plan;
+   }
   }
   for(const stake of STAKE_TARGETS){
    if((r.telemetryCooldown?.[stake.lane]||0)>r.time)continue;
@@ -148,7 +161,7 @@ export function advanceBalls(r,i,dt,event,say){
   else{
    if(i.chipHeld)aim.held=Math.min(CHARGE_SECONDS,aim.held+dt);
    aim.power=aim.held/CHARGE_SECONDS;
-   const p=r.player,key=[p.x,p.y,p.yaw,p.pitch,p.rearAngle,aim.power,r.arrival.gate,r.cutRevision||0,r.broken.join(',')].join('|');
+   const p=r.player,key=[p.x,p.y,p.yaw,p.pitch,p.rearAngle,aim.power,r.arrival.gate,r.cutRevision||0,r.pump?1:0,r.stage||0,r.broken.join(',')].join('|');
    if(key!==aim.planKey){aim.plan=planChip(r,aim.power);aim.planKey=key;}
    if(i.chipRelease){
     if(aim.plan.blocked)say(r,'Shot held. '+aim.plan.reason+'.',3);
@@ -167,10 +180,10 @@ export function advanceBalls(r,i,dt,event,say){
    const fp=flightPoint(b.plan,b.age/b.plan.duration);
    if(fp.z>1.85&&fp.z<3.9&&Math.hypot(fp.x-r.rig.x,fp.y-r.rig.y)<1.45){
     b.hitRig=true;b.landed=true;b.x=fp.x;b.y=fp.y;b.z=groundHeight(fp)+radius;
-    r.lastSight=null;r.rig.rattled=3.5;r.stats.cabHits=(r.stats.cabHits||0)+1;r.saveSerial++;
+    r.lastSight=null;r.rig.rattled=4.0;r.stats.cabHits=(r.stats.cabHits||0)+1;r.saveSerial++;
     event(r,'cab-rattled',{x:fp.x,y:fp.y});
     r.dialogue='Joe: “That is leased telemetry equipment! Eyes on your own strip.”';r.dialogueTime=3.4;
-    say(r,'Clang! The ball rattles off Joe’s canopy — his work-lamp lock breaks for a moment.',4);
+    say(r,'Clang! Direct hit on Joe’s cab — his spotlight dazzles and breaks lock!',4);
     continue;
    }
   }
@@ -181,6 +194,15 @@ export function advanceBalls(r,i,dt,event,say){
     event(r,'bell',{x:BELL.x,y:BELL.y,byBall:true});event(r,'bell-shot',{x:BELL.x,y:BELL.y});
     say(r,swaleArmed(r)?'Pin high! The ball rings the groundskeeping bell across the flooded swale!':'Clean strike on the groundskeeping bell! Joe answers the call, though the swale is dry.',5);
     continue;
+   }
+   if(b.plan.hydrantHit&&!r.won){
+    const hyd=basinById(b.plan.hydrantHit);
+    if(ringHydrant(r,hyd,event,true)){
+     r.stats.bellShots=(r.stats.bellShots||0)+1;
+     event(r,'bell-shot',{x:hyd.x,y:hyd.y});
+     say(r,`Clang! Clean strike on the ${hyd.shortName} bell — Joe’s next charge locks onto that riser!`,5);
+     continue;
+    }
    }
    if(b.plan.stakeHit!==null&&b.plan.stakeHit!==undefined&&!r.won){
     const lane=b.plan.stakeHit,stake=TELEMETRY_STAKES[lane];

@@ -3,13 +3,13 @@ import {encounterQuiet} from './chase-encounter.js';
 const clamp=v=>Math.max(0,Math.min(1,v));
 const MIX_KEYS=['steps','bass','pulse','upper','bow'];
 const arrangements={
- departure:{tempo:62,steps:.5,bass:.45,pulse:0,upper:.12,bow:.2,notes:[0,0,7,6]},
- pursuit:{tempo:108,steps:2,bass:1,pulse:1,upper:1,bow:1,notes:[0,0,7,0,3,0,7,6,0,0,7,10,3,1,7,6]},
- escalation:{tempo:118,steps:2,bass:1,pulse:1.1,upper:1.15,bow:1,notes:[0,7,0,1,3,0,7,6,0,7,10,7,3,1,7,6]},
- flight:{tempo:130,steps:2,bass:.85,pulse:1.2,upper:1.25,bow:.65,notes:[0,0,1,0,7,6,0,1,0,0,3,1,7,6,1,0]},
- finale:{tempo:124,steps:2,bass:1.1,pulse:1,upper:.8,bow:1.3,notes:[0,7,6,3,0,7,6,1,0,3,1,0,6,3,1,0]},
- closing:{tempo:72,steps:1,bass:.7,pulse:.3,upper:.25,bow:.8,notes:[0,0,1,0,7,6,1,0]},
- relief:{tempo:72,steps:.5,bass:.3,pulse:0,upper:0,bow:.15,notes:[0,0,7,0]}
+ departure:{tempo:62,steps:.5,bass:.45,pulse:0,upper:.15,bow:.24,notes:[0,1,6,0]},
+ pursuit:{tempo:108,steps:2,bass:1,pulse:1,upper:1.05,bow:1.1,notes:[0,1,7,6,3,1,6,0,0,1,8,7,6,3,1,0]},
+ escalation:{tempo:118,steps:2,bass:1,pulse:1.1,upper:1.18,bow:1.15,notes:[0,6,1,0,3,1,7,6,0,8,7,6,3,1,6,1]},
+ flight:{tempo:130,steps:2,bass:.88,pulse:1.2,upper:1.28,bow:.82,notes:[0,1,0,6,0,1,7,6,0,1,3,1,8,6,1,0]},
+ finale:{tempo:124,steps:2,bass:1.1,pulse:1.05,upper:.92,bow:1.35,notes:[0,6,7,1,0,8,6,1,0,6,3,1,6,3,1,0]},
+ closing:{tempo:72,steps:1,bass:.72,pulse:.32,upper:.28,bow:.88,notes:[0,1,6,0,7,6,1,0]},
+ relief:{tempo:72,steps:.5,bass:.3,pulse:0,upper:0,bow:.15,notes:[0,0,6,0]}
 };
 export function scoreStage(run){
  const c=run.foot||run.cart;
@@ -24,7 +24,7 @@ export function createChaseScore(ctx,destination){
  const voices=['triangle','sawtooth','sawtooth','sine','sawtooth'].map((type,i)=>{
   const osc=ctx.createOscillator(),filter=ctx.createBiquadFilter(),gain=ctx.createGain();
   osc.type=type;osc.frequency.value=55;osc.detune.value=i===2?-9:i===4?7:0;
-  filter.type='lowpass';filter.frequency.value=250;filter.Q.value=.6;
+  filter.type='lowpass';filter.frequency.value=250;filter.Q.value=i===2||i===4?1.65:.85;
   gain.gain.value=0;osc.connect(filter);filter.connect(gain);gain.connect(destination);osc.start();
   return {osc,filter,gain};
  });
@@ -48,9 +48,10 @@ export function createChaseScore(ctx,destination){
   if(whole!==step){step=whole;const n=score.notes[whole%score.notes.length],root=55*Math.pow(2,n/12);
    glide(voices[0].osc.frequency,root,now,.012);
    glide(voices[1].osc.frequency,root*4,now,.025);
-   // A held, slightly beating minor ninth above the bass across each phrase.
-   glide(voices[2].osc.frequency,220*Math.pow(2,(Math.floor(whole/16)%2?1:0)/12),now,.2);
-   glide(voices[4].osc.frequency,root*2*Math.pow(2,3/12),now,.03);
+   // A held, beating minor-ninth / tritone horror suspension across each phrase.
+   const dreadInterval=Math.floor(whole/8)%2?1:6;
+   glide(voices[2].osc.frequency,220*Math.pow(2,dreadInterval/12),now,.18);
+   glide(voices[4].osc.frequency,root*2*Math.pow(2,(whole%4===3?6:1)/12),now,.03);
   }
   const allowed=active&&!run.death&&['driving','sealing'].includes(run.mode)&&!run.finale?.latched;
   duck=run.experience?.silence.phase==='quiet'?.025:run.experience?.silence.phase==='restart'?.15:run.panic?.phase==='reveal'?.08:run.joe.ram?.phase==='lineup'||run.pressure?.phase==='gather'||['commit_warning','signal'].includes(run.hunt?.phase)?.32:(run.impact?.age??99)<.5?.25:gap<18?.65:1;

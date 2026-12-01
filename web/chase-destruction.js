@@ -38,20 +38,29 @@ export function constrainMaintenanceProps(run,actor,from,kind){
  return hit;
 }
 export function strikeWreck(run,from){
- if(!run.foot||run.cart.health>0||run.wreck.crush>=1)return false;
- const j=run.joe,w=run.wreck,incoming=Math.abs(j.speed);
- if(distance(j,run.cart)>7&&distance(from,run.cart)>7)return false;
- if(!constrainVehicleMotion(j,from,run.cart,'mower','cart'))return false;
+ if(!run.foot||run.wreck.crush>=1)return false;
+ const j=run.joe,w=run.wreck,c=run.cart,incoming=Math.abs(j.speed);
+ if(distance(j,c)>7&&distance(from,c)>7)return false;
+ if(!constrainVehicleMotion(j,from,c,'mower','cart'))return false;
  if(w.cooldown>0||incoming<.4)return true;
- const dx=run.cart.x-j.x,dy=run.cart.y-j.y,d=Math.hypot(dx,dy)||1,power=clamp(incoming*.65,2.4,11);
+ const dx=c.x-j.x,dy=c.y-j.y,d=Math.hypot(dx,dy)||1,power=clamp(incoming*.65,2.4,11);
  w.vx=dx/d*power;w.vy=dy/d*power;w.spin=clamp((dx*Math.cos(j.yaw)-dy*Math.sin(j.yaw))*.35,-.8,.8);
- w.crush=clamp(w.crush+.18+incoming*.018,0,1);w.hits++;w.lastHit=run.time;w.cooldown=.32;
- run.events.push({type:'wreck-struck',crush:w.crush,time:run.time});emitCourseCue(run.courseFX,'metal',run.cart,clamp(incoming/15,.4,1));
+ w.hits++;w.lastHit=run.time;w.cooldown=.32;
+ if(c.health>0){
+  const dmg=Math.max(18,Math.round(incoming*3.2*(run.difficulty?.damage||1)));
+  c.hits++;c.health=Math.max(0,c.health-dmg);
+  if(c.health<=0){c.failedAt??=run.time;run.boardHold=0;run.message='Joe wrecked your parked cart · keep running!';run.messageTime=3.5;run.events.push({type:'parked-cart-wrecked',time:run.time});}
+  else run.events.push({type:'parked-cart-struck',damage:dmg,health:c.health,time:run.time});
+ }else{
+  w.crush=clamp(w.crush+.18+incoming*.018,0,1);
+  run.events.push({type:'wreck-struck',crush:w.crush,time:run.time});
+ }
+ emitCourseCue(run.courseFX,'metal',c,clamp(incoming/15,.4,1));
  j.repath=0;return true;
 }
 export function advanceWreck(run,dt){
  const w=run.wreck;if(!w)return;w.cooldown=Math.max(0,w.cooldown-dt);
- if(!run.foot||run.cart.health>0)return;
+ if(!run.foot||(run.cart.health>0&&Math.hypot(w.vx,w.vy)<.01&&Math.abs(w.spin)<.005))return;
  const c=run.cart,steps=Math.max(1,Math.ceil(Math.hypot(w.vx,w.vy)*dt/.1));
  for(let i=0;i<steps;i++){
   const from={x:c.x,y:c.y,yaw:c.yaw},to={...c,x:c.x+w.vx*dt/steps,y:c.y+w.vy*dt/steps,yaw:c.yaw+w.spin*dt/steps};
@@ -60,7 +69,9 @@ export function advanceWreck(run,dt){
   c.x=to.x;c.y=to.y;c.yaw=to.yaw;
   if(hit){w.vx=w.vy=w.spin=0;break;}
  }
- const drag=Math.exp(-dt*2.8);w.vx*=drag;w.vy*=drag;w.spin*=drag;c.speed=0;
+ const drag=Math.exp(-dt*(c.health>0?3.4:2.8));w.vx*=drag;w.vy*=drag;w.spin*=drag;
+ if(Math.hypot(w.vx,w.vy)<.01)w.vx=w.vy=0;if(Math.abs(w.spin)<.005)w.spin=0;
+ c.speed=0;
 }
 
 export function mowerMouthTarget(run){
