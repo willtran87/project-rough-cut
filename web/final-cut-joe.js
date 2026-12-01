@@ -129,9 +129,20 @@ export function createFinalCutJoe(actor,clips,scene,body,steering,cutControl){
   actor.updateMatrixWorld(true);
   standOnGround(j);
   handCount=0;action=j.phase;
+  const walkCycle=j.walk*2*Math.PI/(.46/.62);
+  if(chest&&gait>0){
+   chest.rotateY(-Math.cos(walkCycle)*.032*gait);
+   chest.rotateZ(Math.sin(walkCycle)*.018*gait);
+   chest.rotateX(.035*gait);
+  }
+  if(head&&gait>0){
+   head.rotateY(Math.cos(walkCycle)*.018*gait);
+   head.rotateX(-.02*gait);
+  }
+  actor.updateMatrixWorld(true);
   for(const a of arms){
-   if(!a.upper||!a.lower||!a.hand)continue;const swing=Math.sin(j.walk*2*Math.PI/(.46/.62))*a.side*.12*gait;
-   actor.localToWorld(_v0.set(a.side*.28,.87,.27+swing));_v1.set(a.side,-.7,.2).transformDirection(actor.matrixWorld);
+   if(!a.upper||!a.lower||!a.hand)continue;const swing=Math.sin(walkCycle)*a.side*.14*gait,lift=Math.max(0,Math.sin(walkCycle)*a.side)*.035*gait;
+   actor.localToWorld(_v0.set(a.side*.275,.87+lift,.27+swing));_v1.set(a.side,-.7,.2).transformDirection(actor.matrixWorld);
    a.hand.getWorldQuaternion(_q0);
    handError=Math.max(handError,solveTwoBoneGrip(a.upper,a.lower,a.hand,_v0,_v1,_q0));
    recordHand(a.side,_v0,a.hand);

@@ -1,7 +1,8 @@
 import {irrigationPhase} from '../web/chase-irrigation.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {chaseActor} from '../web/chase-player.js';
+import {chaseActor,canEnterCart} from '../web/chase-player.js';
+import {captureEscape,readEscape,restoreEscape,escapeCopy} from '../web/chase-outcome.js';
 import {createRun,updateRun} from '../web/back-nine-sim.js';
 import {COURSE,angleDelta,clamp,distance,blocked,lineClear,planMowerRoute} from '../web/back-nine-course.js';
 const checks=[];const check=(name,f)=>{f();checks.push(name)};const step=(r,input,n)=>{for(let i=0;i<n;i++)updateRun(r,input,1/60)};
@@ -12,6 +13,41 @@ check('Wet turf and bunker handling differ from the road',()=>{const a=createRun
 check('Mower routes around solid clubhouse without corner cutting',()=>{const from={x:4,y:770},to={x:4,y:820},plan=planMowerRoute(from,to);assert(plan.points.length>2);assert(plan.expanded<1600);let prior=from;for(const p of plan.points){assert(lineClear(prior,p),JSON.stringify({prior,p}));prior=p;}assert(distance(prior,to)<1);});
 check('Hidden stationary player does not update Joe knowledge',()=>{const r=createRun();r.mode='driving';r.grace=0;Object.assign(r.cart,{x:4,y:820});Object.assign(r.joe,{x:4,y:770,lastSeen:{x:0,y:760},seenAge:1});step(r,{},1);assert.deepEqual(r.joe.lastSeen,{x:0,y:760});assert.equal(r.joe.mode,'search');});
 check('Stationary player can be caught; a fresh attempt starts at the shed',()=>{const r=createRun(1);r.mode='driving';r.grace=0;for(let i=0;i<7200&&['driving','dying'].includes(r.mode);i++)step(r,{},1);assert.equal(r.mode,'caught');assert(r.foot);assert.equal(r.cart.health,0);const retry=createRun();assert.equal(retry.checkpoint,0);assert.equal(retry.cart.hits,0);assert.equal(retry.cart.y,14);});
+check('Voluntary cart exit, boarding, station priority, and parked-cart collision',()=>{
+ const r=createRun();r.mode='driving';r.grace=0;Object.assign(r.cart,{x:0,y:40,yaw:0,speed:6});Object.assign(r.joe,{x:0,y:5,yaw:0,speed:0});
+ // Quick toggle exits onto foot with zero invulnerability exploit and lets the cart coast.
+ step(r,{toggleVehicle:true},1);assert(r.foot&&r.foot.voluntary);assert.equal(r.foot.invulnerable,0);assert.equal(r.grace,0);assert(r.cart.health===100);
+ step(r,{},30);assert(r.cart.y>40.5,'Abandoned rolling cart coasts to rest');
+ // Move alongside the parked cart and re-board via Use hold.
+ Object.assign(r.foot,{x:r.cart.x-1.9,y:r.cart.y,yaw:0,viewYaw:0});assert(canEnterCart(r));
+ step(r,{use:true,explicitUse:true},22);assert.equal(r.foot,null,'Holding Use near parked cart boards it');
+ // Continued finger hold on Use is latched so it does not immediately exit again.
+ step(r,{use:true,explicitUse:true},50);assert.equal(r.foot,null,'Latched Use hold never auto-exits after boarding');
+ step(r,{use:false,explicitUse:false},1);
+ // Fresh Use hold away from stations exits once stopped.
+ step(r,{use:true,explicitUse:true},40);assert(r.foot,'Holding Use away from stations exits cart');
+ // Re-board with quick toggle.
+ Object.assign(r.foot,{x:r.cart.x-1.9,y:r.cart.y});step(r,{},25);step(r,{toggleVehicle:true},1);assert.equal(r.foot,null);
+ // Station priority: holding Use under a relay shelter recovers the crew log without exiting the cart.
+ const sh=COURSE.checkpoints[0];Object.assign(r.cart,{x:sh.x,y:sh.y,speed:0});Object.assign(r.joe,{x:sh.x,y:sh.y-40});
+ step(r,{use:true,explicitUse:true},90);assert.equal(r.foot,null,'Shelter interaction keeps player in cart');assert(r.story.collected&1);
+ // Garage bay never dismounts driver on Use hold even before shutter release.
+ r.checkpoint=2;r.exitRelease.released=false;r.exitRelease.open=0;Object.assign(r.cart,{x:-23,y:805,yaw:0,speed:0});step(r,{use:false,explicitUse:false},1);
+ step(r,{use:true,explicitUse:true},90);assert.equal(r.foot,null,'Garage bay Use hold never dismounts driver');
+ // Closed garage shutter blocks boarding through the door.
+ Object.assign(r.cart,{x:-23,y:798.2,yaw:0,speed:0});step(r,{},25);step(r,{toggleVehicle:true},1);assert(r.foot);
+ Object.assign(r.foot,{x:-23,y:801.1,yaw:0,viewYaw:0});assert.equal(canEnterCart(r),false,'Closed shutter blocks boarding across doorway');
+ // Parked intact cart collides with Joe's mower and can be wrecked.
+ const p=createRun();p.mode='driving';p.grace=0;Object.assign(p.cart,{x:0,y:60,yaw:0,speed:0,health:30});Object.assign(p.joe,{x:0,y:54,yaw:0,speed:12});
+ step(p,{toggleVehicle:true},1);assert(p.foot);Object.assign(p.foot,{x:-8,y:60});
+ for(let i=0;i<90&&p.cart.health>0;i++){p.joe.yaw=0;p.joe.speed=12;step(p,{},1);}
+ assert.equal(p.cart.health,0,'Joe wrecks a parked cart in his path');assert.equal(canEnterCart(p),false);
+ // On-foot escape with an intact parked cart serializes and restores cleanly.
+ const e=createRun(2);e.mode='driving';Object.assign(e.cart,{x:-23,y:790,yaw:0,health:84});e.foot={x:-23,y:806,yaw:0,viewYaw:0,onFoot:true};
+ const rec=captureEscape(e);assert.equal(rec.kind,'on-foot');assert.equal(rec.health,84);assert(readEscape(rec));
+ const restored=createRun();assert(restoreEscape(restored,rec));assert.equal(restored.cart.health,84);assert.equal(restored.cart.failedAt,undefined);
+ assert.match(escapeCopy(rec).story,/parked cart/);
+});
 const drives=[];
 for(const scenario of [{start:0},{start:1},{start:2},{start:0,branch:1},{start:0,branch:2},{start:0,branch:3},{start:0,branch:4},{start:0,branch:5},{start:0,branch:6},{start:0,branch:7},{start:0,branch:8},{start:0,branch:9}]){
  const {start,branch}=scenario;let drivingRoute=COURSE.paths[0];if(branch){const alt=COURSE.paths[branch],first=drivingRoute.findIndex(p=>p[1]===alt[0][1]),last=drivingRoute.findIndex(p=>p[1]===alt.at(-1)[1]);drivingRoute=[...drivingRoute.slice(0,first),...alt,...drivingRoute.slice(last+1)];}

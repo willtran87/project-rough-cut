@@ -98,8 +98,8 @@ export function createMachineFinishMaterial(tireFilm=null){
    float wear=(1.0-smoothstep(.003,.024,edge))*cluster;
    float chipCore=(1.0-smoothstep(.002,.014,edge))*step(.52,cluster);
    float primerRing=(1.0-smoothstep(.011,.025,edge))*step(.44,cluster)*(1.0-chipCore);
-   vec3 steel=texture2D(map,(vec2(1.0,1.0)+local)/vec2(4.0,2.0)).rgb;
    if(kind<.5||(kind>1.5&&kind<2.5)){
+    vec3 steel=texture2D(map,(vec2(1.0,1.0)+local)/vec2(4.0,2.0)).rgb;
     pigment=mix(pigment,pigment*vec3(.38,.36,.32),primerRing*.72);
     pigment=mix(pigment,steel,max(wear*.56,chipCore*.78));
     // Crisp panel-margin lap seam and spaced pixel rivets on sheet-metal housings.
@@ -115,6 +115,7 @@ export function createMachineFinishMaterial(tireFilm=null){
      pigment*=1.0-rivetShadow*.32;
     }
    }else if(kind>2.5&&kind<3.5){
+    vec3 steel=texture2D(map,(vec2(1.0,1.0)+local)/vec2(4.0,2.0)).rgb;
     pigment=mix(pigment,steel,wear*.55);
    }else if(kind<1.5){
     pigment*=1.0+wear*.18;

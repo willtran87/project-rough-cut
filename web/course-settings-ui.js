@@ -2,7 +2,7 @@
 (() => {
   const shell=document.getElementById('game-shell'),panel=document.createElement('section');
   panel.id='course-settings';panel.hidden=true;panel.setAttribute('aria-label','Settings');
-  panel.innerHTML='<div class="course-settings-card"><header><div><small data-settings-context></small><h1>Settings</h1></div><button type="button" data-settings-command="return">Return</button></header><nav aria-label="Settings categories"></nav><div class="course-settings-scroll"><div class="course-settings-rows"></div><section class="course-settings-presets" hidden><h2>Camera presets</h2><div></div><div class="course-look-preview" aria-label="Drag to test horizontal look"><span>Drag to test horizontal look</span><div class="course-look-ruler" aria-hidden="true"><b>Left</b><b>Center</b><b>Right</b></div><i aria-hidden="true"></i></div></section><p class="course-settings-help"></p><section class="course-settings-danger" hidden><h2>Save data</h2><p>Erase chapter unlocks, checkpoints, records, and achievements while keeping your settings.</p><button type="button" data-settings-command="reset-campaign" class="rc-danger-button">Reset campaign progress…</button></section></div><footer><p role="status" data-settings-status></p><div class="course-settings-actions"></div><small data-settings-hint></small></footer></div>';
+  panel.innerHTML='<div class="course-settings-card"><header><div class="course-settings-title"><small data-settings-context></small><h1>Settings</h1></div><div class="course-settings-mark" aria-hidden="true"><span>GROUNDS LEDGER</span><svg viewBox="0 0 200 116" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 94V20h156v74M28 26h144v61H28zM28 58h144M46 26v61M67 26v61M88 26v61M110 26v61M131 26v61M152 26v61M14 94h172M18 13h164M18 10v6M182 10v6"/><rect x="92" y="51" width="16" height="13"/></svg></div><button type="button" data-settings-command="return">Return</button></header><nav aria-label="Settings categories"></nav><div class="course-settings-scroll"><div class="course-settings-rows"></div><section class="course-settings-presets" hidden><h2>Camera presets</h2><div></div><div class="course-look-preview" aria-label="Drag to test horizontal look"><span>Drag to test horizontal look</span><div class="course-look-ruler" aria-hidden="true"><b>Left</b><b>Center</b><b>Right</b></div><i aria-hidden="true"></i></div></section><p class="course-settings-help"></p><section class="course-settings-danger" hidden><h2>Save data</h2><p>Erase chapter unlocks, checkpoints, records, and achievements while keeping your settings.</p><button type="button" data-settings-command="reset-campaign" class="rc-danger-button">Reset campaign progress…</button></section></div><footer><p role="status" data-settings-status></p><div class="course-settings-actions"></div><small data-settings-hint></small></footer></div>';
   shell.append(panel);let api=null,layout='',selected='',wasOpen=false;
   const rows=panel.querySelector('.course-settings-rows'),nav=panel.querySelector('nav'),actions=panel.querySelector('.course-settings-actions'),scroller=panel.querySelector('.course-settings-scroll'),presets=panel.querySelector('.course-settings-presets'),danger=panel.querySelector('.course-settings-danger');
   panel.querySelector('[data-settings-command="reset-campaign"]').onclick=()=>window.RCProgression?.promptReset?.();
@@ -21,6 +21,13 @@
   let signature='';
   function render(data,controls){
     api=controls;const next=JSON.stringify(data);if(!panel.hidden&&signature===next)return;signature=next;panel.hidden=false;panel.style.setProperty('--settings-scale',data.scale);panel.dataset.page=data.page;
+    const ch=window.RCChapterSelect?.selected?.();
+    if(ch?.art)panel.style.setProperty('--settings-art',`url("${ch.art}")`);
+    const bp=ch?.id&&window.RCLaunchScreens?.blueprint?.(ch.id);
+    if(bp){
+      const mark=panel.querySelector('.course-settings-mark');
+      if(mark&&mark.dataset.bp!==ch.id){mark.dataset.bp=ch.id;mark.querySelector('span').textContent=bp[0];mark.querySelector('svg').innerHTML=bp[1];}
+    }
     panel.querySelector('h1').textContent=data.page==='bindings'?'Key bindings':'Settings';
     panel.querySelector('[data-settings-context]').textContent=data.context;
     panel.querySelector('[data-settings-command="return"]').textContent=data.page==='bindings'?'Back to settings':'Return';

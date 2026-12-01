@@ -17,7 +17,7 @@ const COURSE_ASSETS=[
  './assets/optimized/back-nine-hair-v1.webp',
  './assets/models/ghost-joe.glb?v=20261107-motion',
  './assets/optimized/back-nine-face-v1.webp',
- './assets/optimized/back-nine-storm-density-v1.webp',
+ './assets/optimized/rough-cut-cloud-atlas-v2.webp',
  './assets/optimized/back-nine-glass-v1.webp',
  './assets/optimized/rough-cut-needle-sprays-v1.webp',
  './assets/optimized/rough-cut-verge-atlas-v1.webp',

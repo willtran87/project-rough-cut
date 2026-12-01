@@ -16,6 +16,19 @@ export const ACCESS={id:'course-access',x:-3.5,y:17.3,label:'Open the final roun
 export const OVERLOOK_ACCESS={id:'course-access',x:-3.5,y:4.1,label:'Begin final round · watch from the overlook'};
 export const ACCESS_GATE={x:-2,y:19.5,w:4,d:.12,h:1.1};
 export const ACCESS_FENCE=[{x:-14.5,y:19.5,w:21,d:.12,h:1.1},{x:12.5,y:19.5,w:25,d:.12,h:1.1}];
+export const POT_BUNKERS=[
+ {id:'bunker-south',name:'south pot bunker',x:-4.2,y:35.5,rx:2.65,ry:2.15,depth:.95},
+ {id:'bunker-mid',name:'central pot bunker',x:8.5,y:41.8,rx:2.65,ry:2.15,depth:.95},
+ {id:'bunker-north',name:'north pot bunker',x:1.5,y:58.2,rx:2.65,ry:2.15,depth:.95},
+];
+export function potBunkerAt(p){
+ for(let i=0;i<POT_BUNKERS.length;i++){
+  const b=POT_BUNKERS[i],u=Math.hypot((p.x-b.x)/b.rx,(p.y-b.y)/b.ry);
+  if(u<1.26)return {bunker:b,u};
+ }
+ return null;
+}
+export function inPotBunker(p){const hit=potBunkerAt(p);return !!hit&&hit.u<=.86?hit.bunker:null;}
 export const BOARDING_PATH=[{x:30.5,y:18},{x:OPENING_RIG.x+.45,y:OPENING_RIG.y-2.08}];
 export const ARRIVAL_WALLS=[
  {id:'overlook-west',x:-8,y:0,w:.35,d:10,h:OVERLOOK.h+1.1},
@@ -29,6 +42,13 @@ export const ARRIVAL_WALLS=[
  ]),
 ];
 export function groundHeight(p){
+ const pb=potBunkerAt(p);
+ if(pb){
+  const {bunker:b,u}=pb;
+  if(u<=.68)return -b.depth;
+  if(u<=.96){const t=(u-.68)/.28,s=t*t*(3-2*t);return -b.depth*(1-s)+.12*s;}
+  const rim=(1.26-u)/.30;return .12*Math.sin(Math.max(0,Math.min(1,rim))*Math.PI*.5);
+ }
  if(p.x<-8.1||p.x>4.1)return 0;
  if(p.y>=-5&&p.y<=5)return OVERLOOK.h;
  if(p.x<-4.1||p.x>.1)return 0;

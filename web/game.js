@@ -20,14 +20,15 @@ import {createTouchRunControl} from './touch-run-control.js';
 import {createGamepadSession} from './gamepad-session.js';
 import {createDOMGamepadMenu} from './dom-gamepad-menu.js';
 import {actionBindings,keyLabel,onFootActionVerb,bindingCodeAllowed as allowedBindingCode} from './control-profiles.js';
-import {campaignPreferences,preferenceWriter,readRecord,writeRecord} from './preference-store.js?v=20261119-polish';
+import {campaignPreferences,preferenceWriter,readRecord,writeRecord} from './preference-store.js';
 import {descriptiveMessage,levelOneMessage} from './message-presentation.js?v=20261118-quiet-narration';
 import { ghostSchedulingPolicy } from './ghost-scheduling.js';
 import { createAtmosphericAudio } from './atmospheric-audio.js?v=20261112-regional-sound';
+import { createHorrorScore } from './horror-music.js';
 import { createMouseLook } from './mouse-look.js';
 import { advanceCartTimer, courseSoundMix } from './encounter-timing.js';
 import { COURSE_CIRCUITS, CIRCUIT_SECONDS, circuitPower, advanceCircuits, traceUnseenSeconds } from './course-circuits.js';
-import { createOpeningStory, OPENING_SLIDES } from './opening-story.js?v=20261120-keys';
+import { createOpeningStory, OPENING_SLIDES } from './opening-story.js?v=20261201-review';
 import { freshCourseArrival, advanceCourseArrival, arrivalPhoneVisible } from './course-arrival.js';
 import { freshFirstImpression, advanceFirstImpression, TEE_ANOMALY } from './course-first-impression.js';
 import {zoneCueAnchor,zoneCueSound} from './zone-cue-scene.js';
@@ -35,7 +36,8 @@ import {freshZoneCueQueue,requestZoneCue,advanceZoneCue,zoneCuePriority} from '.
 import {OLD_FINISH,freshDeadGreen,advanceDeadGreen} from './dead-green.js';
 import { createCourseAnnouncement } from './course-announcement.js';
 import { onFootCameraMotion } from './on-foot-camera-motion.js';
-import { createJoeVoice } from './joe-voice.js';
+import { createJoeVoice } from './joe-voice.js?v=20261201-review';
+import { createCampaignDread } from './campaign-dread.js';
 import {clamp,lerp,smoothstep,inverseLerp,hash,wrapRadians,worldDistance} from './night-order/math.js?v=20261119-extract';
 import {createNightFeel} from './night-order/feel.js?v=20261119-polish';
 import {createPondChorus} from './night-order/ambience.js?v=20261119-polish';
@@ -374,9 +376,7 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
     { id: "film_grain", group: "presentation", label: "FILM GRAIN", key: "filmGrain", type: "toggle" },
     { id: "rumble", group: "presentation", label: "CONTROLLER RUMBLE", key: "rumble", type: "slider", min: 0, max: 1, step: 0.25 },
   ];
-  // The course map was removed as a player option. Its drawing and route code
-  // remain for the listening view; nothing below can open it while this is false.
-  const COURSE_MAP_ENABLED = false;
+  const COURSE_MAP_ENABLED = true;
   const KEYBOARD_BINDING_ROWS = [
     { id: "move_up", label: "MOVE FORWARD", defaultCode: "KeyW" },
     { id: "move_left", label: "MOVE LEFT", defaultCode: "KeyA" },
@@ -388,7 +388,7 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
     { id: "look_back", label: "LOOK BEHIND", defaultCode: "KeyQ" },
     { id: "interact", label: "INTERACT / RECLAIM", defaultCode: "KeyE" },
     { id: "chip", label: "AIM / CHIP", defaultCode: "Space" },
-    { id: "controls", label: "PAUSE / CONTROLS", defaultCode: "KeyH" },
+    { id: "controls", label: "COURSE MAP", defaultCode: "KeyH" },
   ];
   const RESERVED_BINDING_CODES = new Set([
     "Escape",
@@ -1501,8 +1501,8 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
   const BALL_ROLL_STEP = 0.72;
   const BALL_ROLL_MAX_DISTANCE = 24;
   const TEE_PRACTICE_TARGET = {
-    x: 0,
-    y: 94,
+    x: -34,
+    y: 84,
     radius: 18,
   };
   const TEE_PRACTICE_EXIT_Y = 80;
@@ -1891,7 +1891,7 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
   };
   const REVIEW_LIGHTS_OUT_DURATION = 18;
   const ESCAPE_FILING_DURATION = {
-    shed: 4.2,
+    shed: 7.8,
     drain: 5.2,
   };
   const ESCAPE_SEAL_DURATION = 1.2;
@@ -2750,7 +2750,7 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
     { id: "audit-tools", kind: "tools", x: 4, y: 139, scale: 0.92 },
     { id: "audit-bag", kind: "bag", x: 32, y: 172, scale: 0.86 },
     { id: "water-hose", kind: "hose", x: -16, y: 214, scale: 0.9 },
-    { id: "water-balls", kind: "balls", x: -38, y: 254, scale: 0.84 },
+    { id: "water-balls", kind: "balls", x: -30, y: 256, scale: 0.84 },
     { id: "club-tools", kind: "tools", x: 10, y: 332, scale: 0.9 },
     { id: "service-stones", kind: "stones", x: 8, y: 392, scale: 0.82 },
     { id: "service-bag", kind: "bag", x: -30, y: 444, scale: 0.84 },
@@ -2864,8 +2864,8 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
     { id: "range-exit-left", kit: "expanded", type: 0, tunnelWing: "left", x: -11, y: 627, radius: 15, radiusX: 15, radiusY: 7, coverRadius: 23, scale: 1.06, blocks: true, sight: true, draw: false, landmark: "release intake" },
     { id: "range-exit-right", kit: "expanded", type: 0, tunnelWing: "right", x: 59, y: 627, radius: 15, radiusX: 15, radiusY: 7, coverRadius: 23, scale: 1.06, blocks: true, sight: true, draw: false, landmark: "release intake" },
     { id: "release-hedge-west", asset: "hedge-hide", kit: "base", type: 0, x: -88, y: 646, radius: 18, radiusX: 22, radiusY: 8, coverRadius: 28, scale: 1.06, blocks: true, sight: true, landmark: "release hedge" },
-    { id: "release-cart", kit: "expanded", type: 1, x: -56, y: 657, radius: 18, radiusX: 20, radiusY: 8, coverRadius: 27, scale: 1.02, blocks: true, sight: true, landmark: "release cart" },
-    { id: "release-board", kit: "expanded", type: 4, x: 76, y: 670, radius: 11, radiusX: 7, radiusY: 5, coverRadius: 19, scale: 0.96, blocks: true, sight: true, landmark: "release board" },
+    { id: "release-cart", kit: "expanded", type: 1, x: -44, y: 657, radius: 18, radiusX: 20, radiusY: 8, coverRadius: 27, scale: 1.02, blocks: true, sight: true, landmark: "release cart" },
+    { id: "release-board", kit: "expanded", type: 4, x: 82, y: 660, radius: 11, radiusX: 7, radiusY: 5, coverRadius: 19, scale: 0.96, blocks: true, sight: true, landmark: "release board" },
     { id: "release-stone", asset: "stone-cover", kit: "base", type: 1, x: 58, y: 678, radius: 17, radiusX: 19, radiusY: 8, coverRadius: 24, scale: 1.02, blocks: true, sight: true, landmark: "release stone cover" },
     // The final approach is an open forecourt. Do not place a second hedge
     // gate between the release intake and the shed's interaction apron.
@@ -2882,11 +2882,22 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
   }
   Object.assign(COURSE_OBSTACLES.find(o=>o.id==='start-hedge'),{x:-78,y:38,radiusX:18,radiusY:6});
   Object.assign(COURSE_OBSTACLES.find(o=>o.id==='start-boundary'),{x:91,y:23,radiusX:10,radiusY:6});
-  Object.assign(COURSE_OBSTACLES.find(o=>o.id==='service-cart'),{x:70,y:58});
+  Object.assign(COURSE_OBSTACLES.find(o=>o.id==='service-cart'),{x:60,y:60});
   Object.assign(COURSE_OBSTACLES.find(o=>o.id==='course-sign'),{x:-54,y:48,radiusX:3,radiusY:2.5});
-  Object.assign(COURSE_OBSTACLES.find(o=>o.id==='mid-boundary'),{x:78,y:95,radiusX:10,radiusY:5});
+  Object.assign(COURSE_OBSTACLES.find(o=>o.id==='mid-boundary'),{x:74,y:98,radiusX:10,radiusY:4.5});
   Object.assign(COURSE_OBSTACLES.find(o=>o.id==='service-hedge-west'),{x:-78,radiusX:16});
   Object.assign(COURSE_OBSTACLES.find(o=>o.id==='service-pond'),{x:-67,radiusX:20});
+  for(const p of [
+    ...NIGHT_ORDER_ACTIONS.map(a=>({id:`plinth-${a.id}`,x:a.x,y:a.y,landmark:a.shortLabel.toLowerCase()})),
+    {id:"plinth-review-a",x:-18,y:350,landmark:"supply locker"},
+    {id:"plinth-review-b",x:10,y:448,landmark:"supply locker"},
+    {id:"plinth-review-c",x:-42,y:614,landmark:"supply locker"},
+    {id:"plinth-practice",x:TEE_PRACTICE_TARGET.x,y:TEE_PRACTICE_TARGET.y,landmark:"practice target"},
+    {id:"plinth-shed-key",x:KEY_POINT.x,y:KEY_POINT.y,landmark:"shed key post"},
+    {id:"plinth-sprinkler",x:SPRINKLER_POINT.x,y:SPRINKLER_POINT.y,landmark:"drain valve"},
+  ])COURSE_OBSTACLES.push({id:p.id,kind:"station-plinth",x:p.x,y:p.y,radius:3.2,radiusX:3.4,radiusY:2.8,coverRadius:0,blocks:true,sight:false,draw:false,landmark:p.landmark});
+  for(const [id,zx,zz]of [["zone-audit",-7.5,-15.2],["zone-water",-4.2,-28.2],["zone-clubhouse",-10.2,-44.96],["zone-maze",5.4,-58.56],["zone-dead",5.2,-73.6],["zone-range",8.4,-86.6],["zone-release",-4.2,-101.6]])
+    COURSE_OBSTACLES.push({id,kind:"zone-sign",shape:"box",x:zx/0.1152,y:-zz/0.16,radius:4,radiusX:7.2,radiusY:1.1,coverRadius:0,blocks:true,sight:false,draw:false,landmark:"zone sign"});
   const SHED_APPROACH_ROUTE = [
     { x: 24, y: 640 },
     { x: -18, y: 654 },
@@ -4723,9 +4734,9 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
       const working = NIGHT_ORDER_ACTIONS.find(a => a.id === (hole.quietLog.id || "field-log")), percent = Math.round(hole.quietLog.progress / hole.quietLog.duration * 100);
       const quietStamp = hole.quietLog.quiet && working.id === "field-log";
       return interactionPromptResult(
-        quietStamp ? `QUIET FILING ${percent}% // STAY CROUCHED + STILL`
-          : hole.quietLog.quiet ? `${STATION_WORK[working.id].verb} ${percent}% // STAY STILL`
-          : `${STATION_WORK[working.id].verb} ${percent}% // ${STATION_WORK[working.id].beat} ${hole.quietLog.beats}/${STATION_WORK_BEATS} // STAND YOUR GROUND`,
+        quietStamp ? `QUIET FILING ${percent}% // BEAT ${hole.quietLog.beats}/${STATION_WORK_BEATS} // HOLD ${keyboardBindingLabel("interact")}`
+          : hole.quietLog.quiet ? `${STATION_WORK[working.id].verb} ${percent}% // BEAT ${hole.quietLog.beats}/${STATION_WORK_BEATS} // HOLD ${keyboardBindingLabel("interact")}`
+          : `${STATION_WORK[working.id].verb} ${percent}% // ${STATION_WORK[working.id].beat} ${hole.quietLog.beats}/${STATION_WORK_BEATS} // RELEASE ${keyboardBindingLabel("interact")} TO DUCK`,
         working.id, working.shortLabel, null, "active", quietStamp ? "FILING QUIETLY" : "WORKING",
       );
     }
@@ -4836,11 +4847,14 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
         fieldActionCommitmentPreview(
           action,
         );
+      const bankedBeats = Math.min(STATION_WORK_BEATS - 1, hole.stationBeats?.[action.id] || 0);
+      const actionVerb = action.id === "field-log" && stationPlan(action).active ? "FILE QUIETLY" : action.label;
+      const beatSuffix = bankedBeats > 0 ? ` (${bankedBeats}/${STATION_WORK_BEATS} SAVED)` : "";
       return interactionPromptResult(
         inputCopy(
-          `${keyboardBindingLabel("interact")} — ${action.id === "field-log" && stationPlan(action).active ? "FILE QUIETLY" : action.label}`,
-          `A — ${action.id === "field-log" && stationPlan(action).active ? "FILE QUIETLY" : action.label}`,
-          `TAP USE — ${action.id === "field-log" && stationPlan(action).active ? "FILE QUIETLY" : action.label}`,
+          `HOLD ${keyboardBindingLabel("interact")} — ${actionVerb}${beatSuffix}`,
+          `HOLD A — ${actionVerb}${beatSuffix}`,
+          `HOLD USE — ${actionVerb}${beatSuffix}`,
         ),
         action.id,
         action.shortLabel,
@@ -4859,9 +4873,9 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
     ) {
       return interactionPromptResult(
         inputCopy(
-          `${keyboardBindingLabel("interact")} — TAKE SHED KEY`,
-          "A — TAKE SHED KEY",
-          "TAP USE — TAKE SHED KEY",
+          `${keyboardBindingLabel("interact")} — TAKE SHED KEY (SHED EXIT · BACK NINE)`,
+          "A — TAKE SHED KEY (SHED EXIT · BACK NINE)",
+          "TAP USE — TAKE SHED KEY (SHED EXIT)",
         ),
         "shed-key",
         "SHED KEY",
@@ -4876,9 +4890,9 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
     ) {
       return interactionPromptResult(
         inputCopy(
-          `${keyboardBindingLabel("interact")} — OPEN DRAIN VALVE`,
-          "A — OPEN DRAIN VALVE",
-          "TAP USE — OPEN DRAIN VALVE",
+          `${keyboardBindingLabel("interact")} — OPEN DRAIN VALVE (DRAIN EXIT · WETS TURF)`,
+          "A — OPEN DRAIN VALVE (DRAIN EXIT · WETS TURF)",
+          "TAP USE — OPEN DRAIN VALVE (DRAIN EXIT)",
         ),
         "sprinkler",
         "DRAIN VALVE",
@@ -4945,6 +4959,7 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
           );
     }
     if (
+      changeRequestEnabled(hole) &&
       !hole.changeRequestCollected &&
       !hole.appealUsed &&
       (worldDistance(
@@ -5029,14 +5044,14 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
       return interactionPromptResult(
         inputCopy(
           practiceRetry
-            ? `HOLD ${keyboardBindingLabel("chip")} — RETRY BELL // ${practiceRetry}`
-            : `HOLD ${keyboardBindingLabel("chip")} — LAND BALL IN PRACTICE RING (OPTIONAL)`,
+            ? `HOLD ${keyboardBindingLabel("chip")} — RETRY TARGET // ${practiceRetry}`
+            : `HOLD ${keyboardBindingLabel("chip")} — LAND BALL IN RANGE RING (OPTIONAL)`,
           practiceRetry
-            ? `HOLD X — RETRY BELL // ${practiceRetry}`
-            : "HOLD X — LAND BALL IN PRACTICE RING (OPTIONAL)",
+            ? `HOLD X — RETRY TARGET // ${practiceRetry}`
+            : "HOLD X — LAND BALL IN RANGE RING (OPTIONAL)",
           practiceRetry
-            ? `HOLD CHIP — RETRY BELL // ${practiceRetry}`
-            : "HOLD CHIP — LAND BALL IN PRACTICE RING (OPTIONAL)",
+            ? `HOLD CHIP — RETRY TARGET // ${practiceRetry}`
+            : "HOLD CHIP — LAND BALL IN RANGE RING (OPTIONAL)",
         ),
         "practice-bell",
         "FIELD TEST",
@@ -5279,6 +5294,10 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
       rule:
         "ready_action_or_immediate_route_defers_optional_advice_but_never_silences_an_active_escape_hazard",
     };
+  }
+
+  function changeRequestEnabled(hole = state.hole) {
+    return Boolean(hole?.overtime);
   }
 
   function activeChangeRequest() {
@@ -5702,6 +5721,10 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
           Number.isFinite(parsed.dangerVolume)
             ? Math.max(0, Math.min(1, parsed.dangerVolume))
             : 0.9,
+        musicVolume:
+          Number.isFinite(parsed.musicVolume)
+            ? Math.max(0, Math.min(1, parsed.musicVolume))
+            : 0.85,
         soundCaptions: parsed.soundCaptions === true,
         subtitles:
           typeof parsed.subtitles === "boolean"
@@ -5766,7 +5789,7 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
         screenTexture: typeof parsed.screenTexture === "boolean" ? parsed.screenTexture : false,
         guidedHints: typeof parsed.guidedHints === "boolean" ? parsed.guidedHints : true,
         freeLook: typeof parsed.freeLook === "boolean" ? parsed.freeLook : true,
-        clearNavigation: parsed.clearNavigation === true,
+        clearNavigation: typeof parsed.clearNavigation === "boolean" ? parsed.clearNavigation : true,
         routeGuidance: parsed.routeGuidance === true,
         learnedControls: Object.fromEntries(["move","look","interact","chip","cover"].map(key=>[key,parsed.learnedControls?.[key]===true])),
         learnedControlsByDevice: Object.fromEntries(["keyboard","gamepad","touch"].map(device=>[device,
@@ -5786,6 +5809,7 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
         mowerVolume: 1,
         effectsVolume: 1,
         dangerVolume: 0.9,
+        musicVolume: 0.85,
         subtitles: true,
         soundCaptions: false,
         subtitleSize: 1,
@@ -5807,7 +5831,7 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
         screenTexture: false,
         guidedHints: true,
         freeLook: true,
-        clearNavigation: false,
+        clearNavigation: true,
         routeGuidance: false,
         learnedControls: {},
         learnedControlsByDevice: {},
@@ -6121,6 +6145,7 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
 
   // Rumble, heartbeat pulse and near-miss feedback; presentation only.
   const nightFeel = createNightFeel({ rumbleStrength: () => state.rumble });
+  const nightDread = createCampaignDread({ chapter: "night-order" });
   const pondChorus = createPondChorus();
   // Photo mode (P or the pause card's button, only while paused): a free camera passed to the scene as a view override.
   const nightPhoto = createNightPhoto({ canvas, shell: canvas.parentElement, render: () => render(),
@@ -6158,6 +6183,7 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
     mowerVolume: savedPreferences.mowerVolume,
     effectsVolume: savedPreferences.effectsVolume,
     dangerVolume: savedPreferences.dangerVolume,
+    musicVolume: savedPreferences.musicVolume ?? 0.85,
     keyboardBindings:
       savedPreferences.keyboardBindings,
     lookSensitivity: savedPreferences.lookSensitivity,
@@ -6218,6 +6244,7 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
       aimPointerId: null,
       aimStartX: 0,
       aimSteer: 0,
+      interactPointerId: null,
       sprintPointerId: null,
       crouchPointerId: null,
       focusPointerId: null,
@@ -6263,6 +6290,7 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
         alert: 0,
         patrolIndex: 0,
         patrolPause: 0,
+        patrolCustomTarget: null,
         routeObstacle: null,
         routeSide: 1,
         steeringAngle: 0,
@@ -6286,6 +6314,7 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
       },
       distraction: null,
       distractionTimer: 0,
+      suspicionTarget: null,
       fieldSignalBreakaway: {
         sourceId: null,
         quietSeconds: 0,
@@ -6590,6 +6619,8 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
   let mowerBusGain = null;
   let effectsBusGain = null;
   let dangerBusGain = null;
+  let musicBusGain = null;
+  let horrorScore = null;
   let motorGain = null;
   let motorOscillator = null;
   let cutterOscillator = null;
@@ -6641,6 +6672,7 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
           mowerVolume: Number(state.mowerVolume.toFixed(2)),
           effectsVolume: Number(state.effectsVolume.toFixed(2)),
           dangerVolume: Number(state.dangerVolume.toFixed(2)),
+          musicVolume: Number((state.musicVolume ?? 0.85).toFixed(2)),
           subtitles: state.subtitles,
       soundCaptions: state.soundCaptions,
           subtitleSize: Number(state.subtitleSize.toFixed(2)),
@@ -13035,8 +13067,9 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
         alert: 0,
         patrolIndex: variant.joeStart.patrolIndex,
         patrolPause: variant.joeStart.hold,
+        patrolCustomTarget: null,
         patrolSeed: (Math.random()*4294967296)>>>0,
-        patrolSpeed: 13,
+        patrolSpeed: 18.5,
         routeObstacle: null,
         routeSide: 1,
         steeringAngle: 0,
@@ -13066,6 +13099,7 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
       },
       distraction: null,
       distractionTimer: 0,
+      suspicionTarget: null,
       fieldSignalBreakaway: {
         sourceId: null,
         quietSeconds: 0,
@@ -13629,6 +13663,7 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
     state.touch.crouchPointerId = null;
     state.touch.focusPointerId = null;
     state.touch.lookBackPointerId = null;
+    state.touch.interactPointerId = null;
   }
 
   function courseZoneAt(y) {
@@ -15150,6 +15185,7 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
     const hole = state.hole;
     const joe = hole.joe;
     const target =
+      joe.patrolCustomTarget ||
       JOE_PATROL_ROUTE[
         joe.patrolIndex
       ];
@@ -15278,6 +15314,7 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
     const targetIndex =
       hole.joe.patrolIndex;
     const target =
+      hole.joe.patrolCustomTarget ||
       JOE_PATROL_ROUTE[
         targetIndex
       ];
@@ -22055,6 +22092,15 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
     filing.sealProgress = 0;
     filing.sealDuration =
       ESCAPE_SEAL_DURATION;
+    filing.cameraStart = {
+      x: state.player.x,
+      y: state.player.y,
+      yaw: lookBackView().angle,
+      pitch: state.player.pitch || 0,
+      eye: hole.rebuild.eyeHeight || RCQuality.scale.eye,
+    };
+    loadAssetPhase("results");
+    pumpAssetQueue();
     hole.ballAim =
       freshBallAimState();
     hole.prompt =
@@ -22206,10 +22252,10 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
     state.mode = "victory";
     state.time = 0;
     armCourseCameraBeat("victory");
-    state.transitionAlpha = 0.75;
+    state.transitionAlpha = courseCameraBeat?.kind === "victory" ? 0 : 0.75;
     state.status = route === "drain" ? "Hole 1 escaped through drainage." : "Hole 1 survived.";
-    setMotorLevel(0, 36);
-    playVictoryCue();
+    if (!victoryCutsceneActive()) setMotorLevel(0, 36);
+    playVictoryCue(route);
   }
 
   function emergencyAppealState() {
@@ -22612,6 +22658,7 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
     const hole = state.hole;
     const request = hole.statusRequest;
     return Boolean(
+      hole.overtime &&
       !request.issued &&
       !request.resolved &&
       state.player.y >=
@@ -23102,6 +23149,28 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
     return true;
   }
 
+  function joeBacklogCourse() {
+    return {
+      objectives: NIGHT_ORDER_ACTIONS,
+      key: activeKeyPoint(),
+      sprinkler: activeSprinklerPoint(),
+      shedExit: SHED_EXIT,
+      drainExit: DRAIN_EXIT,
+    };
+  }
+
+  function ensureJoeBrain(hole = state.hole) {
+    const joe = hole.joe;
+    joe.brain ||= RCJoeNavigation.fresh();
+    joe.brain.roam ||= RCJoeNavigation.freshPatrol(joe.patrolSeed || 1);
+    if (joe.restoredBacklog) {
+      joe.brain.backlog = structuredClone(joe.restoredBacklog);
+      delete joe.restoredBacklog;
+    }
+    joe.brain.backlog ||= RCJoeNavigation.freshBacklog();
+    return joe.brain;
+  }
+
   function completeNightOrderAction(
     action,
     preparedQuiet = false,
@@ -23118,15 +23187,15 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
       return false;
     }
     if (!preparedQuiet && !worked) {
-      // Using a station starts the work; updateQuietLog finishes or abandons it.
+      // Holding Use works the station across 3 saved beat checkpoints.
       if (!hole.quietLog) {
         const work = STATION_WORK[action.id];
         const quiet = action.id !== "audit-bell" && stationPlan(action).active;
-        const banked = quiet ? 0 : Math.min(STATION_WORK_BEATS - 1, hole.stationBeats?.[action.id] || 0);
+        const banked = Math.min(STATION_WORK_BEATS - 1, hole.stationBeats?.[action.id] || 0);
         const duration = quiet ? work.quietSeconds : work.seconds;
         // A cover picked from the release-review choice outlasts the timed work.
         const cover = action.id === "release-review" && hole.rebuild.explicitChoice != null ? (hole.rebuild.explicitChoice ? "hedge" : "cart") : null;
-        hole.quietLog = { id: action.id, quiet, progress: duration * banked / STATION_WORK_BEATS, duration, beats: banked, cover };
+        hole.quietLog = { id: action.id, quiet, progress: duration * banked / STATION_WORK_BEATS, duration, beats: banked, cover, choiceCommitted: hole.rebuild.explicitChoice != null };
       }
       return true;
     }
@@ -23134,7 +23203,6 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
       action.id,
     );
     if (action.id === "audit-bell" && worked) queueTollEcho(3);
-    if ([2, 3].includes(completedNightOrderActionCount())) sendJoeAhead(completedNightOrderActionCount());
     recordNightfallCheck(hole.engagement.experience.nightfall,action.id,hole.elapsed);
     hole.nightOrderActivation = {
       id: action.id,
@@ -23168,6 +23236,10 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
       completedNightOrderActionCount();
     const allComplete =
       nightOrderActionsComplete();
+    const brain = ensureJoeBrain(hole);
+    RCJoeNavigation.noteObjective(brain, action.id, "loud_signal", hole.elapsed);
+    const knownCompleted = brain.backlog.completed.length;
+    if ([2, 3].includes(knownCompleted)) sendJoeAhead(knownCompleted);
     completeFieldInteraction(true);
     hole.joe.alert = Math.max(
       hole.joe.alert,
@@ -23194,6 +23266,8 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
       x: action.x,
       y: action.y,
     };
+    hole.suspicionTarget = null;
+    hole.joe.patrolCustomTarget = null;
     if (hole.joe.mode !== "chase") {
       hole.joe.mode = "investigate";
       announceJoeState(
@@ -23307,9 +23381,13 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
     if (!state.hole.keyCollected && (worldDistance(state.player, key) < key.radius && interactionVisible(key))) {
       state.hole.keyCollected = true;
       state.hole.phase = "return_to_shed";
-      state.hole.joe.alert = Math.max(state.hole.joe.alert, 0.38);
+      const keyHeard = worldDistance(state.hole.joe, key) < 145 || state.hole.hasLineOfSight;
+      if (keyHeard) {
+        RCJoeNavigation.noteExitPrep(ensureJoeBrain(state.hole), "shed", "key_heard", state.hole.elapsed);
+        state.hole.joe.alert = Math.max(state.hole.joe.alert, 0.38);
+      }
       completeFieldInteraction(true);
-      setHoleMessage("KEY ACQUIRED — Joe heard that.", 3.2);
+      setHoleMessage(keyHeard ? "KEY ACQUIRED — Joe heard that." : "KEY ACQUIRED — walk so the ring does not carry.", 3.2);
       addWorldEffect("pickup", key.x, key.y, 1.7);
       playPickupCue();
       pushThreatCaption(
@@ -23319,10 +23397,12 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
         2.2,
         "key_pickup",
       );
-      triggerJoeBark(
-        state.hole.joe.mode,
-        "key_pickup",
-      );
+      if (keyHeard) {
+        triggerJoeBark(
+          state.hole.joe.mode,
+          "key_pickup",
+        );
+      }
       return;
     }
 
@@ -23334,6 +23414,7 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
       if (!state.hole.keyCollected) {
         state.hole.phase = "drain_open";
       }
+      RCJoeNavigation.noteExitPrep(ensureJoeBrain(state.hole), "drain", "sprinkler_erupted", state.hole.elapsed);
       completeFieldInteraction(true);
       state.hole.distraction = { x: 104, y: 178 };
       state.hole.distractionTimer = 5.5;
@@ -23407,6 +23488,7 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
     }
 
     if (
+      changeRequestEnabled(state.hole) &&
       !state.hole.changeRequestCollected &&
       !state.hole.appealUsed &&
       (worldDistance(
@@ -25608,16 +25690,71 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
     );
   }
 
+  function updateJoeBacklogObservations(audibleNow) {
+    const hole = state.hole, joe = hole.joe, brain = ensureJoeBrain(hole), b = brain.backlog;
+    if (hole.rebuild.lab === "calibration") return;
+    if (hole.keyCollected && !b.keyTaken && hole.keyJingle && audibleNow) {
+      if (RCJoeNavigation.noteExitPrep(brain, "shed", "key_jingle_heard", hole.elapsed)) {
+        recordEngagement("joe_deduced_shed_exit", { source: "key_jingle" });
+      }
+    }
+    if (hole.sprinklerUsed && !b.drainOpened && wetStateAt(joe).active) {
+      if (RCJoeNavigation.noteExitPrep(brain, "drain", "wet_turf", hole.elapsed)) {
+        recordEngagement("joe_deduced_drain_exit", { source: "wet_turf" });
+      }
+    }
+    if (joe.mode === "chase") return;
+    const canInspectPoint = (point, maxRange, closeRange) => {
+      const d = worldDistance(joe, point);
+      return d < maxRange && !lineBlockerBetween(joe, point) && (d < closeRange || joeFacingSeesPoint(joe, point));
+    };
+    for (const action of NIGHT_ORDER_ACTIONS) {
+      if (!nightOrderActionCompleted(action) || b.completed.includes(action.id)) continue;
+      if (!canInspectPoint(action, 36, 16)) continue;
+      RCJoeNavigation.noteObjective(brain, action.id, "station_inspected", hole.elapsed);
+      joe.alert = Math.max(joe.alert, 0.44);
+      pushThreatCaption(`JOE SPOTTED ${action.shortLabel} ALREADY FILED`, action, "danger", 2.8, `backlog_spotted_${action.id}`);
+      if (hole.messageTimer <= 0 && !activeInteractionPromptOwner()) {
+        setHoleMessage(`Joe noticed ${action.shortLabel} was filed behind his back. He is moving on.`, 3.1);
+      }
+      triggerJoeBark("investigate", action.barkContext);
+      recordEngagement("joe_discovered_quiet_station", { id: action.id });
+      const knownCount = b.completed.length;
+      if ([2, 3].includes(knownCount)) sendJoeAhead(knownCount);
+      if (joe.mode === "patrol") {
+        joe.patrolIndex = RCJoeNavigation.resumePatrol(brain, JOE_PATROL_ROUTE, joe, joeNavigationPointClear, joeBacklogCourse());
+        joe.patrolCustomTarget = null;
+        joe.routePath = []; joe.routeTarget = null; joe.repathTimer = 0; joe.patrolPause = 0.35;
+      }
+      break;
+    }
+    const key = activeKeyPoint();
+    if (hole.keyCollected && !b.keyTaken && canInspectPoint(key, 34, 15)) {
+      RCJoeNavigation.noteExitPrep(brain, "shed", "empty_key_post", hole.elapsed);
+      joe.alert = Math.max(joe.alert, 0.42);
+      pushThreatCaption("JOE SPOTTED THE EMPTY KEY POST", key, "danger", 2.6, "backlog_empty_key_post");
+      if (hole.messageTimer <= 0 && !activeInteractionPromptOwner() && b.completed.length >= NIGHT_ORDER_ACTIONS.length) {
+        setHoleMessage("Joe saw the empty key post. He is heading toward the Maintenance Shed.", 3.2);
+      }
+      triggerJoeBark("investigate", "key_pickup");
+      recordEngagement("joe_deduced_shed_exit", { source: "empty_key_post" });
+      if (joe.mode === "patrol" && b.completed.length >= NIGHT_ORDER_ACTIONS.length) {
+        joe.patrolIndex = RCJoeNavigation.resumePatrol(brain, JOE_PATROL_ROUTE, joe, joeNavigationPointClear, joeBacklogCourse());
+        joe.patrolCustomTarget = null;
+        joe.routePath = []; joe.routeTarget = null; joe.repathTimer = 0; joe.patrolPause = 0.35;
+      }
+    }
+  }
+
   function updateJoe(dt) {
     if(state.hole.rebuild.lab==="calibration")return;
     const hole = state.hole;
     const joe = hole.joe;
     joe.driveCommanded=false;
     joe.reactionTimer = Math.max(0, (joe.reactionTimer || 0) - dt);
-    joe.brain ||= RCJoeNavigation.fresh();
-    joe.brain.roam ||= RCJoeNavigation.freshPatrol(joe.patrolSeed || 1);
+    ensureJoeBrain(hole);
     const previousMode = joe.mode;
-    if (previousMode !== "patrol") joe.patrolBlockedSeconds = 0;
+    if (previousMode !== "patrol") { joe.patrolBlockedSeconds = 0; joe.patrolCustomTarget = null; }
     let sandTrapTriggered = false;
     let joeEventBarkContext = null;
     const playerDistance = worldDistance(joe, state.player);
@@ -25881,6 +26018,27 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
     hole.hasLineOfSight = actionableSight;
     hole.lineBlockedBy = blocker;
     if(canSee||canHear)RCJoeNavigation.observe(joe.brain,state.player,hole.elapsed,canSee?'sight':'sound');
+    updateJoeBacklogObservations(audibleNow);
+
+    if (
+      (actionableSight || directSound) &&
+      hole.detection >= 0.2 &&
+      joe.mode !== "chase" &&
+      !compelledAppealReview &&
+      !hole.practiceDrill?.active &&
+      !hole.tutorialVisible &&
+      !(hole.engagement.experience.firstImpression.workRemaining > 0)
+    ) {
+      hole.suspicionTarget = {
+        x: state.player.x,
+        y: state.player.y,
+        kind: actionableSight ? "sight" : "sound",
+        remaining: 5.5,
+      };
+    }
+    if (joe.mode === "chase" || canSee || canHear || distractionActive) {
+      hole.suspicionTarget = null;
+    }
 
     if (
       hole.detection >= 0.2 &&
@@ -25979,7 +26137,13 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
         hole.engagement.inspectionSeconds += dt;
       } else {
         hole.engagement.inspection = null;
-        moveJoeToward(hole.distraction, 26, dt);
+        const investigateSpeed =
+          hole.distraction.kind === "field_action"
+            ? 33
+            : hole.distraction.kind === "patrol_reposition"
+              ? 31
+              : 29;
+        moveJoeToward(hole.distraction, investigateSpeed, dt);
       }
       joe.alert = Math.max(0.18, joe.alert - dt * 0.12);
       if (hole.distractionTimer === 0) {
@@ -26011,7 +26175,12 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
             completedDistraction,
           );
         if(joe.mode==='search')RCJoeNavigation.beginSearch(joe.brain,completedDistraction,completedDistraction.kind||'sound',hole.elapsed);
-        else {RCJoeNavigation.forget(joe.brain);hole.searchContext=null;hole.lastSeenPlayer=null;hole.searchTimer=0;}
+        else {
+          RCJoeNavigation.forget(joe.brain);
+          joe.patrolIndex=RCJoeNavigation.resumePatrol(joe.brain,JOE_PATROL_ROUTE,joe,joeNavigationPointClear,joeBacklogCourse());
+          joe.patrolCustomTarget=null;
+          hole.searchContext=null;hole.lastSeenPlayer=null;hole.searchTimer=0;
+        }
       }
     } else if (canSee || canHear) {
       hole.trailTarget = null;
@@ -26086,7 +26255,7 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
       if (approachingTrail) {
         moveJoeToward(
           hole.trailTarget,
-          18 +
+          22 +
             joe.alert * 4,
           dt,
         );
@@ -26098,15 +26267,16 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
             y: joe.y,
           };
         const sweep=RCJoeNavigation.search(joe.brain,center,joe,dt,joeNavigationPointClear);
-        if(sweep&&!sweep.hold)moveJoeToward(sweep.target,19,dt);
+        if(sweep&&!sweep.hold)moveJoeToward(sweep.target,24,dt);
         else if(!sweep)hole.searchTimer=0;
       }
       if (hole.searchTimer <= 0) {
         joe.mode = "patrol";
-        // Resume from the nearest patrol waypoint, never the hidden player.
-        joe.patrolIndex=JOE_PATROL_ROUTE.reduce((best,p,i)=>worldDistance(joe,p)<worldDistance(joe,JOE_PATROL_ROUTE[best])?i:best,0);
-        joe.patrolPause=1.1;
+        // Resume from the nearest patrol waypoint oriented toward remaining backlog, never the hidden player.
         RCJoeNavigation.forget(joe.brain);
+        joe.patrolIndex=RCJoeNavigation.resumePatrol(joe.brain,JOE_PATROL_ROUTE,joe,joeNavigationPointClear,joeBacklogCourse());
+        joe.patrolCustomTarget=null;
+        joe.patrolPause=joe.brain.roam?.speed>=30?0.25:1.1;
         joe.routePath=[];joe.routeTarget=null;joe.repathTimer=0;
         hole.tensionDirector.reliefSeconds=Math.max(hole.tensionDirector.reliefSeconds,8);
         if(!hole.hasLineOfSight){showTacticalPayoff('recovery','JOE MOVED ON','RELOCATE WHILE THE COURSE IS QUIET');recordEngagement('search_escaped');}
@@ -26115,6 +26285,31 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
         hole.lostSightTimer = 0;
         hole.trailTarget = null;
         hole.trailApproachTimer = 0;
+      }
+    } else if (hole.suspicionTarget && hole.suspicionTarget.remaining > 0) {
+      hole.suspicionTarget.remaining = Math.max(0, hole.suspicionTarget.remaining - dt);
+      joe.mode = "investigate";
+      joe.patrolCustomTarget = null;
+      joe.alert = Math.max(joe.alert, 0.28);
+      if (worldDistance(joe, hole.suspicionTarget) < 5.2) {
+        const target = { x: hole.suspicionTarget.x, y: hole.suspicionTarget.y };
+        const kind = hole.suspicionTarget.kind || "sound";
+        hole.suspicionTarget = null;
+        joe.mode = "search";
+        RCJoeNavigation.beginSearch(joe.brain, target, kind, hole.elapsed);
+        hole.searchContext = {
+          kind: kind === "sight" ? "lost_sightline" : "lost_sound",
+          sourceId: null,
+          sourceLabel: kind === "sight" ? "GLIMPSE" : "FOOTSTEP",
+          statusLead: kind === "sight" ? "CHECKING GLIMPSE" : "CHECKING SOUND",
+          color: "#e8a55d",
+          target,
+          presentation: "latest_search_evidence_owns_status",
+        };
+        hole.searchTimer = 4.2;
+      } else {
+        moveJoeToward(hole.suspicionTarget, 26 + joe.alert * 6, dt);
+        if (hole.suspicionTarget.remaining <= 0) hole.suspicionTarget = null;
       }
     } else if (
       verticalPassCreepActive()
@@ -26151,33 +26346,38 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
       joe.mode = "patrol";
       joe.alert = Math.max(0, joe.alert - dt * 0.08);
       const patrolTarget =
-        JOE_PATROL_ROUTE[joe.patrolIndex];
+        joe.patrolCustomTarget || JOE_PATROL_ROUTE[joe.patrolIndex];
       joe.patrolPause = Math.max(0, joe.patrolPause - dt);
       const waitPost = lyingInWaitPost();
       if (waitPost) {
-        // Gone ahead: he walks to the post and stands there, engine idling.
+        // Gone ahead: hustle to the ambush post near the remaining objective, pause briefly, then prowl.
         if (worldDistance(joe, waitPost) > DREAD.wait.reach) {
-          joe.patrolSpeed = (joe.patrolSpeed ?? 13) + (joe.brain.roam.speed * 1.08 - (joe.patrolSpeed ?? 13)) * (1 - Math.exp(-dt * 3));
+          const waitSpeed = Math.max(30, (joe.brain.roam?.speed || 20) * 1.12);
+          joe.patrolSpeed = (joe.patrolSpeed ?? 18.5) + (waitSpeed - (joe.patrolSpeed ?? 18.5)) * (1 - Math.exp(-dt * 5.5));
           moveJoeToward(waitPost, joe.patrolSpeed, dt);
         }
       } else if (joe.patrolPause <= 0 && !(hole.engagement.experience.firstImpression.workRemaining>0 && !actionableSight && !directSound && !distractionActive && hole.detection<.12)) {
         const patrolStartX = joe.x, patrolStartY = joe.y;
-        const cruise=joe.brain.roam.speed;
-        const desiredSpeed=cruise*lerp(.78,1,clamp((worldDistance(joe,patrolTarget)-7.5)/9,0,1));
-        joe.patrolSpeed=(joe.patrolSpeed??13)+(desiredSpeed-(joe.patrolSpeed??13))*(1-Math.exp(-dt*3));
+        const cruise = joe.brain.roam.speed;
+        const reachDist = joe.patrolCustomTarget ? 5.5 : 7.5;
+        const desiredSpeed = cruise * lerp(.82, 1, clamp((worldDistance(joe, patrolTarget) - reachDist) / 9, 0, 1));
+        joe.patrolSpeed = (joe.patrolSpeed ?? 18.5) + (desiredSpeed - (joe.patrolSpeed ?? 18.5)) * (1 - Math.exp(-dt * 5.5));
         moveJoeToward(patrolTarget, joe.patrolSpeed, dt);
         // Route retries can repeatedly return the same blocked approach. A
         // patrol may abandon that waypoint; pursuit still follows its evidence.
         const patrolMoved = Math.hypot((joe.x-patrolStartX)*.72,joe.y-patrolStartY);
         joe.patrolBlockedSeconds = patrolMoved > .001 ? 0 : (joe.patrolBlockedSeconds || 0) + dt;
-        if (worldDistance(joe, patrolTarget) < 7.5) {
+        if (worldDistance(joe, patrolTarget) < reachDist) {
           joe.patrolBlockedSeconds = 0;
-          const next=RCJoeNavigation.patrol(joe.brain,JOE_PATROL_ROUTE,joe.patrolIndex,joeNavigationPointClear);
-          joe.patrolIndex=next.index;joe.patrolPause=next.pause;
-          joe.routePath=[];joe.routeTarget=null;joe.repathTimer=0;
-        } else if (joe.patrolBlockedSeconds >= 2) {
-          const next=RCJoeNavigation.patrol(joe.brain,JOE_PATROL_ROUTE,joe.patrolIndex,joeNavigationPointClear,true);
+          const next = RCJoeNavigation.patrol(joe.brain, JOE_PATROL_ROUTE, joe.patrolIndex, joeNavigationPointClear, false, joeBacklogCourse(), joe);
           joe.patrolIndex = next.index;
+          joe.patrolCustomTarget = next.customTarget || null;
+          joe.patrolPause = next.pause;
+          joe.routePath = []; joe.routeTarget = null; joe.repathTimer = 0;
+        } else if (joe.patrolBlockedSeconds >= 2) {
+          const next = RCJoeNavigation.patrol(joe.brain, JOE_PATROL_ROUTE, joe.patrolIndex, joeNavigationPointClear, true, joeBacklogCourse(), joe);
+          joe.patrolIndex = next.index;
+          joe.patrolCustomTarget = next.customTarget || null;
           joe.patrolBlockedSeconds = 0;
           joe.routePath = [];
           joe.routeTarget = null;
@@ -26448,6 +26648,8 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
         selectJoeCaptureDialogue();
       joeVoice().say(hole.captureDialogue?.lines || []);
       state.resultIndex = (hole.rehearsalCheckpoint || hole.rehearsalOrigin) ? 1 : 0;
+      state.keys.clear();
+      clearTouchInputs(true);
       state.mode = "defeat";
       state.time = 0;
       armCourseCameraBeat("defeat");
@@ -26481,6 +26683,13 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
     for (let index = 0; index < COURSE_OBSTACLES.length; index += 1) {
       const obstacle = COURSE_OBSTACLES[index];
       if (!obstacle.blocks) {
+        continue;
+      }
+      if (
+        obstacle.kind === "station-plinth" &&
+        (Math.hypot((start.x - obstacle.x) * 0.72, start.y - obstacle.y) < 4.2 ||
+          Math.hypot((end.x - obstacle.x) * 0.72, end.y - obstacle.y) < 4.2)
+      ) {
         continue;
       }
       const radiusX =
@@ -27787,14 +27996,11 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
   }
 
   function tensionDirectorInterceptPoint() {
-    // Choose an authored patrol destination, never an unseen player position.
-    const joe=state.hole.joe;
-    for(let offset=0;offset<JOE_PATROL_ROUTE.length;offset++){
-      const point=JOE_PATROL_ROUTE[(joe.patrolIndex+offset)%JOE_PATROL_ROUTE.length];
-      if(worldDistance(joe,point)>18&&joeNavigationPointClear(point))
-        return {point:{...point},clearance:joeObstacleClearanceAt(point),score:offset};
-    }
-    return null;
+    // Choose an authored patrol destination weighted by Joe's known backlog, never an unseen player position.
+    const hole=state.hole,joe=hole.joe,brain=ensureJoeBrain(hole);
+    const choice=RCJoeNavigation.chooseIntercept(brain,JOE_PATROL_ROUTE,joe,joeNavigationPointClear,joeBacklogCourse());
+    if(!choice)return null;
+    return {index:choice.index,point:{...choice.point},clearance:joeObstacleClearanceAt(choice.point),score:choice.score,lurkFocus:choice.lurkFocus||null};
   }
 
   function cancelTensionIntercept(
@@ -27838,6 +28044,8 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
     director.pendingIntercept = {
       x: candidate.point.x,
       y: candidate.point.y,
+      patrolIndex: candidate.index,
+      lurkFocus: candidate.lurkFocus || null,
       clearance:
         candidate.clearance,
       seconds:
@@ -27914,6 +28122,8 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
     }
     const joe = hole.joe;
     // Follow the planned route through ordinary collision-aware movement.
+    if (Number.isInteger(intercept.patrolIndex)) joe.patrolIndex = intercept.patrolIndex;
+    joe.patrolCustomTarget = null;
     joe.mode = "investigate";
     joe.alert = Math.max(
       joe.alert,
@@ -27933,7 +28143,7 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
     joe.effectLastY = joe.y;
     joe.effectSpeed = 0;
     hole.distraction = {x:intercept.x,y:intercept.y,kind:"patrol_reposition"};
-    hole.distractionTimer = Math.min(18,worldDistance(joe,intercept)/23+2);
+    hole.distractionTimer = Math.min(18,worldDistance(joe,intercept)/28+2);
     hole.lastSeenPlayer = null;
     hole.lastKnownJoe = {
       x: joe.x,
@@ -43113,8 +43323,8 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
     const dx = (point.x - joe.x) * 0.72, dy = point.y - joe.y;
     // Very close movement is perceptible on either side. Hearing and tracks
     // still work in every direction; open ground behind Joe is not invisibility.
-    if (Math.hypot(dx, dy) <= 10 || joe.mode === "chase") return true;
-    const halfAngle = joe.mode === "search" ? 110 : 85;
+    if (Math.hypot(dx, dy) <= 14.5 || joe.mode === "chase") return true;
+    const halfAngle = joe.mode === "search" ? 120 : joe.mode === "investigate" ? 105 : 95;
     return Math.cos(Math.atan2(dy, dx) - (joe.effectHeading ?? Math.PI / 2)) >= Math.cos(halfAngle * Math.PI / 180);
   }
 
@@ -49127,7 +49337,8 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
 
   function drawTutorialBriefing() {
     if(spatialViewEnabled() && window.RCQualityUI?.briefing){
-      RCQualityUI.briefing({ready:!RCScene3D.isPreparing(),overtime:state.hole.overtime,
+      window.RCScene3D?.showDomHud?.();
+      RCQualityUI.briefing({ready:spatialCourseReady(),overtime:state.hole.overtime,
         controls:inputCopy(`${keyboardMovementCopy()} move · Mouse look · ${keyboardBindingLabel('interact')} use · Hold ${keyboardBindingLabel('chip')} to aim a ball lure`, 'Left stick move · Right stick look · A use · Hold X to aim a ball lure', 'Left pad move · Swipe to look · USE interacts · Hold CHIP for a ball lure'),
         start:inputCopy(`${keyboardBindingLabel('interact')} — step onto the course`,'A — step onto the course','Step onto the course')});
       return;
@@ -52401,7 +52612,7 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
     stall: { seconds: 10, cooldown: 75, chancePerSecond: 1 / 28, minDistance: 30, maxDistance: 120 },
     snag: { seconds: { "audit-bell": 2.2, "field-log": 1.8, "release-review": 2.6 },
       copy: { "audit-bell": "THE ROPE CATCHES", "field-log": "THE STAMP PAD IS DRY", "release-review": "THE PEN SKIPS" } },
-    wait: { seconds: 45, release: 30, reach: 4.5 },
+    wait: { seconds: 26, release: 22, reach: 4.5 },
     keyRange: 34,
     glimpse: { cooldown: 40, minElapsed: 30, minJoeDistance: 45, chance: .45, seconds: 1.8 },
   };
@@ -52432,18 +52643,25 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
     playNoiseBurst(.12, .02, 620, "bandpass", 0, .03);
     setHoleMessage(`${DREAD.snag.copy[action.id]} — the work slips back. Keep going or break away.`, 2.6);
   }
-  /** After the second check Joe stops following and goes ahead to wait. */
+  /** After the second known check Joe stops following and goes ahead to wait, then orbits. */
   function sendJoeAhead(completed) {
-    const h = state.hole, d = nightOrderDread();
+    const h = state.hole, d = nightOrderDread(), brain = ensureJoeBrain(h), b = brain.backlog;
     let target = null, label = "";
     if (completed === 2) {
-      const remaining = NIGHT_ORDER_ACTIONS.find(a => !nightOrderActionCompleted(a));
+      const remaining = NIGHT_ORDER_ACTIONS.find(a => !b.completed.includes(a.id));
       if (remaining) { target = remaining; label = remaining.shortLabel; }
     } else if (completed === 3) {
-      const key = !h.keyCollected ? activeKeyPoint() : null, valve = !h.sprinklerUsed ? activeSprinklerPoint() : null;
-      const options = [key && { point: key, label: "THE SHED KEY" }, valve && { point: valve, label: "THE DRAIN VALVE" }].filter(Boolean);
-      const best = options.sort((a, b) => worldDistance(a.point, state.player) - worldDistance(b.point, state.player))[0];
-      if (best) { target = best.point; label = best.label; }
+      if (b.keyTaken && !b.drainOpened) { target = SHED_EXIT; label = "THE MAINTENANCE SHED"; }
+      else if (b.drainOpened && !b.keyTaken) { target = DRAIN_EXIT; label = "THE DRAIN PASSAGE"; }
+      else if (b.keyTaken && b.drainOpened) {
+        target = worldDistance(h.joe, SHED_EXIT) <= worldDistance(h.joe, DRAIN_EXIT) ? SHED_EXIT : DRAIN_EXIT;
+        label = target === SHED_EXIT ? "THE MAINTENANCE SHED" : "THE DRAIN PASSAGE";
+      } else {
+        const key = activeKeyPoint(), valve = activeSprinklerPoint();
+        const pickKey = worldDistance(h.joe, key) <= worldDistance(h.joe, valve);
+        target = pickKey ? key : valve;
+        label = pickKey ? "THE SHED KEY" : "THE DRAIN VALVE";
+      }
     }
     if (!target) return;
     // Stand off the station itself, on open ground he can reach.
@@ -52459,7 +52677,15 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
   function lyingInWaitPost() {
     const h = state.hole, w = h.dread?.wait;
     if (!w) return null;
-    if (h.elapsed > w.until || worldDistance(state.player, w) < DREAD.wait.release || h.escapeFiling.active) { h.dread.wait = null; return null; }
+    if (h.elapsed > w.until || worldDistance(state.player, w) < DREAD.wait.release || h.escapeFiling.active) {
+      h.dread.wait = null;
+      if (h.joe.mode === "patrol") {
+        h.joe.patrolIndex = RCJoeNavigation.resumePatrol(ensureJoeBrain(h), JOE_PATROL_ROUTE, h.joe, joeNavigationPointClear, joeBacklogCourse());
+        h.joe.patrolCustomTarget = null;
+        h.joe.routePath = []; h.joe.routeTarget = null; h.joe.repathTimer = 0;
+      }
+      return null;
+    }
     return w;
   }
   /** 0 while his engine is dead, easing back in as it catches. */
@@ -52490,7 +52716,11 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
     // The checks put the course's lanterns out, a row at a time.
     if (completed > d.darkLevel) { d.darkLevel = completed; d.darkAt = h.elapsed; if (completed < 3 && state.soundCaptions) setHoleMessage(`${h.message ? h.message + " " : ""}A row of lanterns gutters out.`, 3); }
     const wait = lyingInWaitPost();
-    if (wait && !wait.arrived && worldDistance(h.joe, wait) < DREAD.wait.reach + 1) { wait.arrived = true; joeWhisper(JOE_DREAD_LINES.wait, 2.6); }
+    if (wait && !wait.arrived && worldDistance(h.joe, wait) < DREAD.wait.reach + 1) {
+      wait.arrived = true;
+      wait.until = Math.min(wait.until, h.elapsed + 2.4);
+      joeWhisper(JOE_DREAD_LINES.wait, 2.6);
+    }
     // A carried key rings with every running stride.
     if (h.keyJingle) {
       d.keyChime -= dt;
@@ -52514,35 +52744,77 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
     d.glimpseCooldown = DREAD.glimpse.cooldown;
     playNoiseBurst(.22, .014, 380, "lowpass", 0, .02);
   }
+  function interactActionHeld() {
+    if (state.mode !== "first_hole" || state.hole.tutorialVisible || state.hole.mapOpen) return false;
+    if (state.keys.has(keyboardBindingCode("interact"))) return true;
+    if (state.touch.interactPointerId !== null) return true;
+    const pads = typeof navigator.getGamepads === "function" ? navigator.getGamepads() : [];
+    for (let i = 0; i < pads.length; i += 1) {
+      const btn = pads[i]?.connected !== false ? pads[i]?.buttons?.[0] : null;
+      if (btn && (btn.pressed || btn.value > 0.5)) return true;
+    }
+    return false;
+  }
   function updateQuietLog(dt, moving) {
-    const h = state.hole, filing = h.quietLog;
+    const h = state.hole;
+    if (!h.quietLog && interactActionHeld() && !h.escapeFiling.active && !h.escapeFiling.sealing &&
+        !h.ballAim.active && !h.ballFlight && !h.ballRoll) {
+      const ownerId = h.interactionPromptOwner?.targetId;
+      const readyAction = ownerId ? NIGHT_ORDER_ACTIONS.find(a => a.id === ownerId) : null;
+      if (readyAction && !nightOrderActionCompleted(readyAction)) completeNightOrderAction(readyAction);
+    }
+    const filing = h.quietLog;
     if (!filing) return;
     const action = NIGHT_ORDER_ACTIONS.find(a => a.id === (filing.id || "field-log"));
     const quietLog = filing.quiet && action.id === "field-log", work = STATION_WORK[action.id];
-    if (moving || (quietLog && !stationPlan(action).active) || worldDistance(state.player, action) >= action.radius ||
+    const held = interactActionHeld() || (filing.choiceCommitted && !moving);
+    if (!held || (quietLog && (moving || !stationPlan(action).active)) || worldDistance(state.player, action) >= action.radius ||
         h.ballAim.active || h.ballFlight || h.ballRoll) {
-      recordEngagement("quiet_cancel",{moving,exposed:h.hasLineOfSight,progress:Number(filing.progress.toFixed(2))});
+      recordEngagement("quiet_cancel",{moving,held,exposed:h.hasLineOfSight,progress:Number(filing.progress.toFixed(2))});
+      (h.stationBeats ??= {})[action.id] = filing.beats;
       h.quietLog = null;h.rebuild.forcedCrouch=false;
-      if (!filing.quiet) (h.stationBeats ??= {})[action.id] = filing.beats;
-      setHoleMessage(quietLog ? "QUIET FILING CANCELLED — stay crouched, still and unseen; stand to stamp loud."
-        : filing.quiet ? "SIGNATURE ABANDONED — stand still at the review to finish it."
-        : filing.beats ? `${action.shortLabel} ABANDONED — ${filing.beats} of ${STATION_WORK_BEATS} done and kept. Come back to finish.`
-        : `${action.shortLabel} ABANDONED — stand still at the station to work it.`, 2.8);
+      const useKey = inputCopy(keyboardBindingLabel("interact"), "A", "USE");
+      setHoleMessage(quietLog && !stationPlan(action).active
+        ? `QUIET FILING PAUSED (${filing.beats}/${STATION_WORK_BEATS} SAVED) — crouch unseen and hold ${useKey}, or stand to stamp loud.`
+        : filing.beats
+        ? `${action.shortLabel} PAUSED — ${filing.beats} of ${STATION_WORK_BEATS} beats saved. Hold ${useKey} to finish.`
+        : `${action.shortLabel} PAUSED — hold ${useKey} through a beat to save progress.`, 2.8);
       return;
     }
     filing.progress = Math.min(filing.duration, filing.progress + dt);
-    // Each beat but the last sounds as it happens. The last one is the
-    // completed check, which raises its own full signal.
-    while (!filing.quiet && filing.beats < Math.min(STATION_WORK_BEATS - 1, Math.floor(filing.progress / filing.duration * STATION_WORK_BEATS + 1e-6))) {
+    const targetBeats = Math.min(STATION_WORK_BEATS - 1, Math.floor(filing.progress / filing.duration * STATION_WORK_BEATS + 1e-6));
+    // Each beat saves a checkpoint. Loud checks ring out per beat; quiet checks save silently.
+    while (filing.beats < targetBeats) {
       filing.beats += 1;
-      playNightOrderActionCue(action);
-      if (action.id === "audit-bell") queueTollEcho(filing.beats);
-      if (filing.beats === 1) maybeSnagStation(filing, action);
-      addWorldEffect("filing_stamp", action.x, action.y, .8);
-      // The early beats only sharpen him. The finished check is the signal
-      // he comes to verify, exactly as before.
-      h.joe.alert = Math.max(h.joe.alert, .34 + filing.beats * .1);
-      setHoleMessage(`${work.beat} ${filing.beats} OF ${STATION_WORK_BEATS} — the sound carries. Finish it or break away.`, 2.4);
+      (h.stationBeats ??= {})[action.id] = filing.beats;
+      if (!filing.quiet) {
+        playNightOrderActionCue(action);
+        if (action.id === "audit-bell") queueTollEcho(filing.beats);
+        if (filing.beats === 1) maybeSnagStation(filing, action);
+        addWorldEffect("filing_stamp", action.x, action.y, .8);
+        h.joe.alert = Math.max(h.joe.alert, .38 + filing.beats * .12);
+        const heldByPlayerLure = h.distractionTimer > 0 && ["golf_ball", "cart_timer", "appeal"].includes(h.distraction?.kind);
+        if (h.joe.mode !== "chase" && !heldByPlayerLure) {
+          const firstReaction = !(h.distraction?.kind === "field_action" && h.distraction?.sourceId === action.id);
+          h.distraction = {
+            x: action.x,
+            y: action.y,
+            kind: "field_action",
+            sourceId: action.id,
+            sourceLabel: action.shortLabel,
+            signalColor: action.color,
+          };
+          h.distractionTimer = Math.max(h.distractionTimer || 0, 5.4);
+          h.lastSeenPlayer = { x: action.x, y: action.y };
+          h.suspicionTarget = null;
+          h.joe.patrolCustomTarget = null;
+          h.joe.mode = "investigate";
+          if (firstReaction) triggerJoeBark("investigate", action.barkContext);
+        }
+        setHoleMessage(`${work.beat} ${filing.beats} OF ${STATION_WORK_BEATS} SAVED — the sound carries. Keep holding or duck to cover.`, 2.4);
+      } else {
+        setHoleMessage(`BEAT ${filing.beats} OF ${STATION_WORK_BEATS} SAVED — keep holding quietly to finish.`, 2.0);
+      }
     }
     if (filing.progress >= filing.duration) {
       if (h.stationBeats) delete h.stationBeats[action.id];
@@ -52656,7 +52928,12 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
     const h=state.hole;h.rehearsal=true;h.rebuild.lab=kind;h.tutorialVisible=false;h.practiceDrill.active=false;h.controlHintTimer=0;h.zoneBannerTimer=0;
     state.player.x=0;state.player.y=12;state.player.yaw=0;state.player.pitch=0;state.keys.clear();state.mode="first_hole";state.transitionAlpha=0;
     if(kind==="calibration"){h.joe.x=100;h.joe.y=700;h.joe.patrolPause=99999;}
-    else {h.joe.x=44;h.joe.y=185;h.joe.patrolPause=2;h.nightOrderActionsCompleted=["field-log","release-review"];h.keyCollected=true;h.drainUnlocked=true;}
+    else {
+      h.joe.x=44;h.joe.y=185;h.joe.patrolPause=2;h.nightOrderActionsCompleted=["field-log","release-review"];h.keyCollected=true;h.drainUnlocked=true;
+      const brain=ensureJoeBrain(h);
+      RCJoeNavigation.noteObjective(brain,"field-log","rehearsal",0);
+      RCJoeNavigation.noteObjective(brain,"release-review","rehearsal",0);
+    }
     document.getElementById("study-dialog")?.close();canvas.focus();ensureRebuildGround();
   }
   function updateCalibration(dt){
@@ -52685,7 +52962,7 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
     if(state.inputMethod==="touch")drawTouchControls();
   }
   window.roughCutRebuild={
-    startBriefing:(method)=>{if(state.mode==='first_hole'&&state.hole.tutorialVisible&&!window.RCScene3D?.isPreparing()){if(method==='touch')state.inputMethod='touch';dismissHoleTutorial(false);canvas.focus();render();}},
+    startBriefing:(method)=>{if(state.mode==='first_hole'&&state.hole.tutorialVisible&&spatialCourseReady()){if(method==='touch')state.inputMethod='touch';dismissHoleTutorial(false);canvas.focus();render();}},
     tools:()=>({visible:state.mode==='first_hole'&&state.hole.mapOpen&&!practiceDrillActive()&&!state.hole.rebuild.lab,items:state.mode==='first_hole'&&state.hole.mapOpen?courseToolPresentation():[]}),
     captions:()=>({subtitles:state.subtitles,soundCaptions:state.soundCaptions}),
     setCaptionPreference:(key,value)=>{if(['subtitles','soundCaptions'].includes(key)){state[key]=Boolean(value);savePreferences();render();}},
@@ -52693,8 +52970,8 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
     setClearNavigation:value=>{state.clearNavigation=Boolean(value);savePreferences();render();},
     toggleMap:()=>{toggleCourseMap();render();},
     pauseMap:()=>{if(state.mode==='first_hole'){enterPause();render();}},
-    selectResult:index=>{if(['victory','defeat'].includes(state.mode)&&Number.isInteger(index)&&index>=0&&index<resultActionPresentations(state.mode).length)state.resultIndex=index;},
-    activateResult:index=>{if(['victory','defeat'].includes(state.mode)&&Number.isInteger(index)&&index>=0&&index<resultActionPresentations(state.mode).length){state.resultIndex=index;activateResultAction();render();if(state.mode==='first_hole')canvas.focus();}},
+    selectResult:index=>{if(resultCutsceneActive())return;if(['victory','defeat'].includes(state.mode)&&Number.isInteger(index)&&index>=0&&index<resultActionPresentations(state.mode).length)state.resultIndex=index;},
+    activateResult:index=>{if(resultCutsceneActive())return;if(['victory','defeat'].includes(state.mode)&&Number.isInteger(index)&&index>=0&&index<resultActionPresentations(state.mode).length){state.resultIndex=index;activateResultAction();render();if(state.mode==='first_hole')canvas.focus();}},
     selectPause:index=>{if(state.mode==='paused'&&Number.isInteger(index)&&index>=0&&index<PAUSE_ITEMS.length)state.pauseIndex=index;},
     activatePause:index=>{if(state.mode==='paused'&&Number.isInteger(index)&&index>=0&&index<PAUSE_ITEMS.length){state.pauseIndex=index;activatePause();render();if(state.mode==='first_hole')canvas.focus();}},
     // Exit plans show in the pause card (the course map is disabled since 0fdbfd2); Digit1/2 still choose in play.
@@ -52716,7 +52993,7 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
   function maintenanceTimers() {
     return maintenanceTimerCache ||= ["maze-cart", "release-cart"].map(id => {
       const cart = COURSE_OBSTACLES.find(o => o.id === id);
-      return {id:`timer:${id}`,x:cart.x,y:cart.y-9,radius:8};
+      return {id:`timer:${id}`,x:cart.x,y:cart.y-6.8,cartY:cart.y,radius:8.5};
     });
   }
   function nearbyMaintenanceTimer() {
@@ -52976,9 +53253,9 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
       const target=ready?(id==='shed'?SHED_EXIT:DRAIN_EXIT):(id==='shed'?activeKeyPoint():activeSprinklerPoint());
       const meters=Math.round(worldDistance(state.player,target)*RCQuality.scale.meters);
       const seconds=escapeFilingPreview(id).holdSeconds.toFixed(1);
-      return {id,title:id==='shed'?'Maintenance shed':'Drain passage',
-        access:ready?`Access ready · exit ${meters} m away`:`${id==='shed'?'Find key':'Open valve'} · ${meters} m away`,
-        tradeoff:id==='shed'?`Shorter ${seconds}s hold · ${ready?"key secured":"key detour"}`:`Longer ${seconds}s hold · valve wets turf`,
+      return {id,title:id==='shed'?'Maintenance shed · Ch. 2A (Back Nine)':'Drain passage · Ch. 2B (Under the Green)',
+        access:ready?`Access ready · exit ${meters} m away`:`${id==='shed'?'Find shed key':'Open drain valve'} · ${meters} m away`,
+        tradeoff:id==='shed'?`Surface route · ${seconds}s hold · ${ready?"key secured":"needs key"}`:`Tunnel route · ${seconds}s hold · valve wets turf`,
         checksLeft:NIGHT_ORDER_ACTIONS.length-completedNightOrderActionCount()};
     });
   }
@@ -53135,6 +53412,15 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
   function studyDialogOpen() {return Boolean(frameElement("study-dialog")?.open||window.RCQualityUI?.isDialogOpen());}
   // The active camera beat, if any (see armCourseCameraBeat).
   let courseCameraBeat=null;
+  function defeatCutsceneActive(){
+    return Boolean(state.mode==="defeat" && courseCameraBeat?.kind==="defeat" && state.time<courseCameraBeat.duration && !state.reducedMotion);
+  }
+  function victoryCutsceneActive(){
+    return Boolean(state.mode==="victory" && courseCameraBeat?.kind==="victory" && state.time<courseCameraBeat.duration && !state.reducedMotion && !state.manualTime);
+  }
+  function resultCutsceneActive(){
+    return defeatCutsceneActive() || victoryCutsceneActive();
+  }
   window.roughCutStudy = {
     available:()=>["menu","paused","victory","defeat","clocked_out"].includes(state.mode) &&
       !(["victory","defeat"].includes(state.mode) && gameplayReadability().compact && !window.RCScene3D?.domHud()) &&
@@ -53289,7 +53575,7 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
       look:inputCopy('Drag to look around · click to capture the mouse','Right stick: look around','Swipe open space to look around'),
       interact:inputCopy(`Optional welcome board · ${directionFromPlayer(board).toLowerCase()} · face it and press ${keyboardBindingLabel('interact')} nearby`,'Optional welcome board · face it and press A nearby','Optional welcome board · face it and tap USE nearby'),
       cover:environment.hardCover?`${crouch} · this cover blocks Joe’s view`:environment.effectiveRough?`${crouch} · rough grass quietens your movement`:`${crouch} · put the nearby hedge or solid object between you and Joe`,
-      chip:inputCopy(`Optional practice · look toward the bell · hold ${keyboardBindingLabel('chip')} · release`,'Optional practice · look toward the bell · hold X · release','Optional practice · look toward the bell · hold CHIP · release'),
+      chip:inputCopy(`Optional lure practice · look west toward the range target · hold ${keyboardBindingLabel('chip')} · release`,'Optional lure practice · look toward the range target · hold X · release','Optional lure practice · look toward the range target · hold CHIP · release'),
     };
     return {...lesson,instruction:instructions[lesson.id]};
   }
@@ -56750,6 +57036,7 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
 
   let spatialDataCache=null;
   function spatialViewEnabled(){return Boolean(window.RCScene3D?.ready&&!window.RCScene3D.legacy);}
+  function spatialCourseReady(){return Boolean(!spatialViewEnabled()||window.RCScene3D?.isReady?.(spatialCourseData().keyId));}
   function spatialPreferences(){return window.RCSpatialControls?.get()||{fov:58,mouse:1,controller:1,touch:1,invertVertical:false,acceleration:false};}
   function tiltCamera(delta,scaled=false){
     if(!spatialViewEnabled()||!state.freeLook||state.mode!=="first_hole"||state.hole.tutorialVisible||state.hole.escapeFiling.sealing||lookBackHeld()||!Number.isFinite(delta))return;
@@ -56789,7 +57076,7 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
     add('cover','Cover',environment.nearestCover);
     if(h.sprinklerSoakTimer>0&&environment.wetZone)add('wet',environment.wet?'In water':'Wet turf',environment.wetZone,environment.wet?`${Math.ceil(h.sprinklerSoakTimer)}s remain`:spatialDisplayUnits(`${Math.max(0,Math.round(environment.wetZoneEdgeDistance))}m to edge`));
     if(environment.sandZone&&(environment.sand||environment.sandZoneEdgeDistance<90))add('sand',environment.sand?'In sand':'Bunker',environment.sandZone,environment.sand?'Speed 72%':spatialDisplayUnits(`${Math.max(0,Math.round(environment.sandZoneEdgeDistance))}m to edge`));
-    const request=activeChangeRequest();if(!h.changeRequestCollected&&!h.appealUsed&&worldDistance(state.player,request)<150)add('request',request.code,request);
+    const request=activeChangeRequest();if(changeRequestEnabled(h)&&!h.changeRequestCollected&&!h.appealUsed&&worldDistance(state.player,request)<150)add('request',request.code,request);
     const ball=nearestRecoverableBall();if(ball.ball&&ball.distance<90)add('ball',golfBallDangerState(ball.ball).dangerous?'Risky ball':'Ball',ball.ball);
     if(environment.nearestTrack&&environment.nearestTrackDistance<52)add('track',environment.nearestTrack.discovered?'Found trail':'Bent grass',environment.nearestTrack);
     const cut=environment.recentJoeCut;
@@ -56814,11 +57101,11 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
     else if(h.escapeFiling.sealing){goal='Exit open';context='You made it';progress=1;}
     else if(h.engagement.closeEscape.remaining>0){context=threat.advice;}
     else if(h.escapeFiling.active){context='Opening exit · stay still · move to cancel';progress=h.escapeFiling.progress/h.escapeFiling.duration;}
-    else if(h.quietLog){context=h.quietLog.quiet?'Quiet work · stay still · move to cancel':'Working the station · Joe can hear it · move to abandon';progress=h.quietLog.progress/h.quietLog.duration;}
+    else if(h.quietLog){const useKey=inputCopy(keyboardBindingLabel('interact'),'A','USE');context=h.quietLog.quiet?`Quiet work (${h.quietLog.beats}/${STATION_WORK_BEATS} saved) · hold ${useKey} & stay still`:`Working (${h.quietLog.beats}/${STATION_WORK_BEATS} saved) · release ${useKey} to duck`;progress=h.quietLog.progress/h.quietLog.duration;progressLabel=`Beat ${Math.min(STATION_WORK_BEATS,h.quietLog.beats+1)} of ${STATION_WORK_BEATS}`;}
     else if(h.ballAim.active){context=inputCopy(`Release ${keyboardBindingLabel('chip')} to chip · ${keyboardBindingLabel('interact')} or Escape cancels`,'Release X to chip · B cancels','Release CHIP to shoot · Pause cancels')+' · '+shotDecisionHint();progress=h.ballAim.power;progressLabel=`Shot power · ${Math.round(progress*100)}%`;}
     else if(danger){context=threat.advice;}
     else if(choice){context=(choice.targetId==='release-review'?stationPlan(NIGHT_ORDER_ACTIONS[2]).hint+' · ':'')+inputCopy('Choose 1 or 2',`RB switches · A: ${choice.labels[h.rebuild.padChoice]}`,'Choose your approach');}
-    else if(owner){context=owner.targetId==='audit-bell'?'Ring once, then reach the hedge tunnel · '+inputCopy(`${keyboardBindingLabel('interact')} to ring`,'A to ring','USE to ring'):owner.targetId==='release-review'&&stationPlan(NIGHT_ORDER_ACTIONS[2]).active?'Joe is checking your lure · '+inputCopy(`${keyboardBindingLabel('interact')} to sign`,'A to sign','USE to sign'):h.prompt;}
+    else if(owner){context=owner.targetId==='audit-bell'?'3 tolls (saves each toll) · then reach the hedge tunnel · '+inputCopy(`Hold ${keyboardBindingLabel('interact')} to ring`,'Hold A to ring','Hold USE to ring'):owner.targetId==='release-review'&&stationPlan(NIGHT_ORDER_ACTIONS[2]).active?'Joe is checking your lure · '+inputCopy(`Hold ${keyboardBindingLabel('interact')} to sign`,'Hold A to sign','Hold USE to sign'):h.prompt;}
     else if(nearbyNoiseHazardAdvice()){context=nearbyNoiseHazardAdvice();}
     else if(lesson){context=lesson.instruction;}
     else if(h.messageTimer>0&&!h.message.startsWith(courseZoneAt(state.player.y).name))context=levelOneMessage(h.message);
@@ -56858,7 +57145,7 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
       deadGreen:h.engagement.experience.deadGreen,arrival:h.engagement.experience.arrival,gateImpact:h.southGateImpactTimer,firstImpression:h.engagement.experience.firstImpression,
       arrivalPhoneClear:['first_hole','paused'].includes(state.mode)&&!h.tutorialVisible&&!h.mapOpen&&!h.focus&&!h.ballAim.active&&!h.ballFlight&&!activeInteractionPromptOwner()&&!h.hasLineOfSight&&h.joe.mode==='patrol'&&h.detection<.12,
       trails:h.turfMarks,pressure:threatAtmosphereState().pressure,concealment:h.concealment,
-      documents:{request:!h.changeRequestCollected&&!h.appealUsed?activeChangeRequest():null,appeal:h.appealDocument},
+      documents:{request:changeRequestEnabled(h)&&!h.changeRequestCollected&&!h.appealUsed?activeChangeRequest():null,appeal:h.appealDocument},
       omen:h.tensionDirector.omen,zoneEvent:h.zoneSetPiece,forecast:h.cadenceRead?.forecast,trace:h.cutTraceMemory,statusArea:activeStatusRequestSpatialConsequence(),exit:h.engagement.experience.finaleRoute==="drain"?DRAIN_EXIT:SHED_EXIT,
       circuits:COURSE_CIRCUITS,circuitState:h.engagement.experience.circuits,aftermath:h.engagement.experience.traces,maintenanceTimers:maintenanceTimers(),timerUsed:h.engagement.experience.timersUsed,timerActive:h.engagement.experience.timer,
       suppressOriginal:!!(suspenseProtected()||h.tensionDirector.reliefSeconds>0||h.engagement.experience.coverRest?.active),
@@ -56875,17 +57162,55 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
   // escape. They only offset the rendered view. Simulation, timers, records
   // and the result panels are untouched, and Reduced motion skips them all.
   const COURSE_CAPTURE_HIT=.3;
-  const COURSE_CAMERA_BEATS={arrive:1.25,defeat:.95,victory:.85};
-  const courseCameraView={x:0,y:0,yaw:0,pitch:0,roll:0,fov:0,rise:0};
+  const COURSE_CAMERA_BEATS={arrive:1.25,defeat:.95,victory:3.55};
+  const VICTORY_SEAL_SHARE=.27;
+  const courseCameraView={x:0,y:0,yaw:0,pitch:0,roll:0,fov:0,rise:0,wobbleScale:1};
   function armCourseCameraBeat(kind){
     const h=state.hole,p=state.player;courseCameraBeat=null;
+    if(kind==='victory')h.victoryBeatDuration=0;
     if(state.reducedMotion||!state.freeLook||!spatialViewEnabled()||h.rebuild.lab)return;
     const scale=RCQuality.scale,yaw=cameraYaw();let turn=0,reach=0;
     if(kind==='defeat'){
       const dx=(h.joe.x-p.x)*scale.x,dy=h.joe.y-p.y;reach=Math.hypot(dx,dy)*scale.meters;
       turn=Math.atan2(Math.sin(Math.atan2(dx,dy)-yaw),Math.cos(Math.atan2(dx,dy)-yaw));
     }
-    courseCameraBeat={kind,duration:COURSE_CAMERA_BEATS[kind],from:kind==='arrive'?h.elapsed:0,yaw,turn,reach,pitch:p.pitch||0};
+    const start=kind==='victory'?(h.escapeFiling.cameraStart||{x:p.x,y:p.y,yaw:lookBackView().angle,pitch:p.pitch||0,eye:h.rebuild.eyeHeight||scale.eye}):null;
+    const hadSeal=Boolean(kind==='victory'&&h.escapeFiling.cameraStart);
+    courseCameraBeat={kind,duration:COURSE_CAMERA_BEATS[kind],from:kind==='arrive'?h.elapsed:0,yaw,turn,reach,pitch:p.pitch||0,start,hadSeal,route:h.escapeRoute||h.escapeFiling.route};
+    if(kind==='victory')h.victoryBeatDuration=COURSE_CAMERA_BEATS.victory;
+  }
+  function evaluateExitCraneView(route,progress,drift,start){
+    const h=state.hole,p=state.player,scale=RCQuality.scale,view=courseCameraView;
+    const drain=route==='drain';
+    const pull=Math.pow(progress,.72),lift=Math.pow(progress,1.16);
+    const endX=(drain?-57.5:-5.5)+drift*(drain?3.6:3.8),endY=drain?655.5:654.5,endEye=drain?5.85:5.95;
+    const worldX=lerp(start.x,endX,pull)+(drain?1.8:2.1)*Math.sin(pull*Math.PI);
+    const worldY=lerp(start.y,endY,pull);
+    const worldEye=lerp(start.eye,endEye,lift);
+    const fx=drain?lerp(-78,-76.8,progress):lerp(-18,-19.2,progress);
+    const fy=drain?lerp(702.2,700.4,progress):lerp(703.5,701.2,progress);
+    const fh=drain?lerp(1.18,1.52,progress):lerp(1.36,1.68,progress);
+    const dx=(fx-worldX)*scale.x,dy=fy-worldY,reach=Math.max(.5,Math.hypot(dx,dy)*scale.meters);
+    const aimYaw=Math.atan2(dx,dy),aimPitch=Math.atan2(fh-worldEye,reach);
+    const aimBlend=smoothstep(clamp(progress/.32,0,1));
+    const turnDelta=Math.atan2(Math.sin(aimYaw-start.yaw),Math.cos(aimYaw-start.yaw));
+    const worldYaw=start.yaw+turnDelta*aimBlend,worldPitch=lerp(start.pitch,aimPitch,aimBlend);
+    const liveYaw=lookBackView().angle;
+    view.x=worldX;view.y=worldY;
+    view.yaw=Math.atan2(Math.sin(worldYaw-liveYaw),Math.cos(worldYaw-liveYaw));
+    view.pitch=worldPitch-(p.pitch||0);
+    view.rise=worldEye-h.rebuild.eyeHeight;
+    view.roll=(drain?-1:1)*.024*Math.sin(progress*Math.PI);
+    view.fov=16.5*smoothstep(progress);
+    view.wobbleScale=1-smoothstep(clamp(progress/.18,0,1));
+    return view;
+  }
+  function courseSealCameraView(){
+    const h=state.hole,f=h.escapeFiling;
+    if(!f.sealing||state.reducedMotion||!state.freeLook||!(state.mode==='first_hole'||state.mode==='paused')||!spatialViewEnabled()||h.rebuild.lab)return null;
+    const u=clamp(f.sealProgress/Math.max(.01,f.sealDuration),0,1);
+    const start=f.cameraStart||(f.cameraStart={x:state.player.x,y:state.player.y,yaw:lookBackView().angle,pitch:state.player.pitch||0,eye:h.rebuild.eyeHeight||RCQuality.scale.eye});
+    return evaluateExitCraneView(f.route||'shed',VICTORY_SEAL_SHARE*Math.pow(u,2.45),0,start);
   }
   function courseCameraBeatView(){
     const beat=courseCameraBeat;if(!beat)return null;
@@ -56893,8 +57218,14 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
     if(state.reducedMotion||!(arriving?state.mode==='first_hole'||state.mode==='paused':state.mode===beat.kind)){courseCameraBeat=null;return null;}
     const t=((arriving?h.elapsed:state.time)-beat.from)/beat.duration;
     if(!(t>=0)||t>=1){courseCameraBeat=null;return null;}
+    if(beat.kind==='victory'){
+      const base=beat.hadSeal?VICTORY_SEAL_SHARE:0;
+      const progress=base+(1-base)*(1-Math.pow(1-t,beat.hadSeal?2.68:2.4));
+      const drift=smoothstep(clamp((t-.36)/.64,0,1));
+      return evaluateExitCraneView(beat.route||h.escapeRoute||'shed',progress,drift,beat.start||{x:state.player.x,y:state.player.y,yaw:lookBackView().angle,pitch:state.player.pitch||0,eye:h.rebuild.eyeHeight||RCQuality.scale.eye});
+    }
     const view=courseCameraView,scale=RCQuality.scale,p=state.player;
-    view.x=p.x;view.y=p.y;view.yaw=view.pitch=view.roll=view.fov=view.rise=0;
+    view.x=p.x;view.y=p.y;view.yaw=view.pitch=view.roll=view.fov=view.rise=0;view.wobbleScale=1;
     if(arriving){
       // Eyes come up from the phone to the course.
       const rest=1-smoothstep(t);view.pitch=-.34*rest;view.rise=-.06*rest;view.fov=-5*rest;
@@ -56905,13 +57236,33 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
       const face=Math.atan2(1.42-(h.rebuild.eyeHeight||scale.eye),Math.max(.6,beat.reach))-beat.pitch,step=Math.min(.42,Math.max(0,beat.reach-.75))*lunge/scale.meters;
       view.yaw=beat.turn*snap;view.pitch=face*snap+ring*.035;view.roll=ring*.05+beat.turn*.03*(1-snap);view.fov=-15*lunge;
       view.x=p.x+Math.sin(beat.yaw+beat.turn)*step/scale.x;view.y=p.y+Math.cos(beat.yaw+beat.turn)*step;
-    }else{
-      // The course falls away behind and below as the exit takes you.
-      const ease=smoothstep(t),back=.75*ease/scale.meters;
-      view.rise=1.05*ease;view.pitch=(-.16-beat.pitch*.5)*ease;view.fov=9*ease;
-      view.x=p.x-Math.sin(beat.yaw)*back/scale.x;view.y=p.y-Math.cos(beat.yaw)*back;
     }
     return view;
+  }
+  function drawCanvasExitCinema(route,letterbox,veil,glow,captionAlpha){
+    const drain=route==='drain';
+    if(glow>0.004){
+      const rg=ctx.createRadialGradient(WIDTH*(drain?.46:.48),HEIGHT*.46,24,WIDTH*.5,HEIGHT*.5,WIDTH*.68);
+      rg.addColorStop(0,drain?`rgba(112,216,204,${(glow*.13).toFixed(3)})`:`rgba(244,186,104,${(glow*.14).toFixed(3)})`);
+      rg.addColorStop(1,'rgba(0,0,0,0)');
+      ctx.fillStyle=rg;ctx.fillRect(0,0,WIDTH,HEIGHT);
+    }
+    if(letterbox>0.002){
+      const bar=Math.round(52*letterbox);
+      ctx.fillStyle=drain?'#020a0a':'#030906';
+      ctx.fillRect(0,0,WIDTH,bar);ctx.fillRect(0,HEIGHT-bar,WIDTH,bar);
+      ctx.fillStyle=drain?`rgba(132,208,196,${(.28*letterbox).toFixed(3)})`:`rgba(208,184,126,${(.28*letterbox).toFixed(3)})`;
+      ctx.fillRect(0,bar,WIDTH,1);ctx.fillRect(0,HEIGHT-bar-1,WIDTH,1);
+    }
+    if(captionAlpha>0.01){
+      ctx.save();ctx.globalAlpha=captionAlpha;
+      drawText(drain?'STORM CULVERT · EXIT SECURED':'MAINTENANCE SHED · EXIT SECURED',WIDTH*.5,HEIGHT-68,14,drain?'#bce8df':'#ebd8ab','center',true);
+      ctx.restore();
+    }
+    if(veil>0.002){
+      ctx.fillStyle=drain?`rgba(2,11,11,${veil.toFixed(3)})`:`rgba(3,11,8,${veil.toFixed(3)})`;
+      ctx.fillRect(0,0,WIDTH,HEIGHT);
+    }
   }
   // Holds the result panel back for the length of the beat and draws the
   // course through the moving camera instead.
@@ -56925,6 +57276,17 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
       const t=state.time/courseCameraBeat.duration,flash=state.flashes?Math.max(0,1-Math.abs(t-COURSE_CAPTURE_HIT)/.07)*.5:0,bruise=clamp((t-COURSE_CAPTURE_HIT)/(1-COURSE_CAPTURE_HIT),0,1);
       if(bruise>0){ctx.fillStyle=`rgba(38,5,3,${bruise*bruise*.42})`;ctx.fillRect(0,0,WIDTH,HEIGHT);}
       if(flash>0){ctx.fillStyle=`rgba(255,232,196,${flash})`;ctx.fillRect(0,0,WIDTH,HEIGHT);}
+    }else if(state.mode==='victory'){
+      const t=clamp(state.time/courseCameraBeat.duration,0,1),route=state.hole.escapeRoute||'shed';
+      const veil=smoothstep(clamp((t-.72)/.28,0,1));
+      const glow=(.35+.5*Math.sin(t*Math.PI))*(1-veil*.75);
+      const captionAlpha=smoothstep(clamp((t-.22)/.16,0,1))*(1-smoothstep(clamp((t-.68)/.18,0,1)));
+      if(RCScene3D.domHud()){
+        window.RCQualityUI?.cinema?.({active:true,phase:'victory',route,letterbox:1,veil,glow,captionAlpha});
+        RCScene3D.showDomHud();
+      }else{
+        drawCanvasExitCinema(route,1,veil,glow,captionAlpha);
+      }
     }
     return true;
   }
@@ -56939,18 +57301,33 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
   }
   function drawSpatialFirstHole(resultBeat=false){
     const h=state.hole,calibration=h.rebuild.lab==='calibration',p=spatialPreferences();
-    const wobble=spatialCameraWobble(),beat=courseCameraBeatView();
+    const wobble=spatialCameraWobble(),beat=courseCameraBeatView()||(!resultBeat?courseSealCameraView():null);
     if(resultBeat&&!beat)return false;
-    if(!RCScene3D.render(ctx,spatialCourseData(),{fx:spatialEffectsFrame(),reducedMotion:state.reducedMotion,paused:state.mode==='paused',photo:nightPhoto.view(),polish:nightFeel.frame({distance:worldDistance(h.joe,state.player),chase:h.joe.mode==='chase',pressure:h.tensionDirector.pressure,activations:h.engagement.closeEscape.activations,reduced:state.reducedMotion,flashes:state.flashes,grain:state.filmGrain,paused:state.mode!=='first_hole',play:!h.tutorialVisible&&!h.rebuild.lab,sprint:spatialWalker.sprinting&&spatialWalker.speed>2}),player:beat&&(beat.x!==state.player.x||beat.y!==state.player.y)?{...state.player,x:beat.x,y:beat.y}:state.player,yaw:lookBackView().angle+(beat?.yaw||0),pitch:(state.player.pitch||0)+(beat?.pitch||0)+wobble.pitch+(state.cameraShake&&!state.reducedMotion&&h.rebuild.impactTimer>0?Math.sin(h.elapsed*55)*h.rebuild.impactTimer*.035:0),roll:wobble.roll+(beat?.roll||0),fov:p.fov+(beat?.fov||0)+nightFeel.fovKick(),resolution:p.resolution,crouched:h.crouched,eyeHeight:h.rebuild.eyeHeight+(beat?.rise||0),bob:wobble.height,joe:h.joe,closeEscape:h.engagement.closeEscape,time:h.elapsed,inspecting:Boolean(h.engagement.inspection)||(h.joe.mode==='search'&&h.joe.brain?.intent==='inspect-evidence')||(h.engagement.experience.firstImpression.workRemaining>0&&h.joe.mode==='patrol'&&!h.hasLineOfSight&&!h.playerAudible&&h.detection<.12),soakSeconds:h.sprinklerSoakTimer,clearNavigation:state.clearNavigation,completed:h.nightOrderActionsCompleted,reviews:h.reviewsCleared,notes:h.engagement.notes,noiseHazards:h.noiseHazards,auditResponse:h.engagement.experience.auditResponse,stationResponses:h.engagement.experience.stationResponses,activation:h.nightOrderActivation,hasKey:h.keyCollected,valveOpen:h.drainUnlocked,markerReached:h.rebuild.markerReached,lightPower:floodlightPowerAt,ball:spatialBallPosition(),ballFlight:h.ballFlight,balls:h.recoverableBalls||[],particles:state.reducedMotion?[]:h.worldParticles,effects:h.worldEffects,steps:h.groundResponses,aim:h.ballAim.active?(h.ballAim.preview?.impact||h.ballAim.target||golfBallAimTarget()):null,exitRoute:h.escapeFiling.route||h.escapeRoute,exitFiling:h.escapeFiling.active,charge:h.ballAim.power,shotPlan:h.ballAim.preview,swing:h.ballFlight?clamp(h.ballFlight.elapsed/.4,0,1):0,rest:h.ballAim.preview?.target,practiceDone:h.practiceDrill.completed,practiceActive:practiceDrillActive(),practiceStage:h.practiceDrill.stage,stationFeedback:h.stationFeedback,stationChoice:h.lastStationChoice,quietProgress:h.quietLog? h.quietLog.progress/h.quietLog.duration:0,exitProgress:h.escapeFiling.sealProgress/h.escapeFiling.sealDuration,exitComplete:h.escapeFiling.completed&&!h.escapeFiling.sealing,sealing:h.escapeFiling.sealing}))return false;
+    const wobbleScale=beat?.wobbleScale??1;
+    const basePolish=nightFeel.frame({distance:worldDistance(h.joe,state.player),chase:h.joe.mode==='chase',pressure:h.tensionDirector.pressure,activations:h.engagement.closeEscape.activations,reduced:state.reducedMotion,flashes:state.flashes,grain:state.filmGrain,paused:state.mode!=='first_hole',play:!h.tutorialVisible&&!h.rebuild.lab,sprint:spatialWalker.sprinting&&spatialWalker.speed>2});
+    let polish=basePolish;
+    if(resultBeat&&state.mode==='victory'&&courseCameraBeat){
+      const vt=clamp(state.time/courseCameraBeat.duration,0,1),veil=smoothstep(clamp((vt-.72)/.28,0,1));
+      const releaseFlash=state.flashes&&!state.reducedMotion?Math.max(0,1-vt/.26)*.085:0;
+      polish={...basePolish,tension:0,pulse:0,flash:releaseFlash,flashColor:h.escapeRoute==='drain'?0xbef2ea:0xffe2ad,fade:1-veil*.45};
+    }
+    if(!RCScene3D.render(ctx,spatialCourseData(),{fx:spatialEffectsFrame(),reducedMotion:state.reducedMotion,paused:state.mode==='paused',photo:nightPhoto.view(),polish,player:beat&&(beat.x!==state.player.x||beat.y!==state.player.y)?{...state.player,x:beat.x,y:beat.y}:state.player,yaw:lookBackView().angle+(beat?.yaw||0),pitch:(state.player.pitch||0)+(beat?.pitch||0)+wobble.pitch*wobbleScale+(state.cameraShake&&!state.reducedMotion&&h.rebuild.impactTimer>0?Math.sin(h.elapsed*55)*h.rebuild.impactTimer*.035*wobbleScale:0),roll:wobble.roll*wobbleScale+(beat?.roll||0),fov:p.fov+(beat?.fov||0)+nightFeel.fovKick()*wobbleScale,resolution:p.resolution,crouched:h.crouched,eyeHeight:h.rebuild.eyeHeight+(beat?.rise||0),bob:wobble.height*wobbleScale,joe:h.joe,closeEscape:h.engagement.closeEscape,time:h.elapsed,inspecting:Boolean(h.engagement.inspection)||(h.joe.mode==='search'&&h.joe.brain?.intent==='inspect-evidence')||(h.engagement.experience.firstImpression.workRemaining>0&&h.joe.mode==='patrol'&&!h.hasLineOfSight&&!h.playerAudible&&h.detection<.12),soakSeconds:h.sprinklerSoakTimer,clearNavigation:state.clearNavigation,completed:h.nightOrderActionsCompleted,reviews:h.reviewsCleared,notes:h.engagement.notes,noiseHazards:h.noiseHazards,auditResponse:h.engagement.experience.auditResponse,stationResponses:h.engagement.experience.stationResponses,activation:h.nightOrderActivation,hasKey:h.keyCollected,valveOpen:h.drainUnlocked,markerReached:h.rebuild.markerReached,lightPower:floodlightPowerAt,ball:spatialBallPosition(),ballFlight:h.ballFlight,balls:h.recoverableBalls||[],particles:state.reducedMotion?[]:h.worldParticles,effects:h.worldEffects,steps:h.groundResponses,aim:h.ballAim.active?(h.ballAim.preview?.impact||h.ballAim.target||golfBallAimTarget()):null,exitRoute:h.escapeFiling.route||h.escapeRoute,exitFiling:h.escapeFiling.active,charge:h.ballAim.power,shotPlan:h.ballAim.preview,swing:h.escapeFiling.sealing||resultBeat?0:h.ballFlight?clamp(h.ballFlight.elapsed/.4,0,1):0,rest:h.ballAim.preview?.target,practiceDone:h.practiceDrill.completed,practiceActive:practiceDrillActive(),practiceStage:h.practiceDrill.stage,stationFeedback:h.stationFeedback,stationChoice:h.lastStationChoice,quietProgress:h.quietLog? h.quietLog.progress/h.quietLog.duration:0,exitProgress:h.escapeFiling.sealProgress/h.escapeFiling.sealDuration,exitComplete:h.escapeFiling.completed&&!h.escapeFiling.sealing,sealing:h.escapeFiling.sealing}))return false;
     playNightPolishEvents();
     if(resultBeat)return true;
     if(RCScene3D.domHud()&&state.mode==="paused")return true;
     if(RCScene3D.domHud()&&state.mode==="first_hole"&&!h.tutorialVisible){
       drawQualityHud();
+      if(h.escapeFiling.sealing&&!state.reducedMotion&&!h.rebuild.lab){
+        const u=clamp(h.escapeFiling.sealProgress/Math.max(.01,h.escapeFiling.sealDuration),0,1);
+        window.RCQualityUI?.cinema?.({active:true,phase:'sealing',route:h.escapeFiling.route||'shed',hudOpacity:1-smoothstep(clamp(u/.24,0,1)),letterbox:smoothstep(clamp((u-.10)/.46,0,1)),veil:0,glow:.35*smoothstep(u),captionAlpha:0});
+      }
       if(h.mapOpen){
         const route=compactMapRoutePresentation(),threat=survivalThreatRead(h.environment||getPlayerEnvironmentState());
         RCQualityUI.map({route:normalizeDisplayText(spatialDisplayUnits(route.direction+' · '+route.target)),readiness:escapeReadiness().text,
-          warning:threat.text,close:inputCopy(keyboardBindingLabel('controls')+' closes · Esc pauses · 1 shed / 2 drain · Arrows scroll','Y / B closes · LB shed · RB drain · Stick scrolls','Close map to move'),
+          warning:threat.text,close:inputCopy('M / '+keyboardBindingLabel('controls')+' / Esc closes · 1 shed / 2 drain · Arrows scroll','Y / B closes · LB shed · RB drain · Stick scrolls','Close map to move'),
+          zone:courseZoneAt(state.player.y).name,
+          checks:NIGHT_ORDER_ACTIONS.map((a,i)=>({num:'0'+(i+1),label:normalizeDisplayText(a.label),done:h.nightOrderActionsCompleted.includes(a.id),beats:h.stationBeatProgress?.[a.id]||0})),
+          inventory:[['Golf balls',`${h.golfBalls} in pocket`],['Shed key',h.keyCollected?'Collected ✓':'On grounds'],['Drain valve',h.drainUnlocked?'Opened ✓':'Closed'],...(h.overtime?[['Change requests',`${(h.reviewsCleared||[]).length} filed`]]:[])],
           paint:destination=>{const previousCtx=ctx;ctx=destination;ctx.save();ctx.scale(2,2);ctx.translate(-COURSE_MAP_X,-COURSE_MAP_Y);try{drawCourseMiniMap(true);}finally{ctx.restore();ctx=previousCtx;}}});
       }
       return true;
@@ -58391,7 +58768,8 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
     }
     const result=h.result||calculateRunResult(h.escapeRoute),echo=courseEchoResultAdjudication(result);
     const record=[state.career.overtimeBest,state.career.routes[result.route],...(state.career.legacyRecords||[])].filter(r=>r&&r.ruleset===RUN_RULESET&&r.pressure===state.pursuitIntensity&&r.variantId===result.variantId&&r.route===result.route&&r.overtime===result.overtime).sort((a,b)=>b.score-a.score||a.timeSeconds-b.timeSeconds)[0];
-    return {...common,title:result.unranked&&!h.checkpointContinuation?'Practice complete':result.overtime?'Overtime survived':'You escaped',
+    return {...common,route:result.route,reveal:state.reducedMotion?1:smoothstep(Math.max(0,state.time-(h.victoryBeatDuration||0))/.52),
+      title:result.unranked&&!h.checkpointContinuation?'Practice complete':result.overtime?'Overtime survived':'You escaped',
       kicker:`${result.route.toUpperCase()} EXIT · ORDER ${String(result.variantNumber).padStart(2,'0')} · ${result.variantName}`,
       headline:`${result.grade} · ${result.gradeLabel} · ${result.score.toLocaleString()} points`,
       summary:result.unranked?'Unranked · Career and records unchanged':result.newBest?'New '+(result.overtime?'overtime':result.route+' route')+' record':`Route best · ${(record?.score||result.score).toLocaleString()} points`,
@@ -58427,18 +58805,19 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
 
   function drawVictory() {
     if(drawResultCameraBeat())return;
+    const cardTime=Math.max(0,state.time-(state.hole.victoryBeatDuration||0));
     if(window.RCScene3D?.domHud()){
-      drawVictoryTableau(state.hole.escapeRoute==='drain',state.reducedMotion?1:smoothstep(state.time/.52));
-      drawMotes(state.reducedMotion?0:state.time,36,state.hole.escapeRoute==='drain'?'115,201,170':'204,181,91',HEIGHT*.12);
+      drawVictoryTableau(state.hole.escapeRoute==='drain',state.reducedMotion?1:smoothstep(cardTime/.58));
+      drawMotes(state.reducedMotion?0:cardTime,36,state.hole.escapeRoute==='drain'?'115,201,170':'204,181,91',HEIGHT*.12);
       drawResponsiveResult('victory');return;
     }
     if(gameplayReadability().compact){drawCompactResult("victory");return;}
     const sceneReveal =
       smoothstep(
-        state.time / 0.52,
+        cardTime / 0.52,
       );
     const reveal = smoothstep(
-      (state.time - 0.5) / 0.56,
+      (cardTime - 0.12) / 0.52,
     );
     const usedDrain = state.hole.escapeRoute === "drain";
     const routeAccent = usedDrain ? "#73c9aa" : "#91ad62";
@@ -58454,7 +58833,7 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
       .filter(record => record && record.ruleset === RUN_RULESET && record.pressure === state.pursuitIntensity && record.variantId === result.variantId && record.route === result.route && record.overtime === result.overtime)
       .sort((a,b)=>b.score-a.score || a.timeSeconds-b.timeSeconds)[0];
     const scoreReveal = smoothstep(
-      (state.time - 0.74) / 0.78,
+      (cardTime - 0.34) / 0.72,
     );
     const displayedScore = Math.round(
       result.score * scoreReveal,
@@ -59368,7 +59747,7 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
     }else lastMenuRenderKey='';
     // The opaque DOM briefing owns the screen after preparation. Keep input and
     // readiness live without redrawing the hidden course or uploading its canvas.
-    if(state.mode==='first_hole'&&state.hole.tutorialVisible&&spatialViewEnabled()&&window.RCQualityUI?.briefing&&!window.RCScene3D?.isPreparing()){
+    if(state.mode==='first_hole'&&state.hole.tutorialVisible&&spatialViewEnabled()&&window.RCQualityUI?.briefing&&spatialCourseReady()){
       const loading=frameElement('course-loading');if(loading&&!loading.hidden)loading.hidden=true;
       const key=[state.inputMethod,state.hole.overtime,state.uiScale,window.innerWidth,window.innerHeight,keyboardBindingLabel('interact'),keyboardBindingLabel('chip')].join(':');
       if(key===lastBriefingRenderKey)return;lastBriefingRenderKey=key;
@@ -60902,14 +61281,18 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
     mowerBusGain = audioContext.createGain();
     effectsBusGain = audioContext.createGain();
     dangerBusGain = audioContext.createGain();
+    musicBusGain = audioContext.createGain();
     ambienceBusGain.gain.value = state.ambienceVolume;
     mowerBusGain.gain.value = state.mowerVolume;
     effectsBusGain.gain.value = state.effectsVolume;
     dangerBusGain.gain.value = state.dangerVolume;
+    musicBusGain.gain.value = state.musicVolume ?? 0.85;
     ambienceBusGain.connect(masterGain);
     mowerBusGain.connect(masterGain);
     effectsBusGain.connect(masterGain);
     dangerBusGain.connect(masterGain);
+    musicBusGain.connect(masterGain);
+    horrorScore = createHorrorScore(audioContext, musicBusGain);
     courseAnnouncement=createCourseAnnouncement(audioContext,effectsBusGain);
 
     motorGain = audioContext.createGain();
@@ -61016,7 +61399,7 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
     scoreGain = audioContext.createGain();
     scoreGain.gain.value = 0;
     scoreFilter.connect(scoreGain);
-    scoreGain.connect(ambienceBusGain);
+    scoreGain.connect(musicBusGain);
 
     scoreRootGain =
       audioContext.createGain();
@@ -61099,6 +61482,7 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
       approachAudio(motorReflectionGain?.gain,0,now,.04);
       approachAudio(motorOcclusionFilter?.frequency,1100+slide.motor*16000,now,.08);
       approachAudio(motorPanNode?.pan,.13,now,.1);
+      horrorScore?.update({dt:1/60,mode:'opening_story',active:!hidden&&!state.muted&&state.volume>0&&(state.musicVolume??.85)>0,time:state.time});
       return;
     }
     const isCourse = state.mode === "first_hole";
@@ -61113,13 +61497,15 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
         state.settingsReturnMode === "paused");
     const isQuietScreen =
       pausedPresentation ||
-      ["menu", "settings", "claim", "victory", "clocked_out"].includes(state.mode);
+      ["menu", "settings", "claim", "clocked_out"].includes(state.mode) ||
+      (state.mode === "victory" && !victoryCutsceneActive()) ||
+      (state.mode === "defeat" && !defeatCutsceneActive());
     if (!isCourse) {
       if (motorOcclusionFilter) {
         approachAudio(motorOcclusionFilter.frequency,
-          6200,
+          victoryCutsceneActive() ? 920 : 6200,
           now,
-          0.08,
+          victoryCutsceneActive() ? 0.35 : 0.08,
         );
       }
       if (motorReflectionGain) {
@@ -61263,6 +61649,83 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
         0.24,
       );
     }
+    const dreadHoldActive = isCourse && !pausedPresentation && !!(
+      state.hole.escapeFiling.active ||
+      state.hole.escapeFiling.sealing ||
+      state.hole.quietLog ||
+      state.hole.statusRequest?.responding
+    );
+    const dreadHoldProgress = !dreadHoldActive
+      ? 0
+      : state.hole.escapeFiling.sealing
+        ? 1
+        : state.hole.escapeFiling.active
+          ? state.hole.escapeFiling.progress / Math.max(0.1, state.hole.escapeFiling.duration)
+          : state.hole.quietLog
+            ? state.hole.quietLog.progress / Math.max(0.1, state.hole.quietLog.duration)
+            : state.hole.statusRequest.responseProgress / Math.max(0.1, state.hole.statusRequest.responseDuration);
+    const dreadHoldId = !dreadHoldActive
+      ? "none"
+      : state.hole.escapeFiling.active || state.hole.escapeFiling.sealing
+        ? "escape-" + (state.hole.escapeFiling.route || "exit")
+        : state.hole.quietLog
+          ? "station-" + (state.hole.quietLog.id || "field-log")
+          : "status-" + (state.hole.statusRequest?.code || "req");
+    const rearLook = isCourse ? lookBackView() : { rear: false, angle: 0 };
+    const joeMeters = isCourse ? worldDistance(state.hole.joe, state.player) * 0.16 : Infinity;
+    const joeRearClear = isCourse && rearLook.rear && joeMeters < 64 && !lineBlockerBetween(state.player, state.hole.joe) &&
+      Math.cos(Math.atan2((state.hole.joe.x - state.player.x) * 0.72, state.hole.joe.y - state.player.y) - rearLook.angle) > 0.38;
+    const dreadEvents = nightDread.update({
+      run: state.hole,
+      time: isCourse ? state.hole.elapsed : state.time,
+      dt: 1 / 60,
+      live: isCourse && !pausedPresentation,
+      reducedMotion: !!state.reducedMotion,
+      objectiveRatio: isCourse ? completedNightOrderActionCount() / Math.max(1, NIGHT_ORDER_ACTIONS.length) : 0,
+      baseTension: reactiveScore.intensity || 0,
+      danger: isCourse && (state.hole.joe.mode === "chase" || state.hole.detection > 0.45),
+      rearActive: !!rearLook.rear,
+      joeVisibleRear: joeRearClear,
+      joeDistance: joeMeters,
+      joeCommitment: !isCourse
+        ? "clear"
+        : state.hole.joe.mode === "chase" || state.hole.predatorTactics?.active
+          ? "locked"
+          : state.hole.joe.mode === "search" || state.hole.joe.mode === "investigate"
+            ? "closing"
+            : "stalking",
+      holdActive: dreadHoldActive,
+      holdProgress: dreadHoldProgress,
+      holdId: dreadHoldId,
+      nearMissSerial: nightFeel.stats().nearMisses + (isCourse ? state.hole.engagement?.closeEscape?.activations || 0 : 0),
+    });
+    for (const evt of dreadEvents) {
+      if (evt.type === "adrenaline-surge" && !state.muted && dangerBusGain) {
+        playNoiseBurst(0.19, 0.018, 920, "bandpass", 0, 0, dangerBusGain);
+      } else if (evt.type === "squeeze-beat" && !state.muted && effectsBusGain && !state.hole?.quietLog?.quiet) {
+        playNoiseBurst(0.055, 0.01 + evt.beat * 0.004, 1150 + evt.beat * 280, "bandpass", 0, 0, effectsBusGain);
+      } else if (
+        (evt.type === "rear-confirm" || evt.type === "rear-omen") &&
+        state.soundCaptions &&
+        nightDread.state.cueText &&
+        !state.hole.captions?.some(c => c.age < c.duration && c.category !== "world")
+      ) {
+        pushThreatCaption(nightDread.state.cueText.replace(/^\[|\]$/g, "").toUpperCase(), null, "world", 2.1, "campaign_dread");
+      }
+    }
+    horrorScore?.update({
+      dt: 1 / 60,
+      mode: pausedPresentation ? "paused" : state.mode,
+      active: !document.hidden && !state.muted && state.volume > 0 && (state.musicVolume ?? 0.85) > 0 && state.mode !== "gate",
+      rootHz: reactiveScore.rootHz || 65.41,
+      intensity: Math.max(reactiveScore.intensity || 0, nightDread.state.effectiveDread),
+      chase: isCourse && state.hole.joe.mode === "chase",
+      filing: dreadHoldActive,
+      filingProgress: dreadHoldProgress,
+      focus: isCourse && state.hole.focus,
+      hush: isCourse ? atmosphereHush * shelterMix.score * reactiveScore.blackoutHush : 1,
+      time: isCourse ? state.hole.elapsed : state.time,
+    });
     if (state.mode === "intro") {
       const revealMotor = window.RCIntroPresentation?.motor?.(state.time);
       if (revealMotor) {
@@ -61436,9 +61899,21 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
         );
       }
     } else if (state.mode === "victory") {
-      setMotorLevel(0, 34);
+      if (victoryCutsceneActive()) {
+        const fade = clamp(state.time / 1.9, 0, 1);
+        const tail = Math.pow(1 - fade, 2.2);
+        setMotorLevel(0.026 * tail, 54 - 18 * fade);
+      } else {
+        setMotorLevel(0, 34);
+      }
     } else if (state.mode === "defeat") {
-      setMotorLevel(0.12, 92);
+      if (defeatCutsceneActive()) {
+        const beatProgress = clamp(state.time / courseCameraBeat.duration, 0, 1);
+        const tail = 1 - smoothstep((beatProgress - 0.58) / 0.42);
+        setMotorLevel(0.12 * tail, 92 - 36 * beatProgress);
+      } else {
+        setMotorLevel(0, 34);
+      }
     }
   }
 
@@ -62487,11 +62962,19 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
     playNoiseBurst(0.24, 0.035, 740, "bandpass");
   }
 
-  function playVictoryCue() {
+  function playVictoryCue(route = state.hole?.escapeRoute) {
     nightFeel.event("victory");
-    playTransientTone(196, 392, 0.62, 0.055, "sine");
-    playTransientTone(247, 494, 0.72, 0.038, "triangle", 0.08);
-    playTransientTone(294, 588, 0.84, 0.032, "sine", 0.15);
+    const drain = route === "drain";
+    // Deep nocturnal root + rising fifths as the crane lifts, resolving on the wide pause.
+    playTransientTone(98, 146.8, 1.35, 0.042, "sine");
+    playTransientTone(196, 293.7, 1.15, 0.052, "sine", 0.04);
+    playTransientTone(drain ? 261.6 : 246.9, drain ? 392 : 370, 1.25, 0.036, "triangle", 0.14);
+    playTransientTone(293.7, 587.3, 1.45, 0.03, "sine", 0.26);
+    playNoiseBurst(drain ? 0.52 : 0.34, 0.016, drain ? 480 : 680, drain ? "lowpass" : "bandpass", 0, 0.02);
+    if (!state.reducedMotion && !state.manualTime) {
+      playTransientTone(drain ? 392 : 370, drain ? 587.3 : 554.4, 1.5, 0.022, "sine", 1.28);
+      playTransientTone(drain ? 293.7 : 293.7, drain ? 440 : 440, 1.65, 0.018, "triangle", 1.42);
+    }
   }
 
   function playCaptureCue() {
@@ -62660,6 +63143,7 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
         event.pointerId;
       updateTouchMovement(point);
     } else if (control === "interact") {
+      state.touch.interactPointerId = event.pointerId;
       if (!state.hole.ballAim.active) {
         interactWithCourse();
       }
@@ -62750,7 +63234,7 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
       return;
     }
     event.preventDefault();
-    const owned=['lookPointerId','movePointerId','aimPointerId','sprintPointerId','crouchPointerId','focusPointerId','lookBackPointerId'].some(key=>state.touch[key]===event.pointerId);
+    const owned=['lookPointerId','movePointerId','aimPointerId','sprintPointerId','crouchPointerId','focusPointerId','lookBackPointerId','interactPointerId'].some(key=>state.touch[key]===event.pointerId);
     if(cancelled&&owned){clearTouchInputs(true);return;}
     if (event.pointerId === state.touch.lookPointerId) {
       state.touch.lookPointerId = null;
@@ -62807,6 +63291,12 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
       state.touch.lookBackPointerId
     ) {
       state.touch.lookBackPointerId = null;
+    }
+    if (
+      event.pointerId ===
+      state.touch.interactPointerId
+    ) {
+      state.touch.interactPointerId = null;
     }
     try {
       canvas.releasePointerCapture?.(
@@ -62974,6 +63464,7 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
     } else if (state.mode === "clocked_out") {
       enterMenu();
     } else if (state.mode === "victory" || state.mode === "defeat") {
+      if (resultCutsceneActive()) return;
       const resultIndex =
         resultActionIndexAt(point);
       if (resultIndex >= 0) {
@@ -63072,6 +63563,7 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
       state.mode === "victory" ||
       state.mode === "defeat"
     ) {
+      if (resultCutsceneActive()) return;
       const index =
         resultActionIndexAt(
           canvasPoint(event),
@@ -63136,6 +63628,7 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
         mowerVolume: { node: mowerBusGain, scale: 1 },
         effectsVolume: { node: effectsBusGain, scale: 1 },
         dangerVolume: { node: dangerBusGain, scale: 1 },
+        musicVolume: { node: musicBusGain, scale: 1 },
       };
       const target = gainTargets[setting.key];
       if (target?.node) {
@@ -63186,7 +63679,7 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
   }
 
   function dismissHoleTutorial(startedMoving = false) {
-    if (!state.hole.tutorialVisible) {
+    if (!state.hole.tutorialVisible || !spatialCourseReady()) {
       return;
     }
     state.hole.tutorialVisible = false;
@@ -63384,11 +63877,23 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
       0.026,
     );
     if (action === "rematch" && state.mode === "victory" && state.hole.escapeRoute === "shed") {
-      window.location.assign("./back-nine.html?from=shed");
+      const url = "./back-nine.html?from=shed";
+      if (!state.reducedMotion && !state.manualTime && window.RCScene3D?.domHud() && window.RCQualityUI?.depart) {
+        playTransientTone(246.9, 370, 0.28, 0.024, "triangle");
+        window.RCQualityUI.depart("shed", url);
+        return;
+      }
+      window.location.assign(url);
       return;
     }
     if (action === "rematch" && state.mode === "victory" && state.hole.escapeRoute === "drain") {
-      window.location.assign("./under-green.html?from=drain");
+      const url = "./under-green.html?from=drain";
+      if (!state.reducedMotion && !state.manualTime && window.RCScene3D?.domHud() && window.RCQualityUI?.depart) {
+        playTransientTone(293.7, 196, 0.3, 0.024, "sine");
+        window.RCQualityUI.depart("drain", url);
+        return;
+      }
+      window.location.assign(url);
       return;
     }
     if (action === "rematch") {
@@ -63677,6 +64182,12 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
       if(settingsCategory()===2 && pressed(2)) replayPracticalLessons();
     }
 
+    if (resultCutsceneActive()) {
+      state.gamepad.previousButtons = currentButtons;
+      state.gamepad.previousDirections = directions;
+      return;
+    }
+
     if(['menu','claim','clocked_out'].includes(state.mode)&&window.RCCourseMenu&&Math.abs(axisValue(3))>.18)RCCourseMenu.scroll(axisValue(3)*420*dt);
     if(['victory','defeat'].includes(state.mode)&&window.RCScene3D?.domHud()){
       if(state.mode==='defeat'&&pressed(2)){const detail=document.querySelector('#course-result .rc-loss-details');if(detail){detail.open=!detail.open;if(detail.open)detail.scrollIntoView({block:'nearest'});}}
@@ -63811,6 +64322,10 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
 
   window.addEventListener("keydown", (event) => {
     if(state.mode==='opening_story')return;
+    if(resultCutsceneActive()){
+      if(event.code==='KeyF'&&!event.repeat)toggleFullscreen();
+      event.preventDefault();return;
+    }
     if(nightPhoto.active)return;
     if(event.code==='KeyP'&&state.mode==='paused'&&!event.repeat&&!event.ctrlKey&&!event.metaKey&&!event.altKey&&nightPhoto.open()){event.preventDefault();return;}
     if(['victory','defeat'].includes(state.mode)&&event.target.closest?.('#course-result summary')&&['Enter','Space'].includes(event.code))return;
@@ -63850,8 +64365,8 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
     }
     if(state.mode==='first_hole'&&state.hole.mapOpen&&spatialViewEnabled()&&window.RCScene3D?.domHud()){
       state.inputMethod='keyboard';
-      if(event.code===keyboardBindingCode('controls')){if(!event.repeat)toggleCourseMap();event.preventDefault();}
-      else if(event.code==='Escape'){if(!event.repeat)enterPause();event.preventDefault();}
+      if(event.code===keyboardBindingCode('controls')||event.code==='KeyM'||event.code==='Tab'){if(!event.repeat)toggleCourseMap();event.preventDefault();}
+      else if(event.code==='Escape'){if(!event.repeat)toggleCourseMap();event.preventDefault();}
       else if(event.code==='KeyF'){if(!event.repeat)toggleFullscreen();event.preventDefault();}
       else if(['Digit1','Digit2'].includes(event.code)){state.hole.rebuild.preferredExit=event.code==='Digit1'?'shed':'drain';event.preventDefault();}
       else if(['ArrowUp','ArrowDown','PageUp','PageDown','Home','End'].includes(event.code)){RCQualityUI.scrollMap(event.code==='Home'?-1e6:event.code==='End'?1e6:(event.code.endsWith('Up')?-1:1)*(event.code.startsWith('Page')?300:55));event.preventDefault();}
@@ -64064,7 +64579,8 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
         }
         event.preventDefault();
       } else if (
-        gameplayAction === "controls"
+        gameplayAction === "controls" ||
+        (!gameplayAction && (event.code === "KeyM" || event.code === "Tab"))
       ) {
         if (!COURSE_MAP_ENABLED) {
           if (!event.repeat) enterPause();
@@ -64280,6 +64796,8 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
       hiddenCollisionChildren.every(
         (obstacle) =>
           Boolean(obstacle.tunnelWing) ||
+          obstacle.kind === "station-plinth" ||
+          obstacle.kind === "zone-sign" ||
           benchArtAudit.some(entry=>entry.id===obstacle.id&&entry.passed) ||
           drainArtAudit.some(entry=>entry.id===obstacle.id&&entry.passed) ||
           obstacle.id.startsWith(
@@ -67055,6 +67573,7 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
 
   window.render_game_to_text = () => JSON.stringify({
     touchRun:{toggle:state.touchSprintToggle,active:touchRun.active},
+    campaignDread:nightDread.stats(),
     coordinateSystem: "Canvas origin is top-left; +x points right; +y points down; canvas is 1280x720.",
     mode: state.mode,
     openingStory:openingStory.snapshot(),
@@ -73706,6 +74225,12 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
             motion: {speed:state.hole.joe.driveSpeed||0,heading:state.hole.joe.effectHeading,actualSpeed:state.hole.joe.effectSpeed,limits:COURSE_MOWER_MOTION},
             navigation: {
               intent:state.hole.joe.brain?.intent||'patrol',
+              lurkFocus:state.hole.joe.brain?.lurkFocus||null,
+              knownBacklog:state.hole.joe.brain?.backlog?{
+                completed:[...state.hole.joe.brain.backlog.completed],
+                keyTaken:Boolean(state.hole.joe.brain.backlog.keyTaken),
+                drainOpened:Boolean(state.hole.joe.brain.backlog.drainOpened),
+              }:null,
               evidence:state.hole.joe.brain?.seen||null,
               searchEvidence:state.hole.joe.brain?.searchEvidence||null,
               target:state.hole.joe.brain?.target||null,
@@ -73890,6 +74415,12 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
               routeObstacle: state.hole.joe.routeObstacle,
               routeSide: state.hole.joe.routeSide,
               patrolWaypoint: state.hole.joe.patrolIndex,
+              lurkFocus: state.hole.joe.brain?.lurkFocus || null,
+              knownBacklog: state.hole.joe.brain?.backlog ? {
+                completed: [...state.hole.joe.brain.backlog.completed],
+                keyTaken: Boolean(state.hole.joe.brain.backlog.keyTaken),
+                drainOpened: Boolean(state.hole.joe.brain.backlog.drainOpened),
+              } : null,
               roaming: state.hole.joe.brain?.roam ? {
                 style:state.hole.joe.brain.roam.style,
                 decisions:state.hole.joe.brain.roam.decisions,
@@ -74134,10 +74665,10 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
     }
     const clubhouse=['menu','claim','clocked_out'].includes(state.mode)&&window.RCCourseMenu;
     const opening=['gate','intro','opening_story'].includes(state.mode);
-    const briefing=state.mode==='first_hole'&&state.hole.tutorialVisible&&spatialViewEnabled()&&window.RCQualityUI?.briefing&&!window.RCScene3D?.isPreparing();
+    const briefing=state.mode==='first_hole'&&state.hole.tutorialVisible&&spatialViewEnabled()&&window.RCQualityUI?.briefing&&spatialCourseReady();
     // Other windows can keep playing video while the menu is unattended.
     // Native DOM input remains event driven; controller polling needs only 20Hz.
-    if((clubhouse||opening||briefing)&&(document.hidden||!document.hasFocus())){
+    if((clubhouse||opening||briefing||resultCutsceneActive())&&(document.hidden||!document.hasFocus())){
       lastFrame=now;lastPresentedFrame=now;
       requestAnimationFrame(frame);return;
     }

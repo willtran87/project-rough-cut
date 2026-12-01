@@ -11,7 +11,7 @@ import {createUtility,updateUtility,utilityTarget} from './chase-utility.js';
 import {trimPursuitRoute,pursuitCatchup,cornerSpeed} from './mower-pursuit.js';
 import {beginCartImpact,stepCartImpact} from './cart-impact.js';
 import {beginRunover,updateRunover} from './chase-runover.js';
-import {chaseActor,CART_MAX_HEALTH,repairCart,impactDamage,leaveBrokenCart,moveRunner,runnerApproach} from './chase-player.js';
+import {chaseActor,CART_MAX_HEALTH,EXIT_CART_SECONDS,BOARD_CART_SECONDS,EXIT_CART_MAX_SPEED,repairCart,impactDamage,leaveBrokenCart,exitCart,canEnterCart,enterCart,swapCartCandidate,swapCart,stationTakesUse,moveRunner,runnerApproach} from './chase-player.js';
 import {createPressure,updatePressure,pressureOpening} from './chase-pressure.js';
 import {commitmentSpeed} from './chase-commitments.js';
 import {updateShortcuts} from './chase-shortcuts.js';
@@ -32,7 +32,7 @@ export function createRun(checkpoint=0,collected=0,seed=0,utilityRecord=null){
  for(let i=1;i<road.length;i++)if(joeY<=road[i][1]){const a=road[i-1],b=road[i],t=clamp((joeY-a[1])/(b[1]-a[1]),0,1);joeX=a[0]+(b[0]-a[0])*t;break;}
  return {tactics:createTactics(),experience:createExperience(),exitRelease:createExitRelease(),destruction:createDestruction(),wreck:createWreck(),departure:createDeparture(checkpoint),variation:createVariation(seed,checkpoint),encounter:createEncounter(),utility,service:createService(collected,utility.choices),mode:'briefing',foot:null,death:null,escape:null,failure:null,checkpointGrace:0,time:0,checkpoint,cart:{...spawn,y:spawn.y+2,yaw:0,speed:0,steer:0,surface:'path',health:CART_MAX_HEALTH,maxHealth:CART_MAX_HEALTH,hits:0,invulnerable:0},
   joe:{senses:createSenses(),ram:createRam(),...(checkpoint?{x:joeX,y:joeY,yaw:0}:DEPARTURE_SPAWN),speed:0,mode:'starting',route:[],repath:0,lastSeen:null,seenAge:99,stuck:0,reverse:0,expanded:0,plans:0},
-  pressure:createPressure(),panic:createPanic(checkpoint),story:createCourseStory(collected,checkpoint),decoys:createDecoys(),hunt:createHunt(),courseFX:createCourseFX(),finale:{age:0,gate:0,latched:false,tail:0},tension:{...createTension(),lastCheckpoint:checkpoint},impact:{serial:0,age:99,strength:0,x:0,y:0,damaged:false},impactCooldown:0,grace:checkpoint?3:2.5,lookBack:false,message:'',messageTime:0,finishHold:0,lastImpact:0,contact:0,events:[],distance:0};
+  pressure:createPressure(),panic:createPanic(checkpoint),story:createCourseStory(collected,checkpoint),decoys:createDecoys(),hunt:createHunt(),courseFX:createCourseFX(),finale:{age:0,gate:0,latched:false,tail:0},tension:{...createTension(),lastCheckpoint:checkpoint},impact:{serial:0,age:99,strength:0,x:0,y:0,damaged:false},impactCooldown:0,grace:checkpoint?3:2.5,lookBack:false,message:'',messageTime:0,finishHold:0,cartHold:0,boardHold:0,vehicleCooldown:0,useLatched:false,lastImpact:0,contact:0,events:[],distance:0};
 }
 export function objective(run){if(run.mode==='dying')return 'Joe ran you down';if(run.mode==='sealing')return 'Inside · the security shutter is closing';if(run.checkpoint<2)return run.checkpoint?'Reconnect the night-range relay':'Reconnect the maintenance relay';if(run.exitRelease&&!run.exitRelease.released)return 'Garage powered · free the jammed shutter';return run.foot?'Garage powered · run inside and hold Use':'Garage powered · drive inside and hold Use';}
 function move(vehicle,dt,r,other,kind,from,run){
@@ -54,12 +54,15 @@ export function updateRun(run,input,dt){
  // thing in every chapter. Holding Use still brings the vehicle to rest; Brake
  // alone never interacts. Scripted inputs that predate the split send only
  // `brake`, which keeps its old meaning of brake-and-use.
+ const explicitUse=!!(input.explicitUse??(input.use===true)),toggleVehicle=!!input.toggleVehicle;
  if(input.use===undefined)input={...input,use:!!input.brake};else if(input.use)input={...input,brake:true};
  const sealing=run.mode==='sealing';if(sealing)input={rear:input.rear,brake:true,use:false};
  dt=clamp(dt,0,1/30);run.time+=dt;run.checkpointGrace=Math.max(0,(run.checkpointGrace||0)-dt);run.grace=Math.max(0,run.grace-dt);run.messageTime=Math.max(0,run.messageTime-dt);run.lastImpact=Math.max(0,run.lastImpact-dt);
+ run.vehicleCooldown=Math.max(0,(run.vehicleCooldown||0)-dt);
+ if(!explicitUse||sealing){run.useLatched=false;run.cartHold=0;run.boardHold=0;}
  run.impact.age+=dt;run.impactCooldown=Math.max(0,run.impactCooldown-dt);const wasContact=!!run.contact;
  advanceWreck(run,dt);
- const c=chaseActor(run),j=run.joe;j.ram.release=Math.max(0,j.ram.release-dt);let contact=separateVehicles(c,j,run);const old={x:c.x,y:c.y,yaw:c.yaw};c.invulnerable=Math.max(0,c.invulnerable-dt);c.surface=run.foot?runnerSurfaceAt(c,run):surfaceAt(c,run);run.lookBack=!!input.rear;
+ let c=chaseActor(run);const j=run.joe;j.ram.release=Math.max(0,j.ram.release-dt);let contact=separateVehicles(c,j,run);const old={x:c.x,y:c.y,yaw:c.yaw};c.invulnerable=Math.max(0,c.invulnerable-dt);c.surface=run.foot?runnerSurfaceAt(c,run):surfaceAt(c,run);run.lookBack=!!input.rear;
  if(sealing){c.speed=0;c.steer=0;run.finale.age+=dt;run.finale.gate=clamp(run.finale.age/3.4,0,1);run.finale.latched=run.finale.gate===1;}
  if(!run.foot&&run.cart.health>0){
  const max={path:14,rough:10.5,wet:11.8,sand:5.4}[c.surface],grip=c.surface==='wet'?.72:1;
@@ -80,11 +83,32 @@ export function updateRun(run,input,dt){
  if(run.checkpoint<2&&distance(c,COURSE.checkpoints[run.checkpoint])<7){run.checkpoint++;enterVariationSegment(run);j.ram.armed=false;j.ram.release=0;run.checkpointGrace=2.5;run.grace=Math.max(run.grace,2.5);repairCart(run,20);run.message=run.checkpoint===1?'Maintenance relay online. One relay remains.':'Both relays online · garage shutter powered.';run.messageTime=4;run.events.push({type:'checkpoint',index:run.checkpoint,time:run.time});}
  updateCourseStory(run,input,dt);
  updateService(run,input,dt);
- const separation=distance(c,j),visible=separation<95&&lineClear(j,c,.1),heard=separation<(run.foot?16:52)&&Math.abs(c.speed)>(run.foot?2:6);
+ let separation=distance(c,j),visible=separation<95&&lineClear(j,c,.1),heard=separation<(run.foot?16:52)&&Math.abs(c.speed)>(run.foot?2:6);
  updateSenses(run,dt,visible,heard);
  updateDeparture(run,dt,visible);
  updateTactics(run,input,dt,visible);updateExperience(run,dt,visible);
- updateUtility(run,input,dt);updateDecoys(run,input,dt,visible,heard);const diversion=tacticTarget(run)||utilityTarget(run)||decoyTarget(run);if(diversion)j.mode='investigate_alarm';
+ updateUtility(run,input,dt);updateDecoys(run,input,dt,visible,heard);
+ if(!sealing){
+  const stationBusy=stationTakesUse(run);
+  if(stationBusy){if(explicitUse)run.useLatched=true;run.cartHold=0;run.boardHold=0;}
+  let swapped=false;
+  if(toggleVehicle){
+   swapped=run.foot?enterCart(run,{announceBlocked:true}):swapCartCandidate(run)&&Math.abs(c.speed)<=EXIT_CART_MAX_SPEED?swapCart(run):exitCart(run);
+   if(swapped)run.useLatched=explicitUse;
+  }else if(explicitUse&&!run.useLatched&&!stationBusy&&(run.vehicleCooldown||0)<=0){
+   if(run.foot){
+    run.cartHold=0;
+    if(canEnterCart(run)){run.boardHold=(run.boardHold||0)+dt;if(run.boardHold>=BOARD_CART_SECONDS&&enterCart(run)){swapped=true;run.useLatched=true;}}
+    else run.boardHold=0;
+   }else if(run.cart.health>0){
+    run.boardHold=0;
+    if(Math.abs(c.speed)<=EXIT_CART_MAX_SPEED)run.cartHold=(run.cartHold||0)+dt;
+    if(run.cartHold>=EXIT_CART_SECONDS&&(swapCartCandidate(run)?swapCart(run):exitCart(run))){swapped=true;run.useLatched=true;}
+   }
+  }else{run.cartHold=0;run.boardHold=0;}
+  if(swapped){c=chaseActor(run);c.surface=run.foot?runnerSurfaceAt(c,run):surfaceAt(c,run);separation=distance(c,j);visible=separation<95&&lineClear(j,c,.1);}
+ }
+ const diversion=tacticTarget(run)||utilityTarget(run)||decoyTarget(run);if(diversion)j.mode='investigate_alarm';
  updateEncounter(run,dt,visible);
  updateHunt(run,dt,visible);if(huntTarget(run))j.mode=run.hunt.phase;
  updateTension(run,dt,visible);

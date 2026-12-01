@@ -19,9 +19,12 @@ export function createCourseMowerCraft(parent){
     box(x,.172,-1.095,.009,.009,.008,0x8b8974);
   }
   for(const s of [-1,1]){
-    box(s*.23,.214,-.78,.10,.012,.17,0x633b2c,s*.035);
-    for(const z of [-.72,-.84])box(s*.23,.225,z,.015,.012,.015,0x9b9278);
-    for(let i=0;i<4;i++)box(s*.285,.155,-.55-i*.12,.008,.012,.037,0x9b7150);
+    box(s*.23,.214,-.78,.10,.012,.17,0x43513d,s*.035);
+    for(const z of [-.72,-.84])box(s*.23,.225,z,.015,.012,.015,0xa89b74);
+    for(let i=0;i<4;i++)box(s*.285,.155,-.55-i*.12,.008,.012,.037,0x7d5d3f);
+    // Brass grease zerk and heavy olive deck gusset at the front wheel bracket.
+    box(s*.255,.188,-.96,.042,.028,.055,0x384634);
+    pipe(s*.255,.208,-.96,.008,.016,0xb59c63);
   }
   // Open, soot-dark exhaust with a bent heat shield and patched seam.
   pipe(-.19,.455,-.81,.025,.28,0x443e35);

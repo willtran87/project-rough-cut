@@ -36,18 +36,19 @@ export function createHedgeGrowth(rx,rz,seed=0){
     leaf(end,direction,normal,.075,.024,bucket);
     // Constrain the complete connected shoot with one affine transform.
     // Clamping individual vertices can fold a thin leaf inside out at the edge.
-    let radius=0,height=0;const p=bucket.positions;
-    for(let i=first;i<p.length;i+=3){radius=Math.max(radius,Math.hypot(p[i]/rx,p[i+2]/rz));height=Math.max(height,p[i+1]);}
-    const scale=Math.min(1,.997/radius),drop=Math.max(0,height-2.22);
-    for(let i=first;i<p.length;i+=3){p[i]*=scale;p[i+1]-=drop;p[i+2]*=scale;}
+    let radius=0,height=0,minY=Infinity;const p=bucket.positions;
+    for(let i=first;i<p.length;i+=3){radius=Math.max(radius,Math.hypot(p[i]/rx,p[i+2]/rz));height=Math.max(height,p[i+1]);minY=Math.min(minY,p[i+1]);}
+    const scale=Math.min(1,.965/radius),drop=Math.max(0,height-2.215),lift=Math.max(0,.305-(minY-drop));
+    for(let i=first;i<p.length;i+=3){p[i]*=scale;p[i+1]+=lift-drop;p[i+2]*=scale;}
   }
   const perimeter=Math.PI*(3*(rx+rz)-Math.sqrt((3*rx+rz)*(rx+3*rz)));
-  const count=Math.max(12,Math.min(24,Math.round(perimeter/.62)));
-  for(let row=0;row<2;row++)for(let i=0;i<count;i++){
-    const id=row*101+i,a=(i+(row?.42:0)+(noise(id+41)-.5)*.34)/count*Math.PI*2;
-    shoot(a,(row?1.82:.88)+(noise(id+11)-.5)*.23,id);
+  const count=Math.max(14,Math.min(28,Math.round(perimeter/.52)));
+  for(let row=0;row<3;row++)for(let i=0;i<count;i++){
+    const id=row*101+i,a=(i+row*.34+(noise(id+41)-.5)*.38)/count*Math.PI*2;
+    const rowY=row===0?.52:row===1?1.18:1.80;
+    shoot(a,rowY+(noise(id+11)-.5)*.22,id);
   }
-  for(let i=0;i<12;i++)shoot(i*2.39996,2.06+noise(i+303)*.015,i+500,true);
+  for(let i=0;i<18;i++)shoot(i*2.39996+seed*.17,2.06+noise(i+303)*.015,i+500,true);
   const parts=buckets.map(({positions,indices})=>{const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geometry.setAttribute('uv',new THREE.Float32BufferAttribute(new Float32Array(positions.length/3*2),2));geometry.setIndex(indices);geometry.computeVertexNormals();return geometry;});
-  return {parts,shoots:count*2+12,leaves:(count*2+12)*6};
+  return {parts,shoots:count*3+18,leaves:(count*3+18)*6};
 }

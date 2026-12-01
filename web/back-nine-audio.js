@@ -36,7 +36,7 @@ export function createChaseAudio(volume=.72,settings={}){
  function mix(preferences=settings){for(const [name,[key,fallback]]of channels)mixerTarget(buses[name].gain,preferences[key]??fallback,ctx.currentTime,.03);}
  let introIndex=-1,introPlaying=false,spatial={pan:0,distance:0,engineHz:31,occluded:false};
  const atmosphere=createChaseAtmosphere();const approach=createPursuitFeedback();let approachLevel=0;
- let runoverAudio=null,damageAudio=null,ctx=null,master=null,cart=null,mower=null,blade=null,pan=null,drone=null,harmonic=null,alarmPan=null,pulse=null,wind=null,thump=null,crash=null,impactPan=null,lastRun=null,lastImpact=0,lastLatch=false,latchPlays=0,impactPlays=0,lastFX=0,coursePlays=0,muted=false,rumbleLevel=0,lastLaunch=0,ramLaunchPlays=0,lastTime=null,beat=0,lastPanic=0,panicPlays=0,panicLevel=0,percussion=0,lastPass=0,closePassPlays=0,lastWave=0,wavePlays=0;
+ let runoverAudio=null,damageAudio=null,ctx=null,master=null,cart=null,mower=null,blade=null,pan=null,drone=null,harmonic=null,alarmPan=null,pulse=null,wind=null,thump=null,crash=null,impactPan=null,lastRun=null,lastImpact=0,lastLatch=false,latchPlays=0,impactPlays=0,lastFX=0,coursePlays=0,muted=false,rumbleLevel=0,lastLaunch=0,ramLaunchPlays=0,lastTime=null,beat=0,lastPanic=0,panicPlays=0,panicLevel=0,percussion=0,lastPass=0,closePassPlays=0,lastWave=0,wavePlays=0,dread=null,lastSqueezeBeat=0,squeezePlays=0;
  function start(){if(ctx){ctx.resume();return;}ctx=new AudioContext();master=ctx.createGain();master.gain.value=0;
   const limiter=ctx.createDynamicsCompressor();limiter.threshold.value=-18;limiter.knee.value=12;limiter.ratio.value=4;master.connect(limiter);limiter.connect(ctx.destination);
   // Category gain sits after authored envelopes, including opening and defeat.
@@ -63,7 +63,7 @@ export function createChaseAudio(volume=.72,settings={}){
   if(run.death){courseAmbience.reset();mixerTarget(master.gain,running?(settings.volume??volume)*.24:0,now,.06);runoverAudio.update(run,running);air.silence();pulseLevel=0;panicLevel=0;percussion=0;rumbleLevel=0;lastTime=run.time;return;}
   runoverAudio.release();const damageBusy=damageAudio.ownsStrike(run);
   panicLevel=running?panic.level:0;percussion=running?panic.percussion:0;
-  if(lastRun!==run){lastRun=run;coolingTick=-1;rollingAudio=false;lastImpact=0;lastFX=0;lastLaunch=0;lastPanic=0;lastPass=0;lastWave=0;lastTime=run.time;beat=0;lastLatch=!!run.finale?.latched;}const impact=run.impact;
+  if(lastRun!==run){lastRun=run;coolingTick=-1;rollingAudio=false;lastImpact=0;lastFX=0;lastLaunch=0;lastPanic=0;lastPass=0;lastWave=0;lastSqueezeBeat=0;lastTime=run.time;beat=0;lastLatch=!!run.finale?.latched;}const impact=run.impact;
   if(impact&&impact.serial!==lastImpact){lastImpact=impact.serial;if((running||run.mode==='caught'&&!muted)&&impact.age<.3){impactPlays++;crash.filter.frequency.cancelScheduledValues(now);crash.filter.Q.cancelScheduledValues(now);crash.filter.frequency.setValueAtTime(1100,now);crash.filter.Q.setValueAtTime(1.6,now);const power=impact.strength,bearing=Math.atan2(impact.x-c.x,impact.y-c.y)-ears;impactPan.pan.setValueAtTime(Math.sin(bearing)*.8,now);
    thump.osc.frequency.cancelScheduledValues(now);thump.osc.frequency.setValueAtTime(impact.damaged?82+power*20:105+power*28,now);thump.osc.frequency.exponentialRampToValueAtTime(impact.damaged?31:39,now+.26);
    for(const[v,gain,end]of [[thump,.65+power*.65,impact.damaged?.43:.34],[crash,.35+power*.65,.24]]){v.level.gain.cancelScheduledValues(now);v.level.gain.setValueAtTime(.0001,now);v.level.gain.linearRampToValueAtTime(gain,now+.004);v.level.gain.exponentialRampToValueAtTime(.0001,now+end);v.level.gain.setValueAtTime(0,now+end+.02);}
@@ -107,18 +107,20 @@ export function createChaseAudio(volume=.72,settings={}){
   spatial.engineHz=31+Math.abs(j.speed)*2.3+rev*40;mixerTarget(pan.pan,placement.pan,now,.1);
   const quiet=atmospherePose.ambientGain*(1-approachLevel*.22)*wave.gain*(finale.latched?0:1)*(t.phase==='breather'?.2:1-(t.silence||0)*.78)*(ram.active?.5:1)*(panic.reveal?.22:1),sting=t.sting||0;
   courseAmbience.update(run,running,(.035+fear*.06+atmospherePose.rumble*.075)*quiet,43.65+rev*3-atmospherePose.rumble*9);
-  const servicing=run.service?.active>=0&&running&&d>16&&!ram.active;
+  const servicing=run.service?.active>=0&&running&&d>16&&!ram.active,squeezePitch=Math.pow(2,(dread?.squeezePitchSemis||0)/12),heartSurge=dread?.heartBoost||0,breathCatch=dread?.breathCatch||0;
+  if(!dread?.squeezeActive)lastSqueezeBeat=0;
+  else if(dread.squeezeBeat>lastSqueezeBeat){lastSqueezeBeat=dread.squeezeBeat;if(running&&!damageBusy&&!closing&&(impact?.age??99)>.5&&fxPriorityAge>.5&&j.ram?.phase==='none'){squeezePlays++;impactPan.pan.setValueAtTime(0,now);crash.filter.frequency.setValueAtTime(980+dread.squeezeBeat*260,now);crash.filter.Q.setValueAtTime(2.4,now);crash.level.gain.cancelScheduledValues(now);crash.level.gain.setValueAtTime(.09+dread.squeezeBeat*.03,now);crash.level.gain.exponentialRampToValueAtTime(.0001,now+.09);crash.level.gain.setValueAtTime(0,now+.11);}}
   mixerTarget(alarmPan.pan,0,now,.05);
-  mixerTarget(harmonic.filter.frequency,servicing?480:320,now,.03);
-  mixerTarget(harmonic.osc.frequency,servicing?110:sting>.05?287+sting*61:44.3+fear*1.7-atmospherePose.rumble*8.5,now,.22);
-  mixerTarget(harmonic.level.gain,servicing?.035:(.025+fear*.03+sting*.055+atmospherePose.rumble*.035)*quiet,now,.15);
+  mixerTarget(harmonic.filter.frequency,servicing?480:dread?.squeezeActive?440+dread.squeezeProgress*320:320,now,.03);
+  mixerTarget(harmonic.osc.frequency,(servicing?110:sting>.05?287+sting*61:44.3+fear*1.7-atmospherePose.rumble*8.5)*squeezePitch,now,.22);
+  mixerTarget(harmonic.level.gain,servicing?.035:(.025+fear*.03+sting*.055+atmospherePose.rumble*.035+(dread?.squeezeActive?.028*dread.squeezeProgress:0))*quiet,now,.15);
   const heartbeat=Math.exp(-(((beat-.08)/.045)**2))+.6*Math.exp(-(((beat-.27)/.055)**2));
   // The same beat drives the screen pulse (see pulse()), muted or not.
-  pulseLevel=active&&!finale.latched&&run.mode==='driving'?Math.min(1,Math.max(0,(fear-.45)/.5)*heartbeat):0;air.update(run,running,{fear,ears});
+  pulseLevel=active&&!finale.latched&&run.mode==='driving'?Math.min(1,Math.max(0,(Math.max(fear,heartSurge*.85)-.45)/.5)*heartbeat):0;air.update(run,running,{fear,ears});
   const kick=Math.exp(-beat*18),rhythm=panic.percussion*(.19*kick+.055*Math.exp(-(((beat-.5)/.055)**2)));
-  mixerTarget(pulse.level.gain,finale.latched?0:fear*heartbeat*.22*wave.gain*(panic.reveal?.15:1)+rhythm,now,.015);mixerTarget(pulse.osc.frequency,54+fear*8+panic.percussion*kick*19,now,.025);
+  mixerTarget(pulse.level.gain,finale.latched?0:(fear*heartbeat*.22+heartSurge*heartbeat*.14)*wave.gain*(panic.reveal?.15:1)+rhythm,now,.015);mixerTarget(pulse.osc.frequency,54+fear*8+heartSurge*7+panic.percussion*kick*19,now,.025);
   const rattle=rumbleLevel*clampSpeed(c.speed)*Math.pow(Math.max(0,Math.sin(run.time*31)*Math.sin(run.time*47)),8);
-  mixerTarget(wind.filter.frequency,330+fear*420+Math.sin(run.time*.17)*70-atmospherePose.rumble*180+panic.level*500+wave.gasp*1500+rattle*1800,now,.04);mixerTarget(wind.level.gain,(.1+(1-fear)*.08+atmospherePose.rumble*.10)*quiet+rumbleLevel*.14*rumble.chatter+panic.level*Math.min(1,Math.abs(c.speed)/12)*.08+wave.gasp*.16+rattle*.1+approachLevel*.035,now,.025);
+  mixerTarget(wind.filter.frequency,330+fear*420+Math.sin(run.time*.17)*70-atmospherePose.rumble*180+panic.level*500+wave.gasp*1500+breathCatch*950+rattle*1800,now,.04);mixerTarget(wind.level.gain,(.1+(1-fear)*.08+atmospherePose.rumble*.10)*quiet+rumbleLevel*.14*rumble.chatter+panic.level*Math.min(1,Math.abs(c.speed)/12)*.08+wave.gasp*.16+breathCatch*.16+rattle*.1+approachLevel*.035,now,.025);
   const silence=run.experience?.silence,missAge=run.time-(run.experience?.nearMiss.at??-99),rolling=run.tactics?.active>=0;
   if(running&&!damageBusy&&(impact?.age??99)>.7&&fxPriorityAge>.8&&!ram.active&&!closing){
    if(silence?.phase==='quiet'){
@@ -147,5 +149,5 @@ export function createChaseAudio(volume=.72,settings={}){
   }
   if(!active)introIndex=-1;
  }
- return {start,update,intro,presentRunner(run,events,active=false){footsteps?.present(run,events,active&&!muted&&!settings.muted&&(settings.effectsVolume??1)>0&&run.mode==='driving');},toggle(){muted=!muted;return muted;},pulse:()=>pulseLevel,stats:()=>({air:air?.stats(),experience:{motorMix,coolingPlays,rollingAudio},courseAmbience:courseAmbience?.stats(),mix:Object.fromEntries(Object.entries(buses).map(([name,bus])=>[name,bus.gain.value])),atmosphere:{...atmosphere.stats()},spatial,voices:ctx?14:0,score:score?.stats(),introPlaying,introIndex,footsteps:footsteps?.stats(),cartDamage:damageAudio?.stats(),runOver:runoverAudio?.stats(),impactPlays,latchPlays,coursePlays,ramLaunchPlays,panicPlays,closePassPlays,wavePlays,panicLevel,percussion,approach:approachLevel,rumble:rumbleLevel,muted:muted||settings.muted===true,master:master?.gain.value??0,active:!!ctx}),stop(){score?.dispose();score=null;ctx?.close();ctx=null;}};
+ return {start,update,intro,setDread(value){dread=value;},presentRunner(run,events,active=false){footsteps?.present(run,events,active&&!muted&&!settings.muted&&(settings.effectsVolume??1)>0&&run.mode==='driving');},toggle(){muted=!muted;return muted;},pulse:()=>pulseLevel,stats:()=>({air:air?.stats(),experience:{motorMix,coolingPlays,rollingAudio},courseAmbience:courseAmbience?.stats(),mix:Object.fromEntries(Object.entries(buses).map(([name,bus])=>[name,bus.gain.value])),atmosphere:{...atmosphere.stats()},spatial,voices:ctx?14:0,score:score?.stats(),introPlaying,introIndex,footsteps:footsteps?.stats(),cartDamage:damageAudio?.stats(),runOver:runoverAudio?.stats(),impactPlays,latchPlays,coursePlays,ramLaunchPlays,panicPlays,closePassPlays,wavePlays,squeezePlays,panicLevel,percussion,approach:approachLevel,rumble:rumbleLevel,muted:muted||settings.muted===true,master:master?.gain.value??0,active:!!ctx}),stop(){score?.dispose();score=null;ctx?.close();ctx=null;}};
 }

@@ -16,10 +16,10 @@ assert(m.urgent);assert.equal(m.kind,'danger');assert.match(m.caption,/Move off 
 r.player.crouch=true;assert(approachingCut(r),'Concealment does not stop an active cutting pass');
 for(const [name,change]of [
  ['receding',r=>r.rig.x=-15],['outside strip',r=>r.player.y=32],
- ['distant',r=>r.rig.x=24],['preparation',r=>r.rig.phase='announce'],
+ ['distant',r=>r.rig.x=29],['preparation',r=>r.rig.phase='announce'],
  ['lifted reels',r=>r.rig.deployment=.5],['paused',r=>r.mode='paused'],
  ['secured victory',r=>{r.won=true;r.mode='aftermath';}],
- ['solid shelter',r=>{Object.assign(r.player,{x:-29.5,y:38});Object.assign(r.rig,{x:-43.5,y:38,yaw:Math.PI/2,direction:1});}],
+ ['solid shelter',r=>{Object.assign(r.player,{x:-11,y:13});Object.assign(r.rig,{x:-11,y:32,yaw:Math.PI,direction:-1});}],
 ]){r=fixture();change(r);assert.equal(approachingCut(r),false,name);}
 checks.push('Approaching committed strip only; no warnings for receding, adjacent, distant, lifted, paused, secured or occluded states');
 

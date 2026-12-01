@@ -6,7 +6,7 @@ import {garageHoldRatio,insideGarage} from './chase-garage.js';
 import {TACTIC_HOLD,TACTIC_STATIONS,EXIT_RELEASE_SECONDS,EXIT_CLEARANCE} from './chase-tactics.js';
 import {GATE_UNLATCH_SECONDS} from './chase-shortcuts.js';
 import {SERVICE_CAPACITY} from './chase-service.js';
-import {chaseActor} from './chase-player.js';
+import {chaseActor,canEnterCart,swapCartCandidate,EXIT_CART_SECONDS,BOARD_CART_SECONDS,EXIT_CART_MAX_SPEED} from './chase-player.js';
 import {cartRumble} from './cart-rumble.js';
 
 const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
@@ -42,6 +42,12 @@ export function holdState(run){
  if(v&&v.active>=0)return {available:true,ratio:clamp(1-v.remaining[v.active]/SERVICE_CAPACITY),label:'Charging',ready:true};
  if(s&&s.near>=0)return {available:true,ratio:clamp(s.hold/1.1),label:'Crew log',ready:slow};
  if(v&&v.near>=0)return {available:true,ratio:0,label:'Charger',ready:slow};
+ const swap=swapCartCandidate(run);
+ if(run.foot){if(canEnterCart(run))return {available:true,ratio:clamp((run.boardHold||0)/BOARD_CART_SECONDS),label:swap?'Board fresh cart':'Board cart',ready:true};}
+ else if(run.cart.health>0&&!insideGarage(c,false)){
+  if(swap)return {available:true,ratio:clamp((run.cartHold||0)/EXIT_CART_SECONDS),label:'Swap to fresh cart',ready:Math.abs(c.speed||0)<=EXIT_CART_MAX_SPEED};
+  if((run.cartHold||0)>0)return {available:true,ratio:clamp((run.cartHold||0)/EXIT_CART_SECONDS),label:'Leave cart',ready:Math.abs(c.speed||0)<=EXIT_CART_MAX_SPEED};
+ }
  return none;
 }
 
@@ -73,7 +79,7 @@ const ROUTES={'on-foot':'On foot','battered-cart':'Battered cart','running-cart'
 export function runStats(run,{carriedSeconds=0,carriedCalls=0,retries=0}={}){
  const logs=(run.story.collected&1?1:0)+(run.story.collected&2?1:0);
  return {seconds:carriedSeconds+run.time,closeCalls:carriedCalls+(run.experience?.nearMiss?.serial||0),route:ROUTES[run.escape?.kind]||'',difficulty:run.difficulty?.name||'standard',
-  extras:{'Cart health':run.foot?'Wrecked':Math.ceil(run.cart.health)+'%','Hits taken':run.cart.hits|0,'Crew logs':logs+' of 2',...(retries?{'Relay retries':retries}:{})}};
+  extras:{'Cart health':run.cart.health<=0?'Wrecked':Math.ceil(run.cart.health)+'%','Hits taken':run.cart.hits|0,'Crew logs':logs+' of 2',...(retries?{'Relay retries':retries}:{})}};
 }
 
 // Controller rumble from what the run shows this frame. `rumble` is the shared
@@ -87,7 +93,7 @@ export function createRumbleFeedback(rumble){
   const hit=run.impact;
   if(hit&&hit.serial!==impact){impact=hit.serial;if(hit.age<.3){const power=clamp(hit.strength||0);rumble.pulse(pad,hit.damaged?{duration:180+power*160,strong:.55+power*.45,weak:.5,kind:'impact'}:{duration:90,strong:.3,weak:.25,kind:'bump'});played='impact';}}
   if(!!run.death!==dead){dead=!!run.death;if(dead){rumble.pulse(pad,{duration:650,strong:1,weak:.8,kind:'run-down'});played='run-down';}}
-  if(!!run.foot!==foot){foot=!!run.foot;if(foot){rumble.pulse(pad,{duration:420,strong:.9,weak:.6,kind:'wreck'});played='wreck';}}
+  if(!!run.foot!==foot){foot=!!run.foot;if(foot&&run.cart.health<=0){rumble.pulse(pad,{duration:420,strong:.9,weak:.6,kind:'wreck'});played='wreck';}else{const kind=foot?'leave-cart':'board-cart';rumble.pulse(pad,{duration:55,strong:.12,weak:.28,kind});played=played||kind;}}
   const n=run.experience?.nearMiss?.serial||0;if(n!==miss){miss=n;rumble.pulse(pad,{duration:110,strong:.15,weak:.6,kind:'near-miss'});played=played||'near-miss';}
   const l=run.joe?.ram?.launches||0;if(l!==launch){launch=l;rumble.pulse(pad,{duration:140,strong:.35,weak:.2,kind:'ram-launch'});played=played||'ram-launch';}
   if(run.checkpoint!==checkpoint){checkpoint=run.checkpoint;rumble.pulse(pad,{duration:160,strong:.2,weak:.5,kind:'relay'});played=played||'relay';}

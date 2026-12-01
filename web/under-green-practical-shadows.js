@@ -3,7 +3,10 @@ import {waitForGPU} from './render-preparation.js';
 
 // Fixed architecture is baked once. Moving doors, Joe and translucent effects
 // are excluded; their geometry must never be frozen into this atlas.
-const blockers=new Set(['rootStone','bunkerStone','pumpStone','rangeStone','keeperStone','stone','floor','walkway','ceiling','bankEarth','mudBank','soil','sand','bankSand','root','shoringWood','bunkerCoping']);
+// Outer enclosing ceiling slabs sit strictly above all interior practical lamps:
+// omitting 'ceiling' as a caster eliminates low-res grazing self-shadow stair-steps
+// across curved vault soffits while preserving root, rib, pipe and wall shadows on them.
+const blockers=new Set(['rootStone','bunkerStone','pumpStone','rangeStone','keeperStone','stone','floor','walkway','bankEarth','mudBank','soil','sand','bankSand','root','shoringWood','bunkerCoping']);
 const faces=[
  {direction:[1,0,0],up:[0,-1,0]}, {direction:[-1,0,0],up:[0,-1,0]},
  {direction:[0,1,0],up:[0,0,1]}, {direction:[0,-1,0],up:[0,0,-1]},

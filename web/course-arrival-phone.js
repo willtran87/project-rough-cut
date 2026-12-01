@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three/three.module.js';
 import { arrivalPhoneVisible } from './course-arrival.js';
 import { courseArrivalPhonePose } from './course-arrival-presentation.js?v=20261114-hand-finish';
-import { COURSE_PIXEL_GLYPHS } from './course-station-paper.js?v=20261114-arrival';
+import { COURSE_PIXEL_GLYPHS } from './course-station-paper.js';
 
 // A short diegetic notification, never a modal or a camera takeover. The
 // simulation decides when it can be seen; rendering never extends its lifetime.

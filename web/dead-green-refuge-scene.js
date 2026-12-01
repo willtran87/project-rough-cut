@@ -15,12 +15,12 @@ export function createDeadGreenRefuge(parent,{scale,xScale,paths}){
  // Evenly clipped short turf has fine grain rather than scattered long weeds.
  for(let i=0;i<19000;i++){g.fillStyle=i%3?'rgba(12,29,10,.10)':'rgba(178,183,125,.14)';g.fillRect((i*73+i%11)%512,(i*97+i%19)%256,1,1);}
  g.strokeStyle='#394b32';g.lineWidth=8;g.beginPath();g.ellipse(256,128,251,123,0,0,Math.PI*2);g.stroke();
- g.globalCompositeOperation='destination-out';g.lineCap=g.lineJoin='round';g.lineWidth=1.3/(2*rx)*512;
+ g.globalCompositeOperation='destination-out';g.lineCap=g.lineJoin='round';g.lineWidth=2.15/(2*rx)*512;
  for(const path of paths){g.beginPath();path.forEach((p,i)=>i?g.lineTo(tx(p.x*xScale),tz(-p.y*scale)):g.moveTo(tx(p.x*xScale),tz(-p.y*scale)));g.stroke();}
  g.restore();
  const turf=new THREE.CanvasTexture(canvas);turf.colorSpace=THREE.SRGBColorSpace;turf.magFilter=THREE.NearestFilter;turf.minFilter=THREE.LinearMipmapLinearFilter;
- const green=new THREE.Mesh(new THREE.PlaneGeometry(rx*2,rz*2),new THREE.MeshLambertMaterial({map:turf,alphaTest:.4}));
- green.rotation.x=-Math.PI/2;green.position.set(x,.025,z);green.receiveShadow=true;root.add(green);
+ const green=new THREE.Mesh(new THREE.PlaneGeometry(rx*2,rz*2),new THREE.MeshLambertMaterial({map:turf,alphaTest:.4,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}));
+ green.rotation.x=-Math.PI/2;green.position.set(x,.012,z);green.receiveShadow=true;root.add(green);
 
  const base=new THREE.BoxGeometry(1,1,1).toNonIndexed(),positions=[],normals=[],colors=[],color=new THREE.Color();
  function box(x,y,z,w,h,d,tint){

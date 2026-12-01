@@ -46,20 +46,28 @@ export function createPixelWater(parent,x,z,rx,rz,lamps=[],{runoff=false}={}){
       vec3 bed=mix(vec3(.007,.012,.010),vec3(.014,.020,.015),floor(sediment*4.0)/4.0);
       bed=mix(bed,vec3(.021,.025,.018)+stoneFace*vec3(.006,.006,.004),stone*.55);
       vec3 water=mix(deep,bed,shallows*.7);
-      water+=glint*mix(vec3(.018,.031,.029),vec3(.045,.065,.061),step(.78,broken))*(1.0-shallows)*.55;
+      water+=glint*mix(vec3(.024,.042,.040),vec3(.062,.088,.084),step(.74,broken))*(1.0-shallows)*.68;
+      // Pixel-stepped concentric wind ripples & broken silver moon-track reflection
+      // give the dark hazard basin luminous depth even when floodlights are cut.
+      float bankRing=sin(bankDistance*26.0-waterClock*1.35+sin(p.x*5.0)*.6);
+      float shoreRipple=step(.88,bankRing)*smoothstep(.04,.22,bankDistance)*(1.0-smoothstep(.28,.85,bankDistance));
+      water+=shoreRipple*vec3(.022,.038,.040)*(0.45+0.55*step(.45,broken));
+      float moonLane=exp(-pow((vWater.x+.18+wave*.035)/.26,2.0))*smoothstep(-.55,.45,vWater.y);
+      float moonShards=step(.58,sin(p.y*34.0+wave*2.2-waterClock*.48))*step(.42,broken);
+      water+=vec3(.032,.054,.062)*moonLane*(.28+.72*moonShards)*(1.0-shallows*.85);
       // Broken reflection of the actual nearby powered floodlight. Its mirror
       // point follows the viewing ray, while the source remains fixed in world.
       vec2 delta=p-lampReflection.xy;
       float along=dot(delta,lampAxis),across=dot(delta,vec2(-lampAxis.y,lampAxis.x));
       float streak=exp(-across*across/0.035-along*along/1.1);
       float fragments=.18+.82*step(.35,sin(p.y*43.0+sin(p.x*11.0+waterClock*.4)-waterClock*.65));
-      water+=lampTint*vec3(.13,.17,.16)*streak*fragments*lampReflection.z*(1.0-shallows);
+      water+=lampTint*vec3(.15,.19,.18)*streak*fragments*lampReflection.z*(1.0-shallows);
       // An irregular dark meniscus anchors the bank without a bright outline.
-      water*=mix(.62,1.0,smoothstep(.006,.055,bankDistance));
+      water*=mix(.58,1.0,smoothstep(.006,.065,bankDistance));
       diffuseColor.rgb=water;
     `);
   };
-  material.customProgramCacheKey=()=> 'rough-cut-pixel-water-v6-local-contact';
+  material.customProgramCacheKey=()=> 'rough-cut-pixel-water-v7-moon-ripples';
   const mesh=new THREE.Mesh(new THREE.CircleGeometry(1,48),material);
   mesh.rotation.x=-Math.PI/2;mesh.scale.set(rx,rz,1);mesh.position.set(x,.083,z);parent.add(mesh);
   let time=0,last=null;

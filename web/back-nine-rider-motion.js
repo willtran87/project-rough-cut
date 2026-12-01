@@ -6,8 +6,9 @@ export function createRiderMotionState(){return {run:null,time:0,yaw:0,speed:0,s
 // Visual response only: steering follows actual heading change, including
 // reversals. Simulation state, pursuit decisions and movement are never edited.
 export function stepRiderMotion(s,run,{ram={},commit={},surge=0,rev=0,reducedMotion=false}={}){
- const j=run.joe,c=run.foot||run.cart,changed=s.run!==run||run.time<s.time,elapsed=changed?0:run.time-s.time,dt=Math.min(.1,Math.max(0,elapsed));
+ const j=run.joe,c=run.foot||run.cart,paused=run.mode==='paused',changed=s.run!==run||run.time<s.time,elapsed=changed||paused?0:run.time-s.time,dt=Math.min(.1,Math.max(0,elapsed));
  if(changed){s.run=run;s.steer=s.acceleration=s.headYaw=0;}
+ if(paused&&!changed)return s;
  if(dt>0){
   const steer=clamp(angle(j.yaw-s.yaw)/elapsed/1.5,-1,1)*(j.speed<-.1?-1:1),acceleration=clamp((j.speed-s.speed)/elapsed,-12,12);
   s.steer+=(steer-s.steer)*(1-Math.exp(-dt*9));s.acceleration+=(acceleration-s.acceleration)*(1-Math.exp(-dt*7));
@@ -58,9 +59,12 @@ export function createBackNineRiderMotion(rider,steering){
  return {update(run,options){
   stepRiderMotion(state,run,options);
   for(const[bone,r]of rest){bone.quaternion.copy(r.q);bone.scale.copy(r.scale);}
-  bones.Spine.rotateX(state.pitch*.45);bones.Spine.rotateZ(state.roll);
-  bones.Chest.rotateX(state.pitch*.55);bones.Chest.rotateY(state.headYaw*.12);bones.Chest.scale.z*=1+state.breath*.008;
-  bones.Head.rotateY(state.headYaw);bones.Head.rotateX(state.reducedMotion?0:-state.brace*.07-state.rev*.06-state.pitch*.25);bones.Head.rotateZ(-state.roll*.35);
+  const vib=state.reducedMotion?0:Math.sin(state.time*42)*(.0016+state.rev*.0032);
+  bones.Spine.rotateX(state.pitch*.45);bones.Spine.rotateZ(state.roll*.85);bones.Spine.rotateY(-state.wheel*.045);
+  bones.Chest.rotateX(state.pitch*.55+vib);bones.Chest.rotateY(state.headYaw*.16+state.wheel*.12);
+  if(!state.reducedMotion)bones.Chest.rotateZ(state.roll*.45+state.wheel*.055);
+  bones.Chest.scale.z*=1+state.breath*.009;
+  bones.Head.rotateY(state.headYaw*.84);bones.Head.rotateX(state.reducedMotion?0:-state.brace*.075-state.rev*.06-state.pitch*.28);bones.Head.rotateZ(state.reducedMotion?0:-state.roll*.52-state.wheel*.065);
   steering.quaternion.copy(wheelRest);steering.rotateZ(state.wheel);rider.updateWorldMatrix(true,true);steering.updateWorldMatrix(true,true);
   for(const arm of arms)poseArm(arm);
  },stats:()=>({steer:state.steer,wheel:state.wheel,acceleration:state.acceleration,brace:state.brace,pitch:state.pitch,roll:state.roll,headYaw:state.headYaw,breath:state.breath,gripError:arms.map(a=>a.error),seated:true})};

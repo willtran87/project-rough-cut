@@ -25,7 +25,7 @@ export function createFinalCutVerges(scene,{materials}){
   `);
  };
  material.onBeforeCompile=vertex;material.customProgramCacheKey=()=> 'final-cut-verge-plants-v1';
- const depth=new THREE.MeshDepthMaterial({map:atlas,alphaTest:.3,side:THREE.DoubleSide,depthPacking:THREE.RGBADepthPacking});depth.onBeforeCompile=vertex;
+ const depth=new THREE.MeshDepthMaterial({map:atlas,alphaTest:.3,side:THREE.DoubleSide,depthPacking:THREE.RGBADepthPacking});depth.onBeforeCompile=vertex;depth.customProgramCacheKey=()=> 'final-cut-verge-depth-v1';
  const plants=[],buckets=new Map(),meshes=[],resources=[material,depth];
  const bucket=(x,y)=>{const key=(x<0?'west':'east')+Math.floor((y+20)/30);if(!buckets.has(key))buckets.set(key,{p:[],uv:[],c:[],root:[],index:[]});return buckets.get(key);};
  function plant(x,y,h,type,seed,base=.025){

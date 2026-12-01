@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three/three.module.js';
-import {RIG_BANK,RIG_WHEELS} from './final-cut-rig.js';
+import {RIG_BANK,RIG_WHEELS} from './final-cut-rig.js?v=20261201-review';
 import {collapsePose} from './final-cut-ending.js';
 
 // Indexed, colored mechanical geometry. All faces stay within the existing
@@ -11,7 +11,7 @@ function builder(){
  function finish(){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));g.setIndex(indices);g.computeVertexNormals();g.computeBoundingSphere();return g;}
  return {quad,append,finish};
 }
-const steel=[.31,.40,.38],edge=[.62,.69,.62],dark=[.055,.09,.075],paint=[.025,.17,.12],brass=[.45,.32,.11];
+const steel=[.34,.44,.42],edge=[.84,.90,.84],dark=[.035,.062,.052],paint=[.032,.19,.13],brass=[.54,.40,.15];
 const point=(x,r,a)=>[x,Math.cos(a)*r,Math.sin(a)*r];
 function cylinder(b,r,length,x,color){const g=new THREE.CylinderGeometry(r,r,length,12);g.rotateZ(Math.PI/2);g.translate(x,0,0);b.append(g,color);}
 function block(b,x,y,z,w,h,d,color){const g=new THREE.BoxGeometry(w,h,d);g.translate(x,y,z);b.append(g,color);}

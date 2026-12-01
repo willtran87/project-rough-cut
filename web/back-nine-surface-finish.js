@@ -25,9 +25,18 @@ export function finishBackNineSurface(material,name,wetMasks=null){
     #ifdef USE_MAP
      vec3 turfTexel=texture2D(map,vMapUv).rgb;
      // Slightly desaturate the authored albedo before the cool night lighting.
-     // One source sample retains full pixel detail even on software drivers.
+     // Alternating mower-pass grain on short fairway/green cuts adds groundskeeping craft.
      float turfLuma=dot(turfTexel,vec3(.25,.6,.15));
-     diffuseColor.rgb*=(mix(turfTexel,vec3(turfLuma),.3)*2.05+vec3(.018))*mix(.9,1.12,vGrowth);
+     float cutBright=smoothstep(.34,.52,dot(diffuseColor.rgb,vec3(.3,.5,.2)));
+     float mowStripe=.5+.5*sin(vTurfMeters.x*1.18+sin(vTurfMeters.y*.038)*.85);
+     float crossPass=.5+.5*cos(vTurfMeters.y*.88-vTurfMeters.x*.16);
+     float fairwayMod=mix(.895,1.105,smoothstep(.24,.76,mowStripe))*mix(.965,1.035,smoothstep(.28,.72,crossPass));
+     float lawnBand=.5+.5*sin(vTurfMeters.x*.72+sin(vTurfMeters.y*.048)*1.35);
+     float lawnGrain=fract(sin(dot(floor(vTurfMeters*11.0),vec2(127.1,311.7)))*43758.5453);
+     float roughEdge=smoothstep(26.5,39.0,abs(vTurfMeters.x));
+     float lawnMod=mix(.942,1.058,smoothstep(.25,.75,lawnBand))*(.96+.08*lawnGrain)*mix(1.0,.84,roughEdge);
+     float stripeMod=mix(lawnMod,fairwayMod,cutBright*.92);
+     diffuseColor.rgb*=(mix(turfTexel,vec3(turfLuma),.28)*2.06+vec3(.018))*mix(.89,1.13,vGrowth)*stripeMod;
     #endif
    `);
   }
@@ -52,5 +61,5 @@ export function finishBackNineSurface(material,name,wetMasks=null){
    #include <opaque_fragment>
   `);
  };
- material.customProgramCacheKey=()=> 'back-nine-source-surfaces-v3'+(turf?'-turf'+(wetMasks?'-wet-mask':''):sand?'-sand':'');
+ material.customProgramCacheKey=()=> 'back-nine-source-surfaces-v4'+(turf?'-turf'+(wetMasks?'-wet-mask':''):sand?'-sand':'');
 }

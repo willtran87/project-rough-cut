@@ -4,7 +4,7 @@ import { woodlandHeight } from './pixel-landscape.js';
 import { createGhostJoe } from './ghost-joe.js?v=20261113-visual-pass';
 import {createCourseGhostMotion,createGhostDissolve} from './course-ghost-motion.js?v=20261118-dread';
 import { createGhostSightings, createGhostFeedback } from './ghost-motion.js?v=20261108-ghost-scheduling';
-import { createOriginalFeatures } from './original-features.js?v=20261108-exit-cues';
+import { createOriginalFeatures } from './original-features.js?v=20261130-night-order';
 import { courseLook } from './course-atmosphere.js';
 import { courseMistHabitat, mistDistanceFade } from './course-mist-field.js?v=20261113-visual-pass';
 import {lightHazeAlpha,lightHazeFade} from './course-light-haze.js';
@@ -27,6 +27,7 @@ function mask(kind){
     if(kind==='shaft')a=lightHazeAlpha(x,y,c.width);
     if(kind==='echo')a=Math.abs(u)<.45&&y%16<9?1:0;
     if(kind==='beam')a=v>-.95&&Math.abs(u)<(v+1)*.43&&noise>.82?1:0;
+    if(kind==='fleck'){const leaf=Math.abs(u*.85+v*.32)*1.55+(v*.85-u*.32)**2*1.35;a=leaf<.72&&(leaf<.46||noise>.35)?1:0;}
     const i=(y*c.width+x)*4;image.data[i]=image.data[i+1]=image.data[i+2]=kind==='trail'?Math.round(a*255):255;image.data[i+3]=Math.round(a*255);
   }
   g.putImageData(image,0,0);const t=new THREE.CanvasTexture(c);t.magFilter=THREE.NearestFilter;t.minFilter=THREE.NearestFilter;t.generateMipmaps=false;return t;
@@ -61,7 +62,7 @@ export function createPixelEffects(world,{software=false,scale,xScale,moon,block
     shader.fragmentShader=shader.fragmentShader.replace('#include <alphamap_fragment>','diffuseColor.a *= texture2D(alphaMap,vec2(vAlphaMapUv.x*.5+vMark.x*.5,vAlphaMapUv.y)).g*vMark.y;');
   };
   trails.material.customProgramCacheKey=()=> 'rough-cut-evidence-atlas-v2';
-  batch('mist','mist',{transparent:true,opacity:software?.12:.17,alphaTest:.015});batch('flecks',null);batch('ripples','ripple',{transparent:true,opacity:.34,alphaTest:.05});batch('beam','beam',{transparent:true,opacity:.28,alphaTest:.05});
+  batch('mist','mist',{transparent:true,opacity:software?.12:.17,alphaTest:.015});batch('flecks','fleck',{alphaTest:.5});batch('ripples','ripple',{transparent:true,opacity:.34,alphaTest:.05});batch('beam','beam',{transparent:true,opacity:.28,alphaTest:.05});
   const mistFade=new THREE.InstancedBufferAttribute(new Float32Array(limits.mist).fill(1),1);
   mistFade.setUsage(THREE.DynamicDrawUsage);batches.mist.geometry.setAttribute('mistFade',mistFade);
   batches.mist.material.onBeforeCompile=shader=>{

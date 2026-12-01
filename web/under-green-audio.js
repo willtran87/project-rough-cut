@@ -34,11 +34,15 @@ export function createUnderGreenAudio(preferences=()=>({volume:.72})){
   playerStep.filter.frequency.value=290;joeStep.forEach(v=>v.filter.frequency.value=180);crowd.filter.type='bandpass';crowd.filter.frequency.value=1500;crowd.filter.Q.value=.7;
   // The player's own body: a low pulse and breath that rise as Joe closes.
   heart=voice('sine',52);heart.filter.frequency.value=140;gasp=voice('noise',200,1.37);gasp.filter.type='bandpass';gasp.filter.frequency.value=780;gasp.filter.Q.value=1.1;
-  // Reactive score: a constant drain drone, a beating second voice under
-  // threat, a pulse while he has the player in sight and a high strain for
-  // the cut. Levels follow the Music volume setting.
-  score={drone:voice('sawtooth',55),beat:voice('sawtooth',58.3),pulse:voice('triangle',110),strain:voice('sine',1244.5)};
-  score.drone.filter.frequency.value=150;score.beat.filter.frequency.value=210;score.pulse.filter.frequency.value=420;score.strain.filter.frequency.value=2400;
+  // Reactive horror score: deep subterranean contrabass, stereo dissonant
+  // Phrygian/tritone cello, haunted tunnel bell motif, slasher ostinato & shriek.
+  score={drone:voice('sawtooth',55),sub:voice('sine',27.5),beat:voice('sawtooth',58.27),pulse:voice('triangle',110),motif:voice('triangle',220),strain:voice('sawtooth',1174.66)};
+  score.drone.filter.frequency.value=240;score.drone.filter.Q.value=1.8;score.drone.pan.pan.value=-.34;
+  score.sub.filter.frequency.value=110;
+  score.beat.filter.frequency.value=280;score.beat.filter.Q.value=2.1;score.beat.pan.pan.value=.34;
+  score.pulse.filter.frequency.value=560;score.pulse.filter.Q.value=1.4;
+  score.motif.filter.frequency.value=1500;score.motif.pan.pan.value=.18;
+  score.strain.filter.frequency.value=2200;score.strain.filter.Q.value=3.8;score.strain.pan.pan.value=-.22;
  }
  function pulse(v,gain,seconds,pan=0,hz){
   const t=ctx.currentTime;held(v.pan.pan).setValueAtTime(pan,t);if(hz)held(v.filter.frequency).setValueAtTime(hz,t);
@@ -79,7 +83,10 @@ export function createUnderGreenAudio(preferences=()=>({volume:.72})){
   }
   // Retain the previous aggregate gain budget, distributed between sources.
   // More audible outlets must not multiply the masking of Joe's warning cues.
-  waterTarget*=focus?.32:1;waterTarget*=pref.ambienceVolume??.9;waterTarget*=r.finished?.25:1;
+  // During the final sluice cranking climax, duck ambient water so the gate
+  // chain, footsteps and pounding heart own the gallery.
+  const sluiceHush=r.closing&&!r.finished?.52:1;
+  waterTarget*=focus?.32:1;waterTarget*=sluiceHush;waterTarget*=pref.ambienceVolume??.9;waterTarget*=r.finished?.25:1;
   if(!live)waterTarget=0;
   const waterScale=weight?waterTarget/weight:0;
   outlets.forEach((outlet,i)=>{
@@ -103,17 +110,42 @@ export function createUnderGreenAudio(preferences=()=>({volume:.72})){
   const applause=live&&r.mode==='aftermath'&&r.aftermathAge>1.3;
   if(applause&&!counts.applause)counts.applause++;
   const applauseGain=applause?(.02+.02*Math.max(0,Math.sin(r.time*17))*Math.max(0,Math.sin(r.time*23)))*Math.min(1,(r.aftermathAge-1.3)/.8)*(pref.ambienceVolume??.9):0;
-  const flood=floodState(r.elapsed),floodGain=live&&!r.finished?(.035*flood.warning+.065*flood.depth/.38)*(focus?.35:1)*(pref.ambienceVolume??.9):0;
+  const flood=floodState(r.elapsed),floodGain=live&&!r.finished?(.035*flood.warning+.065*flood.depth/.38)*(focus?.35:1)*sluiceHush*(pref.ambienceVolume??.9):0;
   aim(crowd.filter.frequency,applause?1600:flood.phase==='warning'?95:360,t,.2);aim(crowd.level.gain,applauseGain+floodGain,t,.15);aim(crowd.pan.pan,applause?Math.sin(r.time*.7)*.35:0,t,.2);
   // Presentation tension comes from the feel observer; none of it is simulated.
-  const tension=live&&r.mode==='playing'?feel.tension||0:0,music=live?(pref.musicVolume??.7)*ending:0,chase=tension*(j.seen?1:.35);
+  const dread=feel.dread||null,squeezePitch=Math.pow(2,(dread?.squeezePitchSemis||0)/12),breathCatch=dread?.breathCatch||0,heartSurge=dread?.heartBoost||0;
+  if(!dread?.squeezeActive)score._lastSqueezeBeat=0;
+  else if(dread.squeezeBeat>(score._lastSqueezeBeat||0)){score._lastSqueezeBeat=dread.squeezeBeat;counts.gate++;pulse(mechanism,(.14+dread.squeezeBeat*.04)*effects,.28,0,920+dread.squeezeBeat*240);}
+  const tension=live&&r.mode==='playing'?Math.max(feel.tension||0,dread?.effectiveDread||0):0,music=live?(pref.musicVolume??.7)*ending*(focus?.38:1):0,chase=Math.max(tension*(j.seen?1:.42),dread?.squeezeActive?.45+.4*dread.squeezeProgress:0);
   const inhale=.5+.5*Math.sin(r.time*(3.2+3.6*tension));
-  aim(gasp.filter.frequency,620+420*inhale,t,.08);aim(gasp.level.gain,tension>.25?.05*(tension-.25)*inhale*effects*(focus?.5:1):0,t,.07);
-  aim(score.drone.level.gain,music*(r.finished?.012:.03+.02*tension),t,.6);
-  aim(score.beat.level.gain,music*.045*tension,t,.4);aim(score.beat.filter.frequency,170+260*tension,t,.3);
-  aim(score.pulse.level.gain,music*.05*chase*(.35+.65*Math.max(0,Math.sin(r.time*Math.PI*2*(1.6+tension)))**2),t,.03);
-  aim(score.strain.level.gain,music*(rev&&joe.distance<9?.014:0),t,rev?.25:.1);
-  if(!live)for(const v of [playerStep,...joeStep,knock,mechanism,crowd,heart,gasp,...Object.values(score)]){held(v.level.gain).cancelScheduledValues(t);aim(v.level.gain,0,t,.02);}
+  aim(gasp.filter.frequency,620+420*inhale+breathCatch*680,t,.08);aim(gasp.level.gain,(tension>.25?.05*(tension-.25)*inhale:0)*effects*(focus?.5:1)+breathCatch*.13*effects,t,.06);
+  // Heartbeat timpani rises as Joe closes through the tunnels or after a near-miss dodge.
+  const effHeartTension=Math.min(1,tension+heartSurge*.45),heartBeatId=Math.floor(r.time*(.85+effHeartTension*1.15)*2);
+  if(live&&r.mode==='playing'&&effHeartTension>.22&&heartBeatId!==score._lastHeart){
+   score._lastHeart=heartBeatId;const second=heartBeatId%2===1;
+   if(!second||(r.time*(.85+effHeartTension*1.15))%1<.38){counts.heartbeats++;held(heart.source.frequency).setValueAtTime(second?46:56,t);pulse(heart,(.045+.095*effHeartTension)*(second?.68:1)*(pref.dangerVolume??.9),second?.18:.24,0,150);}
+  }
+  // Haunted Phrygian-diminished tunnel motif (A minor-2nd & tritone intervals).
+  const motifStep=Math.floor(r.time*(j.seen||dread?.squeezeActive?4.4:1.35+tension*1.6));
+  if(live&&r.mode==='playing'&&!r.finished&&music>.01&&motifStep!==score._lastMotif){
+   score._lastMotif=motifStep;
+   const notes=j.seen||dread?.squeezeActive?[0,1,6,7,3,1,8,6]:[0,null,6,null,1,null,null,7,null,6,null,3,null,1,null,null];
+   const semi=notes[motifStep%notes.length];
+   if(semi!==null){const hz=(j.seen?110:220)*squeezePitch*Math.pow(2,semi/12);held(score.motif.source.frequency).setValueAtTime(hz,t);pulse(score.motif,music*(j.seen?.085:.048+.035*tension),j.seen?.24:.95,(motifStep%2?.22:-.22),j.seen?1900:1350);}
+  }
+  const swell=.7+.3*Math.sin(r.time*(j.seen?3.1:.52));
+  aim(score.sub.source.frequency,27.5*squeezePitch,t,.3);
+  aim(score.drone.source.frequency,55*squeezePitch,t,.3);
+  aim(score.sub.level.gain,music*(r.finished?.02:.075+.065*tension),t,.45);
+  aim(score.drone.level.gain,music*(r.finished?.015:(.052+.055*tension)*swell),t,.45);
+  aim(score.drone.filter.frequency,180+460*tension*swell,t,.3);
+  aim(score.beat.source.frequency,55*squeezePitch*Math.pow(2,(j.seen||dread?.squeezeActive||tension>.55?1:6)/12),t,.35);
+  aim(score.beat.level.gain,music*(.028+.072*tension)*swell,t,.35);aim(score.beat.filter.frequency,190+540*tension,t,.28);
+  aim(score.pulse.source.frequency,110*Math.pow(2,([0,1,6,3][Math.floor(r.time*6)%4])/12),t,.04);
+  aim(score.pulse.level.gain,music*.085*chase*(.35+.65*Math.max(0,Math.sin(r.time*Math.PI*2*(1.8+tension*1.4)))**2),t,.03);
+  aim(score.strain.source.frequency,880*Math.pow(2,(rev?6:1)/12)+Math.sin(r.time*13)*18,t,.08);
+  aim(score.strain.level.gain,music*(rev&&joe.distance<11?.042:tension>.55?(tension-.55)*.048:0),t,rev?.14:.18);
+  if(!live)for(const v of [playerStep,...joeStep,knock,mechanism,crowd,heart,gasp,score.drone,score.sub,score.beat,score.pulse,score.motif,score.strain]){held(v.level.gain).cancelScheduledValues(t);aim(v.level.gain,0,t,.02);}
   targets={weapon:'grass-scythe',focus,engine:engineTarget,breathing:engineTarget,bladeSwish:swish,water:waterTarget,outlets,joeDistance:joe.distance,joePan:joe.pan,waterPan:weight?waterPan/weight:0,applause:applauseGain,flood:floodGain,floodPhase:flood.phase,live,tension,score:music*(.03+.02*tension),joeOccluded:hidden};
  }
  function beginRun(r){

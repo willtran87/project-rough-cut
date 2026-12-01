@@ -38,6 +38,20 @@ export function buildUnderGreenDistricts({scene,materials,layout,box,put,cyl,bal
  box('soil',-35,1.05,-62,6,2.1,30);box('sand',-35,2.48,-62,6,.76,30);
  box('soil',-35,3.92,-62,6,2.12,30);box('grass',-35,5.09,-62,6,.22,30);
  const bunkerBank=buildBunkerBankDetails({box,put,cyl,ball});
+ // Faint cold moonlight shaft & spilled bunker sand cone at the dark north end of Beneath the Bunker,
+ // positioned strictly outside the walkable west bank face (x < -32.02) so clearance stays exact.
+ {const cone=new THREE.ConeGeometry(.62,.95,12);put(cone,'sand',-32.45,.46,-69.4);cone.dispose();
+  box('iron',-32.35,5.16,-69.4,.78,.09,.92);
+  for(let g=-3;g<=3;g++)box('steel',-32.35,5.18,-69.4+g*.11,.68,.04,.028);
+ }
+ const bunkerShaftGeo=new THREE.CylinderGeometry(.34,1.18,5.3,14,1,true);
+ bunkerShaftGeo.translate(0,-2.65,0);bunkerShaftGeo.rotateZ(.14);
+ {const pos=bunkerShaftGeo.attributes.position,cols=new Float32Array(pos.count*3);
+  for(let i=0;i<pos.count;i++){const t=1+pos.getY(i)/5.3,fade=Math.sin(t*Math.PI)*.052*(.4+.6*t);cols[i*3]=fade*.68;cols[i*3+1]=fade*.88;cols[i*3+2]=fade;}
+  bunkerShaftGeo.setAttribute('color',new THREE.BufferAttribute(cols,3));
+ }
+ const bunkerShaftMat=new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide});
+ const bunkerShaft=new THREE.Mesh(bunkerShaftGeo,bunkerShaftMat);bunkerShaft.name='BunkerMoonlightShaft';bunkerShaft.position.set(-32.38,5.15,-69.4);bunkerShaft.renderOrder=3;scene.add(bunkerShaft);
  for(const y of [55,60,65,70]){
   box('wood',-16.85,.9,-y,.18,1.8,.16);
   // End the fence at the bunker mouth, before the north junction's walkable floor.
@@ -65,5 +79,5 @@ export function buildUnderGreenDistricts({scene,materials,layout,box,put,cyl,bal
  // Edge tabs bridge the plate's 8 cm stand-off to the retaining face and
  // timber frame. Keep the centre of the lettering completely unobstructed.
  for(const side of [-1,1])box('iron',NOTE.x+side*.65,2.2,-57.38,.12,.055,.18);
- return {rootShafts:3,rootArches:galleryRibs.ribs,galleryRibs,rangeNet:true,bunkerStrata:true,bunkerBank,pumpHousing,pumpOverhead,keeperCoursePlan:true,keeperWorkspace,keeperOverhead,recordRecess:{...NOTE},dispose(){keeperWorkspace.dispose();texture.dispose();}};
+ return {rootShafts:3,rootArches:galleryRibs.ribs,galleryRibs,rangeNet:true,bunkerStrata:true,bunkerBank,pumpHousing,pumpOverhead,keeperCoursePlan:true,keeperWorkspace,keeperOverhead,recordRecess:{...NOTE},dispose(){keeperWorkspace.dispose();texture.dispose();bunkerShaft.removeFromParent();bunkerShaftGeo.dispose();bunkerShaftMat.dispose();}};
 }

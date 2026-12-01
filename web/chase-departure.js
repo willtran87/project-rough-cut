@@ -3,7 +3,8 @@
 export const DEPARTURE_SPAWN={x:22,y:94,yaw:-Math.PI/2};
 const WORK_END={x:6,y:94};
 export const createDeparture=checkpoint=>({phase:checkpoint?'finished':'working',age:0,observed:null,revealedAt:null,releasedAt:null});
-const interrupted=run=>run.foot||run.checkpoint>0||run.cart.hits>0||run.cart.health<run.cart.maxHealth||run.cart.y>115||run.joe.ram.phase!=='none'||run.joe.ram.footCharge>0||run.joe.ram.release>0;
+const actorOf=run=>run.foot||run.cart;
+const interrupted=run=>run.cart.health<=0||run.checkpoint>0||run.cart.hits>0||run.cart.health<run.cart.maxHealth||actorOf(run).y>115||run.joe.ram.phase!=='none'||run.joe.ram.footCharge>0||run.joe.ram.release>0;
 export const departureActive=run=>!!run.departure&&run.departure.phase!=='finished'&&!interrupted(run);
 export function updateDeparture(run,dt,visible){
  const d=run.departure;if(!d||d.phase==='finished')return;
@@ -11,8 +12,9 @@ export function updateDeparture(run,dt,visible){
  // Recovery, real impacts and leaving the opening district take precedence.
  // A checkpoint retry never repeats the introductory performance.
  if(interrupted(run)){d.phase='finished';return;}
- if(d.phase==='working'&&visible&&(run.cart.y>=58||Math.hypot(run.cart.x-run.joe.x,run.cart.y-run.joe.y)<26||run.time>=11.5)){
-  d.phase='notice';d.age=0;d.revealedAt=run.time;d.observed={x:run.cart.x,y:run.cart.y};run.joe.repath=0;
+ const actor=actorOf(run);
+ if(d.phase==='working'&&visible&&(actor.y>=58||Math.hypot(actor.x-run.joe.x,actor.y-run.joe.y)<26||run.time>=11.5)){
+  d.phase='notice';d.age=0;d.revealedAt=run.time;d.observed={x:actor.x,y:actor.y};run.joe.repath=0;
   run.events.push({type:'opening-notice',time:run.time});
  }else if(d.phase==='notice'&&d.age>=1.65){
   d.phase='finished';d.releasedAt=run.time;run.joe.repath=0;

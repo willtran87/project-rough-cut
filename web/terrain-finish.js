@@ -29,8 +29,24 @@ export function detailedGroundMaterial(map) {
       vec3 soil=texture2D(forestDetail,p/2.6).rgb;
       diffuseColor.rgb=mix(diffuseColor.rgb,soil*vec3(.55,.64,.57),fringe*.82);
     `);
+    shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
+      {
+        // Grazing pixel-anchored midnight dew glints catch moonlight, lanterns and mower beams
+        // across damp turf without adding draw calls or muddying woodland soil fringes.
+        vec2 dewCell=floor(vGroundMeters*30.0);
+        float dewSeed=fract(sin(dot(dewCell,vec2(127.1,311.7)))*43758.5453);
+        float dewSpark=step(.968,dewSeed)*step(.35,growthPatch)*(1.0-fringe);
+        vec2 camDelta=cameraPosition.xz-vGroundMeters;
+        float dist=length(camDelta);
+        float grazing=1.0-clamp(abs(cameraPosition.y)/max(dist,1.0),0.0,1.0);
+        float nearFade=(1.0-smoothstep(18.0,42.0,dist))*smoothstep(1.2,3.4,dist);
+        vec3 dewTint=min(vec3(.16,.20,.19),outgoingLight*2.1+vec3(.008,.016,.018));
+        outgoingLight+=dewSpark*nearFade*(.20+.80*pow(grazing,2.6))*dewTint;
+      }
+      #include <opaque_fragment>
+    `);
   };
-  material.customProgramCacheKey = () => 'rough-cut-source-turf-v2';
+  material.customProgramCacheKey = () => 'rough-cut-source-turf-v3-dew';
   return material;
 }
 

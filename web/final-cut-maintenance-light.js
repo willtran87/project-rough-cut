@@ -4,8 +4,11 @@ import {OPENING_RIG,ACCESS_FENCE} from './final-cut-arrival-layout.js';
 
 const smooth=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};
 export function maintenanceLightLevel(r){
- if(r.openingSeen||r.arrival.ready||r.rig.phase!=='waiting')return 0;
- // The work circuit goes dark before the raised marker lights take over.
+ if(r.openingSeen)return 0;
+ // Keep Joe and the mounted mower pitch-dark during waiting and the aerial flyover;
+ // pulse a subtle rim-light onto the cab iron right as ignition fires at 2.65s.
+ if(r.rig.phase==='reveal')return .26*smooth((r.rig.age-2.6)/.35)*(1-smooth((r.rig.age-4.1)/.85));
+ if(r.arrival.ready||r.rig.phase!=='waiting')return 0;
  return 1-smooth((r.arrival.age-(BOARD_READY-BOARD_STARTUP-.8))/.8);
 }
 
@@ -42,5 +45,5 @@ export function createMaintenanceLight(scene,materials,{software=false}={}){
  const light=new THREE.SpotLight('#ffe8c5',80,13,.92,.65,1.6);light.position.copy(origin);light.target.position.copy(target);scene.add(light,light.target);
  light.castShadow=true;light.shadow.mapSize.setScalar(software?256:512);light.shadow.camera.near=.15;light.shadow.camera.far=13;light.shadow.bias=-.0001;light.shadow.normalBias=.025;light.shadow.autoUpdate=false;
  let previous='',updates=0;
- return {light,root,update(r,manual=false){const level=maintenanceLightLevel(r);light.intensity=80*level;glass.color.copy(dark).lerp(warm,level);const jPhase=r.arrival.joe?.phase||'cab',ageKey=manual?r.arrival.age:jPhase==='cab'?'cab':Math.floor(r.arrival.age*(jPhase==='board'?10:16));const key=[ageKey,r.rig.x,r.rig.y,r.rig.deployment].join('|');if(level>0&&key!==previous){light.shadow.needsUpdate=true;previous=key;updates++;}},stats:()=>({intensity:light.intensity,origin:origin.toArray(),target:target.toArray(),mast:[x,z],parts,draws:rows.size,mapSize:light.shadow.mapSize.x,updates}),dispose(){unit.dispose();glass.dispose();light.shadow.map?.dispose();light.shadow.mapPass?.dispose();}};
+ return {light,root,update(r,manual=false){const level=maintenanceLightLevel(r);light.intensity=80*level;glass.color.copy(dark).lerp(warm,level);if(level<=0)return;const jPhase=r.arrival.joe?.phase||'cab',ageKey=manual?r.arrival.age:jPhase==='cab'?'cab':Math.floor(r.arrival.age*(jPhase==='board'?10:16));const key=`${ageKey}|${r.rig.x}|${r.rig.y}|${r.rig.deployment}`;if(key!==previous){light.shadow.needsUpdate=true;previous=key;updates++;}},stats:()=>({intensity:light.intensity,origin:origin.toArray(),target:target.toArray(),mast:[x,z],parts,draws:rows.size,mapSize:light.shadow.mapSize.x,updates}),dispose(){unit.dispose();glass.dispose();light.shadow.map?.dispose();light.shadow.mapPass?.dispose();}};
 }

@@ -12,9 +12,17 @@ export function buildCourseStoryArt({THREE,box,put,cylinder,pitchedRoof,batchVeh
  function bench(x,z){for(const y of [.48,.64])box('weatherboard',x,y,z,2.1,.1,.48);for(const s of [-1,1])box('iron',x+s*.8,.28,z,.08,.5,.36);for(const y of [.87,1.08])box('weatherboard',x,y,z+.24,2.1,.13,.06);}
  function derelictCart(x,z,turn=0){
   const group=new THREE.Group();group.position.set(x,0,z);group.rotation.y=turn;scene.add(group);
-  const b=STAFF_CART_BODY;box('paint',b.x,b.y,b.z,b.width,b.height,b.depth,0,group);box('seat',0,.95,.28,1.2,.2,.65,0,group);box('seat',0,1.2,.55,1.2,.55,.12,0,group);
-  for(const s of [-1,1]){for(const dz of [-.7,.7]){const w=put(cylinder,'rubber',s*.72,.3,dz,.3,.2,.3,0,group);w.rotation.z=Math.PI/2;}for(const dz of [-.7,.8])box('iron',s*.64,1.4,dz,.05,1.55,.05,0,group);}
-  box('paint',0,2.16,.12,1.75,.09,2.05,0,group);box('rust',0,.75,-.91,.8,.06,.38,0,group);
+  const b=STAFF_CART_BODY;box('paint',b.x,b.y,b.z,b.width,b.height,b.depth,0,group);
+  box('paint',0,.76,.22,1.34,.34,.78,0,group);box('rubber',0,.58,-.28,1.28,.03,.56,0,group);
+  box('rubber',0,.96,-.56,1.26,.14,.24,0,group);box('iron',-.32,1.08,-.44,.045,.24,.045,0,group);
+  box('seat',0,.96,.24,1.24,.18,.66,0,group);box('seat',0,1.24,.55,1.24,.54,.14,0,group);
+  for(const s of [-1,1]){
+   for(const dz of [-.72,.72]){const w=put(cylinder,'rubber',s*.72,.3,dz,.3,.2,.3,0,group);w.rotation.z=Math.PI/2;const h=put(cylinder,'iron',s*.81,.3,dz,.14,.04,.14,0,group);h.rotation.z=Math.PI/2;}
+   for(const dz of [-.68,.82])box('iron',s*.64,1.42,dz,.048,1.52,.048,0,group);
+   box('iron',s*.66,1.08,.24,.04,.22,.46,0,group);
+  }
+  box('paint',0,2.16,.10,1.72,.08,2.08,0,group);box('paint',0,2.21,.10,1.46,.045,1.84,0,group);
+  box('rubber',0,.40,-1.04,1.28,.09,.09,0,group);box('rust',0,.76,-.92,.84,.08,.36,0,group);
   // Bake the vignette back through the same spatial batches as all scenery.
   group.updateMatrixWorld(true);for(const m of group.children){const g=m.geometry.clone();g.applyMatrix4(m.matrixWorld);const type=Object.keys(materials).find(k=>materials[k]===m.material);put(g,type,0,0,0);g.dispose();}scene.remove(group);
  }

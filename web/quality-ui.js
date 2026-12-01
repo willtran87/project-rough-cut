@@ -1,9 +1,9 @@
 /* Lightweight DOM overlay: no full-canvas texture upload during ordinary gameplay. */
 (() => {
   const shell=document.getElementById('game-shell'),canvas=document.getElementById('game'),root=document.createElement('div');
-  root.id='quality-hud';root.hidden=true;root.innerHTML='<div class="q-objective"><small data-q="zone"></small><strong data-q="goal"></strong></div><div class="hud-tools"><button type="button" id="q-sound" aria-label="Toggle sound" aria-pressed="false">Sound on</button><button type="button" id="q-pause">Pause</button></div><div class="q-threat" data-q="threat"></div><button class="q-map" type="button">Map</button><div class="q-reticle">·</div><div class="q-target" hidden></div><div class="q-messages" tabindex="0" aria-label="Messages and captions"><div class="q-caption" data-q="caption"></div><div class="q-danger-action" hidden><strong data-q="action"></strong><span data-q="consequence"></span></div><div class="q-context"><span data-q="context"></span><small class="q-progress-label" data-q="progressLabel" hidden></small><progress max="1" value="0" aria-label="Action progress" hidden></progress></div></div><div class="q-resources" data-q="resources"></div><svg class="q-touch" viewBox="0 0 1280 720" aria-hidden="true"></svg>';
+  root.id='quality-hud';root.hidden=true;root.innerHTML='<div class="q-objective"><small data-q="zone"></small><strong data-q="goal"></strong></div><div class="hud-tools"><button type="button" id="q-sound" aria-label="Toggle sound" aria-pressed="false">Sound on</button><button type="button" id="q-map" class="q-map" aria-label="Course map">Map (M)</button><button type="button" id="q-pause">Pause</button></div><div class="q-threat" data-q="threat"></div><div class="q-reticle">·</div><div class="q-target" hidden></div><div class="q-messages" tabindex="0" aria-label="Messages and captions"><div class="q-caption" data-q="caption"></div><div class="q-danger-action" hidden><strong data-q="action"></strong><span data-q="consequence"></span></div><div class="q-context"><span data-q="context"></span><small class="q-progress-label" data-q="progressLabel" hidden></small><progress max="1" value="0" aria-label="Action progress" hidden></progress></div></div><div class="q-resources" data-q="resources"></div><svg class="q-touch" viewBox="0 0 1280 720" aria-hidden="true"></svg>';
   shell.append(root);const fields=Object.fromEntries([...root.querySelectorAll('[data-q]')].map(e=>[e.dataset.q,e]));
-  const hudTools=root.querySelector('.hud-tools'),soundButton=root.querySelector('#q-sound'),pauseButton=root.querySelector('#q-pause');
+  const hudTools=root.querySelector('.hud-tools'),soundButton=root.querySelector('#q-sound'),mapButton=root.querySelector('#q-map'),pauseButton=root.querySelector('#q-pause');
   for(const ev of ['pointerdown','mousedown','touchstart'])hudTools.addEventListener(ev,e=>e.stopPropagation());
   const audioGates=new Map();let hudMuted=false;
   function readStoredMute(){
@@ -92,20 +92,36 @@
     const ids=new Set(data.entries.map(e=>e.id));for(const [id,row]of clueRows)if(!ids.has(id)){row.remove();clueRows.delete(id);}
     for(const entry of data.entries){let row=clueRows.get(entry.id);if(!row){row=document.createElement('li');row.dataset.clue=entry.id;clues.querySelector('ul').append(row);clueRows.set(entry.id,row);}const text=`${entry.label} · ${entry.bearing.toLowerCase()} · ${entry.metres}m${entry.detail?' · '+entry.detail:''}`;if(row.textContent!==text)row.textContent=text;}
   }
-  const resize=()=>{root.style.left=canvas.offsetLeft+'px';root.style.top=canvas.offsetTop+'px';root.style.width=canvas.clientWidth+'px';root.style.height=canvas.clientHeight+'px';root.style.setProperty('--q-font',Math.max(shell.dataset.coursePortrait==='true'?17:14,Math.min(30,canvas.clientWidth/1280*23))+'px');if(!wasListening)messageStack.scrollTop=messageStack.scrollHeight;};new ResizeObserver(resize).observe(canvas);resize();
-  // The map is no longer a player option. The button stays in the markup as a
-  // layout anchor for the threat readout but is never shown or focusable.
-  {const mapButton=root.querySelector('.q-map');mapButton.hidden=true;mapButton.style.display='none';mapButton.tabIndex=-1;mapButton.setAttribute('aria-hidden','true');}
+  const cinemaLayer=document.createElement('div');cinemaLayer.id='course-cinema';cinemaLayer.hidden=true;cinemaLayer.setAttribute('aria-hidden','true');
+  cinemaLayer.innerHTML='<div class="course-cinema-glow"></div><div class="course-cinema-bar top"></div><div class="course-cinema-bar bottom"><span data-cinema="caption"></span></div><div class="course-cinema-veil"></div>';
+  shell.append(cinemaLayer);const cinemaCaption=cinemaLayer.querySelector('[data-cinema="caption"]');let cinemaPending=false,departing=false;
+  const resize=()=>{const l=canvas.offsetLeft+'px',t=canvas.offsetTop+'px',w=canvas.clientWidth+'px',h=canvas.clientHeight+'px';root.style.left=cinemaLayer.style.left=l;root.style.top=cinemaLayer.style.top=t;root.style.width=cinemaLayer.style.width=w;root.style.height=cinemaLayer.style.height=h;root.style.setProperty('--q-font',Math.max(shell.dataset.coursePortrait==='true'?17:14,Math.min(30,canvas.clientWidth/1280*23))+'px');if(!wasListening)messageStack.scrollTop=messageStack.scrollHeight;};new ResizeObserver(resize).observe(canvas);resize();
+  mapButton.onclick=e=>{
+    e.stopPropagation();
+    if(root.hidden||root.dataset.pause==='true'||root.dataset.result==='true')return;
+    if(document.pointerLockElement){try{document.exitPointerLock();}catch{}}
+    window.roughCutRebuild?.toggleMap?.();
+  };
   const mapPanel=document.createElement('section');mapPanel.id='course-map';mapPanel.hidden=true;mapPanel.setAttribute('aria-label','Course map');
-  mapPanel.innerHTML='<header><div><strong>COURSE MAP</strong><small data-map="controls"></small></div><button type="button" data-map-pause>Pause</button><button type="button" data-map-close>Close map</button></header><div class="course-map-status"><strong data-map="route"></strong><span data-map="readiness"></span><span data-map="warning"></span><span data-map="caption"></span><small>Course stays live · Scroll for exit plans and tools.</small></div><div class="course-map-scroll" tabindex="0" aria-label="Map and route plans"><figure><canvas width="468" height="680" aria-label="Live course map with your position, objectives, terrain and known signals"></canvas><figcaption>White arrow: you · Gold: objectives · Orange/red: Joe or a known signal</figcaption></figure><div class="course-map-info"><div data-map-routes></div><div data-map-tools></div></div></div>';
+  mapPanel.innerHTML='<header><div><strong>COURSE MAP</strong><small data-map="controls"></small></div><button type="button" data-map-pause>Pause</button><button type="button" data-map-close>Close map</button></header><div class="course-map-status"><strong data-map="route"></strong><span data-map="readiness"></span><span data-map="warning"></span><span data-map="caption"></span><small>Course stays live · Scroll for exit plans and tools.</small></div><div class="course-map-scroll" tabindex="0" aria-label="Map and route plans"><figure><canvas width="468" height="680" aria-label="Live course map with your position, objectives, terrain and known signals"></canvas><figcaption>White arrow: you · Gold: objectives · Orange/red: Joe or a known signal</figcaption></figure><div class="course-map-info"><div data-map-routes></div><section class="course-map-dossier" aria-label="Field order checklist"><header><small>NIGHT ORDER // FIELD DOSSIER</small><strong data-map="zone"></strong></header><ol class="course-map-checks"></ol><dl class="course-map-kit"></dl></section><div data-map-tools></div></div></div>';
   const legend=document.createElement('dl');legend.className='course-map-legend';legend.innerHTML='<dt>▲</dt><dd>Your position and facing</dd><dt>Gold</dt><dd>Sand and difficult footing</dd><dt>Green</dt><dd>Cover and course structures</dd><dt>Letters</dt><dd>Tools and route landmarks</dd>';mapPanel.querySelector('.course-map-info').prepend(legend);
   root.append(mapPanel);const mapContext=mapPanel.querySelector('canvas').getContext('2d');
   mapPanel.querySelector('[data-map-close]').onclick=()=>{window.roughCutRebuild?.toggleMap();canvas.focus();};
   mapPanel.querySelector('[data-map-pause]').onclick=()=>window.roughCutRebuild?.pauseMap();
-  let wasMap=false;
+  let wasMap=false,mapDossierKey='';
   function map(data){
     const appearing=!wasMap;wasMap=true;mapPanel.hidden=false;root.dataset.map='true';
-    for(const [key,value]of Object.entries({route:data.route,readiness:data.readiness,warning:data.warning,caption:fields.caption.textContent,controls:data.close})){const el=mapPanel.querySelector('[data-map="'+key+'"]');if(el.textContent!==value)el.textContent=value;}
+    for(const [key,value]of Object.entries({route:data.route,readiness:data.readiness,warning:data.warning,caption:fields.caption.textContent,controls:data.close,zone:data.zone||''})){const el=mapPanel.querySelector('[data-map="'+key+'"]');if(el&&el.textContent!==value)el.textContent=value;}
+    if(data.checks||data.inventory){
+      const dk=JSON.stringify([data.checks,data.inventory]);
+      if(dk!==mapDossierKey){
+        mapDossierKey=dk;
+        const checksEl=mapPanel.querySelector('.course-map-checks');
+        if(checksEl&&data.checks)checksEl.replaceChildren(...data.checks.map(c=>{const li=document.createElement('li');li.dataset.done=String(!!c.done);const num=document.createElement('small'),name=document.createElement('strong'),st=document.createElement('span');num.textContent=c.num;name.textContent=c.label;st.textContent=c.done?'FILED ✓':c.beats>0?`${c.beats}/3 SAVED`:'PENDING';li.append(num,name,st);return li;}));
+        const kitEl=mapPanel.querySelector('.course-map-kit');
+        if(kitEl&&data.inventory){kitEl.replaceChildren();for(const [k,v]of data.inventory){const div=document.createElement('div'),dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=k;dd.textContent=v;div.append(dt,dd);kitEl.append(div);}}
+      }
+    }
     mapContext.clearRect(0,0,468,680);data.paint(mapContext);
     if(appearing&&document.activeElement===canvas)mapPanel.querySelector('[data-map-close]').focus({preventScroll:true});
   }
@@ -133,7 +149,11 @@
   for(let i=0;i<3;i++){const b=document.createElement('button');b.type='button';b.dataset.resultAction=i;b.onclick=()=>window.roughCutRebuild?.activateResult(i);b.onfocus=()=>window.roughCutRebuild?.selectResult(i);resultPanel.querySelector('nav').append(b);}
   function result(data){
     if(!wasResult||resultPanel.dataset.outcome!==data.outcome){for(const detail of resultPanel.querySelectorAll('.rc-report,.rc-loss-details'))detail.open=false;}
-    hidePending=false;root.hidden=false;root.dataset.result='true';root.dataset.pause='false';root.dataset.map='false';root.style.setProperty('--q-user-scale',data.scale||1);pausePanel.hidden=mapPanel.hidden=true;resultPanel.hidden=false;resultPanel.dataset.outcome=data.outcome;
+    hidePending=false;if(!departing){cinemaPending=false;put(cinemaLayer,'hidden',true);}ds(root,'sealing','false');
+    root.hidden=false;root.dataset.result='true';root.dataset.pause='false';root.dataset.map='false';root.style.setProperty('--q-user-scale',data.scale||1);pausePanel.hidden=mapPanel.hidden=true;resultPanel.hidden=false;resultPanel.dataset.outcome=data.outcome;
+    ds(resultPanel,'route',data.route||'');
+    const rev=data.outcome==='victory'&&typeof data.reveal==='number'?Math.max(0,Math.min(1,data.reveal)):1;
+    css(resultPanel,'--result-reveal',rev>=.999?'1':rev.toFixed(3));ds(resultPanel,'revealing',rev<.999?'true':'false');
     for(const key of ['title','kicker','summary','headline','evidence','advice','dialogue','milestone','controls']){const el=resultPanel.querySelector('[data-result="'+key+'"]');if(el.textContent!==data[key])el.textContent=data[key];}
     window.RCGameTheme?.resultLoss(data.outcome==='defeat');const still=resultPanel.querySelector('.rc-loss-still');if(still)still.hidden=data.outcome!=='defeat';if(data.outcome!=='defeat'){resultArt.clearRect(0,0,1280,720);resultArt.imageSmoothingEnabled=false;resultArt.drawImage(data.art,0,0,1280,720);}resultPanel.querySelector('blockquote').hidden=!data.dialogue;
     const key=JSON.stringify([data.stats,data.events,data.actions]);if(key!==resultContentKey){
@@ -150,11 +170,11 @@
   // again; the hide is applied after the frame only if nothing rendered.
   let touchKey='',messageKey='',lastMode=null,hidePending=false;const svg=root.querySelector('.q-touch'),hudMarker=root.querySelector('.q-target'),hudProgress=root.querySelector('.q-context progress'),hudDanger=root.querySelector('.q-danger-action');
   function render(data){
-    hidePending=false;
+    hidePending=false;ds(root,'sealing','false');
     put(mapPanel,'hidden',true);ds(root,'map','false');put(pausePanel,'hidden',true);ds(root,'pause','false');
     renderListening(data.listening);
     const threat=fields.threat,messages=messageStack;
-    if(shell.dataset.coursePortrait==='true'){if(threat.parentElement!==messages)messages.prepend(threat);}else if(threat.parentElement!==root)root.insertBefore(threat,root.querySelector('.q-map'));
+    if(shell.dataset.coursePortrait==='true'){if(threat.parentElement!==messages)messages.prepend(threat);}else if(threat.parentElement!==root)root.insertBefore(threat,messageStack);
     hidePending=false;put(root,'hidden',false);ds(root,'touch',Boolean(data.touch));css(root,'--q-user-scale',data.scale||1);css(root,'font-size','calc(var(--q-font) * '+(data.scale||1)+')');const marker=hudMarker;put(marker,'hidden',!data.target);if(data.target){css(marker,'left',(data.target.x/1280*100)+'%');css(marker,'top',(data.target.y/720*100)+'%');}for(const key in fields){const element=fields[key],text=data[key]||'';put(element,'textContent',text);put(element,'hidden',!text);}
     const progress=hudProgress;put(progress.parentElement,'hidden',!data.context&&data.progress==null);put(progress,'hidden',data.progress==null);if(!progress.hidden){put(progress,'value',data.progress);attr(progress,'aria-label',data.progressLabel||'Action progress');}
     put(hudDanger,'hidden',!data.action);
@@ -200,6 +220,7 @@
   function briefing(data){
     const appearing=brief.hidden||start.disabled;brief.hidden=false;root.hidden=true;
     launch.update('briefing',data.ready);
+    launch.progress(data.ready?1:window.RCScene3D?.stats?.()?.preparationProgress||.06);
     const safe=data.overtime?'OVERTIME: 2 balls · faster Joe. Time waits until you begin.':'Time waits until you begin.',label=data.ready?'Begin chapter':'Preparing the course…';
     let controlsText=data.controls||'';
     if(/WASD/i.test(controlsText)&&!/Shift run/i.test(controlsText)){
@@ -211,6 +232,32 @@
     if(start.textContent!==label)start.textContent=label;start.disabled=!data.ready;
     if(appearing&&data.ready)start.focus({preventScroll:true});
   }
+  function cinema(data){
+    if(departing)return;
+    if(!data?.active){cinemaPending=true;return;}
+    cinemaPending=false;put(cinemaLayer,'hidden',false);
+    ds(cinemaLayer,'route',data.route||'shed');ds(cinemaLayer,'phase',data.phase||'victory');ds(cinemaLayer,'departing','false');
+    if(data.phase==='sealing'){ds(root,'sealing','true');css(root,'--sealing-hud',(data.hudOpacity??0).toFixed(3));}
+    else{hidePending=false;put(root,'hidden',true);}
+    css(cinemaLayer,'--cinema-bar',(data.letterbox??1).toFixed(3));
+    css(cinemaLayer,'--cinema-veil',(data.veil??0).toFixed(3));
+    css(cinemaLayer,'--cinema-glow',(data.glow??0).toFixed(3));
+    const capAlpha=data.captionAlpha??0;
+    css(cinemaLayer,'--cinema-caption',capAlpha.toFixed(3));
+    const label=capAlpha>.01?(data.route==='drain'?'STORM CULVERT · EXIT SECURED':'MAINTENANCE SHED · EXIT SECURED'):'';
+    put(cinemaCaption,'textContent',label);
+  }
+  function depart(route,url){
+    if(departing)return true;
+    departing=true;cinemaPending=false;put(cinemaLayer,'hidden',false);
+    ds(cinemaLayer,'route',route||'shed');ds(cinemaLayer,'phase','depart');ds(cinemaLayer,'departing','true');
+    css(cinemaLayer,'--cinema-bar','1');css(cinemaLayer,'--cinema-glow','0.18');css(cinemaLayer,'--cinema-veil','0');css(cinemaLayer,'--cinema-caption','0');
+    put(cinemaCaption,'textContent',route==='drain'?'DESCENDING UNDER THE GREEN':'ENTERING THE BACK NINE');
+    cinemaLayer.getBoundingClientRect();
+    css(cinemaLayer,'--cinema-veil','1');css(cinemaLayer,'--cinema-caption','0.92');
+    setTimeout(()=>{window.location.assign(url);},340);
+    return true;
+  }
   window.RCGameTheme?.night();
-  window.RCQualityUI={render,map,pause,result,scrollResult:amount=>{resultPanel.querySelector('.course-result-scroll').scrollTop+=amount;},scrollMap:amount=>{mapPanel.querySelector('.course-map-scroll').scrollTop+=amount;},briefing,hide:()=>{hidePending=true;queueMicrotask(()=>{if(hidePending){hidePending=false;put(root,'hidden',true);}});},mode:(mode,briefingVisible=false)=>{const entered=mode!==lastMode;lastMode=mode;if(entered&&mode==='first_hole')applyHudMute(readStoredMute());if(!['victory','defeat'].includes(mode)){wasResult=false;put(resultPanel,'hidden',true);ds(root,'result','false');if(entered){const journal=document.getElementById('study-launch');if(journal&&resultPanel.contains(journal))shell.append(journal);}}if(mode!=='paused'){wasPaused=false;put(pausePanel,'hidden',true);ds(root,'pause','false');if(entered){for(const id of ['controls-launch','study-launch']){const button=document.getElementById(id);if(button&&pausePanel.contains(button))shell.append(button);}{const photo=document.getElementById('photo-launch');if(photo&&pausePanel.contains(photo)){shell.append(photo);photo.hidden=true;}}}}if(mode!=='first_hole'||root.dataset.map!=='true')wasMap=false;if(mode!=='first_hole'||!briefingVisible)put(brief,'hidden',true);put(settings,'hidden',!['menu','paused','settings'].includes(mode));if(mode==='first_hole'&&dialog.open)dialog.close();},isDialogOpen:()=>Boolean(dialog.open||document.querySelector('dialog[open]'))};
+  window.RCQualityUI={render,map,pause,result,cinema,depart,scrollResult:amount=>{resultPanel.querySelector('.course-result-scroll').scrollTop+=amount;},scrollMap:amount=>{mapPanel.querySelector('.course-map-scroll').scrollTop+=amount;},briefing,hide:()=>{hidePending=true;if(!departing)cinemaPending=true;queueMicrotask(()=>{if(hidePending){hidePending=false;put(root,'hidden',true);ds(root,'sealing','false');}if(cinemaPending&&!departing){cinemaPending=false;put(cinemaLayer,'hidden',true);}});},mode:(mode,briefingVisible=false)=>{const entered=mode!==lastMode;lastMode=mode;if(entered&&mode==='first_hole')applyHudMute(readStoredMute());if(!['victory','defeat'].includes(mode)){wasResult=false;put(resultPanel,'hidden',true);ds(root,'result','false');if(entered){const journal=document.getElementById('study-launch');if(journal&&resultPanel.contains(journal))shell.append(journal);}}if(mode!=='paused'){wasPaused=false;put(pausePanel,'hidden',true);ds(root,'pause','false');if(entered){for(const id of ['controls-launch','study-launch']){const button=document.getElementById(id);if(button&&pausePanel.contains(button))shell.append(button);}{const photo=document.getElementById('photo-launch');if(photo&&pausePanel.contains(photo)){shell.append(photo);photo.hidden=true;}}}}if(mode!=='first_hole'||root.dataset.map!=='true')wasMap=false;if(mode!=='first_hole'||!briefingVisible)put(brief,'hidden',true);put(settings,'hidden',!['menu','paused','settings'].includes(mode));if(mode==='first_hole'&&dialog.open)dialog.close();},isDialogOpen:()=>Boolean(dialog.open||document.querySelector('dialog[open]'))};
 })();

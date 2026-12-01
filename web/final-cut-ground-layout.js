@@ -1,12 +1,29 @@
-import {BAY} from './final-cut-arrival-layout.js';
+import {BAY,POT_BUNKERS} from './final-cut-arrival-layout.js';
 import {REFUGES,SWALE} from './final-cut-course.js';
 import {FORK,FINAL_ROUTES} from './final-cut-route-layout.js';
 import {SOLE_PROFILE} from './final-cut-sole-profile.js';
 
+function splitSlabAroundBunkers(slab){
+ let rects=[{x0:slab.x-slab.w/2,x1:slab.x+slab.w/2,y0:slab.y-slab.d/2,y1:slab.y+slab.d/2}];
+ for(const b of POT_BUNKERS){
+  const bx0=b.x-b.rx*.96,bx1=b.x+b.rx*.96,by0=b.y-b.ry*.96,by1=b.y+b.ry*.96,next=[];
+  for(const r of rects){
+   if(bx1<=r.x0||bx0>=r.x1||by1<=r.y0||by0>=r.y1){next.push(r);continue;}
+   if(by0>r.y0)next.push({x0:r.x0,x1:r.x1,y0:r.y0,y1:by0});
+   if(by1<r.y1)next.push({x0:r.x0,x1:r.x1,y0:by1,y1:r.y1});
+   const cy0=Math.max(r.y0,by0),cy1=Math.min(r.y1,by1);
+   if(bx0>r.x0)next.push({x0:r.x0,x1:bx0,y0:cy0,y1:cy1});
+   if(bx1<r.x1)next.push({x0:bx1,x1:r.x1,y0:cy0,y1:cy1});
+  }
+  rects=next;
+ }
+ return rects.map((r,k)=>({...slab,id:k?`${slab.id}-${k}`:slab.id,x:(r.x0+r.x1)/2,y:(r.y0+r.y1)/2,w:r.x1-r.x0,d:r.y1-r.y0}));
+}
+
 // Ground-level slabs crossed by the actor. The raised overlook/ramps retain
 // their separate player surface contract; Joe never walks on those structures.
 export const GROUND_SLABS=[
- ...Array.from({length:12},(_,i)=>({id:'stripe-'+i,material:i%2?'grass':'stripe',x:0,y:8+i*8,w:48,d:8,top:.006,h:.006})),
+ ...Array.from({length:12},(_,i)=>splitSlabAroundBunkers({id:'stripe-'+i,material:i%2?'grass':'stripe',x:0,y:8+i*8,w:48,d:8,top:.006,h:.006})).flat(),
  ...[-23,23].map(x=>({id:'service-'+x,material:'gravel',x,y:49,w:2.4,d:94,top:.03,h:.03})),
  ...REFUGES.map(r=>({id:r.id+'-floor',material:'path',x:r.x,y:r.y,w:r.w,d:r.d,top:.07,h:.07})),
  {id:'bay-floor',material:'path',x:BAY.x,y:21,w:7,d:14,top:.04,h:.04},

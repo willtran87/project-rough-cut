@@ -1,5 +1,5 @@
 import {LANES,SWALE,SECTORS,RIG,clamp,isCut} from './final-cut-course.js';
-import {RIG_BANK} from './final-cut-rig.js';
+import {RIG_BANK} from './final-cut-rig.js?v=20261201-review';
 import {AMBUSH_CORRIDOR_X} from './final-cut-route-layout.js';
 
 const bands=[...LANES,SWALE.y];
@@ -10,7 +10,7 @@ export function restoreCutAreas(value){
   if(!a)continue;
   if(a.axis==='seg'&&[a.ax,a.ay,a.bx,a.by].every(Number.isFinite)&&Math.hypot(a.bx-a.ax,a.by-a.ay)>.01){
    result=mergeArea(result,{axis:'seg',ax:clamp(a.ax,-34,34),ay:clamp(a.ay,20,94),bx:clamp(a.bx,-34,34),by:clamp(a.by,20,94)});
-  }else if((a.axis==='y'?Number.isFinite(a.x)&&Math.abs(a.x)<=28:bands.includes(a.y)||a.y===58)&&Number.isFinite(a.lo)&&Number.isFinite(a.hi)&&a.lo<a.hi){
+  }else if((a.axis==='y'?Number.isFinite(a.x)&&Math.abs(a.x)<=28:Number.isFinite(a.y)&&a.y>=20&&a.y<=94)&&Number.isFinite(a.lo)&&Number.isFinite(a.hi)&&a.lo<a.hi){
    result=mergeArea(result,a.axis==='y'?{axis:'y',x:a.x,lo:clamp(a.lo,20,94),hi:clamp(a.hi,20,94)}:{y:a.y,lo:clamp(a.lo,-34,34),hi:clamp(a.hi,-34,34)});
   }
  }return result;
@@ -33,7 +33,10 @@ export function mow(r,previousX,previousY=r.rig.y){
   const s=Math.sin(j.yaw),c=Math.cos(j.yaw);
   r.cutAreas=mergeArea(r.cutAreas||[],{axis:'seg',ax:previousX+s*near,ay:previousY+c*near,bx:j.x+s*far,by:j.y+c*far});
  }else{
-  const previous=vertical?previousY:previousX,current=vertical?j.y:j.x,points=[previous+j.direction*near,previous+j.direction*far,current+j.direction*near,current+j.direction*far];
+  const previous=vertical?previousY:previousX,current=vertical?j.y:j.x;
+  const apronEdge=!vertical&&Math.abs(previous)>=21.4?Math.sign(previous)*24.6:previous+j.direction*near;
+  const endEdge=!vertical&&Math.abs(current)>=21.4?Math.sign(current)*24.6:current+j.direction*far;
+  const points=[apronEdge,previous+j.direction*near,previous+j.direction*far,current+j.direction*near,current+j.direction*far,endEdge];
   r.cutAreas=mergeArea(r.cutAreas||[],{...(vertical?{axis:'y',x:j.x}:{y:j.y}),lo:Math.min(...points),hi:Math.max(...points)});
  }
  r.cutRevision=(r.cutRevision||0)+1;

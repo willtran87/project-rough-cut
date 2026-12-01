@@ -9,7 +9,7 @@
 // charge: how fast an ambush charge travels.
 export const SHIFT_MODES=Object.freeze({
  standard:Object.freeze({id:'standard',name:'Standard shift',hold:1,warning:1,charge:1,description:'The championship night as scheduled.'}),
- dew:Object.freeze({id:'dew',name:'Heavy dew',hold:1.3,warning:1,charge:1,description:'Fairway hollows hold water 30% longer, but damp grass stops golf-ball roll.'}),
+ dew:Object.freeze({id:'dew',name:'Heavy dew',hold:1.3,warning:1.15,charge:1,description:'Damp night turf gives longer approach warnings, but stops golf-ball roll.'}),
  blackout:Object.freeze({id:'blackout',name:'Total blackout',hold:1.1,warning:1.08,charge:1,description:'All stadium floodlight banks are dead. Navigate by moon, beacons and Joe’s beams.'}),
  sprint:Object.freeze({id:'sprint',name:'Audit sprint',hold:.88,warning:.92,charge:1.12,description:'Pump starts primed on entry and Joe drives with late-round urgency from pass one.'}),
 });

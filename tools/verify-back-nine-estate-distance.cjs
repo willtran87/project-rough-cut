@@ -32,7 +32,7 @@ async function verifyBackdrop(page){return page.evaluate(async()=>{
  const THREE=await import('./vendor/three/three.module.js'),{createParallax}=await import('./parallax-scene.js?qa-horizon-current'),Art=await import('./pixel-art.js');
  const renderer=__horizonWorld.renderer,current=createParallax();
  const defaults=[];current.scene.traverse(o=>{const m=o.material?.map;if(m)defaults.push([m,m.wrapS,m.wrapT,m.repeat.x,m.repeat.y,m.offset.x,m.offset.y]);});
- const horizon=createParallax({travelScale:.08,showEstate:false,storm:.97,night:.92,stormCanopy:true,estateHorizon:true});
+ const horizon=createParallax({travelScale:.08,showEstate:false,storm:.55,night:.35,estateHorizon:true,courseSky:true});
  for(const[m,s,t,x,y,u,v]of defaults)if(m.wrapS!==s||m.wrapT!==t||m.repeat.x!==x||m.repeat.y!==y||m.offset.x!==u||m.offset.y!==v)throw Error('Back Nine mutated shared default texture transform');
  await Promise.all(['rough-cut-cloud-atlas-v2','rough-cut-distant-clubhouse-v1'].map(Art.source));
  const view=new THREE.PerspectiveCamera(64,16/9,.1,145);view.position.set(0,3,-65);view.lookAt(0,3,-100);view.updateMatrixWorld();

@@ -1,6 +1,6 @@
 import {travelPose} from './final-cut-travel.js';
 import {headlandPose} from './final-cut-headland.js';
-import {AMBUSH,attackWarning} from './final-cut-ambush.js';
+import {AMBUSH,attackWarning} from './final-cut-ambush.js?v=20261201-review';
 // Rig-body coordinates, shared by visible controls and the single actor's IK.
 export const CAB={wheel:{x:0,y:2.125,z:-.065,radius:.24,tilt:-.62,columnPitch:-.62,columnOffset:-.09},lever:{x:.45,y:1.7,z:.2,length:.38},feet:[{x:-.24,y:1.45,z:-.12},{x:.24,y:1.45,z:-.12}],
  seat:{x:0,y:1.775,z:.41,w:.76,h:.1,d:.36,tilt:-.2},seatBack:{x:0,y:2.25,z:.66,w:.8,h:.9,d:.2},seatSupport:{x:0,y:1.535,z:.45,w:.28,h:.42,d:.2}};
@@ -33,17 +33,19 @@ export function cabPerformance(r,reduced=false){
  const check=checking?Math.sin(Math.PI*clamp(age/2.2,0,1)):0;
  const panic=bog?smooth(.4,1.5,r.ending.age)*(1-smooth(4.7,7,r.ending.age)):0;
  const stage=r.won?0:r.stage||0,stalkScan=j.phase==='stalk'?Math.sin(r.time*2.6)*.48:0;
+ const revealing=j.phase==='reveal',revWake=revealing?smooth(2.6,3.55,j.age):0,revLever=revealing?smooth(3.6,4.25,j.age)*(1-smooth(7.0,7.7,j.age)):0;
+ const firstMow=!r.won&&!j.attack&&j.passSerial<=1&&(j.phase==='announce'||j.phase==='pass');
  const look=drivingLook(j),rear=look.reverseCheck;
- return {action:bog?'traction-loss':setting?'set-pass':checking?'check-cut':rear>.01?'check-reverse':['turn','align','stalk'].includes(j.phase)?'steer':'hold-course',
-  wheel:-(j.steering||0)+(bog?Math.sin(r.ending.age*4)*.55*panic:0),
+ return {action:bog?'traction-loss':revealing?'wake-rig':setting?'set-pass':checking?'check-cut':rear>.01?'check-reverse':['turn','align','stalk'].includes(j.phase)?'steer':'hold-course',
+  wheel:-(j.steering||0)+(bog?Math.sin(r.ending.age*4)*.55*panic:firstMow&&!reduced?Math.sin(r.time*24)*.025:0),
   lever:-.45*j.deployment,
-  rightLever:setting?smooth(0,.5,age)*(1-smooth(2.2,3.5,age)):0,
+  rightLever:revealing?revLever:setting?smooth(0,.5,age)*(1-smooth(2.2,3.5,age)):0,
   reverseCheck:rear,lookAhead:look.lead,
-  headYaw:checking?-1.15*check:bog?-.45*panic:j.phase==='stalk'?stalkScan:(look.lead*(1+stage*.16))*(1-rear)+look.shoulder*1.25*rear,
-  headPitch:checking?.13*check:bog?.18*panic:setting?.12*smooth(0,.6,age)*(1-smooth(2.2,3.5,age)):stage*.025,
-  chestYaw:checking?-.5*check:j.phase==='stalk'?stalkScan*.35:look.shoulder*.6*rear,
-  chestPitch:bog?-.1*panic:(setting?-.025*smooth(0,.6,age)*(1-smooth(2.2,3.5,age)):.04*rear)-stage*.032,
+  headYaw:revealing?-.3*(1-smooth(3.7,5.2,j.age))*revWake:checking?-1.15*check:bog?-.45*panic:j.phase==='stalk'?stalkScan:(look.lead*(1+stage*.16))*(1-rear)+look.shoulder*1.25*rear,
+  headPitch:revealing?.26*(1-revWake)+.05*revLever:checking?.13*check:bog?.18*panic:setting?.12*smooth(0,.6,age)*(1-smooth(2.2,3.5,age)):firstMow?-.05:stage*.025,
+  chestYaw:revealing?-.12*(1-smooth(3.8,5.3,j.age))*revWake:checking?-.5*check:j.phase==='stalk'?stalkScan*.35:look.shoulder*.6*rear,
+  chestPitch:bog?-.1*panic:revealing?-.06*revLever:firstMow?-.075:(setting?-.025*smooth(0,.6,age)*(1-smooth(2.2,3.5,age)):.04*rear)-stage*.032,
   // Optional high-frequency strain is suppressed by reduced motion. The
   // controlled wheel struggle and downward look still explain traction loss.
-  strain:bog&&!reduced?Math.sin(r.ending.age*13)*.012*panic:stage>=2&&!reduced&&j.phase==='pass'?Math.sin(r.time*19)*.004:0};
+  strain:bog&&!reduced?Math.sin(r.ending.age*13)*.012*panic:firstMow&&!reduced?Math.sin(r.time*28)*.007:stage>=2&&!reduced&&j.phase==='pass'?Math.sin(r.time*19)*.004:0};
 }

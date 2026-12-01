@@ -1,6 +1,6 @@
 import {WALLS,FIXTURES,ROAD_FENCE,clamp,wrap} from './final-cut-course.js';
 import {ACCESS_FENCE,BAY} from './final-cut-arrival-layout.js';
-import {rigWallHit} from './final-cut-rig.js?v=20261129-nowalls1';
+import {rigWallHit} from './final-cut-rig.js?v=20261201-review';
 import {TRAVEL_ROUTES} from './final-cut-travel-routes.js?v=20261129-nowalls1';
 
 export const TRAVEL={speed:28,acceleration:26,lateralAcceleration:24,spacing:.18};

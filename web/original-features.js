@@ -67,6 +67,7 @@ export function createOriginalFeatures(parent,{software,scale,xScale,blockers,po
     // Mount beside the approach, outside the existing pole collision hull.
     for(const circuit of f.circuits||[]){
       const x=circuit.x*xScale,zz=-circuit.y*scale,y=woodlandHeight(x,zz),active=f.circuitState?.active.find(c=>c.id===circuit.id),used=f.circuitState?.used.includes(circuit.id);
+      const poleZ=-(circuit.poleY??(circuit.y+10))*scale,span=Math.max(.6,zz-poleZ);
       box(x,y+.70,zz,.08,1.4,.08,0x53605a);
       box(x,y+1.46,zz,.48,.53,.20,0x55635e);
       box(x,y+1.74,zz,.54,.045,.25,0x809088);
@@ -77,7 +78,8 @@ export function createOriginalFeatures(parent,{software,scale,xScale,blockers,po
       box(x+.06,y+1.40,zz+.15,.034,.17,.035,0x8c9181,used?-.6:.4);
       box(x+.06,y+(used?1.33:1.47),zz+.19,.13,.043,.065,0x9f7448);
       for(let i=0;i<3;i++)box(x-.11+i*.10,y+1.28,zz+.13,.055,.025,.018,i%2?0x252f2a:0xa79762);
-      box(x,y+.06,zz-.8,.04,.035,1.6,0x3e443e);
+      box(x,y+.06,zz-span*.5,.05,.04,span,0x3e443e);
+      box(x,y+.55,poleZ+.09,.045,1.02,.045,0x49534e);
     }
     const usefulStart=marks.count;
     // Earned tactical evidence remains visible at zero decorative density.
@@ -94,9 +96,11 @@ export function createOriginalFeatures(parent,{software,scale,xScale,blockers,po
     // Tiny winding mechanisms share the existing marks draw and pixel palette.
     // A physical dial stays readable even with decorative effects disabled.
     for(const timer of f.maintenanceTimers||[]){
-      const x=timer.x*xScale,zz=-timer.y*scale,ground=woodlandHeight(x,zz),y=ground+.36,used=f.timerUsed?.includes(timer.id),active=f.timerActive?.id===timer.id;
-      box(x,ground+.05,zz,.32,.08,.27,0x34413b);
-      box(x,ground+.61,zz,.16,1.08,.13,0x3d5048);
+      const x=timer.x*xScale,zz=-timer.y*scale,ground=woodlandHeight(x,zz),y=ground+.24,used=f.timerUsed?.includes(timer.id),active=f.timerActive?.id===timer.id;
+      const cartZ=-(timer.cartY??(timer.y+6.8))*scale,span=Math.max(.18,zz-cartZ-.72);
+      box(x,ground+.05,zz,.28,.08,.24,0x34413b);
+      box(x,ground+.52,zz,.12,.92,.11,0x3d5048);
+      box(x,ground+.72,zz-span*.5,.08,.055,span,0x58665e);
       box(x,y+.74,zz,.36,.10,.28,0x8c7651);
       box(x,y+.66,zz+.10,.24,.19,.035,used&&!active?0x595c48:0xc4af74);
       box(x,y+.66,zz+.125,.19,.16,.008,used&&!active?0x6c6e55:0xada582);

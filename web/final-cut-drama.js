@@ -41,15 +41,15 @@ export function advanceDrama(r,dt){
  const line=lines.get(d.pending.id);
  if(d.active&&line.priority<=lines.get(d.active.id).priority)return;
  if(!line.essential&&(d.cooldown>0||r.messageTime>0||r.ballAim.active||r.player.focus))return;
- const range=line.essential?70:lineClear(r.player,r.rig)?45:24;
+ const range=line.essential?70:lineClear(r.player,r.rig)?58:42;
  if(distance(r.player,r.rig)>range)return;
  d.pending=null;d.active={id:line.id,started:r.time,duration:line.duration+.25};if(!d.heard.includes(line.id))d.heard.push(line.id);(d.last??={})[line.id]=r.time;d.cooldown=14;r.saveSerial++;
  r.dialogue=`Joe: “${line.text}”`;r.dialogueTime=d.active.duration;
 }
 // Score supports actual exposure; it never changes threat selection or motion.
 export function scoreFrame(r){
- const d=r.drama,phase=d.phase,focus=r.player.focus?.18:1;
- const music=({arrival:.008,demonstration:.012,silence:0,committed:.018,'close-pass':0,release:0,refuge:0,window:.003,approach:.013,exposed:.009,collapse:.018*Math.max(0,1-r.ending.age/7),shutdown:.01*Math.max(0,1-(r.ending.age-7)/1.5),safe:0})[phase]||0;
+ const d=r.drama,phase=d.phase,focus=r.player.focus?.22:1;
+ const music=({arrival:.052,demonstration:.072,silence:0,committed:.135,'close-pass':0,release:0,refuge:0,window:.036,approach:.098,exposed:.066,collapse:.115*Math.max(0,1-r.ending.age/7),shutdown:.048*Math.max(0,1-(r.ending.age-7)/1.5),safe:0})[phase]||0;
  const frequency=({arrival:82.41,demonstration:73.42,committed:55,window:73.42,approach:61.74,exposed:65.41,collapse:55,shutdown:82.41})[phase]||82.41;
- return {phase,music:music*focus,frequency,pulse:phase==='committed'?(Math.pow(Math.max(0,Math.sin(r.time*7)),3)*.055*d.pressure*focus):0,wind:phase==='release'||phase==='refuge'?.018:.04};
+ return {phase,music:music*focus,frequency,tension:d.pressure,pulse:phase==='committed'?(Math.pow(Math.max(0,Math.sin(r.time*7.5)),3)*.085*d.pressure*focus):phase==='approach'?(Math.pow(Math.max(0,Math.sin(r.time*5.2)),4)*.045*focus):0,wind:phase==='release'||phase==='refuge'?.018:.04};
 }

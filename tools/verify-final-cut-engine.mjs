@@ -3,7 +3,7 @@ import {createRun,step,snapshot,readSave} from '../web/final-cut-sim.js';
 import {advanceEngineMotion,createEngineMotion} from '../web/final-cut-engine-motion.js';
 const checks=[],tau=Math.PI*2;
 const r=createRun();assert.deepEqual(r.engine,{angle:0,speed:0});advanceEngineMotion(r,1);assert.deepEqual(r.engine,{angle:0,speed:0});
-r.arrival.ready=true;for(let i=0;i<120;i++)advanceEngineMotion(r,1/120);assert(Math.abs(r.engine.speed-12)<1e-10);assert(Math.abs(r.engine.angle-6)<1e-10);for(let i=0;i<30;i++)advanceEngineMotion(r,1/120);assert.equal(r.engine.speed,14);checks.push('Stopped arrival and gradual start; full cooling speed independent of driving speed');
+r.arrival.requested=true;for(let i=0;i<120;i++)advanceEngineMotion(r,1/120);assert(Math.abs(r.engine.speed-12)<1e-10);assert(Math.abs(r.engine.angle-6)<1e-10);for(let i=0;i<30;i++)advanceEngineMotion(r,1/120);assert.equal(r.engine.speed,14);checks.push('Stopped arrival and gradual start; full cooling speed independent of driving speed');
 for(const phase of ['turn','align','pass']){r.rig.phase=phase;r.rig.speed=0;advanceEngineMotion(r,.1);assert.equal(r.engine.speed,14);}
 const saved=readSave(JSON.stringify(snapshot(r)));assert.deepEqual(saved.engine,r.engine);assert.deepEqual(createRun(saved).engine,r.engine);checks.push('Exact rotor angle and speed survive public save/readSave/createRun round trip');
 for(const mode of ['paused','caught','briefing']){r.mode=mode;const before={...r.engine};step(r,{},.25);assert.deepEqual(r.engine,before);}checks.push('Pause, capture and briefing freeze engine motion');
