@@ -107,13 +107,35 @@ export function underGreenContext(evidence={}){
  if(evidence.cornered)return 'cornered';
  return 'general';
 }
+// Contextual mapping over the 12 voiced Final Cut lines (cutting-bank shear,
+// near-road / armed-swale heartbreak, and general championship fairway review).
+export const FINAL_CUT_TAUNTS=[
+ {id:'fc-0',context:'near-road',lines:CHAPTER_DEFEAT_LINES['final-cut'][0]},
+ {id:'fc-1',context:'general',lines:CHAPTER_DEFEAT_LINES['final-cut'][1]},
+ {id:'fc-2',context:'cutting-bank',lines:CHAPTER_DEFEAT_LINES['final-cut'][2]},
+ {id:'fc-3',context:'cutting-bank',lines:CHAPTER_DEFEAT_LINES['final-cut'][3]},
+ {id:'fc-4',context:'general',lines:CHAPTER_DEFEAT_LINES['final-cut'][4]},
+ {id:'fc-5',context:'near-road',lines:CHAPTER_DEFEAT_LINES['final-cut'][5]},
+ {id:'fc-6',context:'near-road',lines:CHAPTER_DEFEAT_LINES['final-cut'][6]},
+ {id:'fc-7',context:'general',lines:CHAPTER_DEFEAT_LINES['final-cut'][7]},
+ {id:'fc-8',context:'cutting-bank',lines:CHAPTER_DEFEAT_LINES['final-cut'][8]},
+ {id:'fc-9',context:'near-road',lines:CHAPTER_DEFEAT_LINES['final-cut'][9]},
+ {id:'fc-10',context:'general',lines:CHAPTER_DEFEAT_LINES['final-cut'][10]},
+ {id:'fc-11',context:'cutting-bank',lines:CHAPTER_DEFEAT_LINES['final-cut'][11]},
+];
+export function finalCutContext(evidence={}){
+ if(evidence.nearRoad||evidence.swaleArmed||evidence.nearExit)return 'near-road';
+ if(evidence.cuttingBank||evidence.kind==='cutting-bank')return 'cutting-bank';
+ return 'general';
+}
 export function defeatContext(evidence={}){
  return evidence.nearExit?'near_exit':evidence.onFoot?'foot':evidence.shortcut?'shortcut':evidence.damage?'damage':evidence.objectives?'objectives':'general';
 }
 const KEY='rough-cut.defeat-dialogue.v1';
 export function createDefeatPicker({storage,random=Math.random,chapter='back-nine'}={}){
  const isUnderGreen=chapter==='under-green'||chapter==='underGreen';
- const normalizedChapter=isUnderGreen?'under-green':chapter;
+ const isFinalCut=chapter==='final-cut'||chapter==='finalCut';
+ const normalizedChapter=isUnderGreen?'under-green':isFinalCut?'final-cut':chapter;
  const storageKey=normalizedChapter==='back-nine'?KEY:KEY+'.'+normalizedChapter;
  let history={};try{storage??=globalThis.localStorage;history=JSON.parse(storage?.getItem(storageKey)||'{}')||{};}catch{}
  if(typeof history!=='object'||Array.isArray(history))history={};
@@ -121,8 +143,8 @@ export function createDefeatPicker({storage,random=Math.random,chapter='back-nin
  const selected=new WeakMap();
  return (run,evidence={})=>{
   if(selected.has(run))return selected.get(run);
-  if(isUnderGreen){
-   const key='under-green',pool=UNDER_GREEN_TAUNTS,ids=pool.map(x=>x.id),wanted=underGreenContext(evidence);
+  if(isUnderGreen||isFinalCut){
+   const key=normalizedChapter,pool=isUnderGreen?UNDER_GREEN_TAUNTS:FINAL_CUT_TAUNTS,ids=pool.map(x=>x.id),wanted=isUnderGreen?underGreenContext(evidence):finalCutContext(evidence);
    const valid=Array.isArray(bags[key])&&bags[key].every(id=>ids.includes(id))&&new Set(bags[key]).size===bags[key].length;
    let bag=valid?bags[key].slice():[];
    if(!bag.length||bag.length===1&&bag[0]===history.last){

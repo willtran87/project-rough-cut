@@ -26,7 +26,8 @@ export function createFinalCutRough(scene){
   shader.vertexShader=shader.vertexShader.replace('#include <uv_vertex>','#include <uv_vertex>\n#ifdef USE_MAP\nvMapUv.x=(vMapUv.x+roughVariant)/3.0;\n#endif');
   shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
    vec4 root=modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.);
-   float gust=pow(.5+.5*sin(roughTime*.42-root.x*.07-root.z*.1),3.);
+   float gustBase=clamp(.5+.5*sin(roughTime*.42-root.x*.07-root.z*.1),0.,1.);
+   float gust=gustBase*gustBase*gustBase;
    float breeze=(sin(roughTime*.8+root.x*.17+root.z*.13)*.035+gust*(.21+.05*sin(roughTime*3.1+root.x*.9+root.z*.7)))*(1.-roughReduced);
    // Blades lean away from the walker and recover slowly along the wake; the
    // working reels shake and flatten the stand just ahead of the cut.

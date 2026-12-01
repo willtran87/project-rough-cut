@@ -1,5 +1,6 @@
 import * as THREE from './vendor/three/three.module.js';
 import {createActorWetness} from './under-green-actor-wetness.js';
+import {JOE_GARMENT_FRAGMENT,joeGarmentFinish} from './final-cut-joe-garments.js';
 
 const finishes={
  Sweater:{shine:7,specular:0x404838,dry:.12,wet:.48,darken:.62},
@@ -18,16 +19,21 @@ export function createJoeSurfaceFinish(){
   material(source){const finish=finishes[source.name]||finishes.Sweater;const m=new THREE.MeshPhongMaterial({name:source.name,map:source.map,color:source.color,side:THREE.DoubleSide,shininess:finish.shine,specular:finish.specular});owned.push(m);return m;},
   decorate(material){
    const base=material.onBeforeCompile,key=material.customProgramCacheKey(),finish=finishes[material.name]||finishes.Sweater;
+   const garment=joeGarmentFinish(material.name,{gloves:false});
    const response={value:new THREE.Vector4(finish.dry,finish.wet,finish.darken,Math.max(14,finish.shine*1.5))},collarTint={value:material.name==='Collar'?1:0};
    material.onBeforeCompile=s=>{
     base(s);s.uniforms.joeFilm=film;s.uniforms.joeResidue=residue;s.uniforms.joeArmsWet=armsWet;s.uniforms.joeFinish=response;s.uniforms.joeCollarTint=collarTint;
-    s.vertexShader='attribute vec4 joeWear; varying vec4 joeWearPoint; varying vec3 joeRest;\n'+s.vertexShader;
-    s.vertexShader=s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\njoeWearPoint=joeWear; joeRest=position;');
-    s.fragmentShader='varying vec4 joeWearPoint; varying vec3 joeRest; uniform vec4 joeFilm; uniform vec4 joeResidue; uniform float joeArmsWet; uniform vec4 joeFinish; uniform float joeCollarTint;\n'+s.fragmentShader;
-    // Match Level 1's established collar tint and 48-step light palette.
+    s.vertexShader='attribute vec4 joeWear; varying vec4 joeWearPoint; varying vec3 joeRest; varying vec3 joeRestNormal;\n'+s.vertexShader;
+    s.vertexShader=s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\njoeWearPoint=joeWear; joeRest=position; joeRestNormal=normal;');
+    s.fragmentShader='varying vec4 joeWearPoint; uniform vec4 joeFilm; uniform vec4 joeResidue; uniform float joeArmsWet; uniform vec4 joeFinish; uniform float joeCollarTint;\n'+JOE_GARMENT_FRAGMENT+s.fragmentShader;
+    // Match Level 1's established collar tint, rest-space garment craft, and 48-step light palette.
     // Preserve underground practical lighting without adding a luminous rim.
-    s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\nfloat joeClothLuma=dot(diffuseColor.rgb,vec3(.299,.587,.114)); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.24,.34,.43)*(.62+joeClothLuma*.85),joeCollarTint);');
-    s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>','vec3 joePixelShade=floor(sqrt(max(outgoingLight,vec3(0.)))*48.+.5)/48.; outgoingLight=joePixelShade*joePixelShade;\n#include <opaque_fragment>');
+    s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\nfloat joeClothLuma=dot(diffuseColor.rgb,vec3(.299,.587,.114)); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.24,.34,.43)*(.62+joeClothLuma*.85),joeCollarTint);\n'+garment);
+    s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`{
+     float joeRim=pow(1.0-abs(dot(normalize(vNormal),normalize(vViewPosition))),2.8);
+     outgoingLight+=min(vec3(.13,.15,.14),reflectedLight.directDiffuse*(.55+.65*joeSurfaceWet))*joeRim;
+    }
+    vec3 joePixelShade=floor(sqrt(max(outgoingLight,vec3(0.)))*48.+.5)/48.; outgoingLight=joePixelShade*joePixelShade;\n#include <opaque_fragment>`);
     s.fragmentShader=s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
      vec3 wearPixel=floor(joeRest*192.)/192.;
      float wearPatch=clamp(.5+.26*sin(wearPixel.x*31.+wearPixel.z*15.)+.20*cos(wearPixel.y*43.),0.,1.);

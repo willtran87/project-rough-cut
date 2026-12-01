@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {createRun,updateRun} from '../web/back-nine-sim.js';
 import {COURSE,distance,blocked} from '../web/back-nine-course.js';
-import {TACTIC_STATIONS,updateTactics,constrainTacticControls,tacticTarget,tacticSpeedLimit,updateExitRelease} from '../web/chase-tactics.js';
+import {TACTIC_STATIONS,EXIT_RELEASE_SECONDS,EXIT_OPEN_SECONDS,updateTactics,constrainTacticControls,tacticTarget,tacticSpeedLimit,updateExitRelease} from '../web/chase-tactics.js';
 import {updateExperience,tryHiddenCutoff,tryRangeRun,experienceMotor} from '../web/chase-experience.js';
 import {featurePose,breakCourseFeature} from '../web/course-destruction-state.js';
 import {constrainFeatureMotion,hullOverlap} from '../web/vehicle-contact.js';
@@ -52,7 +52,7 @@ test('Destruction reveals usable route information once, with no scripted remote
 });
 test('Exit shutter physically blocks both player forms until powered and manually released',()=>{
  for(const foot of [false,true]){const r=fresh();r.checkpoint=2;Object.assign(r.cart,{x:-23,y:798,yaw:0,speed:10});if(foot)r.foot={x:-23,y:799,yaw:0,speed:5,onFoot:true};const c=r.foot||r.cart,from={...c};c.y=802;updateExitRelease(r,{},1/60,from);assert(c.y<800);assert(!canSealGarage(r,{brake:true}));
-  Object.assign(c,{x:-23,y:795.5,speed:0});for(let n=0;n<160;n++)updateExitRelease(r,{brake:true},1/60,{...c});assert(r.exitRelease.released);assert.equal(r.exitRelease.open,1);c.y=807;assert(canSealGarage(r,{brake:true}));
+  Object.assign(c,{x:-23,y:795.5,speed:0});for(let n=0;n<Math.ceil((EXIT_RELEASE_SECONDS+EXIT_OPEN_SECONDS)*60)+12;n++)updateExitRelease(r,{brake:true},1/60,{...c});assert(r.exitRelease.released);assert.equal(r.exitRelease.open,1);c.y=807;assert(canSealGarage(r,{brake:true}));
  }
 });
 test('The garage approach retains a warned foot charge, and a raised shutter clears the physical player height',()=>{

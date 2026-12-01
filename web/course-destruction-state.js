@@ -4,7 +4,7 @@ export const isDestructibleFeature=f=>['parked-cart','fallen-tree','service-fenc
 export const featureBroken=(run,f)=>run?.destruction?.features?.[f.id]?.brokenAt!=null;
 // Released equipment keeps one authored identity while collision, cameras and
 // the detailed model share its run-local position.
-export function featurePose(run,f){const s=run?.destruction?.features?.[f.id];return s?.x!=null?{...f,x:s.x,y:s.y}:f;}
+export function featurePose(run,f){const s=run?.destruction?.features?.[f.id];return s?.x!=null?{...f,x:s.x,y:s.y,...(s.yaw!=null?{yaw:s.yaw}:{})}:f;}
 export function breakCourseFeature(run,f,actor){
  const state=run?.destruction?.features?.[f.id];if(!state||state.brokenAt!==null)return false;
  const power=Math.max(.3,Math.min(1,Math.abs(actor.speed)/15));

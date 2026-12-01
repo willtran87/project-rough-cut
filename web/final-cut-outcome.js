@@ -22,13 +22,13 @@ export function finaleOutcome(r){
   survival:'You reached the public road. The assignment is over.',
   aftermath:'At daybreak, the insurer suspends the turf-telemetry pilot and withdraws Joe’s course-control access. You hand in your badge and leave his team.',
   report:broadcast?'Before leaving the grounds, you keyed the starter’s override and put the drainage warnings and Joe’s night order onto the 18th championship board. By dawn, the courier lockbox and the lit marquee leave nothing for the insurer to bury.':kept?'You keep the records. The review has your statement and the wreck, and nothing in writing. The papers go home with you, in case Joe’s name turns up on another course.':documented?'Your statement enters the incident file with the records you carried out. The review has more to work with than the wreckage.':'Your statement and the ruined machine trigger an inspection. Without recovered records, the earlier warnings remain undocumented.',
-  records,art:'./assets/optimized/final-cut-story/06-public-road.webp',
-  alt:'An employee lanyard on the safe public road; Joe and the disabled industrial mower remain behind a closed fence.'};
+  records,art:'./assets/optimized/final-cut-dawn-escape-v1.webp',
+  alt:'At daybreak, the wet two-lane public road curves away toward town while the unlit golf estate recedes into mist behind you.'};
 }
 export const MASTERY=[
  {id:'unbroken',title:'Unbroken round',description:'Finish from arrival without a capture.',earned:r=>r.captures===0},
  {id:'borrowed-attention',title:'Borrowed attention',description:'Make Joe select a strip because of your golf ball, then escape.',earned:r=>r.stats.ballRedirects>0},
- {id:'no-wasted-water',title:'No wasted water',description:'Escape without a capture, opening exactly three valves.',earned:r=>r.captures===0&&r.stats.floods===3},
+ {id:'no-wasted-water',title:'Clean dismantling',description:'Shear both cutting wings on the hydrants and sink the tractor without a capture.',earned:r=>r.captures===0&&r.stats.floods===3},
  {id:'read-the-wake',title:'Read the wake',description:'Cross all three fairways and escape without a capture or thrown ball.',earned:r=>r.captures===0&&r.stats.balls===0&&r.stats.crossings.length===3},
  {id:'pin-high',title:'Pin high',description:'Ring the groundskeeping bell from afar with a chipped golf ball.',earned:r=>r.stats.bellShots>0},
  {id:'public-notice',title:'Public notice',description:'Broadcast cross-chapter evidence onto the 18th championship scoreboard.',earned:r=>!!r.broadcastOverride},

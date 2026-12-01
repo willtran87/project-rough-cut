@@ -6,20 +6,28 @@ import {prepareRendering,waitForGPU,yieldPreparation} from './render-preparation
 // A one-pixel viewport also warms drivers that defer pipeline creation until a
 // nonempty draw; zero-index uploads alone leave that work for Joe's entrance.
 // Instanced buffers are keyed by object identity, so clones cannot warm them.
-export async function prepareDrainRendering(renderer,scene,camera){
+export async function prepareDrainRendering(renderer,scene,camera,{extraMaterials=[]}={}){
  const started=performance.now();
+ let extraGroup=null,extraGeo=null;
+ if(extraMaterials.length){
+  extraGroup=new THREE.Group();extraGeo=new THREE.BufferGeometry();
+  extraGeo.setAttribute('position',new THREE.BufferAttribute(new Float32Array([0,0,-2,.01,0,-2,0,.01,-2]),3));
+  for(const m of extraMaterials){const proxy=new THREE.Mesh(extraGeo,m);proxy.frustumCulled=false;extraGroup.add(proxy);}
+  scene.add(extraGroup);
+ }
+ try{
  await prepareRendering(renderer,scene,camera,scene);
  scene.updateMatrixWorld(true);
  const meshes=[];scene.traverse(o=>{if(o.isMesh)meshes.push(o);});
  const warm=new THREE.Scene();warm.fog=scene.fog;warm.matrixWorldAutoUpdate=false;
  scene.traverseVisible(o=>{if(o.isLight){const light=o.clone();light.matrixWorld.copy(o.matrixWorld);warm.add(light);}});
- const lights=warm.children.length,autoClear=renderer.autoClear;
+ const lights=warm.children.length,autoClear=renderer.autoClear,shadowAuto=renderer.shadowMap.autoUpdate,shadowNeeds=renderer.shadowMap.needsUpdate;
  const viewport=renderer.getViewport(new THREE.Vector4()),scissor=renderer.getScissor(new THREE.Vector4()),scissorTest=renderer.getScissorTest();
  let batches=0,maxBatchMs=0;
  try{
   // Viewport clipping already bounds raster work. Preserve the real scissor
   // state as well, since drivers can specialize pipelines on raster state.
-  renderer.autoClear=false;renderer.setViewport(0,0,1,1);
+  renderer.autoClear=false;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=false;renderer.setViewport(0,0,1,1);
   for(let start=0;start<meshes.length;){
    const ranges=new Map(),states=[];let bytes=0;
    while(start<meshes.length&&states.length<24){
@@ -29,10 +37,10 @@ export async function prepareDrainRendering(renderer,scene,camera){
     start++;bytes+=size;states.push([mesh,mesh.visible,mesh.frustumCulled,mesh.children,mesh.count]);mesh.children=[];
     if(!ranges.has(g)){
      ranges.set(g,{...g.drawRange,groups:g.groups});
-     g.groups=g.groups.map(group=>({...group,start:0,count:3}));
+     g.groups=g.groups.map(group=>({...group,start:0,count:Math.min(group.count,3)}));
     }
-    g.setDrawRange(0,3);mesh.visible=true;mesh.frustumCulled=false;
-    if(mesh.isInstancedMesh)mesh.count=Math.min(1,mesh.instanceMatrix.count);
+    g.setDrawRange(0,g.groups.length?Infinity:3);mesh.visible=true;mesh.frustumCulled=false;
+    if(mesh.isInstancedMesh)mesh.count=Math.max(1,Math.min(1,mesh.instanceMatrix?.count||1));
     // Borrow traversal references only. Do not reparent or reorder the real
     // scene, change its transforms, or replace a skinned/instanced object.
     warm.children.push(mesh);
@@ -48,6 +56,7 @@ export async function prepareDrainRendering(renderer,scene,camera){
    await waitForGPU(renderer);await yieldPreparation();
   }
 
- }finally{renderer.autoClear=autoClear;renderer.setViewport(viewport);renderer.setScissor(scissor);renderer.setScissorTest(scissorTest);warm.children.length=lights;}
+ }finally{renderer.autoClear=autoClear;renderer.shadowMap.autoUpdate=shadowAuto;renderer.shadowMap.needsUpdate=shadowNeeds;renderer.setViewport(viewport);renderer.setScissor(scissor);renderer.setScissorTest(scissorTest);warm.children.length=lights;for(const o of warm.children)if(o.isLight)o.shadow?.dispose();}
  return {meshes:meshes.length,batches,maxBatchMs,milliseconds:performance.now()-started};
+ }finally{if(extraGroup){scene.remove(extraGroup);extraGeo.dispose();}}
 }

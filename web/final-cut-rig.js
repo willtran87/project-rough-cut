@@ -44,17 +44,25 @@ const CUT_PARTS_STRAINED=[
  {id:'reel--1',kind:'cutting-bank',side:-(RIG_BANK.hinge+(RIG_BANK.length-STRAIN_TRIM)/2),forward:RIG_BANK.reelForward,height:RIG_BANK.reelHeight,w:RIG_BANK.length-STRAIN_TRIM,d:RIG_BANK.reelRadius*2,h:RIG_BANK.reelRadius*2,angle:0},
  ...CUT_PARTS.filter(p=>p.id!=='reel--1'&&!/^comb--1-[567]$/.test(p.id))
 ].map(Object.freeze);
+const CUT_PARTS_ONE_WING=CUT_PARTS.filter(p=>p.id!=='reel--1'&&!p.id.startsWith('comb--1-')).map(Object.freeze);
+const CUT_PARTS_TRACTOR=CUT_PARTS.filter(p=>p.id==='reel-0').map(Object.freeze);
 const STRAIGHT_BODY=Object.freeze([...BODY_PARTS,...WHEEL_PARTS]),STRAIGHT_CUT=Object.freeze([...STRAIGHT_BODY,...CUT_PARTS]),STRAIGHT_CUT_STRAINED=Object.freeze([...STRAIGHT_BODY,...CUT_PARTS_STRAINED]);
+const STRAIGHT_CUT_ONE_WING=Object.freeze([...STRAIGHT_BODY,...CUT_PARTS_ONE_WING]),STRAIGHT_CUT_TRACTOR=Object.freeze([...STRAIGHT_BODY,...CUT_PARTS_TRACTOR]);
+export const wingsBrokenCount=j=>Number.isInteger(j?.wingsBroken)?Math.max(0,Math.min(2,j.wingsBroken)):0;
 export function wingFoldAngle(j,side){
+ const wb=wingsBrokenCount(j);
+ if(wb>=1&&side<0)return 1.32;
+ if(wb>=2&&side>0)return 1.32;
  const base=(1-Math.max(0,Math.min(1,j.deployment)))*1.15;
- return j.strained&&side<0?Math.max(.36,base):base;
+ return j.strained&&wb===0&&side<0?Math.max(.36,base):base;
 }
 // Opposed four-wheel steering shares the body's instantaneous turn centre.
 // Inner and outer tires follow different radii instead of sliding sideways.
 export function rigWheelAngle(j,w){const k=Math.tan((j.steering||0)*.7)/1.55;return Math.atan2(k*w.forward,1-k*w.side);}
 export function rigParts(j){
- const active=j.phase==='pass'&&j.deployment>.98,steering=j.steering||0,cuts=j.strained?CUT_PARTS_STRAINED:CUT_PARTS;
- if(!steering)return active?(j.strained?STRAIGHT_CUT_STRAINED:STRAIGHT_CUT):STRAIGHT_BODY;
+ const wb=wingsBrokenCount(j),active=j.phase==='pass'&&(wb>=2||j.deployment>.98),steering=j.steering||0;
+ const cuts=wb>=2?CUT_PARTS_TRACTOR:wb===1?CUT_PARTS_ONE_WING:j.strained?CUT_PARTS_STRAINED:CUT_PARTS;
+ if(!steering)return active?(wb>=2?STRAIGHT_CUT_TRACTOR:wb===1?STRAIGHT_CUT_ONE_WING:j.strained?STRAIGHT_CUT_STRAINED:STRAIGHT_CUT):STRAIGHT_BODY;
  return [...BODY_PARTS,...WHEEL_PARTS.map(w=>({...w,angle:rigWheelAngle(j,w)})),...(active?cuts:[])];
 }
 export function worldPart(j,p){
@@ -86,7 +94,7 @@ export function sweptRigHit(fromPlayer,toPlayer,fromRig,toRig,radius=.3){
  // Translation is solved continuously. Rotations are subdivided to <=.002 rad
  // and the chord's maximum deviation is below .01 mm at the rig's extremity.
  const angle=turn(toRig.yaw-fromRig.yaw),steer=(toRig.steering||0)-(fromRig.steering||0),wheelTurn=Math.max(...RIG_WHEELS.map(w=>Math.abs(rigWheelAngle(toRig,w)-rigWheelAngle(fromRig,w)))),n=Math.max(1,Math.ceil((Math.abs(angle)+wheelTurn)/.002));
- const pose=t=>({phase:toRig.phase,deployment:toRig.deployment,strained:toRig.strained,x:fromRig.x+(toRig.x-fromRig.x)*t,y:fromRig.y+(toRig.y-fromRig.y)*t,yaw:fromRig.yaw+angle*t,steering:(fromRig.steering||0)+steer*t});
+ const pose=t=>({phase:toRig.phase,deployment:toRig.deployment,strained:toRig.strained,wingsBroken:toRig.wingsBroken,x:fromRig.x+(toRig.x-fromRig.x)*t,y:fromRig.y+(toRig.y-fromRig.y)*t,yaw:fromRig.yaw+angle*t,steering:(fromRig.steering||0)+steer*t});
  const player=t=>({x:fromPlayer.x+(toPlayer.x-fromPlayer.x)*t,y:fromPlayer.y+(toPlayer.y-fromPlayer.y)*t});
  // Activation belongs to the final pose, not the entire preceding interval.
  const lastParts=rigParts(toRig),ids=new Set(lastParts.map(p=>p.id)),parts=rigParts(fromRig).filter(p=>ids.has(p.id));
@@ -111,7 +119,9 @@ export function wingClearanceParts(j,wallHeight=Infinity){
   const lo=Math.min(...clipped.map(v=>v.x)),hi=Math.max(...clipped.map(v=>v.x)),bottom=Math.min(...clipped.map(v=>v.y));
   parts.push({id,kind:'structure',side:sign*(lo+hi)/2,height:bottom,forward,w:hi-lo,h:0,d:depth,angle:0});
  }
+ const wb=wingsBrokenCount(j);
  for(const sign of [-1,1]){
+  if((sign<0&&wb>=1)||(sign>0&&wb>=2))continue;
   const a=wingFoldAngle(j,sign),c=Math.cos(a),s=Math.sin(a);
   for(const p of RIG_WING_PARTS){
    const polygon=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([u,v])=>{const x=p.side+u*p.w/2,y=p.height+v*p.h/2;return {x:RIG_BANK.hinge+x*c-y*s,y:RIG_BANK.height+x*s+y*c};});
@@ -130,7 +140,7 @@ function overlapsWall(j,sj,cj,p,wall){
 }
 const wingCache=new Map(),REEL_PART={id:'reel-0',side:0,forward:RIG_BANK.reelForward,height:RIG_BANK.reelHeight,w:RIG_BANK.hinge*2,h:RIG_BANK.reelRadius*2,d:RIG_BANK.reelRadius*2,angle:0};
 function cachedWingParts(j,wallHeight){
- const key=`${(j.deployment||0).toFixed(4)}:${j.strained?1:0}:${wallHeight}`;
+ const key=`${(j.deployment||0).toFixed(4)}:${j.strained?1:0}:${wingsBrokenCount(j)}:${wallHeight}`;
  let parts=wingCache.get(key);
  if(!parts){if(wingCache.size>=256)wingCache.delete(wingCache.keys().next().value);parts=wingClearanceParts(j,wallHeight);wingCache.set(key,parts);}
  return parts;

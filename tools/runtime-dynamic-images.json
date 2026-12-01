@@ -17,7 +17,12 @@
     "images": [
       "optimized/back-nine-glass-v1.webp",
       "optimized/back-nine-short-turf-v2.webp",
-      "optimized/back-nine-weathered-turf-v1.webp",
+      "optimized/back-nine-weathered-turf-v1.webp"
+    ]
+  },
+  {
+    "source": "web/back-nine-storm-sky.js",
+    "images": [
       "optimized/back-nine-storm-density-v1.webp"
     ]
   },

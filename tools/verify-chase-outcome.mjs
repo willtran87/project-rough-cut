@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import {createRun,updateRun} from '../web/back-nine-sim.js';
 import {captureFailure,readEscape,restoreEscape,escapeCopy} from '../web/chase-outcome.js';
 import {leaveBrokenCart} from '../web/chase-player.js';
+import {GARAGE_HOLD_SECONDS} from '../web/chase-garage.js';
 import {beginRunover} from '../web/chase-runover.js';
 import {COURSE} from '../web/back-nine-course.js';
 const results=[];
@@ -12,8 +13,9 @@ for(const [kind,health,hits,logs] of [['running-cart',100,0,0],['running-cart',7
  // Stage after the jammed shutter has been freed and fully lifted (chase-tactics exit release).
  Object.assign(r.exitRelease,{released:true,open:1});Object.assign(r.cart,{x:-23,y:807,health:health||1,hits});Object.assign(r.joe,{x:-23,y:790,speed:12});
  if(kind==='on-foot'){Object.assign(r.cart,{x:-24,y:749});assert(leaveBrokenCart(r));Object.assign(r.foot,{...COURSE.finish,ejection:null,invulnerable:0});r.grace=0;}
- tick(r,60);assert.equal(r.mode,'driving');assert.equal(r.escape,null,'No success until the shutter is secure');
- tick(r,30);assert.equal(r.mode,'sealing');assert.equal(r.escape,null);const paused=JSON.stringify(r.finale);r.mode='paused';tick(r,120);assert.equal(JSON.stringify(r.finale),paused);r.mode='sealing';
+ const preHold=Math.floor(GARAGE_HOLD_SECONDS*50),postHold=Math.ceil(GARAGE_HOLD_SECONDS*60)-preHold+6;
+ tick(r,preHold);assert.equal(r.mode,'driving');assert.equal(r.escape,null,'No success until the shutter is secure');
+ tick(r,postHold);assert.equal(r.mode,'sealing');assert.equal(r.escape,null);const paused=JSON.stringify(r.finale);r.mode='paused';tick(r,120);assert.equal(JSON.stringify(r.finale),paused);r.mode='sealing';
  tick(r,330);assert.equal(r.mode,'complete');assert.equal(r.escape.kind,kind);assert.equal(r.escape.health,health);assert.equal(r.escape.hits,hits);assert.equal(r.escape.collected,logs);assert.equal(r.events.filter(e=>e.type==='complete').length,1);
  const record=JSON.parse(JSON.stringify(r.escape)),copy=escapeCopy(record),restored=createRun();assert(restoreEscape(restored,record));assert.deepEqual(restored.escape,record);assert.equal(!!restored.foot,kind==='on-foot');assert.equal(restored.cart.health,health);assert.equal(restored.story.collected,logs);assert.equal(restored.finale.tail,0,'Reload does not replay final audio');assert.deepEqual(escapeCopy(restored.escape),copy);
  const end=JSON.stringify(r.escape);tick(r,180);assert.equal(JSON.stringify(r.escape),end);assert.equal(r.events.filter(e=>e.type==='complete').length,1);results.push({kind,copy,record});

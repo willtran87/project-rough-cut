@@ -1,100 +1,134 @@
-import {BASINS,VALVES,BASIN_TIMING as T,BREAKER,BLACKOUT} from './final-cut-basin-layout.js';
-import {tuning} from './final-cut-difficulty.js';
+import {BASINS,FAIRWAY_HYDRANTS,VALVES,BASIN_TIMING as T,BREAKER,BLACKOUT} from './final-cut-basin-layout.js';
 
 const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
-export const VALVE_CRANK_SECONDS=3.4;
-export const basinById=id=>BASINS.find(b=>b.id===id);
+export const VALVE_CRANK_SECONDS=0;
+export const basinById=id=>BASINS.find(b=>b.id===id)||null;
 export const SWALE_BASIN=basinById('swale');
-// Only which hollows are used up is remembered. Standing water never survives
-// a retry or a reload: every attempt starts with dry ground.
+export {FAIRWAY_HYDRANTS};
+
+// Earned wing-shearing hydrant ruptures persist across checkpoint retries.
 export function createBasins(saved,won=false){
- const spent=Array.isArray(saved?.spent)?saved.spent.filter(id=>BASINS.some(b=>b.id===id&&!b.final)).slice(0,2):[];
- return Object.fromEntries(BASINS.map(b=>[b.id,b.final&&won?{state:'full',level:1,age:0,crank:0,notch:0}:{state:spent.includes(b.id)?'spent':'dry',level:spent.includes(b.id)?T.wetAt:0,age:0,crank:0,notch:0}]));
+ const spent=Array.isArray(saved?.spent)?saved.spent.filter(id=>FAIRWAY_HYDRANTS.some(b=>b.id===id)).slice(0,2):[];
+ const stage=won?2:spent.length;
+ return Object.fromEntries(BASINS.map(b=>{
+  if(b.final)return [b.id,{state:stage>=2?'full':stage===1?'filling':'dry',level:stage>=2?1:stage===1?.5:0,age:0,crank:0,notch:0,clangedAt:-99}];
+  const hit=won||spent.includes(b.id);
+  return [b.id,{state:hit?'spent':'dry',level:hit?1:0,age:0,crank:0,notch:0,clangedAt:-99}];
+ }));
 }
-export const basinSnapshot=r=>({spent:BASINS.filter(b=>r.basins[b.id].state==='spent').map(b=>b.id)});
-/** How many times the machine has been held: 0, 1 or 2 before the last. */
-export const stageOf=r=>Math.min(2,BASINS.filter(b=>r.basins[b.id].state==='spent').length);
-export const flowing=r=>BASINS.find(b=>['filling','full'].includes(r.basins[b.id].state))||null;
-export const swaleArmed=r=>['filling','full'].includes(r.basins.swale.state);
+export const basinSnapshot=r=>({spent:FAIRWAY_HYDRANTS.filter(b=>r.basins[b.id]?.state==='spent').map(b=>b.id)});
+/** How many cutting wings have been sheared on pressurized hydrants: 0, 1 or 2. */
+export const stageOf=r=>Math.min(2,FAIRWAY_HYDRANTS.filter(b=>r.basins[b.id]?.state==='spent').length);
+export const flowing=r=>BASINS.find(b=>['filling','full','spent'].includes(r.basins[b.id]?.state))||null;
+export const swaleArmed=r=>r.won||stageOf(r)>=2||r.basins.swale?.state==='full';
+
 export function valveState(r,b){
+ if(!b)return {ok:false,label:'',note:''};
+ const s=r.basins[b.id],stage=stageOf(r);
+ if(!r.pump)return {ok:false,label:`${b.shortName||b.name} · pump not primed`,note:'No water pressure yet. Prime the pump in the pump shelter first.'};
+ if(b.final){
+  if(stage>=2||s.state==='full')return {ok:false,label:'Nursery Swale · FLOODED & ARMED',note:'The Nursery Swale is overflowing! Bait Joe across it from the west bank or ring the Grounds Bell.'};
+  return {ok:false,label:`Swale pressure gauge · ${stage}/2 hydrants ruptured`,note:`Bait Joe into smashing ${2-stage} more glowing fairway hydrant${stage===1?'':'s'} to flood the Nursery Swale.`};
+ }
+ if(s.state==='spent')return {ok:false,label:`${b.shortName} · ruptured geyser active`,note:'Already sheared off — mainline pressure is feeding the Nursery Swale.'};
+ const cooling=r.time-(s.clangedAt??-99)<2.5;
+ if(cooling)return {ok:false,label:`${b.shortName} · ringing! Clear the line!`,note:'Joe heard the hydrant bell — step off the charge line or slide into the sand bunker!'};
+ return {ok:true,label:`Clang ${b.shortName} bell · bait Joe’s charge`,note:''};
+}
+
+export function ringHydrant(r,b,event,byBall=false){
+ if(!b||b.final||!r.pump||r.basins[b.id]?.state==='spent')return false;
+ const s=r.basins[b.id];s.clangedAt=r.time;
+ r.lure={x:b.x,y:b.y,source:byBall?'golf ball':'hydrant clang',hydrant:b.id,time:r.time,trap:false};
+ r.lastNoise={x:b.x,y:b.y,time:r.time,source:'hydrant'};
+ r.stats.lures++;
+ if(event)event(r,'hydrant-clang',{id:b.id,x:b.x,y:b.y,byBall});
+ return true;
+}
+
+export function ruptureHydrant(r,b,event){
+ if(!b||b.final||!r.pump||r.basins[b.id]?.state==='spent')return false;
  const s=r.basins[b.id];
- if(!r.pump)return {ok:false,label:'Valve · the pump is not primed',note:'No pressure. Prime the pump in the pump shelter first.'};
- if(s.state==='spent')return {ok:false,label:'Valve · this line has burst',note:'This hollow is churned to mud. It will not hold water again.'};
- if(b.final&&stageOf(r)<2)return {ok:false,label:'Nursery valve · not enough pressure',note:'The fairway lines still draw the pressure. Hold him twice in the hollows first.'};
- if(s.state==='filling'||s.state==='full')return {ok:false,label:`Valve open · the ${b.name} is ${s.state==='full'?'full':'filling'}`,note:`The ${b.name} is already ${s.state==='full'?'full':'filling'}.`};
- const crank=s.crank||0,notch=s.notch||0;
- if(r.valveCranking?.id===b.id)return {ok:true,label:`Hold · cranking ${b.name} valve (${Math.round(crank*100)}% · ${notch}/4 locked)`,note:''};
- if(notch>0)return {ok:true,label:`Hold to finish valve · ${b.name} (${notch}/4 turns saved)`,note:''};
- return {ok:true,label:`Hold to crank valve · flood the ${b.name}`,note:''};
+ s.state='spent';s.age=0;s.level=Math.max(.35,s.level||0);
+ r.stage=stageOf(r);
+ r.stats.floods++;
+ if(r.stage>=2){
+  r.basins.swale.state='full';
+  r.basins.swale.level=Math.max(.75,r.basins.swale.level||0);
+  r.stats.floods++;
+ }else if(r.stage===1&&r.basins.swale.state==='dry'){
+  r.basins.swale.state='filling';
+ }
+ r.saveSerial++;
+ if(event)event(r,'hydrant-burst',{id:b.id,stage:r.stage,x:b.x,y:b.y});
+ return true;
 }
-/** Sends all pressure to one basin. Any other standing water starts to drain. */
+
+/** Compatibility helper for deterministic fixtures setting up flooded state. */
 export function openValve(r,b){
- for(const other of BASINS){const s=r.basins[other.id];if(other!==b&&['filling','full'].includes(s.state)){s.state='draining';s.age=0;}}
- const s=r.basins[b.id];s.state='filling';s.age=0;s.crank=0;s.notch=0;
- // A valve wheel squeals. He can hear it as he hears running feet.
- r.lastNoise={x:b.valve.x,y:b.valve.y,time:r.time,source:'valve'};
+ if(!b)return;
+ if(b.final){r.basins.swale.state='full';r.basins.swale.level=1;r.water=1;return;}
+ ruptureHydrant(r,b,null);
 }
+
 export function advanceValveCrank(r,basinId,holding,justPressed,dt,event){
- if(holding&&basinId){
-  const b=basinById(basinId),v=b?valveState(r,b):null;
-  if(!b||!v.ok){
-   r.valveCranking=null;
-   return justPressed&&v?{blocked:v.note}:null;
-  }
-  const s=r.basins[b.id],total=r.route==='drain'?VALVE_CRANK_SECONDS/1.22:VALVE_CRANK_SECONDS;
-  const started=r.valveCranking?.id!==b.id;
-  s.crank=clamp((s.crank??(s.notch||0)*.25)+dt/total);
-  r.lastNoise={x:b.valve.x,y:b.valve.y,time:r.time,source:'valve'};
-  if(started)event(r,'valve-crank-start',{id:b.id,x:b.valve.x,y:b.valve.y,notch:s.notch||0});
-  const nowNotch=Math.min(3,Math.floor(s.crank*4+1e-6));
-  if(nowNotch>(s.notch||0)&&s.crank<1){
-   s.notch=nowNotch;
-   event(r,'valve-notch',{id:b.id,notch:nowNotch,x:b.valve.x,y:b.valve.y});
-  }
-  if(s.crank>=1){
-   r.valveCranking=null;
-   openValve(r,b);
-   return {opened:b};
-  }
-  r.valveCranking={id:b.id,progress:s.crank,notch:s.notch||0};
-  return {cranking:b,started,progress:s.crank,notch:s.notch||0};
- }
- for(const b of BASINS){
-  const s=r.basins[b.id];
-  if(s.state==='dry'&&(s.crank||0)>(s.notch||0)*.25)s.crank=(s.notch||0)*.25;
- }
  r.valveCranking=null;
- return null;
+ if(!justPressed||!basinId)return null;
+ const b=basinById(basinId),v=b?valveState(r,b):null;
+ if(!b||!v)return null;
+ if(!v.ok)return {blocked:v.note};
+ ringHydrant(r,b,event,false);
+ return {clanged:b};
 }
+
 export function advanceBasins(r,dt,event){
- let gauge=0;const fillSeconds=r.route==='drain'?T.fill/1.22:T.fill;
- for(const b of BASINS){
+ const fillSeconds=r.route==='drain'?T.fill/1.22:T.fill,stage=stageOf(r);
+ for(const b of FAIRWAY_HYDRANTS){
   const s=r.basins[b.id];
-  if(b.final&&r.won){s.state='full';s.level=1;}
-  else if(s.state==='filling'){s.level=clamp(s.level+dt/fillSeconds);if(s.level>=1){s.state='full';s.age=0;event(r,'basin-full',{id:b.id});}}
-  else if(s.state==='full'){s.age+=dt;if(s.age>=(b.final?T.swaleHold:T.hold)*tuning(r).hold){s.state='draining';s.age=0;event(r,'basin-draining',{id:b.id});}}
-  else if(s.state==='draining'){s.level=clamp(s.level-dt/T.drain);if(s.level<=0){s.state='dry';event(r,'basin-dry',{id:b.id});}}
-  else if(s.state==='spent')s.level=Math.max(T.wetAt,s.level-dt/20);
-  if(s.state==='filling'||s.state==='full')gauge=Math.max(gauge,s.level);
+  if(s.state==='spent'){
+   s.age+=dt;
+   s.level=clamp(s.level+dt/fillSeconds);
+  }else{
+   s.level=0;
+  }
  }
- // Existing readers (wet footing, wheel film, the swale's own art) keep
- // reading one number: the nursery swale's level.
- r.water=r.basins.swale.level;r.gauge=gauge;
+ const sw=r.basins.swale;
+ if(r.won||stage>=2){
+  const wasFull=sw.state==='full'&&sw.level>=1;
+  sw.level=r.won?1:clamp(sw.level+dt/fillSeconds);
+  sw.state='full';
+  if(!wasFull&&sw.level>=1&&event)event(r,'basin-full',{id:'swale'});
+ }else if(stage===1){
+  sw.state='filling';
+  sw.level=Math.min(.5,sw.level+dt/(fillSeconds*1.4));
+ }else if(sw.state!=='full'){
+  sw.state='dry';sw.level=0;
+ }
+ r.water=sw.level;
+ r.gauge=r.won?1:Math.max(stage/2,sw.level);
 }
-/** Seconds of standing water left in a full basin, for prompts and the HUD. */
-export function holdRemaining(r,b){const s=r.basins[b.id];return s.state==='full'?Math.max(0,(b.final?T.swaleHold:T.hold)*tuning(r).hold-s.age):0;}
-/** The basin under the machine's centre on its committed strip, if any. */
+
+export function holdRemaining(r,b){
+ const s=r.basins[b.id];
+ return s&&(s.state==='full'||s.state==='spent')?99:0;
+}
+
+/** True 2D spatial overlap under the machine's chassis on any heading/angle. */
 export function basinUnder(r){
  const j=r.rig;
  for(const b of BASINS){
   const s=r.basins[b.id];
-  if(b.final){if(Math.abs(j.x-b.x)<b.w/2-1.5&&Math.abs(j.y-b.y)<b.d/2-1.5)return {basin:b,level:s.level,state:s.state};continue;}
-  if(j.attack?.axis==='y'||Math.abs(j.y-b.y)>.5||Math.abs(j.x-b.x)>=b.w/2-1)continue;
-  return {basin:b,level:s.level,state:s.state};
+  const pad=b.final?1.35:1.1;
+  if(Math.abs(j.x-b.x)<b.w/2-pad&&Math.abs(j.y-b.y)<b.d/2-pad)return {basin:b,level:s.level,state:s.state};
  }
  return null;
 }
-export const valveActions=r=>VALVES.map(v=>{const b=basinById(v.basin);return {...v,label:valveState(r,b).label};});
+
+export const valveActions=r=>VALVES.filter(v=>{
+ const b=basinById(v.basin);
+ return b&&(!b.final||!swaleArmed(r))&&r.basins[b.id]?.state!=='spent';
+}).map(v=>{const b=basinById(v.basin);return {...v,label:valveState(r,b).label};});
+
 // Floodlights. While they are down he sees only what is close.
 export function createBlackout(){return {until:0,ready:0,from:0};}
 export function throwBreaker(r){

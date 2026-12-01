@@ -13,6 +13,10 @@ for(const yaw of [0,Math.PI/2,-Math.PI/2,Math.PI,.71]){
  assert.equal(rigHit(point(2.15,2.39),{...j,phase:'turn',deployment:0},.005)?.kind,'wheel','Tread projects ahead of the fender');
  assert.equal(rigHit(point(4,1.4),{...j,phase:'turn',deployment:0}),null);
  assert.equal(rigHit(point(0,0),j)?.kind,'chassis');
+ assert.equal(rigHit(point(-4,1.4),{...j,wingsBroken:1}),null,'Sheared port wing opens a safe left dodge flank');
+ assert.equal(rigHit(point(4,1.4),{...j,wingsBroken:1})?.kind,'cutting-bank','Intact starboard wing remains lethal');
+ assert.equal(rigHit(point(4,1.4),{...j,wingsBroken:2}),null,'Second sheared wing removes outer starboard bank');
+ assert(rigParts({...j,wingsBroken:2}).some(p=>p.id==='reel-0'),'Bare tractor retains central belly reel');
 }
 checks.push('Five headings: empty wake, exact bank edge, outer wheel, raised-reel clearance and central chassis');
 const rearWheel=rigParts(base).find(p=>p.kind==='wheel'&&p.side>0&&p.forward<0);
@@ -34,7 +38,7 @@ for(const yaw of [0,.7,Math.PI/2]){
  assert(!rigWallHit(j,[{id:'far',x:20,y:20,w:.6,d:.6,h:2}]));
 }
 checks.push('Oriented part/masonry overlap at three headings');
-const turnRun=createRun({checkpoint:1});turnRun.mode='playing';Object.assign(turnRun.rig,{x:20,y:43.5,yaw:-Math.PI/2,phase:'turn',deployment:0,path:[{x:10,y:43.5}]});for(let k=0;k<90;k++)step(turnRun,{},1/60);assert(turnRun.events.some(e=>e.type==='blocked-pass'));assert(!rigWallHit(turnRun.rig,WALLS));assert.equal(turnRun.mode,'playing');checks.push('A real raised-reel turn stops its wheels before shelter masonry');
+const turnRun=createRun({checkpoint:1});turnRun.mode='playing';Object.assign(turnRun.rig,{x:20,y:13,yaw:-Math.PI/2,phase:'turn',deployment:0,path:[{x:10,y:13}]});for(let k=0;k<90;k++)step(turnRun,{},1/60);assert(turnRun.events.some(e=>e.type==='blocked-pass'));assert(!rigWallHit(turnRun.rig,WALLS));assert.equal(turnRun.mode,'playing');checks.push('A real raised-reel turn stops its wheels before shelter masonry');
 const captures=[];for(const hz of [30,60,120,144]){const r=createRun({checkpoint:1});r.mode='playing';Object.assign(r.player,{x:0,y:54});Object.assign(r.rig,{x:6,y:50,yaw:-Math.PI/2,direction:-1,phase:'pass',deployment:1});for(let i=0;i<hz*2&&r.mode==='playing';i++)step(r,{},1/hz);assert.equal(r.mode,'caught');assert.equal(r.failure.kind,'cutting-bank');assert(r.failure.part.startsWith('reel-')||r.failure.part.startsWith('comb-'));captures.push({hz,time:r.time,part:r.failure.part});}
 assert(Math.max(...captures.map(c=>c.time))-Math.min(...captures.map(c=>c.time))<1/120+.0001);
 checks.push('Real contact and factual responsible part agree at 30/60/120/144 Hz within one fixed step');

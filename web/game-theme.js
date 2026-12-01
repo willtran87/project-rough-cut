@@ -135,7 +135,7 @@
   // Move existing art into the same scroll region as its outcome. IDs and native
   // hide/show logic survive, with no duplicated downloads or presentation loop.
   const art=document.querySelector(id==='back-nine'?'#defeat-tableau':id==='under-green'?'#defeat-art':'#defeat-backdrop');
-  if(art&&native){native.prepend(art);art.classList.add('rc-outcome-art');}
+  if(art&&native){native.prepend(art);art.classList.add('rc-outcome-art');window.RCLaunchScreens?.outcomeFx?.(art,'loss',id);}
   if(id==='under-green'){const quote=document.createElement('blockquote');quote.id='joe-loss-quote';quote.hidden=true;native.append(quote);}
   if(id==='back-nine'){const tip=document.createElement('p');tip.id='defeat-tip';tip.hidden=true;native.append(tip);panel.querySelector('#defeat-dialogue small')?.replaceChildren(document.createTextNode('Joe'));}
   const quote=panel.querySelector(id==='back-nine'?'#defeat-dialogue':id==='under-green'?'#joe-loss-quote':'#loss-quote');quote?.classList.add('rc-loss-quote');
@@ -147,14 +147,16 @@
    '.rc-loss-details':id==='back-nine'?['#story','#defeat-review']:id==='under-green'?['#result','#retry-progress','#comfort','#journal']:['#result','#tagline','#loss-story','#retained','#comfort']
   });
   if(id==='back-nine'){const logs=report(panel,'#field-log','Recovered crew logs');logs?.classList.add('rc-record');}
-  const journal=panel.querySelector('#journal');if(journal){journal.classList.add('rc-record');if(id==='under-green'){const heading=document.createElement('h3');heading.textContent=journal.querySelector('summary').textContent;journal.querySelector('summary').textContent='Recovered records';journal.querySelector('summary').after(heading);}}
+  const journal=panel.querySelector('#journal');if(journal){journal.classList.add('rc-record');journal.addEventListener('toggle',()=>{if(journal.open)journal.scrollIntoView({block:'nearest'});});if(id==='under-green'){const heading=document.createElement('h3');heading.textContent=journal.querySelector('summary').textContent;journal.querySelector('summary').textContent='Recovered records';journal.querySelector('summary').after(heading);}}
   let winArt=panel.querySelector('#ending-art');const ownsWinArt=!winArt&&(id==='back-nine'||id==='under-green');
   if(ownsWinArt&&native){
    winArt=document.createElement('figure');winArt.className='rc-win-art';winArt.hidden=true;
    const winCaption=id==='back-nine'?'CLUBHOUSE SERVICE GARAGE · SHUTTER SECURED':'KEEPER’S SLUICE · DRAIN ROUTE CLEARED';
-   winArt.innerHTML=`<img src="./assets/menu/${id}-scene.webp" width="1672" height="941" alt="" decoding="async"><figcaption>${winCaption}</figcaption>`;
+   const winSrc=id==='back-nine'?'./assets/optimized/back-nine-garage-win-v1.webp':'./assets/optimized/under-green-sluice-win-v1.webp';
+   winArt.innerHTML=`<img src="${winSrc}" width="1672" height="941" alt="" decoding="async"><figcaption>${winCaption}</figcaption>`;
    native.prepend(winArt);
   }else if(winArt){winArt.classList.add('rc-win-art');}
+  if(winArt)window.RCLaunchScreens?.outcomeFx?.(winArt,'win',id);
   if(id==='final-cut'){
    for(const [selector,view]of [['#final-credits','credits'],['#post-credits','notice']]){const actions=panel.querySelector(selector+' .actions');actions.classList.add('rc-closing-actions');actions.dataset.view=view;actions.hidden=true;panel.querySelector('.rc-brief-footer').prepend(actions);}
   }
@@ -164,13 +166,43 @@
    '.rc-win-body':id==='back-nine'?['#story','#escape-record','#run-summary']:id==='under-green'?['#result','#retry-progress','#retry-advice','#run-summary','#best-run']:['#record-choice','#result','#retained','#round-plan','#completion-details'],
    '.rc-win-extras':id==='back-nine'?['.rc-record','#chase-comfort','#controls']:['#journal','#comfort']
   },active=>{if(ownsWinArt&&winArt)winArt.hidden=!active;});
+  const pauseAside=document.createElement('aside');pauseAside.className='rc-pause-aside';pauseAside.hidden=true;pauseAside.setAttribute('aria-label','Current chapter status');
+  const bp=window.RCLaunchScreens?.blueprint?.(id);
+  pauseAside.innerHTML=`<small class="rc-pause-kicker">CURRENT ASSIGNMENT</small><strong class="rc-pause-objective"></strong><dl class="rc-pause-facts"></dl>${bp?`<figure class="rc-pause-blueprint" aria-hidden="true"><svg viewBox="0 0 200 116" fill="none" stroke="currentColor" stroke-width="2">${bp[1]}</svg><figcaption>${bp[0]}</figcaption></figure>`:''}`;
+  if(native)native.append(pauseAside);
+  function syncPause(){
+   if(!native)return;
+   const txt=sel=>document.querySelector(sel)?.textContent?.trim()||'';
+   let obj='',rows=[];
+   if(id==='back-nine'){
+    obj=txt('#objective')||'Restore both relays and reach the clubhouse service garage.';
+    const dist=txt('#distance'),area=txt('#district'),hull=(txt('#integrity-label')||'CART')+' · '+(txt('#health-value')||'100%'),logs=txt('#crew-count');
+    if(area)rows.push(['District',area]);
+    if(dist)rows.push(['Route status',dist]);
+    rows.push(['Vehicle',hull]);
+    if(logs)rows.push(['Records',logs.replace(/\s*·\s*optional/i,'')]);
+   }else if(id==='under-green'){
+    obj=txt('#paused-objective')||txt('#objective')||'Redirect the pump-house bypass and reach the keeper’s sluice.';
+    const area=txt('#district')||'Sub-surface irrigation vaults',rec=!document.getElementById('journal')?.hidden?'Recovered ✓':'Still below';
+    rows.push(['Sector',area],['Maintenance record',rec],['Water surges','Paused while in menu']);
+   }else{
+    obj=txt('#objective')||'Prime the pump, bait Joe into both Fairway Hydrants, and sink his tractor in the Nursery Swale.';
+    const stage=txt('#checkpoint')||'18th Championship Hole',balls=txt('#ball-status')||'Golf ball lures ready',plan=txt('#round-plan');
+    rows.push(['Phase',stage],['Pocket kit',balls.split('·')[0].trim()||'3/3 balls']);
+    if(plan)rows.push(['Round',plan.split('·')[0].trim()]);
+   }
+   pauseAside.querySelector('.rc-pause-objective').textContent=obj;
+   const dl=pauseAside.querySelector('.rc-pause-facts');dl.replaceChildren();
+   for(const [k,v]of rows){const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=k;dd.textContent=v;dl.append(dt,dd);}
+  }
   let previous='',currentMode='';
   function syncWin(){
    const closingSubView=panel.dataset.closing==='credits'||panel.dataset.closing==='notice';
    presentWin(currentMode==='complete'&&!closingSubView);
   }
   panel._syncWin=syncWin;
-  return {update(mode){if(mode===previous)return;previous=mode;currentMode=mode;
+  return {update(mode){if(mode==='paused')syncPause();if(mode===previous)return;previous=mode;currentMode=mode;
+   pauseAside.hidden=mode!=='paused';
    if(mode!=='complete'){delete panel.dataset.closing;for(const actions of panel.querySelectorAll('.rc-closing-actions'))actions.hidden=true;}
    if(mode!=='caught')presentLoss(false);
    if(mode!=='complete')presentWin(false);
@@ -185,13 +217,17 @@
  function night(){
   const result=document.getElementById('course-result');if(result)report(result,'article dl,.course-result-events,.course-result-next','Run details & next steps');
   if(result){
-   const still=document.createElement('img');still.className='rc-loss-still';still.src='./assets/optimized/rough-cut-joe-capture-v1.webp';still.width=1672;still.height=941;still.alt='Joe drives his mower toward your fallen viewpoint on the moonlit course.';still.hidden=true;result.querySelector('.course-result-visual').append(still);
+   const box=document.createElement('div');box.className='rc-outcome-art rc-night-loss-art';box.hidden=true;
+   const still=document.createElement('img');still.className='rc-loss-still';still.src='./assets/optimized/rough-cut-joe-capture-v1.webp';still.width=1672;still.height=941;still.alt='Joe drives his mower toward your fallen viewpoint on the moonlit course.';
+   box.append(still);window.RCLaunchScreens?.outcomeFx?.(box,'loss','night-order');
+   result.querySelector('.course-result-visual').append(box);
    result.querySelector('blockquote').classList.add('rc-loss-quote');
    nightLoss=lossStage(result,result.querySelector('.course-result-scroll'),{
-    '.rc-loss-image':['.rc-loss-still'],'.rc-loss-copy>header':['[data-result=kicker]','[data-result=title]'],
+    '.rc-loss-image':['.rc-night-loss-art'],'.rc-loss-copy>header':['[data-result=kicker]','[data-result=title]'],
     '.rc-loss-voice':['blockquote'],'.rc-loss-tip':['[data-result=advice]'],
     '.rc-loss-details':['[data-result=summary]','[data-result=headline]','[data-result=evidence]','[data-result=milestone]','article .rc-report','.course-result-journal']
    });
+   const baseNightLoss=nightLoss;nightLoss=active=>{box.hidden=!active;baseNightLoss(active);};
   }
   const journal=document.getElementById('study-launch');if(journal)journal.textContent='Field journal';
   const study=document.getElementById('study-dialog');if(study){

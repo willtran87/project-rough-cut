@@ -26,21 +26,56 @@ export function createChaseRunner(scene,materials,groundHeight=null,clothMap,fac
  const round=new THREE.IcosahedronGeometry(1,2),fine=new THREE.IcosahedronGeometry(1,1),box=new THREE.BoxGeometry(1,1,1);
  const garmentCraft=createRunnerGarmentCraft(THREE);
  const gearCraft=createRunnerGearCraft(THREE);
- // Tapered connected sleeves/trousers replace the stacked oval segments.
- const garment=(rings,depth)=>{const g=new THREE.LatheGeometry(rings.map(([r,y])=>new THREE.Vector2(r,y)),12);g.scale(1,1,depth);const p=g.attributes.position;for(let i=0;i<p.count;i++){const y=p.getY(i),a=Math.atan2(p.getZ(i)/depth,p.getX(i)),r=Math.hypot(p.getX(i),p.getZ(i)/depth);if(r>.02){const fold=1+.025*Math.sin(y*53+a*2);p.setX(i,p.getX(i)*fold);p.setZ(i,p.getZ(i)*fold);}}g.computeVertexNormals();return g;};
- const sleeve=garment([[0,-.31],[.066,-.31],[.076,-.25],[.079,-.14],[.09,-.055],[.092,.015],[.06,.055],[0,.055]],1.05);
- const forearm=garment([[0,-.255],[.058,-.255],[.063,-.19],[.071,-.09],[.072,.025],[0,.025]],1.05);
- const thigh=garment([[0,-.415],[.077,-.415],[.086,-.3],[.1,-.13],[.108,.025],[0,.025]],1.1);
- const shin=garment([[0,-.365],[.064,-.365],[.069,-.26],[.081,-.12],[.078,.025],[0,.025]],1.06);
+ // Anatomical connected sleeves/trousers with rounded dome joint sockets and
+ // directional muscle/cloth contours (quads, calves, forearms, elbow/knee folds).
+ const garment=(rings,depth,kind='')=>{
+  const g=new THREE.LatheGeometry(rings.map(([r,y])=>new THREE.Vector2(r,y)),20);g.scale(1,1,depth);
+  const p=g.attributes.position,yMin=rings[0][1],yMax=rings.at(-1)[1],span=Math.max(.01,yMax-yMin);
+  for(let i=0;i<p.count;i++){
+   const y=p.getY(i),u=(y-yMin)/span,x=p.getX(i),z=p.getZ(i)/depth,r=Math.hypot(x,z);
+   if(r>.015){
+    const a=Math.atan2(z,x),cosA=Math.cos(a),sinA=Math.sin(a);
+    let fold=1+.018*Math.sin(y*48+a*2)+.009*Math.cos(y*77-a*3),dz=0;
+    if(kind==='sleeve'){
+     // Bicep/tricep depth and localized inner-elbow cloth gathers near u ~ .18.
+     fold+=.035*Math.abs(sinA)*Math.sin(u*Math.PI);
+     fold+=.022*Math.max(0,-sinA)*Math.exp(-(((u-.20)/.14)**2))*Math.sin(y*85);
+    }else if(kind==='forearm'){
+     // Proximal brachioradialis fullness tapering to an oval wrist.
+     fold+=.045*Math.sin(Math.pow(u,.7)*Math.PI)*.7-.035*(1-u)*(sinA*sinA);
+    }else if(kind==='thigh'){
+     // Anterior quadriceps sweep (-Z forward) and hip/inner-knee trouser creases.
+     dz=-.012*Math.sin(u*Math.PI);
+     fold+=.032*Math.max(0,-sinA)*Math.sin(u*Math.PI)+.018*Math.exp(-(((u-.16)/.12)**2))*Math.sin(y*92+cosA*2);
+    }else if(kind==='shin'){
+     // Posterior gastrocnemius calf curve (+Z rear) tapering cleanly to the ankle.
+     const calf=Math.exp(-(((u-.66)/.22)**2));
+     dz=.015*calf;
+     fold+=.055*Math.max(0,sinA)*calf-.025*(1-u);
+    }
+    p.setX(i,x*fold);p.setZ(i,p.getZ(i)*fold+dz);
+   }
+  }
+  g.computeVertexNormals();return g;
+ };
+ const sleeve=garment([[0,-.325],[.052,-.322],[.068,-.305],[.076,-.25],[.080,-.14],[.088,-.065],[.086,-.005],[.064,.028],[.036,.042],[0,.045]],1.05,'sleeve');
+ const forearm=garment([[0,-.262],[.046,-.258],[.058,-.245],[.064,-.19],[.072,-.09],[.072,.012],[.052,.032],[0,.038]],1.04,'forearm');
+ const thigh=garment([[0,-.428],[.058,-.424],[.077,-.408],[.087,-.30],[.101,-.13],[.108,.015],[.078,.038],[0,.044]],1.10,'thigh');
+ const shin=garment([[0,-.372],[.050,-.368],[.064,-.355],[.069,-.26],[.082,-.12],[.078,.015],[.056,.034],[0,.040]],1.06,'shin');
  function part(parent,x,y,z,shapes,name=''){
   const group=new THREE.Group();group.position.set(x,y,z);parent.add(group);const batches=new Map(),transform=new THREE.Object3D();
   group.name=name;
   for(const [type,geometry,px,py,pz,sx,sy,sz,rx=0,ry=0,rz=0]of shapes){const g=geometry.clone();transform.position.set(px,py,pz);transform.scale.set(sx,sy,sz);transform.rotation.set(rx,ry,rz);transform.updateMatrix();g.applyMatrix4(transform.matrix);if(type==='skin'&&g.attributes.uv){const uv=g.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,.012+uv.getX(i)*.025,.10+uv.getY(i)*.8);}if(!batches.has(type))batches.set(type,[]);batches.get(type).push(g);}
-  for(const [type,list]of batches){group.add(new THREE.Mesh(mergeIndexedGeometries(list),materials[type]));list.forEach(g=>g.dispose());}return group;
+  for(const [type,list]of batches){
+   const merged=mergeIndexedGeometries(list);
+   merged.setAttribute('aSeatZone',new THREE.BufferAttribute(new Float32Array(merged.attributes.position.count),1));
+   group.add(new THREE.Mesh(merged,materials[type]));list.forEach(g=>g.dispose());
+  }
+  return group;
  }
  const shirtProfile=[[0,-.23],[.17,-.23],[.18,-.2],[.185,-.17],[.181,-.12],[.178,-.07],[.18,-.04],[.187,.0],[.2,.05],[.21,.10],[.219,.16],[.23,.23],[.22,.26],[.202,.29],[.15,.32],[.085,.34],[0,.34]];
- const shirt=new THREE.LatheGeometry(shirtProfile.map(([r,y])=>new THREE.Vector2(r,y)),24);shirt.scale(1,1,.69);
- const clothPositions=shirt.attributes.position;for(let i=0;i<clothPositions.count;i++){const y=clothPositions.getY(i),x=clothPositions.getX(i),z=clothPositions.getZ(i),a=Math.atan2(z/.69,x),weight=Math.max(0,1-Math.abs(y-.01)/.31),fold=1+weight*(.024*Math.sin(y*45+a*3)+.012*Math.sin(y*79-a*2));clothPositions.setX(i,x*fold);clothPositions.setZ(i,z*fold);}shirt.computeVertexNormals();
+ const shirt=new THREE.LatheGeometry(shirtProfile.map(([r,y])=>new THREE.Vector2(r,y)),28);shirt.scale(1,1,.69);
+ const clothPositions=shirt.attributes.position;for(let i=0;i<clothPositions.count;i++){const y=clothPositions.getY(i),x=clothPositions.getX(i),z=clothPositions.getZ(i),a=Math.atan2(z/.69,x),weight=Math.max(0,1-Math.abs(y-.01)/.31),chestLift=Math.max(0,-z/.16)*Math.exp(-(((y-.13)/.11)**2))*.010,lumbarTuck=Math.max(0,z/.16)*Math.exp(-(((y+.08)/.11)**2))*-.010,fold=1+weight*(.022*Math.sin(y*43+a*3)+.011*Math.sin(y*76-a*2));clothPositions.setX(i,x*fold);clothPositions.setZ(i,z*fold-chestLift-lumbarTuck);}shirt.computeVertexNormals();
  const torsoShapes=[['cloth',shirt,0,0,0,1,1,1],['paint',box,-.105,.19,-.149,.065,.042,.009],['cloth',box,.1,.13,-.151,.085,.088,.014],['cloth',fine,.1,.175,-.16,.046,.018,.012],['iron',box,0,-.2,0,.35,.045,.24],['brass',box,0,-.2,-.13,.045,.03,.014],['skin',round,0,.35,0,.073,.10,.075]];
  // Belt loops and placket sit over a continuous folded cloth surface.
  for(const side of [-1,1]){
@@ -69,11 +104,41 @@ export function createChaseRunner(scene,materials,groundHeight=null,clothMap,fac
   ankles.push(part(knee,0,-.37,0,boot.filter(shape=>shape[0]!=='trousers').map(shape=>{const copy=shape.slice();copy[3]+=.37;return copy;}),'boot'));
  }
  // Bake the seated pose during preparation, merging by material. Running
- // needs independent joints; driving can show identical detail in nine draws.
- const seatedRoot=new THREE.Group(),seatBatches=new Map();root.position.set(-.36,.38,.2);body.rotation.x=-.12;head.rotation.x=.10;
+ // needs independent joints; driving keeps nine draws while shader zones steer
+ // the arms on the wheel, turn the head into corners, and breathe naturally.
+ const seatedRoot=new THREE.Group(),seatBatches=new Map(),currentDriverPose=new THREE.Vector4();
+ root.position.set(-.36,.38,.2);body.rotation.x=-.12;head.rotation.x=.10;
  for(let i=0;i<2;i++){legs[i].rotation.set(1.48,0,0);knees[i].rotation.set(-1.48,0,0);arms[i].rotation.set(.67,0,(i?1:-1)*.02);elbows[i].rotation.set(.26,0,0);}
- root.updateMatrixWorld(true);root.traverse(m=>{if(!m.isMesh)return;const g=m.geometry.clone().applyMatrix4(m.matrixWorld);if(!seatBatches.has(m.material))seatBatches.set(m.material,[]);seatBatches.get(m.material).push(g);});
- for(const [material,list]of seatBatches){seatedRoot.add(new THREE.Mesh(mergeIndexedGeometries(list),material));list.forEach(g=>g.dispose());}scene.add(seatedRoot);seatedRoot.visible=false;
+ root.updateMatrixWorld(true);
+ const hasAncestor=(node,target)=>{for(let p=node;p;p=p.parent)if(p===target)return true;return false;};
+ root.traverse(m=>{
+  if(!m.isMesh)return;
+  const g=m.geometry.clone().applyMatrix4(m.matrixWorld);
+  const zone=g.attributes.aSeatZone,pos=g.attributes.position;
+  if(hasAncestor(m,head)){
+   for(let i=0;i<zone.count;i++)zone.setX(i,2.0);
+  }else{
+   const armIdx=hasAncestor(m,arms[0])?0:hasAncestor(m,arms[1])?1:-1;
+   if(armIdx>=0){
+    const sx=-.36+(armIdx===0?-1:1)*.224,sy=1.69,sz=.042;
+    for(let i=0;i<zone.count;i++){
+     const d=Math.hypot(pos.getX(i)-sx,pos.getY(i)-sy,pos.getZ(i)-sz);
+     const t=Math.max(0,Math.min(1,(d-.05)/.44));
+     zone.setX(i,.02+.98*t*t*(3-2*t));
+    }
+   }
+  }
+  if(!seatBatches.has(m.material))seatBatches.set(m.material,[]);
+  seatBatches.get(m.material).push(g);
+ });
+ for(const [material,list]of seatBatches){
+  const seatMesh=new THREE.Mesh(mergeIndexedGeometries(list),material);
+  seatMesh.onBeforeRender=()=>{finish.driverPose?.value.copy(currentDriverPose);};
+  seatMesh.onAfterRender=()=>{finish.driverPose?.value.set(0,0,0,0);};
+  seatedRoot.add(seatMesh);
+  list.forEach(g=>g.dispose());
+ }
+ scene.add(seatedRoot);seatedRoot.visible=false;
  root.position.set(0,0,0);body.rotation.set(0,0,0);head.rotation.set(0,0,0);for(const limb of [...legs,...knees,...arms,...elbows])limb.rotation.set(0,0,0);
  const upperBody=new THREE.Group();upperBody.name='runner-upper-body';upperBody.position.y=.88;body.add(upperBody);for(const part of [torso,head,...arms]){part.position.y-=.88;upperBody.add(part);}
  const balance=createRunnerBalance();
@@ -89,7 +154,19 @@ export function createChaseRunner(scene,materials,groundHeight=null,clothMap,fac
   object.traverse(m=>{if(m.isMesh)deathParts.push({mesh:m,positions:m.geometry.attributes.position.array});});
   supportedDeath=null;
  },seated(parent,cart,reduced,time){
-  if(seatedRoot.parent!==parent)parent.add(seatedRoot);seatedRoot.visible=true;seatedRoot.rotation.z=reduced?0:-(cart.steer||0)*.012;root.visible=false;
+  if(seatedRoot.parent!==parent)parent.add(seatedRoot);
+  seatedRoot.visible=true;root.visible=false;
+  const steer=cart.steer||0,speed=cart.speed||0,t=time||0;
+  const roll=reduced?0:-steer*(.018+Math.min(1,Math.abs(speed)/14)*.028);
+  const pitch=reduced?0:Math.sin(t*1.75)*.005;
+  // Pivot torso roll/pitch cleanly around the driver's seat cushion (-.36, 1.18, .12).
+  seatedRoot.rotation.set(pitch,0,roll);
+  seatedRoot.position.set(1.18*Math.sin(roll),1.18*(1-Math.cos(roll)*Math.cos(pitch))+.36*Math.sin(roll),-.12*(1-Math.cos(pitch))-1.18*Math.sin(pitch));
+  const wheelTurn=-steer*.40;
+  const headScan=reduced?0:Math.sin(t*.95)*.038*(1-Math.min(1,Math.abs(steer)*1.8));
+  const headTurn=-steer*.30+headScan;
+  const breath=reduced?0:Math.sin(t*1.75);
+  currentDriverPose.set(wheelTurn,headTurn,pitch,breath);
  },drainContacts:()=>footContacts.drain(),stats:()=>({balance:{...balance.pose},footsteps:footContacts.stats(),phase:ejectionPhase,facing,strideBlend:blend,knees:knees.map(k=>k.rotation.x),elbows:elbows.map(e=>e.rotation.x),footing:gait.pose.feet.map(f=>({...f})),gaitPhase:phase,deathSupportChecks:supportChecks}),update(foot,dt,reduced,death=null,time=0){
   ejectionPhase='none';upperBody.position.set(0,.88,0);upperBody.rotation.set(0,0,0);torso.scale.set(1,1,1);
   seatedRoot.visible=false;
@@ -134,9 +211,15 @@ export function createChaseRunner(scene,materials,groundHeight=null,clothMap,fac
    return;
   }
   const gaitPose=gait.update(foot,time,facing);blend=gaitPose.blend;phase=gaitPose.phase;
-  body.rotation.x=-blend*.09;body.rotation.z=reduced?0:-Math.max(-.045,Math.min(.045,poseTurn*.08))*blend;
-  body.position.y=gaitPose.hipHeight-.88*Math.cos(body.rotation.x);
-  torso.rotation.y=Math.sin(phase)*blend*.045;head.rotation.x=blend*.045;head.rotation.y=Math.max(-.5,Math.min(.5,Math.atan2(Math.sin((foot.viewYaw??foot.yaw)-facing),Math.cos((foot.viewYaw??foot.yaw)-facing))))*.5;
+  const pelvisYaw=Math.cos(phase)*blend*.046,pelvisList=reduced?0:Math.sin(phase)*blend*.024;
+  const turnLean=reduced?0:-Math.max(-.055,Math.min(.055,poseTurn*.09))*blend;
+  body.rotation.set(-blend*.095,pelvisYaw,turnLean+pelvisList);
+  body.position.y=gaitPose.hipHeight-.88*Math.cos(body.rotation.x)+(reduced?0:Math.cos(phase*2)*.008*blend);
+  // Counter-rotating thorax and stabilized horizon gaze during the running stride.
+  torso.rotation.y=-pelvisYaw*1.65+Math.sin(phase)*blend*.032;
+  head.rotation.x=blend*.05;
+  head.rotation.y=Math.max(-.5,Math.min(.5,Math.atan2(Math.sin((foot.viewYaw??foot.yaw)-facing),Math.cos((foot.viewYaw??foot.yaw)-facing))))*.52+pelvisYaw*.65;
+  head.rotation.z=reduced?0:-turnLean*.45-pelvisList*.5;
   inverseBody.copy(body.quaternion).invert();
   for(let i=0;i<2;i++){
    const sign=i?1:-1,f=gaitPose.feet[i];
@@ -151,12 +234,24 @@ export function createChaseRunner(scene,materials,groundHeight=null,clothMap,fac
    soleRotation.copy(body.quaternion).multiply(legs[i].quaternion).multiply(knees[i].quaternion).invert();
    pitchRotation.setFromEuler(soleEuler.set(f.pitch,0,f.roll||0));ankles[i].quaternion.copy(soleRotation).multiply(pitchRotation);
    const armSwing=Math.max(-1,Math.min(1,f.z/.39))*blend;
-   arms[i].rotation.set(armSwing*.5+.12*blend,0,sign*.035);elbows[i].rotation.x=.18+blend*.85+Math.max(0,armSwing)*.12;
+   const crossIn=-sign*Math.max(0,armSwing)*.11*blend;
+   const clearZ=sign*(.040+.020*(1-Math.abs(armSwing))*blend);
+   arms[i].rotation.set(armSwing*.54+.13*blend,crossIn,clearZ);
+   elbows[i].rotation.set(.18+blend*.86+Math.max(0,armSwing)*.16-Math.max(0,-armSwing)*.06,-sign*(.06+Math.max(0,armSwing)*.09)*blend,0);
   }
   const balancePose=balance.update(foot,time,facing,reduced),balanceAge=foot.ejection?Math.max(0,time-foot.ejection.at):99,balanceWeight=Math.max(0,Math.min(1,(balanceAge-1.05)/.4));
-  upperBody.rotation.set(balancePose.pitch*balanceWeight,0,balancePose.roll*balanceWeight);upperBody.position.y+=balancePose.shoulderLift*balanceWeight;
-  torso.scale.z=1+balancePose.breath*.006*balanceWeight;head.rotation.x-=balancePose.pitch*.5*balanceWeight;
-  for(let i=0;i<2;i++){arms[i].rotation.x+=balancePose.armBrace*balanceWeight;elbows[i].rotation.x+=Math.abs(balancePose.armBrace)*.4*balanceWeight;}
+  const readyStance=(1-blend)*balanceWeight;
+  upperBody.rotation.set(balancePose.pitch*balanceWeight-.068*readyStance,-Math.max(-.10,Math.min(.10,poseTurn*.12))*blend,balancePose.roll*balanceWeight-pelvisList*.75);
+  upperBody.position.y+=balancePose.shoulderLift*balanceWeight-.018*readyStance;
+  torso.scale.z=1+balancePose.breath*.006*balanceWeight;torso.rotation.y+=.075*readyStance;
+  const idleScan=reduced?0:Math.sin(time*1.15)*.065*readyStance;
+  head.rotation.x-=balancePose.pitch*.5*balanceWeight-.052*readyStance;head.rotation.y+=idleScan;
+  for(let i=0;i<2;i++){
+   const sign=i?1:-1;
+   arms[i].rotation.x+=balancePose.armBrace*balanceWeight+(i?-.11:.17)*readyStance;
+   arms[i].rotation.z+=sign*.062*readyStance;
+   elbows[i].rotation.x+=Math.abs(balancePose.armBrace)*.4*balanceWeight+(i?.32:.42)*readyStance;
+  }
   const strideHeight=body.position.y;
   const e=foot.ejection,age=e?Math.max(0,time-e.at):99;
   if(e&&!reduced&&age<1.18){

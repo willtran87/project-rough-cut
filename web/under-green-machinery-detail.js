@@ -9,13 +9,25 @@ import {createMachinerySurfaces} from './under-green-machinery-surfaces.js';
 export async function prepareDrainMachinery(materials){
  const surfaces=await createMachinerySurfaces(),sets=surfaces.sets;
  for(const [name,color,source,shine,specular]of [
-  ['machinePaint',0xdfd9c3,sets.paint,24,0x748174],['machineIron',0xa9afa2,sets.metal,18,0x515b53],
-  ['machineSteel',0xd0cbbb,sets.metal,65,0x92998b],['machineRust',0xc5b29a,sets.rust,10,0x423c31],
+  ['machinePaint',0xe2ddca,sets.paint,28,0x829082],['machineIron',0xb4bbb0,sets.metal,24,0x66746a],
+  ['machineSteel',0xd5d0c0,sets.metal,68,0x9ca496],['machineRust',0xcbb79e,sets.rust,14,0x52493b],
   ['machineRed',0xe8ddd2,sets.red,32,0x706052]
  ]){
-  materials[name]=new THREE.MeshPhongMaterial({color,map:source.map,specularMap:source.wet,specular,shininess:shine});
-  materials[name].userData.drainWorldUV=true;
-  materials[name].userData.drainUVMetres=1;
+  const m=new THREE.MeshPhongMaterial({color,map:source.map,specularMap:source.wet,specular,shininess:shine});
+  m.userData.drainWorldUV=true;
+  m.userData.drainUVMetres=1;
+  // Separate dark lower castings, skids and bolted feet from the wet concrete floor
+  // by catching grazing practical-lamp bounce along bevelled edges without emissive glow.
+  m.onBeforeCompile=s=>{
+   s.vertexShader='varying float vPumpHeight;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvPumpHeight=(modelMatrix*vec4(transformed,1.0)).y;');
+   s.fragmentShader='varying float vPumpHeight;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`{
+    float castRim=pow(1.0-abs(dot(normalize(vNormal),normalize(vViewPosition))),2.4);
+    float lowLift=1.0-smoothstep(.08,1.15,vPumpHeight);
+    outgoingLight+=reflectedLight.directDiffuse*castRim*(.32+.45*lowLift);
+   }\n#include <opaque_fragment>`);
+  };
+  m.customProgramCacheKey=()=> 'drain-machine-casting-v2-'+name;
+  materials[name]=m;
  }
  materials.machineRubber=new THREE.MeshLambertMaterial({color:0x252b27});
  return surfaces;

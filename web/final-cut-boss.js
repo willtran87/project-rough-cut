@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three/three.module.js';
 import {mergeGeometries} from './vendor/three/addons/utils/BufferGeometryUtils.js';
 import {rigLampState} from './final-cut-reveal.js';
-import {RIG_WHEELS} from './final-cut-rig.js';
+import {RIG_WHEELS} from './final-cut-rig.js?v=20261201-review';
 import {createMachineFinishMaterial,tagMachineSurface} from './final-cut-machine-finish.js';
 
 export function createFinalCutBoss(body,wings,wheels,sharedMaterial=null){
@@ -49,13 +49,17 @@ export function createFinalCutBoss(body,wings,wheels,sharedMaterial=null){
   return {add,box,cylinder,tube,finish(name){const geometry=mergeGeometries(parts,false),mesh=new THREE.Mesh(geometry,material);mesh.name=name;parent.add(mesh);parts.forEach(g=>g.dispose());batches.push(mesh);return mesh;}};
  }
  const b=builder(body);
- // Oversized radiator, dense louvers and a welded bumper communicate
- // industrial mass. Threat comes from real cutting equipment, not a face.
- // The radiator module supplies the recessed core and rotating fans. Keep
- // only its external guard and trim here, so the machinery stays visible.
+ // Oversized radiator, recessed dark honeycomb core, dense louvers and a hazard-chevron
+ // bumper communicate heavy industrial mass in close encounters.
+ b.box(4,0,1.3,-2.585,2.68,.82,.024);
+ for(let r=-3;r<=3;r++)b.box(0,0,1.3+r*.105,-2.60,2.62,.018,.026);
  for(let k=0;k<23;k++)b.box(1,-1.27+k*.115,1.3,-2.62,.045,.76,.055);
  b.box(0,0,.83,-2.57,3.2,.2,.12);
- for(const x of [-1.04,0,1.04]){b.box(1,x,.66,-2.66,.94,.25,.018);for(const dx of [-.37,.37])b.cylinder(1,x+dx,.66,-2.68,.035,.025,Math.PI/2);}
+ for(const x of [-1.04,0,1.04]){
+  b.box(1,x,.66,-2.66,.94,.25,.018);
+  for(let c=-3;c<=3;c++)if(c%2===0)b.box(3,x+c*.11,.66,-2.673,.075,.19,.008,0,0,.42);
+  for(const dx of [-.37,.37])b.cylinder(1,x+dx,.66,-2.68,.035,.025,Math.PI/2);
+ }
  b.box(3,0,.87,-2.645,.7,.12,.02);
  for(const s of [-1,1]){b.box(3,s*1.34,.85,-2.64,.24,.12,.018);b.cylinder(1,s*1.12,.79,-2.59,.085,.08,Math.PI/2);}
  for(const s of [-1,1]){
@@ -112,10 +116,15 @@ export function createFinalCutBoss(body,wings,wheels,sharedMaterial=null){
  {const g=mergeGeometries(plateParts,false);plateParts.forEach(p=>p.dispose());g.computeBoundingSphere();const m=new THREE.Mesh(g,plateMaterial);m.name='FinaleIdPlates';body.add(m);}
  const beacon=new THREE.Mesh(new THREE.CylinderGeometry(.08,.1,.12,8),glow);beacon.position.set(.74,3.94,.5);body.add(beacon);
  for(const {wing,side}of wings){const w=builder(wing);
-  // Separate gearbox caps, oil ports, bearing straps and deck rivets.
-  for(let k=0;k<4;k++){const x=side*(.48+k*.94);w.box(1,x,.127,-.12,.16,.014,1.32);w.box(0,x,.18,.1,.28,.1,.36);w.cylinder(1,x,.247,.1,.055,.035);}
+  // Separate gearbox caps, oil ports, bearing straps, heavy cast-iron end skids and hazard chevrons.
+  for(let k=0;k<4;k++){const x=side*(.48+k*.94);w.box(1,x,.127,-.12,.16,.014,1.32);w.box(0,x,.18,.1,.28,.1,.36);w.cylinder(5,x,.247,.1,.055,.035);}
   for(let k=0;k<12;k++){const x=side*(.18+k*.32);w.cylinder(1,x,.345,.4,.021,.015);}
   for(const x of [.45,3.4]){w.box(0,side*x,.2,.49,.44,.12,.2);for(let k=0;k<4;k++)w.box(1,side*(x-.15+k*.1),.27,.49,.035,.025,.17);}
+  // Outboard cast skid shoe, grease zerk & front deflector bar on each wing tip
+  w.box(4,side*3.84,.08,-.05,.09,.16,1.38);
+  w.box(3,side*3.86,.19,-.05,.03,.08,1.18);
+  w.cylinder(5,side*3.76,.28,-.22,.024,.035);
+  w.box(1,side*1.95,.14,-.76,3.55,.055,.045);
   w.finish('FinaleWingArmor');
   const g=new THREE.Group();g.position.set(side*.48,.25,.52);wing.add(g);const gear=builder(g);gear.cylinder(1,0,0,0,.115,.045,Math.PI/2);for(let k=0;k<12;k++){const a=k*Math.PI/6;gear.box(1,Math.cos(a)*.12,Math.sin(a)*.12,0,.04,.035,.05,0,0,a);}gear.finish('FinaleDriveGear');gears.push(g);
  }

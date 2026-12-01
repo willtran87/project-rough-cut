@@ -56,6 +56,18 @@ export function buildKeeperTileDamage({materials,put}){
    }
   }`).join('\n');
   shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+   {
+    // Break up uniform glazed square tiles across the Keeper's Room with subtle
+    // per-tile kiln tinting, rising-damp basal mortar stain, and mineral efflorescence.
+    vec2 tileCoord=vec2(drainWorld.x+drainWorld.z,drainWorld.y)*4.0;
+    vec2 tileCell=floor(tileCoord);
+    float tileSeed=fract(sin(dot(tileCell,vec2(127.1,311.7)))*43758.5453);
+    vec3 kilnTint=mix(vec3(.93,.95,.90),vec3(1.05,1.03,.97),tileSeed);
+    float basalDamp=(1.0-smoothstep(.05,.92,drainWorld.y))*(.65+.35*sin(drainWorld.x*3.7-drainWorld.z*2.9));
+    float mineralStreak=smoothstep(.76,.96,sin((drainWorld.x-drainWorld.z)*6.3+sin(drainWorld.y*2.4)*.8))*smoothstep(1.4,3.6,drainWorld.y);
+    diffuseColor.rgb*=kilnTint*mix(vec3(1.0),vec3(.68,.73,.64),basalDamp*.55);
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.76,.80,.72),mineralStreak*.18);
+   }
    if(abs(drainWorld.z+11.46)<.004&&drainWorld.x>7.25&&drainWorld.x<9.9){
     vec2 keeperPoint=floor(drainWorld.xy*313.5)/313.5;float keeperDamp=0.;
     ${fields}
@@ -63,7 +75,7 @@ export function buildKeeperTileDamage({materials,put}){
    }
   `);
  };
- material.customProgramCacheKey=()=>key.call(material)+'-keeper-root-damp-v1';material.needsUpdate=true;
+ material.customProgramCacheKey=()=>key.call(material)+'-keeper-root-damp-v2';material.needsUpdate=true;
  const records=[];let triangles=0,fragmentsCount=0;
  const submit=(g,type,x,h,y)=>{triangles+=(g.index?.count||g.attributes.position.count)/3;put(g,type,x,h,-y);g.dispose();};
  for(const [i,[x,h,kind]]of KEEPER_DAMAGED_TILES.entries()){

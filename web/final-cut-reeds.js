@@ -1,6 +1,6 @@
 import * as THREE from './vendor/three/three.module.js';
 import * as Art from './pixel-art.js';
-import {AMBUSH_REEDS,ambushTell} from './final-cut-ambush.js?v=20261129-nowalls1';
+import {AMBUSH_REEDS,ambushTell} from './final-cut-ambush.js?v=20261201-review';
 import {createPlantContacts,plantContactGLSL} from './final-cut-plant-contact.js?v=20261129-nowalls1';
 import {createReedCulling} from './final-cut-reed-culling.js';
 
@@ -14,13 +14,13 @@ export function createAmbushReeds(scene,{cull=true}={}){
  // y=18 (west), y=22 (east) and x=+-44 (north road) without altering simulation
  // AMBUSH_REEDS sightline rules or obstructing the Equipment Bay reveal view.
  const VISUAL_REED_EXTENSIONS=[
-  {id:'west-south',x:-28.0,y:-1.8,w:3.6,d:39.8,h:5.3,spacing:.74,taperY:-1,visualOnly:true},
-  {id:'east-bay-back',x:38.1,y:17.2,w:3.4,d:16.4,h:4.9,spacing:.74,taperBothY:true,visualOnly:true},
-  {id:'east-south',x:28.2,y:-7.8,w:3.5,d:27.6,h:4.7,spacing:.74,taperBothY:true,visualOnly:true},
-  {id:'south-wall-west',x:-31.5,y:-19.4,w:19.0,d:3.2,h:3.9,spacing:.78,taperX:1,visualOnly:true},
-  {id:'south-wall-east',x:31.5,y:-19.4,w:19.0,d:3.2,h:3.9,spacing:.78,taperX:-1,visualOnly:true},
-  {id:'north-taper-west',x:-48.2,y:96.7,w:9.2,d:3.2,h:5.0,spacing:.72,taperX:-1,visualOnly:true},
-  {id:'north-taper-east',x:48.2,y:96.7,w:9.2,d:3.2,h:5.0,spacing:.72,taperX:1,visualOnly:true},
+  {id:'west-south',x:-28.0,y:-1.8,w:3.6,d:39.8,h:1.85,spacing:.74,taperY:-1,visualOnly:true},
+  {id:'east-bay-back',x:38.1,y:17.2,w:3.4,d:16.4,h:3.6,spacing:.74,taperBothY:true,visualOnly:true},
+  {id:'east-south',x:28.2,y:-7.8,w:3.5,d:27.6,h:1.65,spacing:.74,taperBothY:true,visualOnly:true},
+  {id:'south-wall-west',x:-31.5,y:-19.4,w:19.0,d:3.2,h:1.75,spacing:.78,taperX:1,visualOnly:true},
+  {id:'south-wall-east',x:31.5,y:-19.4,w:19.0,d:3.2,h:1.65,spacing:.78,taperX:-1,visualOnly:true},
+  {id:'north-taper-west',x:-48.2,y:96.7,w:9.2,d:3.2,h:2.8,spacing:.72,taperX:-1,visualOnly:true},
+  {id:'north-taper-east',x:48.2,y:96.7,w:9.2,d:3.2,h:2.8,spacing:.72,taperX:1,visualOnly:true},
  ];
  let seed=0;
  for(const patch of [...AMBUSH_REEDS,...VISUAL_REED_EXTENSIONS]){
@@ -43,8 +43,29 @@ export function createAmbushReeds(scene,{cull=true}={}){
    }
    // Scallop outer ends of visual extensions so they feather naturally into wild grass
    if(endFade<.62&&random(id+13)>endFade*1.35)continue;
+   // Open natural coastal sightline windows along east (Grandstand y=28..40 & 59..70,
+   // Tudor Manor headland y<28) and west (17th Green y=22..38 & coastal coves y=60..84),
+   // while keeping full 5.5m concealment across the central ambush chutes (y=41..58.5)
+   // and the north/south corridor screens.
+   let sightEnvelope=1;
+   if(patch.id==='east'){
+    const dyMid=Math.max(0,Math.abs(py-50)-8.6)/3.6;
+    const midShield=1/(1+dyMid*dyMid*2.1);
+    const northShield=Math.max(0,Math.min(1,(py-75)/5));
+    const southShield=Math.exp(-(((py-31.5)/3.8)**2))*.55;
+    const wave=.27+.09*Math.sin(py*.29);
+    sightEnvelope=Math.max(wave,midShield,northShield,southShield);
+   }else if(patch.id==='west'){
+    const dyMid=Math.max(0,Math.abs(py-50)-8.6)/3.8;
+    const midShield=1/(1+dyMid*dyMid*2.1);
+    const northCorner=Math.max(0,Math.min(1,(py-86)/6));
+    const wave=.25+.10*Math.sin(py*.27+1.9);
+    sightEnvelope=Math.max(wave,midShield,northCorner*.85);
+   }else if(patch.id==='north-road-west'||patch.id==='north-road-east'){
+    sightEnvelope=.86+.12*Math.sin(px*.24);
+   }
    const edge=Math.max(0,Math.min(1,(cross-.70)/.28)),clump=.5+.5*Math.sin(px*1.13+Math.sin(py*.7)*1.4+py*.73);
-   const height=(patch.h*(1.03+.05*Math.sin(px*.7+py*.43)+.15*random(id+2))*(1-edge*.62)+clump*.4*(1-edge))*endFade;
+   const height=(patch.h*(1.03+.05*Math.sin(px*.7+py*.43)+.15*random(id+2))*(1-edge*.62)+clump*.4*(1-edge))*endFade*sightEnvelope;
    const baseHue=.245+random(id+3)*.035-(1-edge)*.012,baseSat=.19+random(id+6)*.09,baseLum=.34+clump*.08+random(id+4)*.07;
    const stemColor=new THREE.Color().setHSL(baseHue,baseSat,baseLum);
    const plumeColor=new THREE.Color().setHSL(.155+random(id+9)*.025,.24,Math.min(.52,baseLum+.09));
@@ -83,7 +104,8 @@ export function createAmbushReeds(scene,{cull=true}={}){
   Object.assign(shader.uniforms,uniforms);
   shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\n'+plantContactGLSL+'\nattribute vec2 reedRoot; attribute float plantHeight; uniform float reedTime; uniform vec3 reedCue; uniform float reedReduced;');
   shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
-   float tip=pow(clamp(position.y/plantHeight,0.0,1.0),2.0);
+   float reedFrac=clamp(position.y/max(plantHeight,.001),0.0,1.0);
+   float tip=reedFrac*reedFrac;
    float nearCue=max(0.0,1.0-distance(reedRoot,reedCue.xy)/6.5)*reedCue.z;
    float flutter=mix(sin(reedTime*19.0+reedRoot.x*2.7+reedRoot.y)*.72+sin(reedTime*7.0)*.3,.28,reedReduced);
    transformed.x+=tip*(sin(reedRoot.y*.13+reedRoot.x*.17+reedTime*.8)*.065*(1.0-reedReduced)+nearCue*flutter);
@@ -96,7 +118,7 @@ export function createAmbushReeds(scene,{cull=true}={}){
  const material=new THREE.MeshLambertMaterial({map:atlas,vertexColors:true,alphaTest:.30,side:THREE.DoubleSide});
  material.onBeforeCompile=shader=>{
   animate(shader);
-  shader.vertexShader='varying float vReedTip;\n'+shader.vertexShader.replace('float tip=pow(clamp(position.y/plantHeight,0.0,1.0),2.0);','float reedFrac=clamp(position.y/plantHeight,0.0,1.0); vReedTip=reedFrac; float tip=reedFrac*reedFrac;');
+  shader.vertexShader='varying float vReedTip;\n'+shader.vertexShader.replace('float tip=reedFrac*reedFrac;','vReedTip=reedFrac; float tip=reedFrac*reedFrac;');
   shader.fragmentShader='varying float vReedTip;\n'+shader.fragmentShader;
   shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
    float stalkGrain=.92+.14*cos(vMapUv.x*188.0);
@@ -106,7 +128,8 @@ export function createAmbushReeds(scene,{cull=true}={}){
   // Clamped warm botanical rim/translucency + soft shoulder roll-off prevent
   // floodlit/headlit reeds from clipping into flat lemon-yellow triangles.
   shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
-   float reedGrazing=pow(1.0-abs(dot(normal,normalize(vViewPosition))),2.2);
+   vec3 reedView=vViewPosition/max(length(vViewPosition),1e-4);
+   float reedGrazing=pow(clamp(1.0-abs(dot(normal,reedView)),0.0,1.0),2.2);
    vec3 reedTrans=min(vec3(.10,.09,.042),(reflectedLight.directDiffuse+reflectedLight.indirectDiffuse*.25)*.30)*reedGrazing*(.30+.70*vReedTip);
    outgoingLight+=reedTrans;
    outgoingLight=outgoingLight/(vec3(1.0)+outgoingLight*vec3(.78,.82,1.05));
@@ -114,7 +137,7 @@ export function createAmbushReeds(scene,{cull=true}={}){
    outgoingLight=reedShade*reedShade;
    #include <opaque_fragment>`);
  };
- material.customProgramCacheKey=()=> 'final-cut-authored-reeds-v2';
+ material.customProgramCacheKey=()=> 'final-cut-authored-reeds-v3';
  const depth=new THREE.MeshDepthMaterial({map:atlas,alphaTest:.30,depthPacking:THREE.RGBADepthPacking,side:THREE.DoubleSide});depth.onBeforeCompile=animate;depth.customProgramCacheKey=()=> 'final-cut-authored-reed-depth-v1';
  const mesh=new THREE.Mesh(geometry,material);mesh.receiveShadow=true;mesh.castShadow=true;mesh.customDepthMaterial=depth;mesh.name='AmbushReedScreens';scene.add(mesh);
  const culling=cull?createReedCulling(mesh,sections,plants):null;

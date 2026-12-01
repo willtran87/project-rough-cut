@@ -1,12 +1,15 @@
-import {finishFinalCutGround} from './final-cut-ground-finish.js?v=20261129-nowalls1';
+import {finishFinalCutGround} from './final-cut-ground-finish.js?v=20261201-turf1';
+import {createFinalCutFairwayDetail} from './final-cut-fairway-detail.js?v=20261201-review';
 import {paintFinalCutSign,finalCutSignMaterial} from './final-cut-sign-art.js?v=20261129-nowalls1';
 import {createFinalCutRough} from './final-cut-rough.js?v=20261129-nowalls1';
 import {REFUGE_ARCHITECTURE} from './final-cut-architecture-layout.js';
 import {createFinalCutVerges} from './final-cut-verges.js?v=20261129-nowalls1';
-import {createParallax} from './parallax-scene.js?v=20261129-coherent2';
+import {createParallax} from './parallax-scene.js?v=20261201-unified-sky';
 import {createFinalCutClubhouse} from './final-cut-clubhouse.js?v=20261129-nowalls1';
 import {createFinalCutPathways} from './final-cut-pathways.js?v=20261129-nowalls2';
-import {finalCutRenderSize} from './final-cut-visual-settings.js';
+import {VISUAL_KEY,visualTier,finalCutRenderSize} from './final-cut-visual-settings.js';
+import {readRecord} from './preference-store.js';
+import {waitForGPU,yieldPreparation} from './render-preparation.js';
 import {GROUND_SLABS} from './final-cut-ground-layout.js';
 import * as THREE from './vendor/three/three.module.js';
 import {createScreenFinish,LOOKS} from './screen-finish.js?v=20261129-organic1';
@@ -32,13 +35,13 @@ export function easedEyeHeight(r,reduced){
  else{const dt=Math.max(0,Math.min(.1,r.time-eye.time));eye.height=target+(eye.height-target)*Math.exp(-dt*(reduced?30:18));}
  eye.time=r.time;return eye.height;
 }
-import {MAX_WORLD_BALLS,flightPoint} from './final-cut-balls.js?v=20261129-nowalls1';
+import {MAX_WORLD_BALLS,flightPoint} from './final-cut-balls.js?v=20261201-review';
 import {ROUTE_WALLS,FORK_SIGN} from './final-cut-route-layout.js';
 import {CAB,cabPerformance} from './final-cut-cab.js';
 import {defeatView} from './final-cut-defeat.js';
-import {RIG_BODY,RIG_WHEELS,RIG_BANK,RIG_WING_PARTS,wingPartId,wingFoldAngle,rigWheelAngle} from './final-cut-rig.js?v=20261129-nowalls1';
+import {RIG_BODY,RIG_WHEELS,RIG_BANK,RIG_WING_PARTS,wingPartId,wingFoldAngle,rigWheelAngle} from './final-cut-rig.js?v=20261201-review';
 import {UNEASE_BANNER,uneaseFrame} from './final-cut-unease.js';
-import {championshipBoard,liveNorthBoard} from './final-cut-announcement.js?v=20261129-nowalls1';
+import {championshipBoard,liveNorthBoard} from './final-cut-announcement.js';
 import {finishCourseSurfaces} from './final-cut-surfaces.js';
 import {createFinalCutLandscape} from './final-cut-landscape.js';
 import {createFinalCutIrrigation} from './final-cut-irrigation.js';
@@ -51,13 +54,13 @@ import {createFinalCutHydraulics} from './final-cut-hydraulics.js?v=20261129-now
 import {createFinalCutBodywork} from './final-cut-bodywork.js';
 import {createFinalCutTires} from './final-cut-tires.js';
 import {createFinalCutLamps} from './final-cut-lamps.js';
-import {rigLampState,courseLightState} from './final-cut-reveal.js';
+import {rigLampState,courseLightState,openingBankLevels} from './final-cut-reveal.js';
 import {createFinalCutEngine} from './final-cut-engine.js';
 import {createCabLighting} from './final-cut-cab-lighting.js?v=20261129-nowalls1';
 import {createMaintenanceLight} from './final-cut-maintenance-light.js?v=20261129-nowalls1';
-import {createFinalCutHeadlights} from './final-cut-lighting.js?v=20261129-nowalls1';
+import {createFinalCutHeadlights} from './final-cut-lighting.js';
 import {createFinalCutActorCulling} from './final-cut-actor-culling.js';
-const {createAmbushReeds}=await import(typeof location!=='undefined'&&location.search.includes('test')?'./final-cut-reeds.js':'./final-cut-reeds.js?v=20261129-nowalls1');
+const {createAmbushReeds}=await import(typeof location!=='undefined'&&new URLSearchParams(location.search).has('test')?'./final-cut-reeds.js':'./final-cut-reeds.js?v=20261129-nowalls1');
 import {createFinalCutBoss} from './final-cut-boss.js';
 import {buildFinalCutEstateDetail} from './final-cut-estate-detail.js';
 import {buildFinalCutPumpHardware} from './final-cut-pump-hardware.js';
@@ -67,10 +70,10 @@ import {createFinalCutAtmosphere,FLOOD_MASTS,OVERLOOK_SIGN,BUNTING_POLES,REFUGE_
 import {createFinalCutCameraCues} from './final-cut-camera-cues.js';
 import {createFinalCutEffects} from './final-cut-effects.js?v=20261129-nowalls1';
 import {FINAL_CUT_LOOK} from './final-cut-polish.js?v=20261119-polish';
-import {ambushTell} from './final-cut-ambush.js?v=20261129-nowalls1';
+import {ambushTell} from './final-cut-ambush.js?v=20261201-review';
 import {createShadowProxies} from './final-cut-shadow-proxies.js?v=20261129-nowalls1';
 
-export async function createFinalCutScene(canvas,onProgress=()=>{}){
+export async function createFinalCutScene(canvas,onProgress=()=>{},{initialQuality=null,initialResolution=1,initialTier=null}={}){
  onProgress('Preparing the championship grounds…',.02);
  // Start the rider model and his finish maps now so their download and decode
  // overlap the atlas loads and static scene construction below.
@@ -81,16 +84,16 @@ export async function createFinalCutScene(canvas,onProgress=()=>{}){
  const preserveBuffer=typeof location!=='undefined'&&location.search.includes('test')&&!location.search.includes('live');
  const renderer=new THREE.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance',preserveDrawingBuffer:preserveBuffer});renderer.setPixelRatio(1);renderer.outputColorSpace=THREE.SRGBColorSpace;
  const gl=renderer.getContext(),ext=gl.getExtension('WEBGL_debug_renderer_info'),gpu=ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):'',software=/swiftshader|software|llvmpipe/i.test(gpu);
- const finish=createScreenFinish(THREE,renderer,{look:{...LOOKS.finalCut,...FINAL_CUT_LOOK},level:software?'off':'high'});
+ const finish=createScreenFinish(THREE,renderer,{look:{...LOOKS.finalCut,...FINAL_CUT_LOOK},level:software?'off':'high',deferWarm:true});
  const scene=new THREE.Scene();scene.background=new THREE.Color('#18252d');scene.fog=new THREE.Fog('#26383b',42,138);
  const camera=new THREE.PerspectiveCamera(58,16/9,.08,180);camera.rotation.order='YXZ';
- const skyLight=new THREE.HemisphereLight('#b9d6dc','#455738',2);scene.add(skyLight);const moonlight=new THREE.DirectionalLight('#a4c8d4',1.7);moonlight.position.set(-28,28,-72);scene.add(moonlight,moonlight.target);
+ const skyLight=new THREE.HemisphereLight('#a9cad4','#33462c',1.0);scene.add(skyLight);const moonlight=new THREE.DirectionalLight('#9ec4d4',1.35);moonlight.position.set(-28,28,-72);scene.add(moonlight,moonlight.target);
  moonlight.castShadow=!software;moonlight.shadow.mapSize.set(2048,2048);Object.assign(moonlight.shadow.camera,{left:-24,right:24,top:24,bottom:-24,near:.5,far:145});moonlight.shadow.bias=-.00015;moonlight.shadow.normalBias=.035;moonlight.shadow.autoUpdate=false;
- const nightFog=new THREE.Color('#0c1919'),litFog=new THREE.Color('#243238'),dawnFog=new THREE.Color('#3b3542'),nightSky=skyLight.color.clone(),dawnSky=new THREE.Color('#e6c3b4');
- const backdrop=createParallax({travelScale:.25,storm:.15,night:.18,showEstate:false});scene.background=null;
+ const nightFog=new THREE.Color('#091416'),litFog=new THREE.Color('#15242b'),dawnFog=new THREE.Color('#3b3542'),nightSky=skyLight.color.clone(),dawnSky=new THREE.Color('#e6c3b4');
+ const backdrop=createParallax({travelScale:.25,storm:.15,night:.18,showEstate:false,courseSky:true});scene.background=null;
  const grass=Art.texture('final-cut-ground-materials-v1',[0,0,512,512],null,true),stone=Art.texture('rough-cut-architecture-surfaces-v1',[1024,0,512,512],null,true),paving=Art.texture('final-cut-stone-materials-v1',[0,0,512,512],null,true),wood=Art.texture('rough-cut-architecture-surfaces-v1',[0,0,512,512],null,true);
  const materials={};
- for(const [name,color,map]of [['grass','#c1cbb0',grass],['stripe','#cbd5b8',grass],['rough','#abb892',grass],['stone','#9d9982',stone],['path','#bcc2b6',paving],['wood','#827450',wood],['green','#1b4840'],['cream','#d5cfb0'],['metal','#728481'],['dark','#172523'],['brass','#b9994f'],['red','#9c4636'],['water','#3b7779'],['road','#303d3d'],['seat','#697e72']])materials[name]=new THREE.MeshLambertMaterial(map?{color,map}:{color});
+ for(const [name,color,map]of [['grass','#b8c6a5',grass],['stripe','#d0dcbe',grass],['rough','#a6b58c',grass],['stone','#9d9982',stone],['path','#bcc2b6',paving],['wood','#827450',wood],['green','#1b4840'],['cream','#d5cfb0'],['metal','#728481'],['dark','#172523'],['brass','#b9994f'],['red','#9c4636'],['water','#3b7779'],['road','#303d3d'],['seat','#697e72']])materials[name]=new THREE.MeshLambertMaterial(map?{color,map}:{color});
  for(const [name,color]of [['lamp','#ffe1a4'],['mint','#9be6d1'],['amber','#ffbd63'],['white','#d5ddc3']])materials[name]=new THREE.MeshBasicMaterial({color});
  for(const name of ['wingLamp','headLamp','floodLamp','floodLamp1','floodLamp2','floodLamp3'])materials[name]=new THREE.MeshBasicMaterial({color:'#1b211b'});
  const lampDark=new THREE.Color('#1b211b'),lampWarm=new THREE.Color('#ffe1a4');
@@ -152,13 +155,22 @@ export async function createFinalCutScene(canvas,onProgress=()=>{}){
  for(const x of [-23,23]){for(let y=5;y<96;y+=4)box('cream',x,.04,-y,.2,.015,.55);}
  const refugeLights=[];
  for(const s of REFUGES){
-  const warm=new THREE.SpotLight('#ffd091',38,4.2,.94,.55,1.5);warm.position.set(s.x,2.48,-s.y);warm.target.position.set(s.x,0,-s.y);scene.add(warm,warm.target);refugeLights.push(warm);
+  const warm=new THREE.SpotLight('#ffd091',46,6.8,1.26,.78,1.25);warm.position.set(s.x,2.48,-s.y);warm.target.position.set(s.x,0,-s.y);scene.add(warm,warm.target);refugeLights.push(warm);
   cyl('metal',s.x,2.73,-s.y,.035,.18);box('dark',s.x,2.59,-s.y,.46,.16,.46);box('lamp',s.x,2.50,-s.y,.34,.025,.34);
   for(const side of [-1,1]){box('brass',s.x+side*.18,2.47,-s.y,.025,.12,.41);box('brass',s.x,2.47,-s.y+side*.18,.41,.12,.025);}
   box(s.id==='pump'?'dark':'wood',s.x,2.9,-s.y,s.w+.7,.3,s.d+.7);
   for(const side of [-1,1]){box('cream',s.x+side*(s.w/2+.365),3.035,-s.y,.045,.065,s.d+.78);box('metal',s.x+side*(s.w/2+.365),2.77,-s.y,.04,.045,s.d+.76);}
   for(const end of [-1,1])box('cream',s.x,3.035,-s.y+end*(s.d/2+.385),s.w+.78,.065,.045);
-  for(const w of WALLS.filter(w=>w.id.startsWith(s.id)&&!ROUTE_WALLS.includes(w)))box('mortar',w.x,(w.h-.115)/2,-w.y,w.w-.065,w.h-.115,w.d-.065);
+  for(const w of WALLS.filter(w=>w.id.startsWith(s.id)&&!ROUTE_WALLS.includes(w))){
+   box('mortar',w.x,(w.h-.115)/2,-w.y,w.w-.065,w.h-.115,w.d-.065);
+   // Seal the 40cm clerestory eave band above full-height masonry walls with a
+   // recessed timber wall-plate and louver frieze so open sky never leaks inside.
+   if(w.h>2){
+    box('wood',w.x,2.40,-w.y,w.w-.04,.11,w.d-.04);
+    box('dark',w.x,2.595,-w.y,Math.max(.14,w.w-.22),.31,Math.max(.14,w.d-.22));
+    for(const lh of [2.49,2.58,2.67])box('wood',w.x,lh,-w.y,Math.max(.18,w.w-.14),.04,Math.max(.18,w.d-.14));
+   }
+  }
   if(s.id==='pump'){
    const pumpSign=sign('PUMP / BYPASS',s.x+s.w/2+.48,2.64,-s.y,2.8,.34,'#ded3a9','#172c27',scene,'identity');pumpSign.rotation.y=Math.PI/2;
    for(const side of [-1,1])box('metal',s.x+s.w/2+.44,2.79,-s.y+side*.95,.045,.4,.045);
@@ -269,8 +281,9 @@ export async function createFinalCutScene(canvas,onProgress=()=>{}){
  box('dark',BAY.x,1.5,-14.22,2.2,3,.08);box('lamp',BAY.x,3,-19.8,2.4,.12,.1);
  const maintenanceLight=createMaintenanceLight(scene,materials,{software});
  const baySign=sign('EQUIPMENT BAY\nSTAFF ACCESS',29.15,3.7,-17,5,1);baySign.rotation.y=-Math.PI/2;
- for(let y=2;y<94;y+=5)for(const x of [-25.7,25.7]){
-  const yEnd=Math.min(y+5,94),len=yEnd-y;
+ // Static rail behind the y=19.5 gate only; y=20..94 perimeter bays are dynamic wreckable fences!
+ for(let y=2;y<20;y+=5)for(const x of [-25.7,25.7]){
+  const yEnd=Math.min(y+5,20),len=yEnd-y;
   cyl('metal',x,1.1,-y,.045,2.2);box('metal',x,1.3,-(y+len/2),.035,.04,len);box('metal',x,.6,-(y+len/2),.035,.04,len);
  }
  // Structural empty seating stays outside the playable boundary.
@@ -280,11 +293,27 @@ export async function createFinalCutScene(canvas,onProgress=()=>{}){
  const banner=UNEASE_BANNER;
  for(const y of [banner.y-1.5,banner.y+1.5])cyl('metal',banner.x,1.55,-y,.045,3.1);
  box('metal',banner.x,2.86,-banner.y,.08,.08,3.1);
+ const bannerCanvas=document.createElement('canvas');bannerCanvas.width=512;bannerCanvas.height=256;
+ {const g=bannerCanvas.getContext('2d');
+  g.fillStyle='#1d3830';g.fillRect(0,0,512,256);
+  for(let y=0;y<256;y+=4)for(let x=0;x<512;x+=4){const n=((x*37+y*91)%19)/19;g.fillStyle=n>.68?'rgba(218,204,160,.055)':n<.25?'rgba(8,18,15,.14)':'rgba(0,0,0,0)';if(n>.68||n<.25)g.fillRect(x,y,4,2);}
+  g.fillStyle='#b89e64';g.fillRect(0,0,512,28);g.fillRect(0,228,512,28);
+  g.fillStyle='#8c7442';g.fillRect(0,28,512,4);g.fillRect(0,224,512,4);
+  g.strokeStyle='#ab955f';g.lineWidth=2;g.strokeRect(14,40,484,176);
+  for(const gx of [20,136,256,376,492])for(const gy of [14,242]){g.fillStyle='#14221d';g.fillRect(gx-5,gy-5,10,10);g.fillStyle='#d3bc82';g.fillRect(gx-3,gy-3,6,6);}
+  g.textAlign='center';g.fillStyle='#172922';g.font='bold 15px monospace';g.fillText('CHAMPIONSHIP GROUNDS · HOLE 18',256,19);g.fillText('COURSE CLOSED AT DUSK',256,247);
+  g.fillStyle='#eadcb3';g.font='bold 34px Georgia, serif';g.fillText('NIGHT ORDER',256,112);
+  g.fillStyle='#c9b47c';g.font='bold 22px monospace';g.fillText('INVITATIONAL',256,148);
+  g.fillStyle='#9eb2a4';g.font='15px monospace';g.fillText('FINAL INSPECTION IN PROGRESS',256,188);
+  // Damp lower-corner weathering stains keep the cloth grounded in the night air.
+  for(let i=0;i<90;i++){const sx=(i*83)%508,sy=196+(i*29)%56;g.fillStyle='rgba(12,22,18,.22)';g.fillRect(sx,sy,6,4);}
+ }
+ const bannerTex=new THREE.CanvasTexture(bannerCanvas);bannerTex.colorSpace=THREE.SRGBColorSpace;bannerTex.magFilter=THREE.NearestFilter;bannerTex.minFilter=THREE.LinearMipmapLinearFilter;atlasResources.push(bannerTex);
  const clothGeometry=new THREE.PlaneGeometry(banner.width,banner.clothHeight,12,6),clothRest=clothGeometry.attributes.position.array.slice(),clothColors=[];
- for(let i=0;i<clothRest.length;i+=3){const band=clothRest[i+1]>.45||clothRest[i+1]<-.45,c=new THREE.Color(band?'#b9a572':'#426d61');clothColors.push(c.r,c.g,c.b);}
+ for(let i=0;i<clothRest.length;i+=3){const shade=.92+.08*(clothRest[i+1]/(banner.clothHeight/2));clothColors.push(shade,shade,shade);}
  clothGeometry.setAttribute('color',new THREE.Float32BufferAttribute(clothColors,3));
  clothGeometry.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,0,.35),2.5);
- const clothMaterial=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide}),cloth=new THREE.Mesh(clothGeometry,clothMaterial);
+ const clothMaterial=new THREE.MeshLambertMaterial({map:bannerTex,vertexColors:true,side:THREE.DoubleSide}),cloth=new THREE.Mesh(clothGeometry,clothMaterial);
  cloth.position.set(banner.x,banner.height,-banner.y);cloth.rotation.y=-Math.PI/2;scene.add(cloth);
  const clothWorldBounds=new THREE.Sphere(new THREE.Vector3(banner.x-.35,banner.height,-banner.y),2.5);
  let bannerFold=0,lastClothFold=NaN,lastClothTime=NaN,clothDirty=true;
@@ -302,11 +331,52 @@ export async function createFinalCutScene(canvas,onProgress=()=>{}){
  for(const b of [receiptBoard,normalBoard,endBoard,roadBoard]){b.material.map.generateMipmaps=false;b.material.map.minFilter=THREE.LinearFilter;}
  for(const x of [-6,6]){box('metal',x,8.92,.12,.08,.14,.34,score);box('dark',x,8.96,.4,.52,.2,.65,score);box('lamp',x,8.85,.4,.4,.025,.48,score);}
  cyl('cream',0,2.8,-88,.045,5.6);
- for(let x=-38;x<40;x+=5)box('cream',x,.04,-107,2,.02,.12);
- sign('PUBLIC ROAD\nLEAVE THE COURSE',0,1.7,-104,3.5,1);cyl('metal',0,.7,-104,.055,1.4);
- for(let x=-25;x<=25;x+=2)if(Math.abs(x)>2){box('metal',x,1.3,-94,.07,2.6,.07);box('metal',x,1.1,-94,2,.055,.055);}for(const x of [-2,2])box('metal',x,1.3,-94,.1,2.6,.1);for(const x of [-3,3])cyl('metal',x,3.25,-94,.08,6.5);sign('PUBLIC ROAD / EXIT',0,6.5,-93.9,5.5,.65,'#b3e3ce');
- const exitGate=new THREE.Group();exitGate.position.set(-2,0,-94);scene.add(exitGate);for(let x=0;x<=4;x+=.4)box('metal',x,1.3,0,.04,2.6,.045,exitGate);for(const y of [.2,1.3,2.5])box('metal',2,y,0,4,.05,.05,exitGate);
- const publicSideSign=sign('COURSE CLOSED',0,3.5,-94.03,5,.8);publicSideSign.rotation.y=Math.PI;
+ for(let x=-38;x<40;x+=5)box('cream',x,.04,-102.5,2,.02,.12);
+ // Carved stone roadside kerbs & north guardrail frame the wet Public Road (y = 94..111).
+ for(const x of [-21,21]){
+  box('coping',x,.09,-94.55,35,.18,.28,gameplayProps);
+  box('coping',x,.09,-110.15,38,.18,.28,gameplayProps);
+ }
+ for(let gx=-38;gx<=38;gx+=4){
+  box('wood',gx,.48,-110.55,.16,.96,.16,gameplayProps);
+  if(gx<38)box('metal',gx+2,.62,-110.45,4.02,.24,.06,gameplayProps);
+ }
+ sign('PUBLIC ROAD\nLEAVE THE COURSE',-4.2,1.7,-104,3.5,1);cyl('metal',-4.2,.7,-104,.055,1.4);
+ for(let x=-25;x<=25;x+=2)if(Math.abs(x)>3.2){box('metal',x,1.3,-94,.07,2.6,.07);box('metal',x,1.1,-94,2,.055,.055);}
+ // Mossy ashlar stone exit piers topped with warm wrought-iron coach lanterns (matching 06-public-road).
+ for(const side of [-1,1]){
+  const px=side*2.62;
+  box('ashlarMoss',px,.48,-94,1.16,.96,1.16,gameplayProps);
+  box('ashlar',px,1.88,-94,1.02,1.86,1.02,gameplayProps);
+  box('coping',px,2.90,-94,1.22,.18,1.22,gameplayProps);
+  box('ashlarWarm',px,3.06,-94,.92,.14,.92,gameplayProps);
+  // Coach lantern housing on each pier cap
+  cyl('dark',px,3.26,-94,.12,.26,gameplayProps);
+  box('dark',px,3.62,-94,.42,.48,.42,gameplayProps);
+  box('lamp',px,3.62,-94,.28,.34,.28,gameplayProps);
+  for(const lx of [-1,1])for(const lz of [-1,1])box('metal',px+lx*.19,3.62,-94+lz*.19,.035,.48,.035,gameplayProps);
+  box('dark',px,3.90,-94,.50,.08,.50,gameplayProps);
+  box('brass',px,4.00,-94,.14,.12,.14,gameplayProps);
+ }
+ for(const x of [-2.02,2.02])box('dark',x,1.45,-94,.11,2.9,.11,gameplayProps);
+ // Overhead wrought-iron arch tie-beam carrying the non-overlapping course/road plaques
+ for(const x of [-2.62,2.62])cyl('dark',x,4.95,-94,.07,1.85,gameplayProps);
+ box('dark',0,5.88,-94,5.5,.14,.14,gameplayProps);
+ box('dark',0,4.55,-94,5.4,.09,.12,gameplayProps);
+ sign('PUBLIC ROAD / EXIT',0,6.38,-93.88,5.5,.65,'#b3e3ce');
+ const exitGate=new THREE.Group();exitGate.position.set(-2,0,-94);scene.add(exitGate);
+ for(let x=0;x<=4;x+=.333){
+  const archLift=.42*Math.sin(x/4*Math.PI),h=2.55+archLift;
+  box('dark',x,h/2+.08,0,.042,h,.045,exitGate);
+  box('brass',x,h+.14,0,.065,.11,.065,exitGate);
+ }
+ for(const y of [.22,1.28,2.48])box('dark',2,y,0,4.04,.055,.055,exitGate);
+ for(let k=0;k<8;k++){
+  const x0=k*.5,x1=(k+1)*.5,xm=(x0+x1)/2,ym=2.55+.42*Math.sin(xm/4*Math.PI);
+  box('dark',xm,ym,0,.54,.055,.06,exitGate);
+ }
+ box('brass',3.82,1.28,0,.14,.26,.11,exitGate);
+ const publicSideSign=sign('COURSE CLOSED',0,4.55,-94.12,4.6,.72);publicSideSign.rotation.y=Math.PI;
  // Distant floodlight silhouettes frame the authored moon and cloud layers.
  // Each mast is its own lamp bank, so the closing scene can take them down
  // one at a time by colour alone.
@@ -335,17 +405,36 @@ export async function createFinalCutScene(canvas,onProgress=()=>{}){
  // One valve post at the edge of each floodable hollow, and the breaker that
  // drops the floodlights. Their beacons and water are driven by run state.
  const basinArt=createFinalCutBasinArt(scene,{materials,software});
- for(const v of basinArt.valves){cyl('metal',v.x,.85,-v.y,.06,1.7);box('dark',v.x,1.02,-v.y,.24,.16,.24);}
+ for(const v of basinArt.valves){
+  if(v.basin==='swale'){
+   cyl('metal',v.x,.82,-v.y,.06,1.64);box('dark',v.x,1.18,-v.y,.28,.34,.24);
+   const swLbl=sign('SWALE\nPRESSURE',v.x,1.18,-v.y+.13,.26,.16,'#dfd1a2','#142b26');swLbl.rotation.y=0;
+  }else{
+   // Grounded cast-iron riser flange & concrete collar; upper hydrant barrel shears away on impact.
+   cyl('stone',v.x,.06,-v.y,.36,.12);cyl('dark',v.x,.18,-v.y,.19,.24);
+  }
+ }
  box('dark',BREAKER.x,1.15,-BREAKER.y,.3,.7,.5);box('red',BREAKER.x+.17,1.22,-BREAKER.y,.05,.3,.1);
  // Bypass hardware and connected pipe provide a visible cause for flooding.
  const pumpHardware=buildFinalCutPumpHardware({box,mesh,unit,cylinder,scene,materials});
  const lever=new THREE.Group();lever.position.set(PUMP.x,1.1,-PUMP.y+.42);scene.add(lever);box('brass',0,.18,0,.07,.6,.08,lever);box('red',0,.45,0,.4,.09,.12,lever);
  sign('BYPASS',PUMP.x,.8,-PUMP.y+.312,.7,.18);
- box('wood',NOTE.x,.7,-NOTE.y,.9,1.4,.55);const record=sign('LOAD LIMIT\nKEEP HEAVY EQUIPMENT\nOFF SATURATED TURF',NOTE.x,1.45,-NOTE.y+.3,1.8,1.1,'#29362e','#d3c69f',scene,'paper');
+ // Crafted timber drafting lectern inside the 0.9 x 0.55m fixture footprint:
+ // grounded stone/dark plinth, recessed front panel, brass trim & slanted desk top.
+ box('dark',NOTE.x,.055,-NOTE.y,.88,.11,.53);
+ box('wood',NOTE.x,.62,-NOTE.y,.78,.98,.44);
+ box('dark',NOTE.x,.62,-NOTE.y+.224,.62,.76,.014);
+ box('wood',NOTE.x,.62,-NOTE.y+.232,.58,.72,.012);
+ for(const sx of [-.38,.38])box('brass',NOTE.x+sx,.62,-NOTE.y+.218,.028,.94,.022);
+ mesh('wood',unit,NOTE.x,1.155,-NOTE.y,.89,.065,.54,null,.28,0,0);
+ mesh('brass',unit,NOTE.x,1.082,-NOTE.y+.255,.89,.035,.028,null,.28,0,0);
+ const record=sign('LOAD LIMIT\nKEEP HEAVY EQUIPMENT\nOFF SATURATED TURF',NOTE.x,1.215,-NOTE.y+.02,.82,.54,'#29362e','#d3c69f',scene,'paper');
+ record.rotation.x=-.98;
+ record.children[0].material.dispose();record.children[0].material=materials.wood.clone();record.children[0].material.onBeforeCompile=materials.wood.onBeforeCompile;record.children[0].material.customProgramCacheKey=materials.wood.customProgramCacheKey;
  record.userData.dynamic=true;
  // The collected sheet carries its small spring clip; it disappears with
  // the paper rather than leaving a floating fastener when the record is taken.
- box('metal',0,.515,.014,.32,.07,.018,record);box('brass',0,.548,.025,.20,.022,.035,record);
+ box('metal',0,.255,.012,.22,.048,.016,record);box('brass',0,.275,.022,.14,.018,.028,record);
  // A permanent diagram stays on the shelter wall after the paper copy is taken.
  // The same source is readable in the paused journal, including compact screens.
  const pumpShelter=REFUGES[1];
@@ -360,7 +449,19 @@ export async function createFinalCutScene(canvas,onProgress=()=>{}){
   for(let k=0;k<7;k++)mesh('white',sphere,b.x+Math.sin(k*7)*.17,.4+(k%2)*.05,-b.y+Math.cos(k*7)*.17,.055,.055,.055);
   const label=sign('PRACTICE BALLS',b.x+.2,.88,-b.y+.2,1,.22);label.rotation.y=Math.PI/4;cyl('metal',b.x+.14,.65,-b.y+.14,.025,.5);
  }
- cyl('metal',BELL.x,1,-BELL.y,.06,2);const bell=new THREE.Group();bell.position.set(BELL.x,1.9,-BELL.y);scene.add(bell);mesh('brass',new THREE.ConeGeometry(.3,.45,12,1,true),0,0,0,1,1,1,bell,Math.PI,0,0);sign('GROUNDS BELL',BELL.x,2.26,-BELL.y+.085,1.2,.26);box('metal',BELL.x,2.17,-BELL.y+.025,.12,.08,.12);cyl('metal',BELL.x,2.14,-BELL.y,.035,.28);
+ // Crafted timber gallows post, stone plinth, warm signal lantern & lathed bronze Grounds Bell.
+ box('ashlarMoss',BELL.x-.34,.08,-BELL.y,.56,.16,.56,gameplayProps);
+ box('wood',BELL.x-.34,1.26,-BELL.y,.19,2.36,.19,gameplayProps);
+ box('wood',BELL.x-.02,2.36,-BELL.y,.86,.15,.18,gameplayProps);
+ mesh('wood',unit,BELL.x-.18,2.14,-BELL.y,.11,.48,.12,gameplayProps,0,0,-.68);
+ box('dark',BELL.x-.34,1.78,-BELL.y+.16,.18,.24,.18,gameplayProps);
+ box('lamp',BELL.x-.34,1.78,-BELL.y+.17,.11,.15,.11,gameplayProps);
+ cyl('metal',BELL.x,1,-BELL.y,.022,1.8,gameplayProps);
+ const bell=new THREE.Group();bell.position.set(BELL.x,1.9,-BELL.y);scene.add(bell);
+ mesh('brass',new THREE.ConeGeometry(.3,.45,12,1,true),0,0,0,1,1,1,bell,Math.PI,0,0);
+ cyl('brass',0,.24,0,.085,.08,bell);
+ mesh('dark',sphere,0,-.22,0,.055,.055,.055,bell);
+ sign('GROUNDS BELL',BELL.x-.06,2.62,-BELL.y+.095,1.2,.26);box('metal',BELL.x,2.17,-BELL.y+.025,.12,.08,.12);cyl('metal',BELL.x,2.14,-BELL.y,.035,.28);
  // Interactive turf-telemetry stakes, pavilion scoreboard override, and public-road dispatch choices.
  // Parented to gameplayProps so staticParts retains its exact historical instance count.
  const stakeLeds=TELEMETRY_STAKES.map(s=>{
@@ -372,13 +473,13 @@ export async function createFinalCutScene(canvas,onProgress=()=>{}){
   const label=sign('TURF TELEMETRY',s.x+face*.085,.78,z,.42,.11,'#dfd1a2','#142b26',gameplayProps);label.rotation.y=face>0?Math.PI/2:-Math.PI/2;
   const led=box('mint',s.x+face*.088,.92,z,.05,.05,.05,scene);led.userData.dynamic=true;return led;
  });
- // Championship scoreboard & PA override stanchion beside the public-road exit walk.
+ // Championship scoreboard & PA override stanchion beside the west exit gate pier (course side).
  cyl('metal',PAVILION_OVERRIDE.x,.82,-PAVILION_OVERRIDE.y,.055,1.64,gameplayProps);
  box('dark',PAVILION_OVERRIDE.x,1.38,-PAVILION_OVERRIDE.y,.18,.48,.38,gameplayProps);
- box('metal',PAVILION_OVERRIDE.x-.095,1.38,-PAVILION_OVERRIDE.y,.02,.42,.32,gameplayProps);
- const overrideSwitch=box('red',PAVILION_OVERRIDE.x-.12,1.34,-PAVILION_OVERRIDE.y,.08,.05,.04,scene);overrideSwitch.userData.dynamic=true;
- const overrideLed=box('amber',PAVILION_OVERRIDE.x-.11,1.50,-PAVILION_OVERRIDE.y,.045,.045,.045,scene);overrideLed.userData.dynamic=true;
- {const lbl=sign('BOARD OVERRIDE\nAUDIT BROADCAST',PAVILION_OVERRIDE.x-.11,1.82,-PAVILION_OVERRIDE.y,.72,.24,'#f3e6b6','#172c27',gameplayProps);lbl.rotation.y=-Math.PI/2;}
+ box('metal',PAVILION_OVERRIDE.x+.095,1.38,-PAVILION_OVERRIDE.y,.02,.42,.32,gameplayProps);
+ const overrideSwitch=box('red',PAVILION_OVERRIDE.x+.12,1.34,-PAVILION_OVERRIDE.y,.08,.05,.04,scene);overrideSwitch.userData.dynamic=true;
+ const overrideLed=box('amber',PAVILION_OVERRIDE.x+.11,1.50,-PAVILION_OVERRIDE.y,.045,.045,.045,scene);overrideLed.userData.dynamic=true;
+ {const lbl=sign('BOARD OVERRIDE\nAUDIT BROADCAST',PAVILION_OVERRIDE.x+.11,1.82,-PAVILION_OVERRIDE.y,.72,.24,'#f3e6b6','#172c27',gameplayProps);lbl.rotation.y=Math.PI/2;}
  // Public-road aftermath choices: Insurer Night-Drop Lockbox (west) & Personal Coat Bench (east).
  cyl('metal',DISPATCH_FILE.x,.62,-DISPATCH_FILE.y,.06,1.24,gameplayProps);
  box('green',DISPATCH_FILE.x,1.28,-DISPATCH_FILE.y,.52,.62,.40,gameplayProps);
@@ -395,24 +496,76 @@ export async function createFinalCutScene(canvas,onProgress=()=>{}){
  const keptFolder=box('cream',DISPATCH_KEEP.x,.53,-DISPATCH_KEEP.y,.34,.04,.26,scene);keptFolder.userData.dynamic=true;
  onProgress('Planting the rough and the verges…',.42);
  const rough=createFinalCutRough(scene);
- const breakablePool=new Map(),breakableSlots=[];
+ const breakablePool=new Map(),breakableSlots=[],debrisPool=new Map();
  const addBreakablePart=(propIdx,mat,geo,x,y,z,sx,sy,sz)=>{
   const key=mat+':'+geo.uuid;if(!breakablePool.has(key))breakablePool.set(key,{mat,geo,items:[]});
   const list=breakablePool.get(key).items;list.push({propIdx,x,y,z,sx,sy,sz});
  };
  const breakables=BREAKABLES.map((b,propIdx)=>{
   const root=new THREE.Group(),intact=new THREE.Group(),debris=new THREE.Group();root.position.set(b.x,0,-b.y);root.add(intact,debris);scene.add(root);debris.visible=false;
-  if(b.kind==='board'){
-   for(const x of [-b.w*.4,b.w*.4]){addBreakablePart(propIdx,'wood',unit,b.x+x,b.h/2,-b.y,.09,b.h,.09);addBreakablePart(propIdx,'wood',unit,b.x+x,.06,-b.y,.2,.12,b.d);}
-   addBreakablePart(propIdx,'green',unit,b.x,b.h*.7,-b.y,b.w,b.h*.6,.12);sign('FINAL REVIEW',0,b.h*.7,.07,b.w-.1,b.h*.5,'#e2d6ac','#142e2b',intact);
+  if(b.kind==='kiosk'){
+   // False-cover wooden starter/groundsman hut: looks like solid shelter until Joe plows straight through!
+   addBreakablePart(propIdx,'dark',unit,b.x,.07,-b.y,b.w+.08,.14,b.d+.08);
+   for(const sx of [-1,1])for(const sz of [-1,1])addBreakablePart(propIdx,'wood',unit,b.x+sx*(b.w/2-.08),b.h*.46,-b.y+sz*(b.d/2-.08),.13,b.h*.92,.13);
+   // Full rear timber wall, two side walls, and waist-high front counter with serving window
+   addBreakablePart(propIdx,'wood',unit,b.x,b.h*.45,-b.y-b.d/2+.06,b.w-.12,b.h*.86,.09);
+   for(const sx of [-1,1])addBreakablePart(propIdx,'wood',unit,b.x+sx*(b.w/2-.06),b.h*.45,-b.y,.09,b.h*.86,b.d-.16);
+   addBreakablePart(propIdx,'wood',unit,b.x,.54,-b.y+b.d/2-.06,b.w-.12,.96,.09);
+   addBreakablePart(propIdx,'cream',unit,b.x,1.04,-b.y+b.d/2-.02,b.w+.04,.07,.24);
+   addBreakablePart(propIdx,'green',unit,b.x,b.h-.34,-b.y+b.d/2-.05,b.w-.12,.38,.09);
+   addBreakablePart(propIdx,'roof',unit,b.x,b.h-.08,-b.y,b.w+.38,.14,b.d+.38);
+   addBreakablePart(propIdx,'wood',unit,b.x,b.h+.05,-b.y,b.w+.42,.12,.22);
+   sign(b.id==='starter-kiosk'?'18TH STARTER\nHALFWAY HUT':'GROUNDS CREW\nTOOL SHED',0,b.h-.34,b.d/2+.01,b.w-.36,.32,'#eadcb3','#142e2b',intact);
+  }else if(b.kind==='crates'){
+   // Stacked timber supply crates + canvas tarp pallet
+   addBreakablePart(propIdx,'wood',unit,b.x,.06,-b.y,b.w,.12,b.d);
+   addBreakablePart(propIdx,'wood',unit,b.x-.52,.56,-b.y-.14,1.26,.88,1.35);
+   addBreakablePart(propIdx,'wood',unit,b.x+.58,.52,-b.y+.16,1.14,.80,1.28);
+   addBreakablePart(propIdx,'dark',unit,b.x-.52,.56,-b.y-.14,1.30,.10,1.39);
+   addBreakablePart(propIdx,'wood',unit,b.x-.08,1.36,-b.y-.04,1.44,.74,1.22);
+   addBreakablePart(propIdx,'green',unit,b.x+.12,1.78,-b.y+.04,1.62,.20,1.34);
+   addBreakablePart(propIdx,'brass',cylinder,b.x+.78,1.12,-b.y+.24,.18,.42,.18);
+   sign('TURF DRESSING\nKEEP DRY',-.08,1.36,.59,1.1,.34,'#dfd1a2','#23332d',intact);
+  }else if(b.kind==='wall-board'){
+   // Full-height championship leaderboard / marshal privacy wall
+   for(const sx of [-b.w*.42,b.w*.42]){
+    addBreakablePart(propIdx,'wood',unit,b.x+sx,.07,-b.y,.24,.14,b.d);
+    addBreakablePart(propIdx,'wood',unit,b.x+sx,b.h/2,-b.y,.12,b.h,.12);
+    addBreakablePart(propIdx,'brass',unit,b.x+sx,b.h+.04,-b.y,.15,.06,.15);
+   }
+   addBreakablePart(propIdx,'green',unit,b.x,b.h*.54,-b.y,b.w-.12,b.h*.82,.14);
+   addBreakablePart(propIdx,'wood',unit,b.x,b.h-.05,-b.y,b.w+.16,.11,.36);
+   const wallLbl=b.id==='marshal-booth'?'18TH GREEN · MARSHAL\nQUIET PLEASE':'INVITATIONAL\nLEADERBOARD';
+   sign(wallLbl,0,b.h*.58,.085,b.w-.36,b.h*.56,'#e8dcb2','#132c28',intact);
+   const backLbl=sign(wallLbl,0,b.h*.58,-.085,b.w-.36,b.h*.56,'#e8dcb2','#132c28',intact);backLbl.rotation.y=Math.PI;
+  }else if(b.kind==='hedge'){
+   // Timber planter box + thick clipped topiary boxwood screen
+   addBreakablePart(propIdx,'wood',unit,b.x,.26,-b.y,b.w,.52,b.d);
+   addBreakablePart(propIdx,'dark',unit,b.x,.48,-b.y,b.w+.06,.06,b.d+.06);
+   addBreakablePart(propIdx,'moss',unit,b.x,1.08,-b.y,b.w-.14,1.16,b.d-.14);
+   addBreakablePart(propIdx,'green',unit,b.x,1.72,-b.y,b.w-.36,.38,b.d-.28);
+  }else if(b.kind==='fence'){
+   // White championship timber rail run
+   for(const fx of [-1.5,-.5,.5,1.5]){
+    addBreakablePart(propIdx,'cream',unit,b.x+fx*(b.w/3.2),b.h/2,-b.y,.11,b.h,.11);
+    addBreakablePart(propIdx,'brass',unit,b.x+fx*(b.w/3.2),b.h+.03,-b.y,.13,.05,.13);
+   }
+   for(const fy of [.42,.82,1.2])addBreakablePart(propIdx,'cream',unit,b.x,fy,-b.y,b.w,.09,.05);
+  }else if(b.kind==='board'){
+   for(const x of [-b.w*.4,b.w*.4]){addBreakablePart(propIdx,'wood',unit,b.x+x,b.h/2,-b.y,.11,b.h,.11);addBreakablePart(propIdx,'wood',unit,b.x+x,.06,-b.y,.22,.12,b.d);}
+   addBreakablePart(propIdx,'green',unit,b.x,b.h*.64,-b.y,b.w,b.h*.68,.13);sign('FINAL REVIEW\nSTAGE CHECK',0,b.h*.64,.075,b.w-.16,b.h*.54,'#e2d6ac','#142e2b',intact);
   }else{
    const top=b.kind==='table'?.85:.5;addBreakablePart(propIdx,'wood',unit,b.x,top,-b.y,b.w,.12,b.d);
    for(const x of [-b.w*.4,b.w*.4])for(const z of [-b.d*.35,b.d*.35])addBreakablePart(propIdx,'metal',unit,b.x+x,top/2,-b.y+z,.09,top,.09);
    if(b.kind==='bench')addBreakablePart(propIdx,'wood',unit,b.x,.9,-b.y-b.d*.4,b.w,.35,.1);
    else{addBreakablePart(propIdx,'cream',unit,b.x+.35,.99,-b.y+.1,.5,.12,.35);addBreakablePart(propIdx,'brass',cylinder,b.x-.45,1.05,-b.y-.15,.09,.28,.09);}
   }
-  const pieces=[];for(let i=0;i<8;i++){const m=box(i%3?'wood':'metal',0,0,0,b.w*(i%3?.36:.1),.08,b.d*.28,debris);m.userData.dynamic=true;pieces.push(m);}
-  return {data:b,intact,debris,pieces};
+  const nPieces=b.cover?14:8,debrisMat=i=>b.kind==='hedge'?(i%2?'moss':'wood'):b.kind==='fence'?'cream':i%4===0?'green':i%3?'wood':'metal';
+  for(let i=0;i<nPieces;i++){
+   const dm=debrisMat(i);if(!debrisPool.has(dm))debrisPool.set(dm,[]);
+   debrisPool.get(dm).push({propIdx,pieceIdx:i,sx:b.w*(i%3?.34:.12),sy:.085,sz:Math.max(.22,b.d*.28)});
+  }
+  return {data:b,intact,debris};
  });
  for(const {mat,geo,items}of breakablePool.values()){
   const m=new THREE.InstancedMesh(geo,materials[mat],items.length);m.name='FinalCutBreakable-'+mat;
@@ -421,7 +574,16 @@ export async function createFinalCutScene(canvas,onProgress=()=>{}){
   m.computeBoundingSphere();m.updateMatrix();m.matrixAutoUpdate=false;scene.add(m);atlasResources.push(m);
   breakableSlots.push({mesh:m,items});
  }
- let lastBrokenMask=0;
+ const debrisSlots=[];
+ for(const [mat,items]of debrisPool){
+  const m=new THREE.InstancedMesh(unit,materials[mat],items.length);m.name='FinalCutDebris-'+mat;
+  m.frustumCulled=false;m.visible=false;m.updateMatrix();m.matrixAutoUpdate=false;
+  dummy.position.set(0,-10,0);dummy.rotation.set(0,0,0);dummy.scale.set(0,0,0);dummy.updateMatrix();
+  for(let i=0;i<items.length;i++)m.setMatrixAt(i,dummy.matrix);
+  scene.add(m);atlasResources.push(m);
+  debrisSlots.push({mesh:m,items});
+ }
+ let lastBrokenMask=0,debrisSettledMask=0,debrisOwner=null;
  // Await the already-loaded atlas canvas before baking per-spray atlas UVs.
  Art.texture('rough-cut-needle-sprays-v1');await Promise.resolve();
  const landscape=createFinalCutLandscape(scene);
@@ -435,7 +597,8 @@ export async function createFinalCutScene(canvas,onProgress=()=>{}){
  // Fixed painted signs share one lit atlas and
  // draw. Mutable scoreboard/record/furniture signs keep their own parents.
  const estateDetail=buildFinalCutEstateDetail({box,cyl,mesh,unit,cylinder,sign});
- materials.refugeDamp=materials.moss.clone();materials.refugeDamp.opacity=.36;materials.refugeDamp.transparent=true;materials.refugeDamp.depthWrite=false;materials.refugeDamp.onBeforeCompile=materials.moss.onBeforeCompile;materials.refugeDamp.customProgramCacheKey=materials.moss.customProgramCacheKey;
+ const fairwayDetail=createFinalCutFairwayDetail(scene,{box,cyl,sign});
+ materials.refugeDamp=materials.moss.clone();materials.refugeDamp.opacity=.36;materials.refugeDamp.transparent=true;materials.refugeDamp.depthWrite=false;materials.refugeDamp.onBeforeCompile=materials.moss.onBeforeCompile;materials.refugeDamp.customProgramCacheKey=()=>materials.moss.customProgramCacheKey()+'-damp';
  const refugeInteriors=buildFinalCutRefugeInteriors({mesh,unit,cylinder});
  // Backing plates and corner fasteners follow each sign's actual final
  // orientation, including side-facing entrance labels; roof stencils stay paint.
@@ -510,6 +673,16 @@ export async function createFinalCutScene(canvas,onProgress=()=>{}){
   let reel;for(const p of RIG_WING_PARTS){if(p.id==='reel')reel=machinery.addReel(wingPartId(p,side),wing,side*p.side,p.height,-p.forward,p.w);else if(p.id==='lamp')lamps.add(wing,{...p,side:side*p.side},'wingLamp',0,wingPartId(p,side));else if(!bodywork.addWingPart(p,side,wing,wingPartId(p,side)))audit(wingPartId(p,side),box(p.material,side*p.side,p.height,-p.forward,p.w,p.h,p.d,wing));}
   wings.push({wing,reel,side});
  }
+ // Jagged sheared hinge knuckle & torn hydraulic hose stubs revealed when a wing breaks off.
+ const tornWingStubs=[-1,1].map(side=>{
+  const g=new THREE.Group();g.position.set(side*RIG_BANK.hinge,RIG_BANK.height,-RIG_BANK.forward);g.visible=false;body.add(g);
+  mesh('dark',unit,side*.08,.04,0,.22,.22,.56,g,0,0,side*-.22);
+  mesh('metal',unit,side*.19,.08,-.08,.26,.11,.24,g,.18,side*.24,side*-.38);
+  mesh('metal',cylinder,side*.22,.16,.14,.036,.38,.036,g,.42,0,side*-.68);
+  mesh('brass',cylinder,side*.31,.06,.22,.028,.06,.028,g,0,0,Math.PI/2);
+  mesh('dark',cylinder,side*.18,-.14,-.18,.024,.36,.024,g,.35,0,side*.45);
+  return g;
+ });
  const hydraulics=createFinalCutHydraulics(body,materials,audit);
  const boss=createFinalCutBoss(body,wings,wheels,machineMaterial);
  const headlights=createFinalCutHeadlights(renderer,body,{software});
@@ -587,13 +760,13 @@ export async function createFinalCutScene(canvas,onProgress=()=>{}){
     const batch=new THREE.Mesh(merged,parts[0].material);batch.name='RigidBatch';batch.castShadow=parts[0].castShadow;batch.receiveShadow=parts[0].receiveShadow;batch.raycast=()=>{};
     const defaultShadows=parts.map(m=>m.castShadow);
     let normalState=true;
-    refreshRigidBatches.push(()=>{normalState=true;for(let i=0;i<parts.length;i++){const m=parts[i];if(!m.visible||(m.parent&&!m.parent.visible)||m.castShadow!==defaultShadows[i]){normalState=false;break;}}});
+    refreshRigidBatches.push(()=>{if(!parent.visible)return;normalState=true;for(let i=0;i<parts.length;i++){const m=parts[i];if(!m.visible||(m.parent&&!m.parent.visible)||m.castShadow!==defaultShadows[i]){normalState=false;break;}}});
     const batchCull=batch.intersectsFrustum;batch.intersectsFrustum=function(frustum){return normalState&&batchCull.call(this,frustum);};
     for(const m of parts){const origCull=m.intersectsFrustum;m.intersectsFrustum=function(frustum){return !normalState&&origCull.call(this,frustum);};}
     parent.add(batch);
    }
   }
-  batchRigidGroup(body,new Set([rider,steering,cutControl,...wheels,...wings.map(w=>w.wing),...engine.fans]));
+  batchRigidGroup(body,new Set([rider,steering,cutControl,...wheels,...wings.map(w=>w.wing),...tornWingStubs,...engine.fans]));
   const gearSet=new Set(boss.gears);for(const w of wings)batchRigidGroup(w.wing,gearSet);
  }
  // Fixed scenery never moves after it is built: compose its matrices once
@@ -605,17 +778,30 @@ export async function createFinalCutScene(canvas,onProgress=()=>{}){
  if(shadowProxies){for(const m of staticMeshes)shadowProxies.instanced(m);const reeds=scene.getObjectByName('AmbushReedScreens');if(reeds&&reeds.onBeforeShadow===THREE.Mesh.prototype.onBeforeShadow)shadowProxies.indexed(reeds,{pivot:'reedRoot',view:true,margin:box=>new THREE.Vector3(3.1,box.max.y*.12+.01,2.56)});shadowProxies.finish();}
  await Promise.resolve();
  onProgress('Preparing lamps, water and shadows…',.8);
- const riderSkip=new Set();rider.traverse(o=>riderSkip.add(o));
- const warmHidden=[];scene.traverse(o=>{if(!riderSkip.has(o)&&!o.visible)warmHidden.push(o);});
+ const riderSkip=new Set(),riderHidden=[];
+ rider.traverse(o=>{riderSkip.add(o);if(!o.isLight&&!o.visible)riderHidden.push([o,o.visible,o.frustumCulled]);});
+ const warmHidden=[],warmDescendants=[];scene.traverse(o=>{if(!riderSkip.has(o)&&!o.isLight&&!o.visible){warmHidden.push(o);o.traverse(c=>{if(c!==o&&c.isMesh)warmDescendants.push([c,c.frustumCulled]);});}});
  const savedVis=warmHidden.map(o=>o.visible),savedCull=warmHidden.map(o=>o.frustumCulled),savedCnt=warmHidden.map(o=>o.isInstancedMesh?o.count:0);
- warmHidden.forEach(o=>{o.visible=true;if(o.isMesh)o.frustumCulled=false;if(o.isInstancedMesh)o.count=Math.max(1,o.count);});
- await renderer.compileAsync(backdrop.scene,backdrop.camera);
- await renderer.compileAsync(scene,camera);
- onProgress('Preparing moving light and shelter shadows…',.94);
- renderer.setSize(1,1,false);for(const light of headlights.lights)light.shadow.needsUpdate=true;
+ warmHidden.forEach(o=>{o.visible=true;if(o.isMesh)o.frustumCulled=false;if(o.isInstancedMesh)o.count=Math.max(1,o.instanceMatrix?.count||1);});
+ for(const [c]of warmDescendants)c.frustumCulled=false;
+ for(const [o]of riderHidden){o.visible=true;if(o.isMesh)o.frustumCulled=false;}
+ try{
+  await renderer.compileAsync(backdrop.scene,backdrop.camera);
+  await renderer.compileAsync(scene,camera);
+ }finally{
+  for(const [o,vis,culled]of riderHidden){o.visible=vis;if(o.isMesh)o.frustumCulled=culled;}
+ }
+ onProgress('Preparing moving light and shelter shadows…',.9);
+ const initW=canvas.clientWidth||1280,initH=canvas.clientHeight||720;
+ renderQuality=finalCutRenderSize(initW,initH,{tier:initialTier||visualTier(readRecord(VISUAL_KEY).tier),resolution:(Number.isFinite(initialResolution)?initialResolution:1)*(initialQuality?.resolution||1),software});
+ width=renderQuality.width;height=renderQuality.height;renderer.setSize(width,height,false);camera.aspect=initW/Math.max(1,initH);camera.updateProjectionMatrix();
+ for(const light of headlights.lights)light.shadow.needsUpdate=true;
+ const warmVp=renderer.getViewport(new THREE.Vector4()),warmScissor=renderer.getScissor(new THREE.Vector4()),warmScissorTest=renderer.getScissorTest();
  // Warm all 8 compass sightlines, world-parented boarding Joe + cab Joe, and every
  // hidden gameplay shader/VAO during loading so live phase transitions never hitch.
- {rig.position.set(24.6,0,-26);rig.rotation.y=Math.PI/2;rig.updateMatrixWorld(true);
+ try{
+  renderer.setViewport(0,0,1,1);renderer.setScissor(0,0,1,1);renderer.setScissorTest(true);
+  rig.position.set(24.6,0,-26);rig.rotation.y=Math.PI/2;rig.updateMatrixWorld(true);
   const warmFeet=[{x:25.05,y:23.92,height:.12,yaw:-Math.PI/2,step:null},{x:25.05,y:24.14,height:.12,yaw:-Math.PI/2,step:null}];
   const warmBase={won:false,time:0,stage:0,ending:{age:0,joe:{phase:'cab'}},rig:{x:24.6,y:26,yaw:-Math.PI/2,deployment:0,phase:'waiting',age:0,speed:0,steering:0}};
   joeActor.update({...warmBase,arrival:{age:1,joe:{phase:'walk',x:25.05,y:20,yaw:0,walk:.4,speed:1.6,settle:0,climb:0,feet:warmFeet}}},false);
@@ -630,11 +816,13 @@ export async function createFinalCutScene(canvas,onProgress=()=>{}){
     moonlight.shadow.needsUpdate=true;for(const light of shadowLights)light.shadow.needsUpdate=true;
     camera.position.set(wx,4,wz+12);camera.lookAt(wx,1.5,wz-20);camera.updateMatrixWorld();
     renderer.render(scene,camera);
+    await waitForGPU(renderer);await yieldPreparation();
    }
    moonlight.target.position.set(0,0,0);moonlight.position.set(-28,28,-72);
    moonlight.updateMatrixWorld();moonlight.target.updateMatrixWorld();
    moonlight.shadow.needsUpdate=true;
   }
+  onProgress('Preparing moving light and shelter shadows…',.95);
   camera.position.set(-2,6.45,0);
   joeActor.update({...warmBase,arrival:{age:16.3,joe:{phase:'cab',x:25.05,y:23.92,yaw:-Math.PI/2,walk:10,speed:0,climb:1}}},false);
   actorCulling.update();
@@ -643,12 +831,17 @@ export async function createFinalCutScene(canvas,onProgress=()=>{}){
    const ang=a*Math.PI/4;
    camera.lookAt(-2+Math.sin(ang)*40,4.5,-Math.cos(ang)*40);camera.updateMatrixWorld();
    backdrop.update(camera,0,false,false);renderer.render(backdrop.scene,backdrop.camera);renderer.render(scene,camera);
+   if(a===3||a===7){await waitForGPU(renderer);await yieldPreparation();}
   }
+ }finally{
+  renderer.setViewport(warmVp);renderer.setScissor(warmScissor);renderer.setScissorTest(warmScissorTest);
+  for(const [c,culled]of warmDescendants)c.frustumCulled=culled;
   warmHidden.forEach((o,i)=>{o.visible=savedVis[i];o.frustumCulled=savedCull[i];if(o.isInstancedMesh)o.count=savedCnt[i];});
   rig.position.set(0,0,0);rig.rotation.y=0;rig.updateMatrixWorld(true);
   camera.position.set(0,0,0);camera.rotation.set(0,0,0,'YXZ');camera.updateMatrixWorld();
  }
- gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4));
+ if(!software)await finish.warmAsync(width,height);
+ await waitForGPU(renderer);
  onProgress('Preparing moving light and shelter shadows…',1);
  return {finish,setQuality,effects,inspect:()=>({scene,camera,renderer,moonlight,headlights}),rigGeometry(){
   scene.updateMatrixWorld(true);const v=new THREE.Vector3(),matrix=new THREE.Matrix4(),instanceMatrix=new THREE.Matrix4();
@@ -676,40 +869,53 @@ export async function createFinalCutScene(canvas,onProgress=()=>{}){
   }
   // Staged entry, capture and victory moves are view-only and never run in
   // reduced motion or under the deterministic test clock.
-  if(cameraCues.apply(camera,r,prefs)){lastFov=camera.fov;camera.updateProjectionMatrix();}
+  const cueOverride=cameraCues.apply(camera,r,prefs);
+  if(cueOverride){lastFov=camera.fov;camera.updateProjectionMatrix();}
   // Impact shake: a few centimetres and a fraction of a degree, view only.
-  if(feel&&fx.shake>0&&r.mode!=='caught'){const k=fx.shake;camera.position.x+=fx.shakeX*k*.035;camera.position.y+=fx.shakeY*k*.03;camera.rotation.z+=fx.shakeX*k*.012;camera.rotation.x+=fx.shakeY*k*.009;}
+  if(feel&&!cueOverride&&fx.shake>0&&r.mode!=='caught'){const k=fx.shake;camera.position.x+=fx.shakeX*k*.035;camera.position.y+=fx.shakeY*k*.03;camera.rotation.z+=fx.shakeX*k*.012;camera.rotation.x+=fx.shakeY*k*.009;}
   // Photo mode: a free camera near the paused viewpoint.
   if(prefs.photo){const ph=prefs.photo;photoEuler.set(clamp(camera.rotation.x+ph.pitch,-1.45,1.45),camera.rotation.y+ph.yaw,0);camera.quaternion.setFromEuler(photoEuler);camera.position.x+=ph.x;camera.position.z+=ph.z;camera.position.y=Math.max(.35,camera.position.y+ph.y);camera.fov=lastFov=clamp(ph.fov,18,85);if(hadViewOffset){camera.clearViewOffset();hadViewOffset=false;}camera.updateProjectionMatrix();}
   const j=r.rig;rig.position.set(j.x,0,-j.y);rig.rotation.y=-j.yaw;
-  const wash=courseLightState(r);
+  const wash=courseLightState(r),openBanks=openingBankLevels(r);
   camera.updateMatrixWorld();
   {const finaleNow=cameraCues.finale(),tell=feel?ambushTell(r):null;
    // A failing bank: the floodlights nearest his reeds stutter before a charge.
    let failing=-1;if(tell){let best=1e9;FLOOD_MASTS.forEach((m,i)=>{const d=(m.x-tell.x)**2+(m.y-tell.y)**2;if(d<best){best=d;failing=i;}});}
-   for(let i=0;i<4;i++)bankNow[i]=finaleNow.banks[i]*(i===failing?(Math.sin(r.time*47)+Math.sin(r.time*31+1.3)>.35?.3:.92):1);
+   const overloaded=!r.won&&(r.stage||0)>=2&&!prefs.reduced;
+   for(let i=0;i<4;i++){
+    const reedFlicker=i===failing?(Math.sin(r.time*47)+Math.sin(r.time*31+1.3)>.35?.3:.92):1;
+    const shortOut=overloaded&&(i===1||i===2)?(i===1?.32+.18*Math.sin(r.time*19):Math.sin(r.time*29+2.1)>.55?.45:.88):1;
+    bankNow[i]=finaleNow.banks[i]*openBanks[i]*reedFlicker*shortOut;
+   }
+   const wreckedFences=fairwayDetail.update(r,prefs.reduced);
    const near=fx.action&&!prefs.photo?{x:fx.action.x,z:-fx.action.y,h:groundHeight(fx.action)+(fx.action.h?Math.min(1.25,fx.action.h*.7):1.05)}:null;
-   const lean=effects.update(r,{reduced:prefs.reduced,wash:wash*finaleNow.dim,bankLevels:bankNow,fog:scene.fog,action:near,birds:fx.birds,feel,photo:!!prefs.photo});
-   if(feel&&!prefs.photo&&r.mode!=='caught'&&(lean.pitch||lean.height)){camera.rotation.x+=lean.pitch;camera.position.y+=lean.height;camera.updateMatrixWorld();}}backdrop.update(camera,r.time,prefs.reduced,r.mode==='paused');
-  // The closing scene only ever scales these existing lights and colours.
-  const finale=cameraCues.finale();
-  skyLight.intensity=.12+.98*wash*finale.dim+.75*finale.dawn;skyLight.color.copy(nightSky).lerp(dawnSky,finale.dawn);moonlight.intensity=(.04+1.66*wash*finale.dim)*(1-backdrop.moonCoverage()*.3);
+   const lean=effects.update(r,{reduced:prefs.reduced,wash:wash*finaleNow.dim,bankLevels:bankNow,fog:scene.fog,action:near,birds:fx.birds,wreckedFences,feel,photo:!!prefs.photo});
+   if(feel&&!cueOverride&&!prefs.photo&&r.mode!=='caught'&&(lean.pitch||lean.height)){camera.rotation.x+=lean.pitch;camera.position.y+=lean.height;camera.updateMatrixWorld();}}backdrop.update(camera,r.time,prefs.reduced,r.mode==='paused');
+  // Deepen pre-reveal darkness through waiting and the 2.65s aerial flyover so Joe
+  // sits shrouded in shadow until the cab spotlight, headlamps, and stadium banks strike.
+  const finale=cameraCues.finale(),darkCover=!r.openingSeen&&j.phase==='waiting'&&!r.arrival.requested?1:j.phase==='reveal'?1-clamp((j.age-3.8)/3.2,0,1):0;
+  let arcFlash=0;if(j.phase==='reveal'&&!prefs.reduced)for(const bt of [4.8,5.55,6.3,7.05]){const d=j.age-bt;if(d>0&&d<.22)arcFlash=Math.max(arcFlash,Math.sin(d/.22*Math.PI)*.18);}
+  skyLight.intensity=(.14-.098*darkCover)+(.64*wash+arcFlash)*finale.dim+.78*finale.dawn;skyLight.color.copy(nightSky).lerp(dawnSky,finale.dawn);moonlight.intensity=((.08-.065*darkCover)+(1.28*wash+arcFlash*1.4)*finale.dim)*(1-backdrop.moonCoverage()*.3);
   clubhouse.update(wash*finale.dim,finale.dawn,r.time,prefs.reduced);
-  // The moon map recentres in 1.5 m steps (64 whole texels, so it never
-  // shimmers). It is redrawn every frame while anything that moves on its own
-  // is inside it (the rig, Joe aboard or on foot, a sliding gate) and whenever
-  // it recentres; with only swaying plants in it, every fourth frame.
-  const snap=48/2048*128,mx=Math.round(r.player.x/snap)*snap,mz=Math.round(-r.player.y/snap)*snap,moonMoved=mx!==moonAt.x||mz!==moonAt.z,inMoon=o=>!!o&&Math.abs(o.x-mx)<34&&Math.abs(-o.y-mz)<34,gateMoving=r.arrival.gate>0&&r.arrival.gate<1||r.won&&r.ending.gate>0&&r.ending.gate<1;
-  const rigPose=`${j.x.toFixed(3)},${j.y.toFixed(3)},${j.yaw.toFixed(3)},${j.deployment.toFixed(3)},${r.won?r.ending.age.toFixed(2):0}`,rigMoved=rigPose!==moonAt.rigPose,nowInMoon=inMoon(j);moonAt.rigPose=rigPose;
+  // The moon map recentres in 3 m steps (128 whole texels, so it never shimmers)
+  // and anchors steady at (12,-21) during the opening flyover/reveal so aerial
+  // camera flight never thrashes 2048x2048 shadow updates.
+  const snap=48/2048*128,pinOpening=!r.openingSeen&&(j.phase==='reveal'||(j.phase==='announce'&&j.passSerial===0));
+  const mx=pinOpening?12:Math.round(camera.position.x/snap)*snap,mz=pinOpening?-21:Math.round(camera.position.z/snap)*snap,moonMoved=mx!==moonAt.x||mz!==moonAt.z,inMoon=o=>!!o&&Math.abs(o.x-mx)<34&&Math.abs(-o.y-mz)<34,gateMoving=r.arrival.gate>0&&r.arrival.gate<1||r.won&&r.ending.gate>0&&r.ending.gate<1;
+  const endAge=r.won?r.ending.age:0,wbNow=j.wingsBroken||0;
+  const rigMoved=Math.abs(j.x-(moonAt.rx??NaN))>1e-3||Math.abs(j.y-(moonAt.ry??NaN))>1e-3||Math.abs(j.yaw-(moonAt.ryaw??NaN))>1e-3||Math.abs(j.deployment-(moonAt.rdep??NaN))>1e-3||wbNow!==moonAt.rwb||Math.abs(endAge-(moonAt.rend??NaN))>.01;
+  moonAt.rx=j.x;moonAt.ry=j.y;moonAt.ryaw=j.yaw;moonAt.rdep=j.deployment;moonAt.rwb=wbNow;moonAt.rend=endAge;
+  const nowInMoon=inMoon(j);
   const activeJoe=!r.won&&r.arrival.joe.phase!=='cab'?r.arrival.joe:r.won&&r.ending.joe.phase!=='cab'?r.ending.joe:null;
-  const joeKey=activeJoe?`${activeJoe.phase},${activeJoe.x.toFixed(2)},${activeJoe.y.toFixed(2)},${(activeJoe.climb||0).toFixed(2)}`:'';
-  const joeMovable=wash>.05&&joeKey!==''&&joeKey!==moonAt.joeKey&&inMoon(activeJoe);moonAt.joeKey=joeKey;
+  const joeChanged=!!activeJoe&&(activeJoe.phase!==moonAt.jphase||Math.abs(activeJoe.x-(moonAt.jx??NaN))>.01||Math.abs(activeJoe.y-(moonAt.jy??NaN))>.01||Math.abs((activeJoe.climb||0)-(moonAt.jclimb??NaN))>.01);
+  moonAt.jphase=activeJoe?activeJoe.phase:'';moonAt.jx=activeJoe?.x;moonAt.jy=activeJoe?.y;moonAt.jclimb=activeJoe?.climb||0;
+  const joeMovable=wash>.05&&joeChanged&&inMoon(activeJoe);
   const rigInMoon=(wash>.05&&rigMoved&&(nowInMoon||moonAt.wasInMoon))||joeMovable||gateMoving;moonAt.wasInMoon=nowInMoon;
   if(moonMoved){moonAt.x=mx;moonAt.z=mz;moonlight.target.position.set(mx,0,mz);moonlight.position.set(mx-28,28,mz-72);}
   const reedsInMoon=wash>.05&&!prefs.reduced&&Math.abs(mx)>=6,rigStride=j.speed>0||gateMoving?3:6;
   if(!software&&quality.shadows&&(prefs.manual||moonMoved||lastRun!==r||(rigInMoon&&(moonAt.frame++%rigStride===0))||(reedsInMoon&&moonAt.frame++%10===0))){moonlight.shadow.needsUpdate=true;moonAt.redraws++;}
-  scene.fog.color.copy(nightFog).lerp(litFog,wash*finale.dim).lerp(dawnFog,finale.dawn*.5);
-  floodBanks.forEach((name,i)=>materials[name].color.copy(lampDark).lerp(lampWarm,wash*bankNow[i]));
+  scene.fog.color.copy(nightFog).multiplyScalar(1-.35*darkCover).lerp(litFog,wash*finale.dim).lerp(dawnFog,finale.dawn*.5);
+  floodBanks.forEach((name,i)=>materials[name].color.copy(lampDark).lerp(lampWarm,(j.phase==='reveal'?openBanks[i]:wash)*bankNow[i]));
   shadowFrustum.setFromProjectionMatrix(shadowProjection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
   const atmosphere=uneaseFrame(r,prefs.reduced),clothPoints=clothGeometry.attributes.position;bannerFold=atmosphere.fold;
   const clothTime=prefs.reduced||atmosphere.age!==null?-1:r.time,clothChanged=bannerFold!==lastClothFold||clothTime!==lastClothTime;
@@ -730,13 +936,23 @@ export async function createFinalCutScene(canvas,onProgress=()=>{}){
    }
   }
   const collapse=collapsePose(r.ending.age,prefs.reduced);
-  // Held in a hollow: the chassis settles and strains, then heaves out.
-  const mire=j.phase==='mired'?Math.min(1,j.age/1.1)*(1-Math.max(0,(j.age-5.6)/.9)):0;
-  body.position.y=r.won?-collapse.sink+collapse.shudder:-.2*mire+(mire&&!prefs.reduced?Math.sin(j.age*36)*.022*mire:0);body.rotation.z=r.won?collapse.roll:.05*mire;
+  // Staggered on a hydrant rupture: the chassis jolts and shudders in the geyser, then tears free.
+  const mire=j.phase==='mired'?Math.min(1,j.age/.45)*(1-Math.max(0,(j.age-2.1)/.7)):0;
+  const firstRev=!r.won&&!prefs.reduced&&!j.attack&&j.passSerial<=1&&(j.phase==='announce'||j.phase==='pass')?Math.sin(r.time*52)*(j.phase==='pass'?.014:.009):0;
+  body.position.y=r.won?-collapse.sink+collapse.shudder:-.16*mire+(mire&&!prefs.reduced?Math.sin(j.age*42)*.03*mire:firstRev);body.rotation.z=r.won?collapse.roll:.065*mire+firstRev*.6;
   const lampState=rigLampState(r);materials.wingLamp.color.copy(lampDark).lerp(lampWarm,lampState.marker);materials.headLamp.color.copy(lampDark).lerp(lampWarm,lampState.beam);
   const mechanics=machineryPose(r,prefs.reduced);centerReel.rotation.x=mechanics.reel;
-  for(const {wing,reel,side}of wings){wing.rotation.z=side*wingFoldAngle(j,side)+(r.won?side*collapse.wing*(side<0?1:.35):0);reel.rotation.x=mechanics.reel;}
-  hydraulics.update(-wings[0].wing.rotation.z,wings[1].wing.rotation.z);
+  const brokenLeft=(j.wingsBroken||0)>=1,brokenRight=(j.wingsBroken||0)>=2;
+  for(const {wing,reel,side}of wings){
+   const broken=side<0?brokenLeft:brokenRight;
+   wing.visible=!broken;
+   wing.rotation.z=side*wingFoldAngle(j,side)+(r.won?side*collapse.wing*(side<0?1:.35):0);
+   wing.rotation.x=0;
+   reel.rotation.x=mechanics.reel;
+  }
+  tornWingStubs[0].visible=brokenLeft;
+  tornWingStubs[1].visible=brokenRight;
+  hydraulics.update(-wings[0].wing.rotation.z,wings[1].wing.rotation.z,brokenLeft,brokenRight);
   boss.update(r);engine.update(r);
   wheels.forEach((w,k)=>w.rotation.set(mechanics.wheels[k],-rigWheelAngle(j,{side:w.position.x,forward:-w.position.z}),0,'YXZ'));tires.update(r);headlights.update(r,!!prefs.manual);if(!quality.shadows)for(const light of headlights.lights)light.shadow.needsUpdate=false;
   const acting=cabPerformance(r,prefs.reduced);steering.rotation.set(CAB.wheel.tilt,0,acting.wheel);cutControl.rotation.x=acting.lever;
@@ -748,13 +964,41 @@ export async function createFinalCutScene(canvas,onProgress=()=>{}){
   const drift=cameraCues.seconds();rough.update(r,prefs.reduced,drift);lastRun=r;
   staging.update(r,camera,{reduced:prefs.reduced,courseWash:wash,lampBeam:lampState.beam,engine:lampState.marker,drift,bankLevels:bankNow,firstLight:finale.dawn});
   {let brokenMask=0;for(let k=0;k<breakables.length;k++)if(r.broken.includes(breakables[k].data.id))brokenMask|=1<<k;
-   if(brokenMask!==lastBrokenMask){lastBrokenMask=brokenMask;
+   if(debrisOwner!==r){debrisOwner=r;lastBrokenMask=-1;debrisSettledMask=0;}
+   const maskChanged=brokenMask!==lastBrokenMask;
+   if(maskChanged){lastBrokenMask=brokenMask;debrisSettledMask&=brokenMask;
     for(const {mesh:m,items}of breakableSlots){items.forEach((p,i)=>{const hide=(brokenMask&(1<<p.propIdx))!==0;dummy.position.set(p.x,p.y,p.z);dummy.rotation.set(0,0,0);dummy.scale.set(hide?0:p.sx,hide?0:p.sy,hide?0:p.sz);dummy.updateMatrix();m.setMatrixAt(i,dummy.matrix);});m.instanceMatrix.needsUpdate=true;}
+    for(let k=0;k<breakables.length;k++){const b=breakables[k],broken=(brokenMask&(1<<k))!==0;b.intact.visible=!broken;b.debris.visible=broken;}
    }
-   for(let k=0;k<breakables.length;k++){const b=breakables[k],broken=(brokenMask&(1<<k))!==0;b.intact.visible=!broken;b.debris.visible=broken;if(broken){const age=prefs.reduced?1:r.breakTimes[b.data.id]===undefined?1:clamp((r.time-r.breakTimes[b.data.id])/.55,0,1);b.pieces.forEach((m,i)=>{m.position.set(Math.sin(i*7)*b.data.w*.5*age,.06+(1-age)*b.data.h*.6+Math.sin(age*Math.PI)*.45,Math.cos(i*5)*b.data.d*.7*age);m.rotation.set(.1*age,i*1.7*age,Math.sin(i)*.2*age);});}}
+   if(maskChanged||(brokenMask&~debrisSettledMask)!==0){
+    let nextSettled=debrisSettledMask;
+    const propAge=new Float32Array(breakables.length);
+    for(let k=0;k<breakables.length;k++){
+     if((brokenMask&(1<<k))===0)continue;
+     const d=breakables[k].data,dur=d.cover?.72:.55;
+     const age=prefs.reduced||r.breakTimes[d.id]===undefined?1:clamp((r.time-r.breakTimes[d.id])/dur,0,1);
+     propAge[k]=age;if(age>=1)nextSettled|=1<<k;
+    }
+    for(const {mesh:m,items}of debrisSlots){
+     m.visible=brokenMask!==0;
+     if(brokenMask!==0||maskChanged){
+      for(let s=0;s<items.length;s++){
+       const it=items[s],k=it.propIdx;
+       if((brokenMask&(1<<k))===0){dummy.position.set(0,-10,0);dummy.rotation.set(0,0,0);dummy.scale.set(0,0,0);}
+       else{const b=breakables[k].data,age=propAge[k],i=it.pieceIdx,spread=b.cover?.95:.5;
+        dummy.position.set(b.x+Math.sin(i*7.3)*b.w*spread*age,.06+(1-age)*b.h*.65+Math.sin(age*Math.PI)*(b.cover?.95:.45),-b.y+Math.cos(i*5.1)*Math.max(1.2,b.d)*spread*age);
+        dummy.rotation.set(.25*age,i*1.7*age,Math.sin(i*2.1)*.35*age);
+        dummy.scale.set(it.sx,it.sy,it.sz);}
+       dummy.updateMatrix();m.setMatrixAt(s,dummy.matrix);
+      }
+      m.instanceMatrix.needsUpdate=true;
+     }
+    }
+    debrisSettledMask=nextSettled;
+   }
   }
   clippings.visible=!prefs.reduced&&j.phase==='pass'&&j.speed>0;
-  if(clippings.visible){let count=0;const sn=Math.sin(j.yaw),cs=Math.cos(j.yaw);for(let i=0;i<72;i++){const t=(r.time*2+i*.173)%1,across=Math.sin(i*13)*5.2,along=1.3-t*2.6,y=j.y+cs*along-sn*across,x=j.x+sn*along+cs*across;clipFrom.x=j.x+sn*1.3+cs*across;clipFrom.y=j.y+cs*1.3-sn*across;const active=SECTORS.some(s=>inside(clipFrom,s));dummy.position.set(x,.16+Math.sin(t*Math.PI)*(1+(i%4)*.15),-y);dummy.rotation.set(t*5,i*1.3,t*3);dummy.scale.setScalar(active?.16:0);dummy.updateMatrix();clippings.setMatrixAt(i,dummy.matrix);if(active)count++;}clippings.visible=count>0;if(count>0)clippings.instanceMatrix.needsUpdate=true;}
+  if(clippings.visible){let count=0;const sn=Math.sin(j.yaw),cs=Math.cos(j.yaw),violentFirst=!j.attack&&j.passSerial===1;for(let i=0;i<72;i++){const t=(r.time*(violentFirst?3.3:2)+i*.173)%1,across=Math.sin(i*13)*5.2;if((brokenLeft&&across<-1.85)||(brokenRight&&across>1.85)){dummy.scale.setScalar(0);dummy.updateMatrix();clippings.setMatrixAt(i,dummy.matrix);continue;}const along=1.3-t*(violentFirst?3.4:2.6),y=j.y+cs*along-sn*across,x=j.x+sn*along+cs*across;clipFrom.x=j.x+sn*1.3+cs*across;clipFrom.y=j.y+cs*1.3-sn*across;const active=violentFirst||SECTORS.some(s=>inside(clipFrom,s));dummy.position.set(x,.16+Math.sin(t*Math.PI)*(violentFirst?1.55+(i%4)*.22:1+(i%4)*.15),-y);dummy.rotation.set(t*6,i*1.3,t*4);dummy.scale.setScalar(active?(violentFirst?.22:.16):0);dummy.updateMatrix();clippings.setMatrixAt(i,dummy.matrix);if(active)count++;}clippings.visible=count>0;if(count>0)clippings.instanceMatrix.needsUpdate=true;}
   accessGate.position.x=ACCESS_GATE.x-4*(prefs.reduced?r.arrival.gate:overshoot(r.arrival.gate));for(const lamp of accessLamps)lamp.material=materials[r.arrival.open?'mint':'amber'];
   // The bypass lever is thrown, overshoots and settles; a restored run starts settled.
   {const target=r.pump?-1.25:0,dt=settle.run===r?clamp(r.time-settle.time,0,.05):0;if(settle.run!==r||prefs.reduced){settle.run=r;settle.lever=target;settle.leverSpeed=0;}else for(let k=0,n=Math.ceil(dt/.004)||0;k<n;k++){const h=dt/n;settle.leverSpeed+=((target-settle.lever)*210-settle.leverSpeed*13)*h;settle.lever+=settle.leverSpeed*h;}settle.time=r.time;lever.rotation.z=settle.lever;}
@@ -772,7 +1016,8 @@ export async function createFinalCutScene(canvas,onProgress=()=>{}){
   if(aimDots.visible){const plan=aim.plan,dotCount=Math.min(80,plan.points.length);aimDots.material=materials[plan.blocked?'amber':'mint'];aimTarget.material=aimMaterials[plan.blocked?'blocked':'clear'];aimDots.count=dotCount;
    for(let i=0;i<dotCount;i++){const p=plan.points[i];dummy.position.set(p.x,p.z,-p.y);dummy.rotation.set(0,0,0);dummy.scale.setScalar(.035);dummy.updateMatrix();aimDots.setMatrixAt(i,dummy.matrix);}aimDots.instanceMatrix.needsUpdate=true;aimTarget.position.set(plan.target.x,plan.target.z+.12,-plan.target.y);aimTarget.quaternion.copy(camera.quaternion);aimTarget.scale.setScalar(clamp(distance(r.player,plan.target)/16,.3,2));
   }
-  let spotUpdates=(!prefs.manual&&moonlight.shadow.needsUpdate)?1:0;
+  const maxSpotUpdates=software?1:2;
+  let spotUpdates=(!prefs.manual&&software&&moonlight.shadow.needsUpdate)?1:0;
   for(const light of shadowLights){
    light.getWorldPosition(shadowBounds.center);shadowBounds.radius=light.distance;
    if(!light.visible||light.intensity===0||!shadowFrustum.intersectsSphere(shadowBounds)){
@@ -780,7 +1025,7 @@ export async function createFinalCutScene(canvas,onProgress=()=>{}){
    }else{
     const want=light.shadow.needsUpdate||offscreenShadows.has(light);
     if(want){
-     if(!prefs.manual&&spotUpdates>=1){light.shadow.needsUpdate=false;offscreenShadows.add(light);}
+     if(!prefs.manual&&spotUpdates>=maxSpotUpdates){light.shadow.needsUpdate=false;offscreenShadows.add(light);}
      else{offscreenShadows.delete(light);light.shadow.needsUpdate=true;spotUpdates++;}
     }
    }
@@ -791,6 +1036,6 @@ export async function createFinalCutScene(canvas,onProgress=()=>{}){
   finish.setTension(fx.tension||0);finish.setPulse(fx.pulse||0);finish.setFlash(fx.flash||0,fx.flashColor);finish.apply(r.time);frameMs=performance.now()-start;submittedFrames++;
   if(!prefs.manual){fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);gl.flush();}
   return true;
- },stats:()=>({gpu,software,width,height,renderQuality,presentation:{submittedFrames,skippedFrames,pending:!!fence,offscreenShadows:offscreenShadows.size},backdrop:backdrop.stats(),draws:sceneDraws+backgroundDraws,backgroundDraws,triangles:sceneTriangles+backgroundTriangles,quality:{...quality},finish:{level:finish.level,applied:finish.applied},effects:effects.stats(),geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures,frameMs,actorCulling:actorCulling.stats(),headlights:headlights.stats(),maintenanceLight:maintenanceLight.stats(),cabLighting:cabLighting.stats(),refugeLighting:refugeLighting.stats(),courseLighting:{wash:lastRun?courseLightState(lastRun):0,ambient:skyLight.intensity,directional:moonlight.intensity,safety:safetyLight.intensity,refugeLights:refugeLights.length,moonShadow:!software,moonShadowSize:software?0:2048,moonRedraws:moonAt.redraws},reveal:lastRun?rigLampState(lastRun):null,ambushReeds:ambushReeds.stats(),landscape:landscape.stats(),verges:verges.stats(),courseContour:courseContour.stats(),estateDetail,refugeInteriors,mountedSigns,grandstand,irrigation:irrigation.stats(),pumpHardware:pumpHardware.stats(),boss:boss.stats(),engine:engine.stats(),tires:tires.stats(),lamps:lamps.stats(),bodywork:bodywork.stats(),machinery:machinery.stats(),hydraulics:hydraulics.stats(),surfaceScales,groundFinish:groundFinish.stats(),masonryBatching,staticBatching,banner:{fold:bannerFold,hemDepth:clothGeometry.attributes.position.getZ(84),hemHeight:clothGeometry.attributes.position.getY(84),pinnedDepth:clothGeometry.attributes.position.getZ(6),pinnedHeight:clothGeometry.attributes.position.getY(6)},rider:true,joe:joeActor.stats(),joeFinish:joeFinish.stats(),collapse:collapsePose(lastRun?.ending.age||0),roughSectors:rough.stats().sectors,mownTufts:rough.stats().mownTufts,standingTufts:rough.stats().standingTufts,rough:rough.stats(),staging:staging.stats(),cameraCue:cameraCues.stats(),brokenProps:breakables.filter(b=>b.debris.visible).length}),dispose(){if(fence){gl.deleteSync(fence);fence=null;}shadowProxies?.dispose();joeActor.dispose();joeFinish.dispose();backdrop.dispose();moonlight.shadow.map?.dispose();moonlight.shadow.mapPass?.dispose();boss.dispose();engine.dispose();tires.dispose();lamps.dispose();ambushReeds.dispose();headlights.dispose();maintenanceLight.dispose();cabLighting.dispose();refugeLighting.dispose();bodywork.dispose();hydraulics.dispose();machinery.dispose();machineMaterial.dispose();irrigation.dispose();basinArt.dispose();pumpHardware.dispose();landscape.dispose();verges.dispose();courseContour.dispose();pathways.dispose();clubhouse.dispose();groundFinish.dispose();staticMeshes.forEach(m=>m.dispose());renderer.dispose();scene.traverse(o=>o.geometry?.dispose());Object.values(materials).forEach(m=>m.dispose());staging.dispose();effects.dispose();finish.dispose?.();rough.dispose();clippingMaterial.dispose();clothMaterial.dispose();atlasResources.forEach(r=>r.dispose());}};
+ },stats:()=>({gpu,software,width,height,renderQuality,presentation:{submittedFrames,skippedFrames,pending:!!fence,offscreenShadows:offscreenShadows.size},backdrop:backdrop.stats(),draws:sceneDraws+backgroundDraws,backgroundDraws,triangles:sceneTriangles+backgroundTriangles,quality:{...quality},finish:{level:finish.level,applied:finish.applied},effects:effects.stats(),geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures,frameMs,actorCulling:actorCulling.stats(),headlights:headlights.stats(),maintenanceLight:maintenanceLight.stats(),cabLighting:cabLighting.stats(),refugeLighting:refugeLighting.stats(),courseLighting:{wash:lastRun?courseLightState(lastRun):0,ambient:skyLight.intensity,directional:moonlight.intensity,safety:safetyLight.intensity,refugeLights:refugeLights.length,moonShadow:!software,moonShadowSize:software?0:2048,moonRedraws:moonAt.redraws},reveal:lastRun?rigLampState(lastRun):null,ambushReeds:ambushReeds.stats(),landscape:landscape.stats(),verges:verges.stats(),courseContour:courseContour.stats(),estateDetail,fairwayDetail:fairwayDetail.stats(),refugeInteriors,mountedSigns,grandstand,irrigation:irrigation.stats(),pumpHardware:pumpHardware.stats(),boss:boss.stats(),engine:engine.stats(),tires:tires.stats(),lamps:lamps.stats(),bodywork:bodywork.stats(),machinery:machinery.stats(),hydraulics:hydraulics.stats(),surfaceScales,groundFinish:groundFinish.stats(),masonryBatching,staticBatching,banner:{fold:bannerFold,hemDepth:clothGeometry.attributes.position.getZ(84),hemHeight:clothGeometry.attributes.position.getY(84),pinnedDepth:clothGeometry.attributes.position.getZ(6),pinnedHeight:clothGeometry.attributes.position.getY(6)},rider:true,joe:joeActor.stats(),joeFinish:joeFinish.stats(),collapse:collapsePose(lastRun?.ending.age||0),roughSectors:rough.stats().sectors,mownTufts:rough.stats().mownTufts,standingTufts:rough.stats().standingTufts,rough:rough.stats(),staging:staging.stats(),cameraCue:cameraCues.stats(),brokenProps:breakables.filter(b=>b.debris.visible).length}),dispose(){if(fence){gl.deleteSync(fence);fence=null;}shadowProxies?.dispose();joeActor.dispose();joeFinish.dispose();backdrop.dispose();moonlight.shadow.map?.dispose();moonlight.shadow.mapPass?.dispose();boss.dispose();engine.dispose();tires.dispose();lamps.dispose();ambushReeds.dispose();headlights.dispose();maintenanceLight.dispose();cabLighting.dispose();refugeLighting.dispose();bodywork.dispose();hydraulics.dispose();machinery.dispose();machineMaterial.dispose();irrigation.dispose();basinArt.dispose();pumpHardware.dispose();landscape.dispose();verges.dispose();fairwayDetail.dispose();courseContour.dispose();pathways.dispose();clubhouse.dispose();groundFinish.dispose();staticMeshes.forEach(m=>m.dispose());renderer.dispose();scene.traverse(o=>o.geometry?.dispose());Object.values(materials).forEach(m=>m.dispose());staging.dispose();effects.dispose();finish.dispose?.();rough.dispose();clippingMaterial.dispose();clothMaterial.dispose();atlasResources.forEach(r=>r.dispose());}};
 }
 

@@ -9,6 +9,7 @@ import {TRIMMER,trimmerPose} from './under-green-trimmer.js';
 import {solveTwoBoneGrip} from './two-bone-ik.js';
 import {createPlantedFootwork,createWalkingSupports} from './under-green-footwork.js';
 import {createFootContactEvents} from './foot-contact-events.js';
+import {preloadJoeExpressions,createJoeExpressionRig,underGreenJoeExpression} from './joe-expression-maps.js';
 import * as THREE from './vendor/three/three.module.js';
 import {GLTFLoader} from './vendor/three/addons/loaders/GLTFLoader.js';
 // Longer steps retain the baked stance fraction and applied-distance timing.
@@ -18,11 +19,12 @@ const WALK_CYCLE=1.1,BAKED_CYCLE=.46/.62,HIP_FORWARD=.12,HIP_DROP=.04;
 const ARM_SCALE=1.18,PALM=.055,STOOP=.12;
 // Joe's shipped skinned model and original face/materials; the mower was
 // removed in the existing rider asset. The scythe is physical articulated art.
-const JOE_MODEL='./assets/models/joe-riding-pixel.glb';let joeModelBytes=null;
+const JOE_MODEL='./assets/models/joe-riding-pixel.glb';let joeModelBytes=null,joeExpressionJobs=null;
 // The walk-cycle shadow bake and the live actor each need their own parsed
 // rig, but the file is downloaded once and can start before scene building.
 export function preloadTrimmerJoe(){
  if(!joeModelBytes){joeModelBytes=fetch(JOE_MODEL).then(response=>{if(!response.ok)throw Error('Joe could not load. Reload to retry.');return response.arrayBuffer();});joeModelBytes.catch(()=>{});}
+ if(!joeExpressionJobs)joeExpressionJobs=preloadJoeExpressions();
  return joeModelBytes;
 }
 export async function createTrimmerJoe(scene,materials){
@@ -30,8 +32,9 @@ export async function createTrimmerJoe(scene,materials){
  const gltf=await new GLTFLoader().parseAsync(await preloadTrimmerJoe(),'./assets/models/');
  const finish=createJoeSurfaceFinish();
  const actor=gltf.scene;root.add(actor);let chest=null,head=null;const bones=new Map();
- let skinMap=null;actor.traverse(o=>{if(o.material?.name==='Skin')skinMap=o.material.map;});
- actor.traverse(o=>{if(o.name==='MowerRigidBody'||o.name.startsWith('Wheel'))o.visible=false;if(o.isBone)bones.set(o.name,o);if(o.name==='Chest')chest=o;if(o.name==='Head')head=o;if(o.isMesh){o.frustumCulled=false;const list=Array.isArray(o.material)?o.material:[o.material];o.material=list.map(m=>{if(m.map){m.map.magFilter=THREE.NearestFilter;m.map.minFilter=THREE.NearestMipmapLinearFilter;}const mat=finish.material(m),face=m.name==='Face'&&!!o.geometry.attributes.color&&!!skinMap;mat.onBeforeCompile=s=>{if(face){s.uniforms.joeSkin={value:skinMap};s.vertexShader='attribute vec3 color; varying float faceWeight; varying vec2 skinUv;\n'+s.vertexShader;s.vertexShader=s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nfaceWeight=color.r;skinUv=position.xy*1.2+vec2(.2);');s.fragmentShader='uniform sampler2D joeSkin; varying float faceWeight; varying vec2 skinUv;\n'+s.fragmentShader;}s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\n'+(face?'diffuseColor.rgb=mix(texture2D(joeSkin,fract(skinUv)).rgb,diffuseColor.rgb,clamp(faceWeight,0.,1.));':'')+'diffuseColor.rgb=pow(max(diffuseColor.rgb,vec3(0.)),vec3(.78));');};mat.customProgramCacheKey=()=>face?'ug-joe-face':'ug-joe-surface';finish.decorate(mat);return mat;});if(o.material.length===1)o.material=o.material[0];}});
+ let skinMap=null,faceMap=null;actor.traverse(o=>{if(o.material?.name==='Skin')skinMap=o.material.map;if(o.material?.name==='Face')faceMap=o.material.map;});
+ const expressionRig=await createJoeExpressionRig(faceMap,joeExpressionJobs);
+ actor.traverse(o=>{if(o.name==='MowerRigidBody'||o.name.startsWith('Wheel'))o.visible=false;if(o.isBone)bones.set(o.name,o);if(o.name==='Chest')chest=o;if(o.name==='Head')head=o;if(o.isMesh){o.frustumCulled=false;const list=Array.isArray(o.material)?o.material:[o.material];o.material=list.map(m=>{if(m.map){m.map.magFilter=THREE.NearestFilter;m.map.minFilter=THREE.NearestMipmapLinearFilter;}const mat=finish.material(m),face=m.name==='Face'&&!!o.geometry.attributes.color&&!!skinMap;mat.onBeforeCompile=s=>{if(face){s.uniforms.joeSkin={value:skinMap};Object.assign(s.uniforms,expressionRig.uniforms);s.vertexShader='attribute vec3 color; varying float faceWeight;\n'+s.vertexShader;s.vertexShader=s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nfaceWeight=color.r;');s.fragmentShader='uniform sampler2D joeSkin; uniform sampler2D joeExpressionFrom; uniform sampler2D joeExpressionTo; uniform float joeExpressionBlend; varying float faceWeight;\n'+s.fragmentShader;}s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',(face?'diffuseColor *= mix(texture2D(joeExpressionFrom,vMapUv),texture2D(joeExpressionTo,vMapUv),joeExpressionBlend);\ndiffuseColor.rgb=mix(joeSkinSample(joeSkin),diffuseColor.rgb,clamp(faceWeight,0.,1.));':'#include <map_fragment>\n')+'diffuseColor.rgb=pow(max(diffuseColor.rgb,vec3(0.)),vec3(.78));');};mat.customProgramCacheKey=()=>face?'ug-joe-face-v2':'ug-joe-surface-v2-'+m.name;finish.decorate(mat);return mat;});if(o.material.length===1)o.material=o.material[0];}});
  const mixer=new THREE.AnimationMixer(actor),clip=gltf.animations.find(a=>a.name.includes('PushWalk'))||gltf.animations[0],action=clip?mixer.clipAction(clip):null;
  const idleClip=gltf.animations.find(a=>a.name.includes('PlantedIdle')),idle=idleClip?mixer.clipAction(idleClip):null;action?.play();idle?.play();idle?.setEffectiveWeight(0);mixer.update(0);root.updateMatrixWorld(true);
  const basePose=[...bones.values()].map(bone=>({bone,position:bone.position.clone(),rotation:bone.quaternion.clone(),scale:bone.scale.clone()}));
@@ -147,11 +150,12 @@ export async function createTrimmerJoe(scene,materials){
   state.footPositions=['FootL','FootR'].map(name=>root.worldToLocal(bones.get(name).getWorldPosition(new THREE.Vector3())).toArray());
   const soundFeet=legs.map(l=>{const p=l.foot.getWorldPosition(new THREE.Vector3()),q=l.foot.getWorldQuaternion(new THREE.Quaternion());return {x:p.x,y:-p.z,height:soleHeight(l,p,q)};});
   finish.bind(actor,root,arms);finish.update(r,soundFeet);
+  expressionRig.set(underGreenJoeExpression(r));state.expression=expressionRig.stats();
   footEvents.update({owner:r,time:r.time,body:j,feet:soundFeet,phase:j.phase,enabled:root.visible&&['playing','aftermath'].includes(r.mode)});
   state.footsteps=footEvents.stats();state.soleContacts=soundFeet;state.soleHeights=soundFeet.map(f=>Math.round(f.height*1e9)/1e9);
   state.footPositions.forEach((p,i)=>{const height=Math.max(0,soundFeet[i].height),fade=Math.exp(-height*10);const center=root.worldToLocal(legs[i].foot.localToWorld(legs[i].soleCenter.clone()));footShadows[i].position.set(center.x,.004,center.z);footShadows[i].scale.set(.19+height*.12,.28+height*.12,1);footShadows[i].material.opacity=.34*fade;});state.contactShade=footShadows.map((mesh,i)=>({soleHeight:soundFeet[i].height,opacity:mesh.material.opacity,position:mesh.getWorldPosition(new THREE.Vector3()).toArray()}));state.headRotation=head?.getWorldQuaternion(new THREE.Quaternion()).toArray();
   const endpoint=([x,forward])=>{const v=body.localToWorld(new THREE.Vector3(x,TRIMMER.bladeHeight,-forward));return {x:v.x,y:-v.z,height:v.y};};
   state.blade={near:endpoint(SCYTHE_CONTACT.near),far:endpoint(SCYTHE_CONTACT.far)};state.pose=j.phase;state.walkWeight=blend;state.turnHeading=j.yaw;
 
- },shadowCasters(){const meshes=[];for(const group of [actor,tool])group.traverseVisible(o=>{if(o.isMesh)meshes.push(o);});return meshes;},drainFootsteps:()=>footEvents.drain(),inspectMeshPoints(){root.updateMatrixWorld(true);const points=[],point=new THREE.Vector3();for(const [group,kind]of [[actor,'body'],[tool,'weapon']])group.traverse(mesh=>{if(!mesh.isMesh||!mesh.visible)return;for(let i=0;i<mesh.geometry.attributes.position.count;i++){mesh.getVertexPosition(i,point).applyMatrix4(mesh.matrixWorld);points.push({kind,x:point.x,y:-point.z,height:point.y,radius:.012});}});return points;},stats:()=>({model:'joe-riding-pixel.glb',weapon:'grass-scythe',scythe:scythe.stats(),surfaces:finish.stats(),animated:!!action,grip:'two-bone IK',...state}),dispose(){finish.dispose();scythe.dispose();mixer.stopAllAction();footShadows.forEach(m=>m.material.dispose());root.traverse(o=>{o.geometry?.dispose();});root.removeFromParent();}};
+ },prepare(renderer){expressionRig.prepare(renderer);},shadowCasters(){const meshes=[];for(const group of [actor,tool])group.traverseVisible(o=>{if(o.isMesh)meshes.push(o);});return meshes;},drainFootsteps:()=>footEvents.drain(),inspectMeshPoints(){root.updateMatrixWorld(true);const points=[],point=new THREE.Vector3();for(const [group,kind]of [[actor,'body'],[tool,'weapon']])group.traverse(mesh=>{if(!mesh.isMesh||!mesh.visible)return;for(let i=0;i<mesh.geometry.attributes.position.count;i++){mesh.getVertexPosition(i,point).applyMatrix4(mesh.matrixWorld);points.push({kind,x:point.x,y:-point.z,height:point.y,radius:.012});}});return points;},stats:()=>({model:'joe-riding-pixel.glb',weapon:'grass-scythe',scythe:scythe.stats(),surfaces:finish.stats(),animated:!!action,grip:'two-bone IK',...state}),dispose(){expressionRig.dispose();finish.dispose();scythe.dispose();mixer.stopAllAction();footShadows.forEach(m=>m.material.dispose());root.traverse(o=>{o.geometry?.dispose();});root.removeFromParent();}};
 }

@@ -20,17 +20,17 @@
   <meta name="twitter:card" content="summary_large_image">
   <link rel="canonical" href="https://willtran87.github.io/project-rough-cut/">
   <title>Rough Cut &mdash; A Joe Horror Game</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23050b07'/%3E%3Cpath d='M4 4h24v24H4z' fill='%23142618' stroke='%23d87532' stroke-width='2'/%3E%3Cpath d='M8 22L23 7l2 3L10 25z' fill='%23e9dfb7'/%3E%3C/svg%3E">
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg?v=20261130-grass">
   <link rel="preload" as="image" href="./assets/optimized/rough-cut-opening.webp" fetchpriority="high">
   <link rel="preload" as="image" href="./assets/optimized/rough-cut-grass-curtain.webp" fetchpriority="high">
   <link rel="stylesheet" href="./styles.css?v=20261112-course-results">
-  <link rel="stylesheet" href="./quality-ui.css?v=20261129-polish">
+  <link rel="stylesheet" href="./quality-ui.css?v=20261201-victory">
   <link rel="stylesheet" href="./course-settings.css?v=20261112-course-settings">
   <link rel="stylesheet" href="./course-menu.css?v=20261129-polish">
   <link rel="stylesheet" href="./course-menu-materials.css?v=20261115-progression">
   <link rel="stylesheet" href="./opening-story.css?v=20261114-idle-screens">
-  <link rel="stylesheet" href="./launch-screens.css?v=20261129-polish"><script src="./launch-screens.js?v=20261129-polish"></script><link rel="stylesheet" href="./game-theme.css?v=20261129-reset"><script src="./game-theme.js?v=20261129-reset"></script><script src="./campaign-progress.js?v=20261129-reset"></script>
-  <link rel="stylesheet" href="./launch-motion.css?v=20261117-crossfade"><script src="./launch-motion.js?v=20261116-living-stills"></script>
+  <link rel="stylesheet" href="./launch-screens.css?v=20261130-loading"><script src="./launch-screens.js?v=20261201-review"></script><link rel="stylesheet" href="./game-theme.css?v=20261201-living"><script src="./game-theme.js?v=20261201-review"></script><script src="./campaign-progress.js?v=20261129-reset"></script>
+  <link rel="stylesheet" href="./launch-motion.css?v=20261201-living"><script src="./launch-motion.js?v=20261116-living-stills"></script>
   <link rel="stylesheet" href="./course-menu-motion.css?v=20261117-crossfade"></head>
 <body>
   <main id="game-shell">
@@ -51,23 +51,28 @@
     <button id="study-launch" hidden>Field journal &amp; playtest</button>
     <button id="photo-launch" type="button" hidden>Photo mode (P)</button>
     <div id="course-loading" role="status" aria-live="polite" aria-atomic="true" hidden>
-      <div class="course-loading-stage">
-        <div class="course-loading-plate">
-          <img class="course-loading-art" src="./assets/menu/night-order-scene.webp" width="1672" height="941" alt="" decoding="async">
-          <div class="course-loading-fx" aria-hidden="true">
-            <span class="rcfx-lamp"></span><span class="rcfx-window"></span><span class="rcfx-puddle"></span>
-            <span class="rcfx-mist"><i></i></span><span class="rcfx-mist rcfx-mist-near"><i></i></span>
-            <span class="rcfx-trickle"><i></i></span><span class="rcfx-ripple"></span><span class="rcfx-ripple rcfx-ripple-late"></span>
-            <span class="rcfx-glint"></span>
+      <div class="course-loading-shell">
+        <div class="course-loading-stage">
+          <div class="course-loading-plate">
+            <img class="course-loading-art" src="./assets/optimized/night-order-loading-v1.webp" width="1672" height="941" alt="" decoding="async">
+            <div class="course-loading-fx" aria-hidden="true">
+              <span class="rcfx-lamp"></span><span class="rcfx-window"></span><span class="rcfx-puddle"></span>
+              <span class="rcfx-mist"><i></i></span><span class="rcfx-mist rcfx-mist-near"><i></i></span>
+              <span class="rcfx-trickle"><i></i></span><span class="rcfx-ripple"></span><span class="rcfx-ripple rcfx-ripple-late"></span>
+              <span class="rcfx-glint"></span>
+            </div>
           </div>
+          <span class="course-loading-rain course-loading-rain-far" aria-hidden="true"></span><span class="course-loading-rain" aria-hidden="true"></span>
+          <span class="course-loading-trim" aria-hidden="true"></span>
+          <span class="course-loading-badge" aria-hidden="true">South service gate · 5:47 PM</span>
         </div>
-        <span class="course-loading-rain course-loading-rain-far" aria-hidden="true"></span><span class="course-loading-rain" aria-hidden="true"></span>
-      </div>
-      <div class="course-loading-copy">
-        <span class="course-loading-kicker">ROUGH CUT / CHAPTER 01 · NIGHT ORDER</span>
-        <p class="course-loading-title"><span class="course-loading-mark" aria-hidden="true">▪▪▪</span> Preparing the golf course…</p>
-        <p class="course-loading-hint">Your chapter is preparing. You begin when you are ready.</p>
-        <progress id="course-loading-bar" max="1" value="0" aria-label="Course preparation">0%</progress>
+        <div class="course-loading-copy">
+          <span class="course-loading-kicker"><svg class="rc-emblem" viewBox="0 0 16 16" aria-hidden="true" shape-rendering="crispEdges"><path d="M2 3h12v2H2zM3 5h2v9H3zM7 5h2v9H7zM11 5h2v9h-2zM2 8h12v2H2z"/></svg> ROUGH CUT / CHAPTER 01 · NIGHT ORDER</span>
+          <p class="course-loading-title">Preparing the golf course…</p>
+          <p class="course-loading-hint">Your chapter is preparing. Time waits until you begin.</p>
+          <div class="course-loading-telemetry" aria-hidden="true"><span class="rc-prep-pip"></span><span id="course-loading-stage">Opening grounds dossier…</span><span id="course-loading-pct">0%</span></div>
+          <div class="course-loading-track"><progress id="course-loading-bar" max="1" value="0" aria-label="Course preparation">0%</progress><span class="rc-prep-sheen" aria-hidden="true"></span></div>
+        </div>
       </div>
     </div>
   </main>
@@ -117,23 +122,23 @@
     </section>
   </dialog>
   <noscript>Rough Cut requires JavaScript to run.</noscript>
-  <script src="./chapter-links.js?v=20261115-progression"></script>
+  <script src="./chapter-links.js?v=20261201-review"></script>
   <script src="./joe-dialogue.js"></script>
   <script src="./foundation.js?v=20261115-movement"></script>
   <script src="./course-renderer.js?v=20261105-foundation"></script>
-  <script src="./quality-core.js?v=20261113-audit-restored"></script>
-  <script src="./joe-navigation.js?v=20261113-pursuit"></script>
-  <script src="./quality-ui.js?v=20261129-polish"></script>
+  <script src="./quality-core.js?v=20261130-night-order"></script>
+  <script src="./joe-navigation.js?v=20261201-smart-joe"></script>
+  <script src="./quality-ui.js?v=20261201-victory"></script>
   <script src="./course-settings-ui.js?v=20261129-reset"></script>
   <script src="./course-menu-atmosphere-fallback.js?v=20261114-intro-title-break"></script>
   <script src="./course-menu-atmosphere.js?v=20261114-intro-title-break"></script>
-  <script src="./intro-presentation.js?v=20261115-progression"></script>
-  <script src="./course-menu-ui.js?v=20261129-polish"></script>
+  <script src="./intro-presentation.js?v=20261201-menu-bg"></script>
+  <script src="./course-menu-ui.js?v=20261201-menu-bg"></script>
   <script src="./course-menu-motion.js?v=20261116-living-stills"></script>
   <script src="./spatial-preferences.js"></script>
   <script src="./spatial-controls.js?v=20261106-illustrated-props"></script>
-  <script type="module" src="./scene-3d.js?v=20261129-polish"></script>
-  <script type="module" src="./game.js?v=20261128-decisions"></script>
+  <script type="module" src="./scene-3d.js?v=20261201-review"></script>
+  <script type="module" src="./game.js?v=20261201-review"></script>
   <script type="module" src="./playtest.js?v=20261106-quality-reset"></script>
   <script type="module" src="./rebuild-ui.js?v=20261128-decisions"></script>
 <script src="./fps-meter.js?v=20261119-fps"></script></body>

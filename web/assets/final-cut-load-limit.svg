@@ -2,41 +2,259 @@
  <title id="title">Nursery swale load-limit diagram</title>
  <desc id="desc">Opening the pump bypass leaves water in the soft swale. Heavy reel machinery sinks into saturated turf. Use the raised stone path.</desc>
  <defs>
-  <pattern id="paper" width="48" height="48" patternUnits="userSpaceOnUse"><path d="M4 9h7M27 33h12M8 41h3" stroke="#8a805c" stroke-opacity=".14"/></pattern>
-  <pattern id="hatch" width="10" height="10" patternUnits="userSpaceOnUse"><path d="M0 10L10 0" stroke="#586047" stroke-width="1"/></pattern>
-  <pattern id="water" width="36" height="16" patternUnits="userSpaceOnUse"><path d="M3 5h20M17 12h14" stroke="#526b5a" stroke-width="2"/></pattern>
+  <radialGradient id="parchment" cx="50%" cy="46%" r="68%">
+   <stop offset="0%" stop-color="#e3d9b8"/>
+   <stop offset="68%" stop-color="#d5caa4"/>
+   <stop offset="100%" stop-color="#bfb289"/>
+  </radialGradient>
+  <linearGradient id="waterFill" x1="0" y1="0" x2="0" y2="1">
+   <stop offset="0%" stop-color="#6b887b" stop-opacity=".72"/>
+   <stop offset="100%" stop-color="#3c584e" stop-opacity=".86"/>
+  </linearGradient>
+  <linearGradient id="peatFill" x1="0" y1="0" x2="0" y2="1">
+   <stop offset="0%" stop-color="#8b8868"/>
+   <stop offset="100%" stop-color="#68664c"/>
+  </linearGradient>
+  <pattern id="linen" width="32" height="32" patternUnits="userSpaceOnUse">
+   <path d="M0 8h32M0 24h32M8 0v32M24 0v32" stroke="#7d7350" stroke-opacity=".07" stroke-width="1"/>
+   <path d="M3 5h5M19 14h7M11 27h6M26 29h3" stroke="#685e3e" stroke-opacity=".14" stroke-width="1"/>
+  </pattern>
+  <pattern id="peatHatch" width="12" height="12" patternUnits="userSpaceOnUse">
+   <path d="M0 12L12 0M-3 3L3 -3M9 15L15 9" stroke="#3f4a38" stroke-width="1.1" stroke-opacity=".65"/>
+   <path d="M2 4h3M7 9h3" stroke="#2d3829" stroke-width="1" stroke-opacity=".45"/>
+  </pattern>
+  <pattern id="gravel" width="16" height="16" patternUnits="userSpaceOnUse">
+   <circle cx="4" cy="5" r="1.3" fill="#465441" fill-opacity=".45"/>
+   <circle cx="11" cy="4" r="1" fill="#465441" fill-opacity=".4"/>
+   <circle cx="8" cy="11" r="1.4" fill="#465441" fill-opacity=".45"/>
+   <circle cx="14" cy="13" r="1.1" fill="#465441" fill-opacity=".35"/>
+  </pattern>
+  <pattern id="ripples" width="44" height="14" patternUnits="userSpaceOnUse">
+   <path d="M3 4q9-2 18 0t18 0M9 10q8-1.5 16 0t14 0" fill="none" stroke="#dce5d6" stroke-width="1.2" stroke-opacity=".55"/>
+  </pattern>
  </defs>
- <path fill="#d8ceaa" d="M12 0H988V12H1000V608H988V620H12V608H0V12H12Z"/>
- <path fill="url(#paper)" d="M0 0H1000V620H0Z"/>
- <g fill="none" stroke="#596044" stroke-width="2"><path d="M22 30H978V590H22ZM30 38H970V582H30Z"/><path d="M48 141H952M48 483H952M48 545H952"/></g>
- <g fill="#253c2d" font-family="monospace">
-  <text x="52" y="68" font-size="17" letter-spacing="3">GROUNDS DEPARTMENT / DRAWING 18-B</text>
-  <text x="52" y="111" font-size="32" font-weight="bold">NURSERY SWALE · LOAD RESTRICTION</text>
-  <text x="52" y="518" font-size="23" font-weight="bold">BYPASS OPEN → WATER STAYS</text>
-  <text x="52" y="571" font-size="21">KEEP HEAVY MACHINERY OFF SATURATED TURF</text>
+
+ <!-- Aged rag-paper sheet with clipped octagonal blueprint corners -->
+ <path fill="url(#parchment)" d="M12 0H988L1000 12V608L988 620H12L0 608V12Z"/>
+ <path fill="url(#linen)" d="M0 0H1000V620H0Z"/>
+
+ <!-- Subtle damp age stains and archive fold creases -->
+ <ellipse cx="905" cy="84" rx="76" ry="48" fill="#9c8e66" fill-opacity=".16"/>
+ <ellipse cx="96" cy="548" rx="88" ry="44" fill="#948760" fill-opacity=".15"/>
+ <path d="M500 18V602" stroke="#8a7e59" stroke-opacity=".24" stroke-width="1.5"/>
+ <path d="M502 18V602" stroke="#f2ead0" stroke-opacity=".28" stroke-width="1"/>
+ <path d="M20 310H980" stroke="#8a7e59" stroke-opacity=".18" stroke-width="1.2"/>
+
+ <!-- Brass mounting grommets -->
+ <g stroke="#3a4534" stroke-width="1.5" fill="#9c8a58">
+  <circle cx="34" cy="34" r="6"/><circle cx="34" cy="34" r="2.3" fill="#2a3327"/>
+  <circle cx="966" cy="34" r="6"/><circle cx="966" cy="34" r="2.3" fill="#2a3327"/>
+  <circle cx="34" cy="586" r="6"/><circle cx="34" cy="586" r="2.3" fill="#2a3327"/>
+  <circle cx="966" cy="586" r="6"/><circle cx="966" cy="586" r="2.3" fill="#2a3327"/>
  </g>
- <!-- Static orthographic plan with engraved edges and a heavy reel machine. -->
- <g stroke="#344a37" stroke-width="3" stroke-linejoin="miter" fill="#b6b28e" shape-rendering="crispEdges">
-  <path d="M76 218H173V334H76Z"/><path d="M91 218V192H154V218" fill="none"/>
-  <path d="M88 234H161V274H88Z" fill="#d8ceaa"/><path d="M109 244H142V264H109Z" fill="#697456"/>
-  <path d="M88 290H161M88 299H161M88 308H142" fill="none" stroke-width="2"/>
-  <path d="M174 292H223V366H282" fill="none" stroke-width="5"/><path d="M265 354L282 366L265 378" fill="none"/>
-  <path d="M293 360H327V380H361V393H651V380H689V360H737V433H293Z" fill="url(#hatch)"/>
-  <path d="M327 361H689V379H651V393H361V380H327Z" fill="url(#water)" stroke-width="2"/>
-  <path d="M737 304H926V433H737Z" fill="#b8b69b"/>
-  <path d="M737 334H926M737 367H926M737 400H926M780 304V334M869 304V334M823 334V367M780 367V400M869 367V400M823 400V433" fill="none" stroke-width="2"/>
-  <path d="M385 302H405V255H446V280H552V240H618V316H385Z" fill="#879175"/>
-  <path d="M449 278V233H476V278M446 233H482M481 276L502 251M493 244L512 260M552 252H605M552 263H605M552 274H605M552 285H605" fill="none"/>
-  <path d="M387 306H635V326H387Z" fill="#697456"/>
-  <path d="M410 313H440V322H449V351H440V360H410V351H401V322H410ZM574 309H612V319H622V353H612V363H574V353H564V319H574Z" fill="#344a37"/>
-  <path d="M418 327H432V346H418ZM581 324H605V348H581Z" fill="#c5bd98" stroke-width="2"/>
-  <path d="M453 334H545V361H453ZM461 340H537V355H461Z" fill="#a7aa87" stroke-width="2"/>
-  <path d="M469 341V355M480 341V355M491 341V355M502 341V355M513 341V355M524 341V355" fill="none" stroke-width="2"/>
+
+ <!-- Double-ruled engraved drafting border and grid ticks -->
+ <g fill="none" stroke="#334836">
+  <rect x="20" y="20" width="960" height="580" stroke-width="2.5"/>
+  <rect x="28" y="28" width="944" height="564" stroke-width="1.2"/>
+  <path d="M28 134H972M28 482H972M676 28V134M834 28V134M648 482V592" stroke-width="1.4"/>
+  <path d="M250 20v8M500 20v8M750 20v8M250 592v8M500 592v8M750 592v8M20 220h8M20 400h8M972 220h8M972 400h8" stroke-width="1.2"/>
  </g>
- <g fill="none" stroke="#92543d" stroke-width="3"><path d="M425 179V213M413 201L425 213L437 201M592 179V213M580 201L592 213L604 201M390 382L380 396L394 409L384 424M625 382L635 396L621 409L631 424"/></g>
- <g fill="#253c2d" font-family="monospace" font-size="20" font-weight="bold" text-anchor="middle">
-  <text x="128" y="461">PUMP BYPASS</text><text x="509" y="461">SOFT SWALE</text><text x="835" y="461">STONE PATH</text>
-  <text x="831" y="238" font-size="17">SAFE ON FOOT</text>
+
+ <!-- Header & Engineering Title Block -->
+ <g fill="#1f3527" font-family="Consolas, 'Courier New', monospace">
+  <text x="46" y="56" font-size="14" font-weight="bold" letter-spacing="2.4">GROUNDS DEPARTMENT · DRAINAGE &amp; TURF ENGINEERING</text>
+  <text x="46" y="95" font-size="26" font-weight="bold" font-family="Georgia, 'Times New Roman', serif" letter-spacing=".5">NURSERY SWALE · LOAD RESTRICTION</text>
+  <text x="46" y="120" font-size="13" fill="#3b503f" letter-spacing="1.4">SECTION VIEW LOOKING NORTH · HOLE 18 APPROACH &amp; PUMP SHELTER</text>
+
+  <text x="692" y="52" font-size="11" letter-spacing="1.5" fill="#425745">DRAWING NO.</text>
+  <text x="692" y="76" font-size="19" font-weight="bold">18-B · REV 3</text>
+  <path d="M676 90H834" stroke="#334836" stroke-width="1"/>
+  <text x="692" y="108" font-size="12" letter-spacing="1">SCALE 1 : 40</text>
+  <text x="692" y="124" font-size="11" fill="#425745">MAX BEARING: 0.6 T</text>
+
+  <!-- North / Datum Emblem -->
+  <g transform="translate(903,76)">
+   <circle cx="0" cy="0" r="28" fill="none" stroke="#334836" stroke-width="1.4"/>
+   <circle cx="0" cy="0" r="23" fill="none" stroke="#334836" stroke-width=".8" stroke-dasharray="3 3"/>
+   <path d="M0 -22L6 8L0 3L-6 8Z" fill="#253c2d"/>
+   <text x="0" y="-29" font-size="11" font-weight="bold" text-anchor="middle">N</text>
+   <text x="0" y="20" font-size="9" text-anchor="middle">18TH</text>
+  </g>
  </g>
- <path d="M831 250V285M821 275L831 285L841 275" fill="none" stroke="#344a37" stroke-width="2"/>
+
+ <!-- Elevation datum & dimension lines -->
+ <g fill="none" stroke="#4c5d49" stroke-width="1" stroke-dasharray="5 4">
+  <path d="M52 342H946"/>
+  <path d="M276 364H732" stroke="#2c5246" stroke-dasharray="3 3"/>
+ </g>
+ <g fill="#3c5140" font-family="Consolas, 'Courier New', monospace" font-size="11">
+  <text x="54" y="336">GRADE DATUM ±0.00m</text>
+  <text x="862" y="286" font-weight="bold">EL. +0.45m (DRY)</text>
+ </g>
+
+ <!-- SECTION 1 (LEFT): PUMP SHELTER BULKHEAD & BYPASS PIPING -->
+ <g stroke="#263c2d" stroke-linejoin="miter">
+  <!-- Pump house masonry plinth & timber housing -->
+  <rect x="58" y="196" width="114" height="146" fill="#beb693" stroke-width="2.4"/>
+  <path d="M50 196H180L168 180H62Z" fill="#7d876c" stroke-width="2"/>
+  <path d="M58 316H172V342H58Z" fill="#9a9679" stroke-width="2"/>
+  <path d="M86 316v26M116 316v26M146 316v26" stroke-width="1.3"/>
+  <!-- Louvered vent & pressure gauge -->
+  <rect x="74" y="214" width="52" height="44" fill="#d8cfad" stroke-width="1.6"/>
+  <path d="M80 223h40M80 231h40M80 239h40M80 247h40" stroke-width="1.4"/>
+  <circle cx="146" cy="232" r="13" fill="#e7dec0" stroke-width="1.8"/>
+  <path d="M146 232l6-7" stroke="#8f3d2c" stroke-width="2"/>
+  <circle cx="146" cy="232" r="2" fill="#263c2d"/>
+
+  <!-- Cast-iron bypass manifold, handwheel valve & discharge pipe -->
+  <path d="M110 274H220V354H284V370H204V290H110Z" fill="#7f8b74" stroke-width="2.2"/>
+  <!-- Pipe flanges -->
+  <rect x="168" y="269" width="8" height="26" fill="#5e6b56" stroke-width="1.6"/>
+  <rect x="200" y="314" width="24" height="7" fill="#5e6b56" stroke-width="1.6"/>
+  <rect x="278" y="349" width="7" height="26" fill="#5e6b56" stroke-width="1.6"/>
+  <!-- Spoked bypass valve wheel (highlighted warm rust-red) -->
+  <path d="M194 252v22" stroke-width="3"/>
+  <circle cx="194" cy="244" r="16" fill="none" stroke="#8f3d2c" stroke-width="3.5"/>
+  <circle cx="194" cy="244" r="4" fill="#8f3d2c"/>
+  <path d="M178 244h32M194 228v32M183 233l22 22M205 233l-22 22" stroke="#8f3d2c" stroke-width="1.6"/>
+ </g>
+ <!-- Pressurized bypass water plume entering swale -->
+ <path d="M286 356C306 356 316 364 332 372M286 362C302 363 312 370 324 378M286 368C298 370 305 375 314 382" fill="none" stroke="#2f5c50" stroke-width="2.2"/>
+
+ <!-- SECTION 2 (CENTER): SATURATED NURSERY SWALE GEOLOGY & WATER TABLE -->
+ <g stroke="#263c2d" stroke-width="2">
+  <!-- Subgrade basin cut & saturated peat fill -->
+  <path d="M52 342H268L318 388H684L732 342V446H52Z" fill="url(#peatFill)"/>
+  <path d="M268 342L318 388H684L732 342V434H268Z" fill="url(#peatHatch)"/>
+  <!-- Standing water lens trapped in swale -->
+  <path d="M286 360H714L684 392H318Z" fill="url(#waterFill)" stroke="#2b4f44" stroke-width="1.8"/>
+  <path d="M286 360H714L684 392H318Z" fill="url(#ripples)" stroke="none"/>
+  <!-- Impermeable clay hardpan -->
+  <path d="M52 434H948V452H52Z" fill="#857e63" stroke-width="1.6"/>
+ </g>
+
+ <!-- SECTION 3 (RIGHT): RAISED COURSED ASHLAR STONE CAUSEWAY -->
+ <g stroke="#263c2d">
+  <!-- Compacted gravel drainage base -->
+  <path d="M732 332H948V434H732Z" fill="#b4ae8e" stroke-width="2"/>
+  <path d="M732 332H948V434H732Z" fill="url(#gravel)" stroke="none"/>
+  <!-- Stepped coursed ashlar stone masonry blocks -->
+  <rect x="732" y="302" width="216" height="32" fill="#cac5aa" stroke-width="2.4"/>
+  <rect x="724" y="294" width="230" height="10" fill="#d9d3b8" stroke-width="2"/>
+  <path d="M774 302v32M828 302v32M884 302v32M752 294v8M804 294v8M858 294v8M912 294v8" stroke-width="1.6"/>
+  <!-- Drain weep-pipe through stone retaining wall -->
+  <circle cx="746" cy="318" r="4.5" fill="#3a4a3c" stroke-width="1.4"/>
+ </g>
+
+ <!-- DETAILED ENGRAVED RIG ELEVATION: WIDE-WING HYDRAULIC REEL MOWER MIRED IN SWALE -->
+ <g transform="translate(502,334) rotate(7.5)" stroke="#203426" stroke-linejoin="round">
+  <!-- Chassis frame & deck -->
+  <path d="M-126 -18H116V4H-126Z" fill="#6a785c" stroke-width="2.2"/>
+  <!-- Yellow/dark hazard bumper stripes -->
+  <path d="M90 -18h26V4H90Z" fill="#b79b58" stroke-width="1.8"/>
+  <path d="M95 -18l-8 22M105 -18l-8 22M114 -18l-8 22" stroke-width="2"/>
+
+  <!-- Rear diesel engine housing, radiator louvers & exhaust stack -->
+  <path d="M-120 -68H-42V-18H-120Z" fill="#899478" stroke-width="2.2"/>
+  <path d="M-124 -74H-38V-66H-124Z" fill="#5e6b52" stroke-width="1.8"/>
+  <path d="M-108 -56h48M-108 -48h48M-108 -40h48M-108 -32h48" stroke-width="1.6"/>
+  <path d="M-102 -74V-102c0-6-5-9-12-10" fill="none" stroke-width="4.5" stroke-linecap="round"/>
+  <rect x="-107" y="-94" width="10" height="18" fill="#525e49" stroke-width="1.6"/>
+
+  <!-- ROPS safety cab, beacon & operator silhouette -->
+  <path d="M-36 -18V-108M44 -18V-108" stroke-width="4.5"/>
+  <path d="M-46 -112H58L52 -104H-42Z" fill="#6a785c" stroke-width="2.2"/>
+  <!-- Roof beacon -->
+  <rect x="0" y="-123" width="14" height="11" rx="2" fill="#c77b43" stroke-width="1.8"/>
+  <path d="M7 -129v-5M-6 -125l-5-4M20 -125l5-4" stroke="#96422d" stroke-width="1.8"/>
+  <!-- Seat & steering column -->
+  <path d="M-24 -22V-56H-14V-30H8V-22Z" fill="#485643" stroke-width="1.8"/>
+  <path d="M30 -18L14 -60M6 -64L24 -56" fill="none" stroke-width="3"/>
+  <!-- Hydraulic lift arms & hose loops -->
+  <path d="M46 -44H94V-18H46Z" fill="#7d896d" stroke-width="2"/>
+  <path d="M52 -36q18-16 36 0M56 -28q16-12 32 0" fill="none" stroke-width="2"/>
+
+  <!-- Heavy chevron-lugged rear & front tires sinking below water line -->
+  <g fill="#334334" stroke-width="2.4">
+   <circle cx="-82" cy="14" r="30"/>
+   <circle cx="-82" cy="14" r="14" fill="#bfb693" stroke-width="2"/>
+   <circle cx="-82" cy="14" r="4" fill="#334334"/>
+   <path d="M-110 4l8 4M-108 18l8 2M-96 -12l4 8M-80 -16v9M-64 -10l-5 7M-54 4l-8 4" stroke="#d8cfad" stroke-width="1.6"/>
+
+   <circle cx="62" cy="16" r="27"/>
+   <circle cx="62" cy="16" r="12" fill="#bfb693" stroke-width="2"/>
+   <circle cx="62" cy="16" r="3.5" fill="#334334"/>
+   <path d="M37 8l7 3M48 -8l5 7M62 -11v8M77 -7l-4 7M87 6l-7 4" stroke="#d8cfad" stroke-width="1.6"/>
+  </g>
+
+  <!-- Center & forward helical cutting reel units -->
+  <g transform="translate(-10,22)">
+   <rect x="-36" y="-12" width="72" height="24" rx="5" fill="#9da486" stroke-width="2"/>
+   <path d="M-28 -11l12 22M-14 -11l12 22M0 -11l12 22M14 -11l12 22" stroke-width="1.8"/>
+  </g>
+  <g transform="translate(114,20)">
+   <path d="M-18 -20L6 -8V8L-18 2Z" fill="#6a785c" stroke-width="1.8"/>
+   <circle cx="8" cy="6" r="14" fill="#9da486" stroke-width="2"/>
+   <path d="M-2 -4l18 18M-4 6l16 10M4 -6l12 14" stroke-width="1.6"/>
+  </g>
+ </g>
+
+ <!-- Mud & water wave masking lower sunken tires for authentic bog immersion -->
+ <path d="M380 366q16-7 32 0t32 0 32 0 32 0 32 0 32 0 32 0 32 0 28 0v18H380Z" fill="#4c695d" fill-opacity=".82"/>
+ <path d="M376 366q16-6 32 0t32 0 32 0 32 0 32 0 32 0 32 0 32 0 28 0" fill="none" stroke="#223b32" stroke-width="2.2"/>
+
+ <!-- Red-ochre engineering hazard callouts, load vectors & bogged stamp -->
+ <g fill="none" stroke="#8f3827" stroke-width="2.6">
+  <!-- Downward axle load vectors -->
+  <path d="M422 172V208M412 197l10 11 10-11"/>
+  <path d="M582 182V218M572 207l10 11 10-11"/>
+  <!-- Subgrade sinkage vectors -->
+  <path d="M416 392v26m-8-8l8 8 8-8"/>
+  <path d="M566 396v26m-8-8l8 8 8-8"/>
+ </g>
+ <g fill="#8f3827" font-family="Consolas, 'Courier New', monospace" font-weight="bold" text-anchor="middle">
+  <text x="502" y="164" font-size="14" letter-spacing="1.2">REEL RIG · 2.4 TONS (EXCEEDS SWALE LIMIT)</text>
+ </g>
+
+ <!-- Circular "BOG HAZARD" engineering stamp -->
+ <g transform="translate(650,206) rotate(-11)" fill="none" stroke="#8f3827">
+  <rect x="-68" y="-24" width="136" height="48" rx="4" stroke-width="2.4" fill="#dfd5b4" fill-opacity=".82"/>
+  <rect x="-63" y="-19" width="126" height="38" rx="2" stroke-width="1"/>
+  <text x="0" y="-3" fill="#8f3827" stroke="none" font-family="Consolas, monospace" font-size="13" font-weight="bold" text-anchor="middle" letter-spacing="1.4">BOG HAZARD</text>
+  <text x="0" y="13" fill="#8f3827" stroke="none" font-family="Consolas, monospace" font-size="11" font-weight="bold" text-anchor="middle">TURF COLLAPSE</text>
+ </g>
+
+ <!-- Safe pedestrian route callout on right -->
+ <g fill="#1f3527" font-family="Consolas, 'Courier New', monospace" text-anchor="middle">
+  <rect x="764" y="206" width="152" height="40" rx="2" fill="#dfd6b6" stroke="#2c4432" stroke-width="1.6"/>
+  <text x="840" y="224" font-size="14" font-weight="bold" letter-spacing="1">SAFE ON FOOT</text>
+  <text x="840" y="240" font-size="11" fill="#3c5240">SOLID STONE BED</text>
+  <path d="M840 246V286m-8-9l8 9 8-9" fill="none" stroke="#2c4432" stroke-width="2"/>
+ </g>
+
+ <!-- Bypass callout on left -->
+ <g fill="#8f3827" font-family="Consolas, 'Courier New', monospace" text-anchor="middle">
+  <text x="208" y="216" font-size="13" font-weight="bold">VALVE OPEN</text>
+ </g>
+
+ <!-- Section station labels along base -->
+ <g fill="#1f3527" font-family="Consolas, 'Courier New', monospace" font-size="17" font-weight="bold" text-anchor="middle">
+  <text x="148" y="472">1 · PUMP BYPASS</text>
+  <text x="502" y="472">2 · SATURATED SWALE (MIRED)</text>
+  <text x="840" y="472">3 · RAISED STONE PATH</text>
+ </g>
+
+ <!-- Bottom Field Directive & Sign-off Block -->
+ <g fill="#1f3527" font-family="Consolas, 'Courier New', monospace">
+  <path d="M28 538H648" stroke="#334836" stroke-width="1.2"/>
+  <text x="48" y="518" font-size="22" font-weight="bold" fill="#7c2f20">BYPASS OPEN → WATER STAYS IN SWALE</text>
+  <text x="48" y="571" font-size="19" font-weight="bold">KEEP HEAVY MACHINERY OFF SATURATED TURF</text>
+
+  <text x="666" y="508" font-size="11" fill="#425745" letter-spacing="1.2">FIELD DIRECTIVE</text>
+  <text x="666" y="528" font-size="13" font-weight="bold">FOOT CROSSING: EAST STONE</text>
+  <text x="666" y="546" font-size="13" font-weight="bold">DRAIN BYPASS: WEST SHELTER</text>
+  <path d="M648 558H972" stroke="#334836" stroke-width="1"/>
+  <text x="666" y="579" font-size="11" fill="#425745" letter-spacing="1">APPROVED · GROUNDS SUPT. · NIGHT ORDER</text>
+ </g>
 </svg>

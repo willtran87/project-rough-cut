@@ -20,17 +20,23 @@ export function finishWetSheen(material,lamps,time,amount=1){
     vec3 wetEye=normalize(cameraPosition-vWetPoint);
     vec2 wetTexel=floor(vWetPoint.xz*24.0);
     float wetGrain=wetHash(wetTexel);
-    // Broad shallow films: the sheen is patchy, never a uniform gloss.
-    float wetFilm=smoothstep(.34,.72,.5+.3*sin(vWetPoint.x*.9+sin(vWetPoint.z*.6))+.2*sin(vWetPoint.z*1.3-vWetPoint.x*.4));
-    vec3 wetNormal=normalize(vec3((wetGrain-.5)*.22,1.0,(wetHash(wetTexel+7.3)-.5)*.22));
-    float wetGrazing=pow(1.0-max(wetEye.y,0.0),5.0);
-    vec3 wetLight=vec3(.034,.052,.064)*wetGrazing*(.3+.7*wetFilm);
-    // A few texels flash as drops land; each lasts a fifth of a second.
-    float wetTwinkle=step(.989,wetHash(wetTexel+floor(wetTime*5.0)*.61));
+    // Broad shallow films & pooled asphalt lenses: patchy storm sheen, never uniform gloss.
+    float filmNoise=.5+.3*sin(vWetPoint.x*.9+sin(vWetPoint.z*.6))+.2*sin(vWetPoint.z*1.3-vWetPoint.x*.4);
+    float wetFilm=smoothstep(.30,.70,filmNoise);
+    float wetPool=smoothstep(.64,.84,filmNoise);
+    vec3 wetNormal=normalize(vec3((wetGrain-.5)*mix(.22,.07,wetPool),1.0,(wetHash(wetTexel+7.3)-.5)*mix(.22,.07,wetPool)));
+    float wetGrazing=pow(1.0-max(wetEye.y,0.0),4.4);
+    vec3 wetLight=vec3(.038,.058,.074)*wetGrazing*(.32+.68*wetFilm)*(1.0+.45*wetPool);
+    // Pixel raindrop twinkles and expanding puddle splash rings when storm clock advances.
+    float wetTwinkle=step(.988,wetHash(wetTexel+floor(wetTime*5.0)*.61));
+    vec2 ringCell=floor(vWetPoint.xz*1.6),ringLocal=fract(vWetPoint.xz*1.6)-.5;
+    float ringSeed=wetHash(ringCell),ringPhase=fract(wetTime*.85+ringSeed);
+    float splashRing=wetPool*step(.55,ringSeed)*step(abs(length(ringLocal)-ringPhase*.38),.032)*(1.0-ringPhase)*step(.001,wetTime);
+    wetLight+=vec3(.042,.062,.075)*splashRing;
     for(int i=0;i<2;i++){
      vec3 toLamp;float reach=glowLampReach(i,vWetPoint,toLamp);if(reach<=0.0)continue;
-     float streak=pow(max(dot(wetNormal,normalize(toLamp+wetEye)),0.0),38.0);
-     wetLight+=glowLampColor[i]*reach*(streak*1.5*(.35+.65*wetFilm)+wetTwinkle*.4);
+     float streak=pow(max(dot(wetNormal,normalize(toLamp+wetEye)),0.0),mix(38.0,64.0,wetPool));
+     wetLight+=glowLampColor[i]*reach*(streak*(1.55+.85*wetPool)*(.35+.65*wetFilm)+wetTwinkle*.42+splashRing*.55);
     }
     ${practical?'wetLight+=practicalDiffuse*(.4*wetFilm+.15)+vec3(1.0,.8,.5)*dot(practicalDiffuse,vec3(.3,.6,.1))*wetTwinkle*2.0;':''}
     outgoingLight+=wetLight*${amount.toFixed(2)};

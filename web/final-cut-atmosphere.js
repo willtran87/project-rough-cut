@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three/three.module.js';
 import {REFUGES,WALLS,SECTORS,inside,isCut} from './final-cut-course.js';
 import {OVERLOOK} from './final-cut-arrival-layout.js';
-import {RIG_HEADLAMPS,RIG_BANK,CUT_HALF_WIDTH} from './final-cut-rig.js';
+import {RIG_HEADLAMPS,RIG_BANK,CUT_HALF_WIDTH} from './final-cut-rig.js?v=20261201-review';
 import {headlampOrigin} from './final-cut-lamps.js';
 import {searchlightPan} from './final-cut-lighting.js';
 
@@ -30,11 +30,12 @@ const beamVertex=`attribute float along;attribute vec3 tint;attribute vec3 gain;
 void main(){vAlong=along;vTint=tint*(gain.x*wash*bankLevel(gain.z,banks)+gain.y);vec4 world=modelMatrix*vec4(position,1.);vWorld=world.xyz;vec4 mv=viewMatrix*world;vView=-mv.xyz;vNormal=normalMatrix*normal;gl_Position=projectionMatrix*mv;}`;
 const beamFragment=`varying float vAlong;varying vec3 vTint;varying vec3 vNormal;varying vec3 vView;varying vec3 vWorld;uniform float time;
 void main(){float range=length(vView),rim=clamp(abs(dot(normalize(vNormal),vView/max(range,.001))),0.,1.);
- // Lateral UV/radial feathering and natural distance falloff anchored right at the aperture.
+ // Lateral UV/radial feathering, pixel-stepped mist grain & distance falloff anchored at the aperture.
  float lateral=pow(rim,2.35)*smoothstep(.04,.52,rim);
  float axial=exp(-vAlong*1.75)*(1.-smoothstep(.64,1.,vAlong))*smoothstep(0.,.006,vAlong);
  float body=lateral*axial*smoothstep(.35,3.2,range);
- float dust=.84+.16*sin(vWorld.x*.83+vWorld.y*1.9+vWorld.z*.57+time*.4)*sin(vWorld.z*.31-time*.23+vWorld.y);
+ vec3 wp=floor(vWorld*12.)/12.;
+ float dust=.82+.18*sin(wp.x*.83+wp.y*1.9+wp.z*.57+time*.4)*sin(wp.z*.31-time*.23+wp.y);
  gl_FragColor=vec4(vTint*body*dust,1.);}`;
 const poolVertex=`attribute vec2 disc;attribute vec3 tint;attribute vec3 gain;varying vec2 vDisc;varying vec3 vTint;uniform float wash;uniform vec4 banks;${bankLevel}
 void main(){vDisc=disc;vTint=tint*(gain.x*wash*bankLevel(gain.z,banks)+gain.y);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`;
@@ -56,13 +57,17 @@ void main(){vec3 ray=vWorld-cameraPosition;float h=ray.y/length(ray.xz),e=max(h,
  float toward=.25+.75*pow(max(0.,dot(az,vec2(.45,.893))),1.5);
  vec3 first=mix(vec3(.95,.4,.13),vec3(.6,.25,.33),smoothstep(0.,.17,e))*exp(-e*6.5)*toward+vec3(.09,.16,.25)*exp(-e*2.4);
  gl_FragColor=vec4((cold+stadium*drift+town+first*dawn*1.6)*land*(1.-smoothstep(.22,.48,e)),1.);}`;
-const clothVertex=`attribute vec3 hang;attribute vec3 tint;varying vec3 vTint;uniform float time;uniform float calm;uniform float wash;
+const clothVertex=`attribute vec3 hang;attribute vec3 tint;varying vec3 vTint;varying vec2 vCloth;uniform float time;uniform float calm;uniform float wash;
 void main(){float free=hang.x,phase=hang.y,reach=hang.z;vec3 p=position;
  float gust=.6+.4*sin(time*.47+phase*.21),wave=sin(time*4.6-reach*5.5+phase)*gust+.35*sin(time*7.3+phase*1.7-reach*9.);
  float ripple=sin(time*5.4-reach*7.+phase*.7);
  p.z+=free*calm*(.11*wave+.07*gust);p.x+=free*calm*(.1*sin(time*3.1+phase*1.3)*gust+.035*wave);p.y+=free*calm*(.075*ripple*gust-.03*gust);
- float fold=.78+.22*sin(reach*5.5-time*4.6*calm-phase);vTint=tint*fold*(.3+.45*wash);gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}`;
-const clothFragment=`varying vec3 vTint;void main(){gl_FragColor=vec4(vTint,1.);}`;
+ float fold=.78+.22*sin(reach*5.5-time*4.6*calm-phase);vTint=tint*fold*(.34+.48*wash);vCloth=vec2(reach,free);gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}`;
+const clothFragment=`varying vec3 vTint;varying vec2 vCloth;void main(){
+ vec2 cell=floor(vCloth*vec2(18.,14.));
+ float weave=.92+.14*mod(cell.x+cell.y,2.);
+ float trimBand=(vCloth.y>.04&&vCloth.x>.12&&vCloth.x<.24)?1.22:1.;
+ gl_FragColor=vec4(vTint*weave*trimBand,1.);}`;
 
 function coneBuilder(){
  const position=[],normal=[],along=[],tint=[],gain=[],index=[],d=new THREE.Vector3(),u=new THREE.Vector3(),v=new THREE.Vector3(),n=new THREE.Vector3(),p=new THREE.Vector3();
@@ -140,6 +145,9 @@ export function createFinalCutAtmosphere(scene,body,{clippingGeometry,clippingMa
  for(const s of REFUGES){glow(s.x+s.w/2+.23,2.2,-s.y,2.2,[.5,.34,.16]);glow(s.x,2.42,-s.y,2.6,[.42,.28,.13]);}
  for(const w of REFUGE_WASHES)glow(w.x+w.nx*.12,2.52,w.z+w.nz*.12,.95,[.42,.3,.15],1,2.2,.15);
  glow(-8,8.1,-4,2.6,[.46,.38,.24]);
+ // Warm coach-lantern halos atop the mossy stone Exit Gate piers at y=94.
+ glow(-2.62,3.62,-94,2.8,[.52,.38,.18],1.35,2.3,.25);
+ glow(2.62,3.62,-94,2.8,[.52,.38,.18],1.35,2.3,.25);
  const headGlow=RIG_HEADLAMPS.map(spec=>({spec,slot:glow(0,0,0,0,[.62,.52,.34],1.5,2.6,.45)}));
  const fixed=glows.length,total=fixed+PUFFS+DUST,spot=new Float32Array(total*4),tint=new Float32Array(total*4),form=new Float32Array(total*3);
  glows.forEach((g,i)=>{spot.set([g.x,g.y,g.z,g.size],i*4);tint.set([g.color[0],g.color[1],g.color[2],0],i*4);form.set([g.stretch,g.power,g.push],i*3);});
@@ -177,7 +185,8 @@ export function createFinalCutAtmosphere(scene,body,{clippingGeometry,clippingMa
   const working=j.speed>0&&j.deployment>.6&&!r.won;cutting=false;
   if(working&&dt>0){
    sprayDebt=Math.min(12,sprayDebt+110*dt);dustDebt=Math.min(3,dustDebt+9*dt);
-   while(sprayDebt>=1){sprayDebt--;const across=(random()*2-1)*(CUT_HALF_WIDTH-.2),forward=RIG_BANK.reelForward;probe.x=j.x+sn*(forward+.7)+cs*across;probe.y=j.y+cs*(forward+.7)-sn*across;
+   const minAcross=(j.wingsBroken||0)>=1?-1.75:-(CUT_HALF_WIDTH-.2),maxAcross=(j.wingsBroken||0)>=2?1.75:(CUT_HALF_WIDTH-.2);
+   while(sprayDebt>=1){sprayDebt--;const across=minAcross+random()*(maxAcross-minAcross),forward=RIG_BANK.reelForward;probe.x=j.x+sn*(forward+.7)+cs*across;probe.y=j.y+cs*(forward+.7)-sn*across;
     if(!SECTORS.some(s=>inside(probe,s))||isCut(r,probe))continue;cutting=true;
     const back=1.5+random()*3.5,side=(random()-.5)*3.2,up=2.6+random()*3.4;
     emit(spray,j.x+sn*forward+cs*across,.25+random()*.3,-(j.y+cs*forward-sn*across),-sn*back+cs*side+sn*j.speed*.35,up,cs*back+sn*side-cs*j.speed*.35,1.5);

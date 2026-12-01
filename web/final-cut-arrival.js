@@ -28,26 +28,29 @@ export function boardingPose(age){
  return {...last,phase:climb<1?'board':'cab',yaw:heading*(1-turn)-Math.PI/2*seating*seating*(3-2*seating),walk,speed:0,climb};
 }
 export function createArrival(saved={},route='direct',skip=false,legacy=false){
- const age=skip?BOARD_READY:clamp(Number(saved?.age)||0,0,BOARD_READY);
+ const hasLegacyAge=saved&&saved.age!==undefined&&!skip;
+ const age=hasLegacyAge?clamp(Number(saved.age)||0,0,BOARD_READY):BOARD_READY;
  const open=saved?.open===true||legacy;
- const reached=skip||route==='direct'||saved?.reached===true,joe=boardingPose(age);if(!reached){joe.phase='wait';joe.speed=0;}
- // Reconstruct old saves from the same path clock; current saves retain the
- // exact support and unfinished swing instead of choosing a new stance.
+ const reached=skip||route==='direct'||saved?.reached===true,joe=boardingPose(age);if(!reached&&hasLegacyAge){joe.phase='wait';joe.speed=0;}
+ // Reconstruct old saves from the same path clock; fresh rounds start with Joe
+ // already mounted silently in the darkened mower cab across the apron.
  let prior=boardingPose(0);prior.feet=createGroundFeet(prior);
- for(let t=0;!saved?.feet&&!skip&&joe.phase!=='cab'&&reached&&t<Math.min(age,BOARD_WALK+BOARD_TURN);t+=1/120){const dt=Math.min(1/120,Math.min(age,BOARD_WALK+BOARD_TURN)-t),next=boardingPose(t+dt);next.feet=prior.feet;next.turnRate=(next.yaw-prior.yaw)/dt;advanceGroundFeet(next,dt);prior=next;}
+ for(let t=0;!saved?.feet&&hasLegacyAge&&joe.phase!=='cab'&&reached&&t<Math.min(age,BOARD_WALK+BOARD_TURN);t+=1/120){const dt=Math.min(1/120,Math.min(age,BOARD_WALK+BOARD_TURN)-t),next=boardingPose(t+dt);next.feet=prior.feet;next.turnRate=(next.yaw-prior.yaw)/dt;advanceGroundFeet(next,dt);prior=next;}
  joe.feet=saved?.feet?restoreGroundFeet(saved.feet,joe):prior.feet;
  joe.turnRate=Number.isFinite(saved?.turnRate)?clamp(saved.turnRate,-3,3):prior.turnRate||0;
- return {age,ready:age>=BOARD_READY,reached,heard:saved?.heard===true||skip,requested:open||saved?.requested===true,open,gate:open?1:0,joe};
+ return {age,ready:age>=BOARD_READY,reached,heard:saved?.heard===true||skip,startupLogged:skip||open||saved?.startupLogged===true,requested:open||saved?.requested===true,open,gate:open?1:0,joe};
 }
+export const openingSequenceActive=r=>!r.won&&r.checkpoint===0&&!!r.arrival.requested&&(!r.arrival.open||r.arrival.gate<1);
 export function arrivalSpawn(a,route){return {...ARRIVAL_SPAWNS[a.reached?'direct':route]||ARRIVAL_SPAWNS.direct};}
 export function advanceArrival(r,dt){
  const a=r.arrival;if(r.won)return;
- if(!a.heard){a.heard=true;r.saveSerial++;r.events.push({type:r.route==='garage'?'garage-latch':r.route==='drain'?'sluice-arrival':'arrival',time:r.time,x:r.route==='garage'?-21.7:21.7,y:-15});if(r.route==='direct'&&!a.requested){r.message='Beyond the 18th: the public road. To your right, Joe leaves the equipment bay.';r.messageTime=7;}}
- if(!a.reached&&r.player.y>=-4.5&&r.player.y<8&&r.player.x>-7.5&&r.player.x<3.5){a.reached=true;r.saveSerial++;r.message='The overlook is safe. To your right, Joe leaves the equipment bay. The public road is beyond the 18th.';r.messageTime=7;}
+ if(!a.heard){a.heard=true;r.saveSerial++;r.events.push({type:r.route==='garage'?'garage-latch':r.route==='drain'?'sluice-arrival':'arrival',time:r.time,x:r.route==='garage'?-21.7:21.7,y:-15});if(r.route==='direct'&&!a.requested){r.message='Beyond the 18th: the public road. Out in the dark on the east apron, a heavy silhouette sits dead silent. Press ROUND when ready.';r.messageTime=7;}}
+ if(!a.reached&&r.player.y>=-4.5&&r.player.y<8&&r.player.x>-7.5&&r.player.x<3.5){a.reached=true;r.saveSerial++;r.message='The overlook is safe. Out in the dark on the east apron, Joe sits mounted and silent. Press ROUND to begin.';r.messageTime=7;}
  if(!a.reached)return;
  const before=a.ready,previous=a.joe;a.age=Math.min(BOARD_READY,a.age+dt);a.ready=a.age>=BOARD_READY;a.joe=boardingPose(a.age);a.joe.feet=previous.feet;a.joe.turnRate=dt>0?(a.joe.yaw-previous.yaw)/dt:0;if(a.joe.phase==='walk'||a.joe.phase==='board'&&!a.joe.climb)advanceGroundFeet(a.joe,dt);
- if(!before&&a.ready){r.saveSerial++;r.events.push({type:'rig-startup',time:r.time});}
- if(!a.open&&r.rig.phase==='pass'&&r.rig.lane===0&&r.rig.direction<0&&r.rig.x<-6){a.open=true;r.saveSerial++;r.events.push({type:'course-access-open',time:r.time});r.message='The rail opens behind the pass. Cross the cut strip toward the pump shelter.';r.messageTime=6;}
- if(a.open)a.gate=Math.min(1,a.gate+dt/.8);
+ if((!before&&a.ready)||(!a.startupLogged&&a.ready)){a.startupLogged=true;r.saveSerial++;r.events.push({type:'rig-startup',time:r.time});}
+ // Let Joe violently mow the entire first row before the course gate clangs open for the player.
+ if(!a.open&&r.rig.phase==='pass'&&r.rig.lane===0&&r.rig.direction<0&&r.rig.x<-21.8){a.open=true;r.saveSerial++;r.events.push({type:'course-access-open',time:r.time,x:-2,y:19.5});r.message='The gates clang open! Cross behind his cut wake toward the Pump Shelter.';r.messageTime=6;}
+ if(a.open)a.gate=Math.min(1,a.gate+dt/1.35);
 }
-export const arrivalSnapshot=r=>({motionVersion:4,age:r.arrival.age,reached:r.arrival.reached,heard:r.arrival.heard,requested:r.arrival.requested,open:r.arrival.open,feet:groundSnapshot(r.arrival.joe.feet),turnRate:r.arrival.joe.turnRate});
+export const arrivalSnapshot=r=>({motionVersion:4,age:r.arrival.age,reached:r.arrival.reached,heard:r.arrival.heard,startupLogged:!!r.arrival.startupLogged,requested:r.arrival.requested,open:r.arrival.open,feet:groundSnapshot(r.arrival.joe.feet),turnRate:r.arrival.joe.turnRate});

@@ -59,19 +59,20 @@ export function createSprinklerSpray(parent,heads,{software=false}={}){
  }
  function spray(head,index,list,time,density,windX){
   const drops=software?26:density<.75?48:84,puffs=software?5:12,rings=software?5:8,hops=software?5:10,stream=software?3:5;
-  // The coherent stream leaving the nozzle, before it breaks into drops.
+  // The coherent stream leaving the nozzle pulses and breaks rapidly into beaded drops.
   for(let i=0;i<stream;i++){
-   const u=(i+.5)/stream*.2;arc(head,time-u*FLIGHT,u,head.reach*.88,.84,0);light(list,ax,ay,az);
-   streak(ax,ay,az,vx,vy,vz,.034-.012*u/.2,head.reach*.2/stream*1.5,.52-.9*u,1.25);
+   const pulse=((time*11+i*.37)%1)*.04,u=((i+.35)/stream+pulse)*.17;
+   arc(head,time-u*FLIGHT,u,head.reach*.88,.84,(i%2-.5)*.018);light(list,ax,ay,az);
+   streak(ax,ay,az,vx,vy,vz,.026-.008*u/.17,head.reach*.14/stream*1.15,.58-1.4*u,1.3);
   }
   for(let i=0;i<drops;i++){
    const turn=time/FLIGHT+hash(i,index+3.1),cycle=Math.floor(turn),u=turn-cycle,a=hash(i+.37,cycle),b=hash(i+9.1,cycle*1.7),c=hash(i+4.3,cycle+11);
    // Each drop keeps the heading it was thrown with, so the jet trails in a
-   // curve behind the turning head the way a real rotor's does.
-   arc(head,time-u*FLIGHT,u,head.reach*(.70+.27*a),.66+.36*a+(b-.5)*.2,(c-.5)*.13);
+   // broken beaded curve behind the turning rotor head rather than a solid sheet.
+   arc(head,time-u*FLIGHT,u,head.reach*(.68+.30*a),.65+.38*a+(b-.5)*.22,(c-.5)*.14);
    light(list,ax,ay,az);
-   const fall=u*u,size=.020+.024*b;
-   streak(ax,ay,az,vx,vy,vz,size,(.07+.16*c)*(.75+.8*fall),Math.min(1,u*14)*(.74-.3*u)*(.55+.45*b),.95+.9*b*b);
+   const fall=u*u,size=.018+.022*b;
+   streak(ax,ay,az,vx,vy,vz,size,(.048+.105*c)*(.72+.65*fall),Math.min(1,u*16)*(.80-.32*u)*(.58+.42*b),1.05+.95*b*b);
   }
   // Fine spray shed along the arc hangs, spreads and drifts with the wind.
   for(let i=0;i<puffs;i++){

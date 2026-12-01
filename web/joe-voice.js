@@ -22,13 +22,18 @@ export function voiceClipId(text){
 }
 
 const BASE=new URL('./assets/audio/joe-voice/',import.meta.url);
-let available=null,prefetchScheduled=false,sharedCtx=null,gestureBound=false;
+let available=null,whisperedIds=null,prefetchScheduled=false,sharedCtx=null,gestureBound=false;
 const bufferCache=new Map();
 
 function clipIndex(){
  // One small text file lists the clips that exist, so a line without a
  // recording never causes a failed request.
  return available??=fetch(new URL('index.txt',BASE)).then(response=>response.ok?response.text():'').then(text=>new Set(text.split(/\s+/).filter(Boolean))).catch(()=>new Set());
+}
+
+function whisperedIndex(){
+ // Clips recorded as intimate whispered takes vs. synthesized intercom takes.
+ return whisperedIds??=fetch(new URL('whispered.txt',BASE)).then(response=>response.ok?response.text():'').then(text=>new Set(text.split(/\s+/).filter(Boolean))).catch(()=>new Set());
 }
 
 function fetchClipBuffer(id){
@@ -38,24 +43,10 @@ function fetchClipBuffer(id){
  return pending;
 }
 
-function scheduleIdlePrefetch(){
+function scheduleIdleManifestWarm(){
  if(prefetchScheduled||typeof window==='undefined'||typeof fetch!=='function')return;
  prefetchScheduled=true;
- const idle=window.requestIdleCallback?fn=>window.requestIdleCallback(fn,{timeout:800}):fn=>setTimeout(fn,24);
- setTimeout(async()=>{
-  const index=await clipIndex(),ids=[...index];
-  let cursor=0;
-  function pump(){
-   if(cursor>=ids.length)return;
-   const batch=[];
-   while(cursor<ids.length&&batch.length<2){
-    const id=ids[cursor++];
-    if(!bufferCache.has(id))batch.push(fetchClipBuffer(id));
-   }
-   Promise.allSettled(batch).then(()=>idle(pump));
-  }
-  idle(pump);
- },1400);
+ setTimeout(()=>{clipIndex();whisperedIndex();},1400);
 }
 
 function bindGestureUnlock(){
@@ -89,11 +80,11 @@ function normalizeMeta(meta={}){
  * spoken in order. muted() is read when each clip starts and while it plays.
  */
 export function createJoeVoice({muted=()=>false,volume=.9,context=null,destination=null,preloadLines=null,prefetch=true}={}){
- let audio=null,activeSource=null,queue=[],token=0,spoken=0,skipped=0,last=null,disposed=false;
+ let audio=null,activeSource=null,queue=[],token=0,spoken=0,skipped=0,last=null,lastDelivery='none',disposed=false;
  let currentMeta=normalizeMeta(),graph=null;
  const decodedCache=new Map();
 
- if(prefetch)scheduleIdlePrefetch();
+ if(prefetch)scheduleIdleManifestWarm();
 
  function resolveContext(){
   const provided=typeof context==='function'?context():context;
@@ -106,9 +97,20 @@ export function createJoeVoice({muted=()=>false,volume=.9,context=null,destinati
   if(graph&&graph.ctx===ctx&&graph.dest===dest)return graph;
   if(graph)teardownGraph();
   try{
+   const highpass=ctx.createBiquadFilter();
+   highpass.type='highpass';
+   highpass.frequency.value=140;
+   highpass.Q.value=.7;
+
+   const hornPeak=ctx.createBiquadFilter();
+   hornPeak.type='peaking';
+   hornPeak.frequency.value=1380;
+   hornPeak.Q.value=1.6;
+   hornPeak.gain.value=0;
+
    const filter=ctx.createBiquadFilter();
    filter.type='lowpass';
-   filter.frequency.value=3200;
+   filter.frequency.value=4600;
 
    const gain=ctx.createGain();
    gain.gain.value=volume;
@@ -116,7 +118,7 @@ export function createJoeVoice({muted=()=>false,volume=.9,context=null,destinati
    const panner=typeof ctx.createStereoPanner==='function'?ctx.createStereoPanner():ctx.createGain();
    if(panner.pan)panner.pan.value=0;
 
-   // Subtle exterior slapback echo: DelayNode 115ms -> lowpass 1400Hz -> feedback .14 -> wet .11
+   // Subtle exterior/intercom slapback echo
    const delay=ctx.createDelay(1.0);
    delay.delayTime.value=.115;
    const echoFilter=ctx.createBiquadFilter();
@@ -127,6 +129,8 @@ export function createJoeVoice({muted=()=>false,volume=.9,context=null,destinati
    const wet=ctx.createGain();
    wet.gain.value=.11;
 
+   highpass.connect(hornPeak);
+   hornPeak.connect(filter);
    filter.connect(gain);
    gain.connect(panner);
    gain.connect(delay);
@@ -137,7 +141,7 @@ export function createJoeVoice({muted=()=>false,volume=.9,context=null,destinati
    wet.connect(panner);
    panner.connect(dest);
 
-   graph={ctx,dest,filter,gain,panner,delay,echoFilter,feedback,wet};
+   graph={ctx,dest,highpass,hornPeak,filter,gain,panner,delay,echoFilter,feedback,wet,intercom:false};
    return graph;
   }catch{
    return null;
@@ -146,25 +150,30 @@ export function createJoeVoice({muted=()=>false,volume=.9,context=null,destinati
 
  function teardownGraph(){
   if(!graph)return;
-  for(const k of ['filter','gain','panner','delay','echoFilter','feedback','wet']){try{graph[k]?.disconnect();}catch{}}
+  for(const k of ['highpass','hornPeak','filter','gain','panner','delay','echoFilter','feedback','wet']){try{graph[k]?.disconnect();}catch{}}
   graph=null;
  }
 
- function applySpatial(g,meta){
+ function applySpatial(g,meta,intercom=g?.intercom===true){
   if(!g)return;
+  g.intercom=intercom;
   const t=g.ctx.currentTime||0;
-  const atten=1/(1+meta.distance*.045);
-  const targetHz=meta.occluded?1350:3200;
-  const targetGain=clamp(volume*atten,0,1.5);
-  const delaySec=meta.cavern?.132:.115;
-  const echoHz=meta.cavern?1200:1400;
-  const fbGain=meta.cavern?.21:.14;
-  const wetGain=meta.cavern?.16:.11;
+  const atten=1/(1+meta.distance*(intercom?.032:.045));
+  const hpHz=intercom?430:135;
+  const peakDb=intercom?4.2:0;
+  const targetHz=intercom?(meta.occluded?1250:2550):(meta.occluded?1450:4600);
+  const targetGain=clamp(volume*atten*(intercom?.94:1.04),0,1.5);
+  const delaySec=meta.cavern?.132:(intercom?.148:.112);
+  const echoHz=meta.cavern?1200:(intercom?1650:1400);
+  const fbGain=meta.cavern?.21:(intercom?.18:.13);
+  const wetGain=meta.cavern?.16:(intercom?.15:.10);
   const setParam=(param,val,tau=.03)=>{
    if(!param)return;
    if(typeof param.setTargetAtTime==='function')param.setTargetAtTime(val,t,tau);
    else param.value=val;
   };
+  setParam(g.highpass.frequency,hpHz,.03);
+  setParam(g.hornPeak.gain,peakDb,.03);
   setParam(g.filter.frequency,targetHz,.04);
   setParam(g.gain.gain,targetGain,.03);
   if(g.panner.pan)setParam(g.panner.pan,meta.pan,.03);
@@ -172,6 +181,23 @@ export function createJoeVoice({muted=()=>false,volume=.9,context=null,destinati
   setParam(g.echoFilter.frequency,echoHz,.04);
   setParam(g.feedback.gain,fbGain,.04);
   setParam(g.wet.gain,wetGain,.04);
+ }
+
+ function playIntercomKeyClick(g,amp=.016){
+  if(!g?.ctx||typeof g.ctx.createOscillator!=='function')return;
+  try{
+   const t=g.ctx.currentTime||0,osc=g.ctx.createOscillator(),clickGain=g.ctx.createGain();
+   osc.type='triangle';
+   osc.frequency.setValueAtTime(1680,t);
+   osc.frequency.exponentialRampToValueAtTime(620,t+.016);
+   clickGain.gain.setValueAtTime(.0001,t);
+   clickGain.gain.linearRampToValueAtTime(amp,t+.003);
+   clickGain.gain.exponentialRampToValueAtTime(.0001,t+.018);
+   osc.connect(clickGain);
+   clickGain.connect(g.panner);
+   osc.start(t);
+   osc.stop(t+.022);
+  }catch{}
  }
 
  async function decodeClip(ctx,id){
@@ -204,7 +230,12 @@ export function createJoeVoice({muted=()=>false,volume=.9,context=null,destinati
   return count;
  }
 
- if(preloadLines)Promise.resolve().then(()=>preload(preloadLines)).catch(()=>{});
+ if(preloadLines&&typeof window!=='undefined'){
+  const idle=window.requestIdleCallback?fn=>window.requestIdleCallback(fn,{timeout:1200}):fn=>setTimeout(fn,120);
+  setTimeout(()=>idle(()=>{if(!disposed)preload(preloadLines).catch(()=>{});}),1200);
+ }else if(preloadLines){
+  Promise.resolve().then(()=>preload(preloadLines)).catch(()=>{});
+ }
 
  function stop(){
   token++;queue=[];
@@ -217,7 +248,7 @@ export function createJoeVoice({muted=()=>false,volume=.9,context=null,destinati
   if(audio){audio.onended=audio.onerror=null;audio.pause();audio=null;}
  }
 
- async function playWebAudio(id,meta,mine){
+ async function playWebAudio(id,meta,mine,isFirstInUtterance=false){
   const ctx=resolveContext();
   if(!ctx||typeof fetch!=='function')return false;
   if(ctx.state==='suspended'&&typeof ctx.resume==='function'){
@@ -226,12 +257,15 @@ export function createJoeVoice({muted=()=>false,volume=.9,context=null,destinati
   if(mine!==token||muted()||ctx.state!=='running')return false;
   const g=ensureGraph(ctx);
   if(!g)return false;
-  const buffer=await decodeClip(ctx,id);
+  const [buffer,whispers]=await Promise.all([decodeClip(ctx,id),whisperedIndex()]);
   if(mine!==token||muted()||!buffer)return false;
-  applySpatial(g,meta);
+  const intercom=whispers.size>0&&!whispers.has(id);
+  lastDelivery=intercom?'intercom':'whisper';
+  applySpatial(g,meta,intercom);
+  if(intercom&&isFirstInUtterance&&!meta.cavern)playIntercomKeyClick(g,.016);
   const src=ctx.createBufferSource();
   src.buffer=buffer;
-  src.connect(g.filter);
+  src.connect(g.highpass);
   activeSource=src;
   spoken++;
   await new Promise(resolve=>{
@@ -257,13 +291,16 @@ export function createJoeVoice({muted=()=>false,volume=.9,context=null,destinati
  }
 
  async function next(mine){
+  let lineIndex=0;
   while(mine===token&&queue.length&&!disposed){
-   const text=queue.shift(),id=voiceClipId(text),index=await clipIndex();
+   const text=queue.shift(),id=voiceClipId(text),[index,whispers]=await Promise.all([clipIndex(),whisperedIndex()]);
    if(mine!==token||disposed)return;
    if(!index.has(id)||muted()){skipped++;continue;}
    last=spokenText(text);
-   const playedWeb=await playWebAudio(id,currentMeta,mine);
+   const isFirst=lineIndex++===0;
+   const playedWeb=await playWebAudio(id,currentMeta,mine,isFirst);
    if(!playedWeb&&mine===token&&!muted()&&!disposed){
+    lastDelivery=whispers.size>0&&!whispers.has(id)?'intercom':'whisper';
     await playHtmlAudio(id,currentMeta,mine);
    }
   }
@@ -293,6 +330,7 @@ export function createJoeVoice({muted=()=>false,volume=.9,context=null,destinati
    skipped,
    speaking:!!(audio||activeSource),
    last,
+   delivery:lastDelivery,
    cached:bufferCache.size,
    engine:activeSource?'webaudio':audio?'html-audio':'idle',
    spatial:{...currentMeta},

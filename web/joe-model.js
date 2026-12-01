@@ -7,6 +7,8 @@ import { COURSE_MOWER_SIZE, enlargeMowerBody } from './course-mower-size.js';
 import { createCoursePushPose } from './course-push-pose.js';
 import {createCourseFootwork} from './course-footwork.js?v=20261112-first-step';
 import {mowerSurfaceKind,mowerSurfaceLight,finishMowerSurface} from './course-mower-finish.js';
+import {JOE_GARMENT_VERTEX,JOE_GARMENT_POSITION,JOE_GARMENT_FRAGMENT,joeGarmentFinish} from './final-cut-joe-garments.js';
+import {preloadJoeExpressions,createJoeExpressionRig,nightOrderJoeExpression} from './joe-expression-maps.js';
 
 // One real skinned actor. Its pose follows travel and turning, never the viewer.
 export function createJoeModel(parent, invalidate=()=>{}, prepare=async()=>{}) {
@@ -15,7 +17,8 @@ export function createJoeModel(parent, invalidate=()=>{}, prepare=async()=>{}) {
   let disposed=false,mixer=null,walk=null,idle=null,asset=null,head=null,lastDistance=null,meters=0;
   let lastTime=null,idleTime=0,moving=null,blend=0,blendFrom=0,transitionAge=0,headYaw=0,headPitch=0;
   const wheels=[],hands=[],feet=[],bindHead=new THREE.Quaternion();
-  const bones=new Map();let pushPose=null,footwork=null;
+  const bones=new Map();let pushPose=null,footwork=null,expressionRig=null;
+  const preloadedExpressions=preloadJoeExpressions();
   const lodMeshes=[];let distant=false;
   const craft=createCourseMowerCraft(root);craft.root.visible=false;
   const loader=new GLTFLoader();
@@ -40,10 +43,14 @@ export function createJoeModel(parent, invalidate=()=>{}, prepare=async()=>{}) {
     parser.loadTextureImage=(...args)=>{const next=decodeQueue.catch(()=>{}).then(async()=>{if(!await waitForPreparationTurn(()=>disposed))throw Error('Joe load cancelled');await new Promise(resolve=>setTimeout(resolve,8));return load(...args);});decodeQueue=next;return next;};
     return {name:'ROUGH_CUT_cooperative_decode'};
   });
-  loader.load('./assets/models/joe-pixel-rig.glb?v=20261107-cooperative-startup',async gltf=>{
+  loader.load('./assets/models/joe-pixel-rig.glb?v=20261201-organic-rig',async gltf=>{
     if(disposed){release(gltf.scene);return;}
     asset=gltf.scene;asset.visible=false;root.add(asset);state.preparing=true;
-    let skinMap=null;asset.traverse(o=>{for(const m of o.material?(Array.isArray(o.material)?o.material:[o.material]):[])if(m.name==='Skin'&&m.map)skinMap=m.map;});
+    let skinMap=null,faceMap=null;
+    asset.traverse(o=>{for(const m of o.material?(Array.isArray(o.material)?o.material:[o.material]):[]){if(m.name==='Skin'&&m.map)skinMap=m.map;if(m.name==='Face'&&m.map)faceMap=m.map;}});
+    expressionRig=await createJoeExpressionRig(faceMap,preloadedExpressions);
+    if(disposed){expressionRig.dispose();release(gltf.scene);return;}
+    let warmedExpressions=false;
     asset.traverse(o=>{
       if(o.isBone){bones.set(o.name,o);state.bones++;if(o.name==='Head'){head=o;bindHead.copy(o.quaternion);}if(/^Hand[LR]$/.test(o.name))hands.push(o);if(/^Foot[LR]$/.test(o.name))feet.push(o);}
       if((o.parent?.name==='MowerRigidBody'||/^MowerRigidBody(?:_|$)/.test(o.name))&&o.geometry)enlargeMowerBody(o.geometry);
@@ -61,27 +68,44 @@ export function createJoeModel(parent, invalidate=()=>{}, prepare=async()=>{}) {
         // also reaches its rigid mower materials before the first encounter.
         o.frustumCulled=false;
         const source=Array.isArray(o.material)?o.material:[o.material];
+        let hasFace=false;
         const mats=source.map(m=>{
           if(m.map){m.map.magFilter=THREE.NearestFilter;m.map.minFilter=THREE.NearestMipmapLinearFilter;m.map.generateMipmaps=true;m.map.needsUpdate=true;}
           const clothTint=m.name==='Collar'?'float clothLuma=dot(diffuseColor.rgb,vec3(.299,.587,.114)); diffuseColor.rgb=vec3(.24,.34,.43)*(.62+clothLuma*.85);':'';
           const faceBlend=m.name==='Face'&&!!o.geometry.attributes.color&&!!skinMap;
+          if(faceBlend)hasFace=true;
           let machine=false;for(let ancestor=o;ancestor&&ancestor!==asset;ancestor=ancestor.parent)if(ancestor.name==='MowerRigidBody'||/^Wheel/.test(ancestor.name))machine=true;
           const finish=machine?mowerSurfaceKind(m.name):null,light=finish&&mowerSurfaceLight(finish);
+          const garment=machine?'':joeGarmentFinish(m.name,{gloves:false});
           const p=light?new THREE.MeshPhongMaterial({map:m.map,color:m.color,side:THREE.DoubleSide,...light}):new THREE.MeshLambertMaterial({map:m.map,color:m.color,side:THREE.DoubleSide});
           p.name=machine?'CourseMower:'+m.name:m.name;
           p.onBeforeCompile=s=>{
+            if(!machine){
+              s.vertexShader=JOE_GARMENT_VERTEX+s.vertexShader;
+              s.vertexShader=s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n'+JOE_GARMENT_POSITION);
+              s.fragmentShader=JOE_GARMENT_FRAGMENT+s.fragmentShader;
+            }
             if(faceBlend){
               s.uniforms.joeSkinMap={value:skinMap};
-              s.vertexShader='attribute vec3 color;\nvarying float joeFaceWeight;\nvarying vec2 joeSkinUv;\n'+s.vertexShader;
-              s.vertexShader=s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\njoeFaceWeight=color.r;joeSkinUv=position.xy*1.2+vec2(.2);');
-              s.fragmentShader='uniform sampler2D joeSkinMap;\nvarying float joeFaceWeight;\nvarying vec2 joeSkinUv;\n'+s.fragmentShader;
+              Object.assign(s.uniforms,expressionRig.uniforms);
+              s.vertexShader='attribute vec3 color;\nvarying float joeFaceWeight;\n'+s.vertexShader;
+              s.vertexShader=s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\njoeFaceWeight=color.r;');
+              s.fragmentShader='uniform sampler2D joeSkinMap;\nuniform sampler2D joeExpressionFrom;\nuniform sampler2D joeExpressionTo;\nuniform float joeExpressionBlend;\nvarying float joeFaceWeight;\n'+s.fragmentShader;
             }
-            s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\n'+clothTint+(faceBlend?'\ndiffuseColor.rgb=mix(texture2D(joeSkinMap,fract(joeSkinUv)).rgb,diffuseColor.rgb,clamp(joeFaceWeight,0.0,1.0));':'')+'\ndiffuseColor.rgb = pow(max(diffuseColor.rgb,vec3(0.0)),vec3(.78));');
+            s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',(faceBlend?'diffuseColor *= mix(texture2D(joeExpressionFrom,vMapUv),texture2D(joeExpressionTo,vMapUv),joeExpressionBlend);':'#include <map_fragment>')+'\n'+clothTint+(faceBlend?'\ndiffuseColor.rgb=mix(joeSkinSample(joeSkinMap),diffuseColor.rgb,clamp(joeFaceWeight,0.0,1.0));':'')+(garment?'\n'+garment:'')+'\ndiffuseColor.rgb = pow(max(diffuseColor.rgb,vec3(0.0)),vec3(.78));');
             s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>','float joeRim=pow(1.0-abs(dot(normal,normalize(vViewPosition))),3.0); outgoingLight+=min(vec3(.14),reflectedLight.directDiffuse*1.4)*joeRim; vec3 pixelShade = floor(sqrt(max(outgoingLight, vec3(0.0))) * 48.0 + .5) / 48.0; outgoingLight = pixelShade * pixelShade;\n#include <opaque_fragment>');
             if(finish)finishMowerSurface(s,finish);
           };
-          p.customProgramCacheKey=()=> 'joe-pixel-light-v5-'+(finish||'actor')+'-'+(faceBlend?'face':m.name==='Collar'?'cloth':'surface');m.dispose();return p;
-        });o.material=Array.isArray(o.material)?mats:mats[0];
+          p.customProgramCacheKey=()=> 'joe-pixel-light-v6-'+(finish||'actor')+'-'+(faceBlend?'face':m.name==='Collar'?'cloth':garment?m.name:'surface');m.dispose();return p;
+        });
+        o.material=Array.isArray(o.material)?mats:mats[0];
+        if(hasFace){
+          const prevBefore=o.onBeforeRender;
+          o.onBeforeRender=function(renderer,...rest){
+            if(!warmedExpressions&&expressionRig){warmedExpressions=true;expressionRig.prepare(renderer);}
+            prevBefore?.call(this,renderer,...rest);
+          };
+        }
       }
     });
     pushPose=createCoursePushPose(root,bones);
@@ -92,7 +116,7 @@ export function createJoeModel(parent, invalidate=()=>{}, prepare=async()=>{}) {
     try{
       const start=performance.now();
       try{
-        const lod=await loader.loadAsync('./assets/models/joe-pixel-rig-lod.glb?v=20261107');
+        const lod=await loader.loadAsync('./assets/models/joe-pixel-rig-lod.glb?v=20261201-organic-rig');
         if(disposed){release(lod.scene);return;}
         const nodes=new Map();lod.scene.traverse(o=>{if(o.isMesh)nodes.set(o.name,o);});
         asset.traverse(o=>{const low=nodes.get(o.name);if(!o.isMesh||!low)return;
@@ -154,6 +178,7 @@ export function createJoeModel(parent, invalidate=()=>{}, prepare=async()=>{}) {
     footwork.restore();
     if(head)head.quaternion.copy(bindHead);
     mixer.update(0);
+    if(head)bindHead.copy(head.quaternion);
     state.phase=phase;state.walkWeight=blend;state.transition=moving?(t<1?'starting':'walking'):(t<1?'settling':'idle');
     state.pose=moving?'push-walk':'planted-idle';state.idleTime=idleTime;
     const reacting=(frame.joe.reactionTimer||0)>0;
@@ -164,6 +189,8 @@ export function createJoeModel(parent, invalidate=()=>{}, prepare=async()=>{}) {
     const headEase=1-Math.exp(-elapsed*9);
     headYaw=THREE.MathUtils.lerp(headYaw,targetYaw,headEase);headPitch=THREE.MathUtils.lerp(headPitch,targetPitch,headEase);
     if(head){head.rotateX(headPitch);head.rotateY(headYaw);}
+    expressionRig?.set(nightOrderJoeExpression(frame));
+    state.expression=expressionRig?.stats();
     pushPose.update(frame,elapsed);state.pushPose=pushPose.stats();
     footwork.update(frame,phase,moving,elapsed,blend);state.footwork=footwork.stats();
     const axis=new THREE.Vector3(1,0,0),q=new THREE.Quaternion();
@@ -182,5 +209,5 @@ export function createJoeModel(parent, invalidate=()=>{}, prepare=async()=>{}) {
     if(next!==distant){distant=next;for(const e of lodMeshes)e.mesh.geometry=distant?e.far:e.near;}
     state.lod=distant?'distant':'original';state.activeTriangles=distant?state.lodTriangles:state.triangles;
   }
-  return {root,update,setDistance,stats:()=>({...state,handPositions:state.handPositions?.map(v=>[...v]),wheelAngles:state.wheelAngles&&[...state.wheelAngles]}),dispose(){disposed=true;craft.dispose();mixer?.stopAllAction();if(asset)release(asset);for(const e of lodMeshes){e.near.dispose();e.far.dispose();}root.removeFromParent();}};
+  return {root,update,setDistance,stats:()=>({...state,handPositions:state.handPositions?.map(v=>[...v]),wheelAngles:state.wheelAngles&&[...state.wheelAngles]}),dispose(){disposed=true;expressionRig?.dispose();craft.dispose();mixer?.stopAllAction();if(asset)release(asset);for(const e of lodMeshes){e.near.dispose();e.far.dispose();}root.removeFromParent();}};
 }

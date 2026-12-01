@@ -24,10 +24,13 @@ export function createNightPicture(THREE,{now=()=>performance.now()}={}){
   // gameplay: a moving, unpaused play frame, which is what Auto measures.
   // Create the finish (which compiles its passes) while the course loads,
   // so the first gameplay frame does not compile shaders.
-  prepare(renderer){
+  async prepare(renderer,width,height){
    const level=software?'off':FORCED||quality.preset.finish;
-   if(level==='off'||!renderer||(finish&&finishRenderer===renderer))return;
-   finish?.dispose();finish=createScreenFinish(THREE,renderer,{look:LOOKS.nightOrder,level});finishRenderer=renderer;
+   if(level==='off'||!renderer)return;
+   if(!finish||finishRenderer!==renderer){
+    finish?.dispose();finish=createScreenFinish(THREE,renderer,{look:LOOKS.nightOrder,level,deferWarm:true});finishRenderer=renderer;
+   }
+   await finish.warmAsync(width,height);
   },
   finish(renderer,frame,{gameplay=false}={}){
    const t=now();

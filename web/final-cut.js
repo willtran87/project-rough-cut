@@ -1,14 +1,18 @@
 import {createDefeatPicker,CHAPTER_DEFEAT_LINES} from './defeat-dialogue.js';
 const defeatQuote=createDefeatPicker({chapter:'final-cut'});
-import {createJoeVoice} from './joe-voice.js';
+import {createCampaignDread} from './campaign-dread.js';
+import {swaleArmed} from './final-cut-basins.js';
+const campaignDread=createCampaignDread({chapter:'final-cut'});
+import {createJoeVoice} from './joe-voice.js?v=20261201-review';
 let lossVoice=null,voicedLoss='';
 import {createTouchJoystick} from './touch-joystick.js';
 import {VISUAL_KEY,visualTier} from './final-cut-visual-settings.js';
 import {createRun,readSave,snapshot,step,objective,threat,threatEssential,nearbyAction,diagnostics} from './final-cut-sim.js?v=20261129-nowalls1';
+import {openingSequenceActive} from './final-cut-arrival.js';
 import {finaleEntry,recordFinaleCompletion,FINAL_CAREER_KEY} from './final-cut-campaign.js';
 import {finaleOutcome,evidenceFields,MASTERY,earnedMastery} from './final-cut-outcome.js';
 import {SAVE_KEY,clamp,distance,lineClear} from './final-cut-course.js';
-const {createFinalCutScene}=await import(location.search.includes('test')?'./final-cut-scene.js':'./final-cut-scene.js?v=20261129-nowalls1');
+const {createFinalCutScene}=await import(new URLSearchParams(location.search).has('test')?'./final-cut-scene.js':'./final-cut-scene.js?v=20261201-review');
 import {CUE_MS} from './final-cut-camera-cues.js';
 import {createFinalCutAudio} from './final-cut-audio.js?v=20261129-nowalls1';
 import {campaignPreferences,readRecord,writeRecord,preferenceWriter} from './preference-store.js';
@@ -20,12 +24,12 @@ import {createDOMGamepadMenu} from './dom-gamepad-menu.js';
 import {createMouseLook} from './mouse-look.js';
 import {createTouchRunControl} from './touch-run-control.js';
 import {finalCutMessages} from './final-cut-messages.js';
-import {freshAim} from './final-cut-balls.js?v=20261129-nowalls1';
+import {freshAim} from './final-cut-balls.js?v=20261201-review';
 import {cutPlan} from './final-cut-schedule.js';
-import {createFinalCutStory} from './final-cut-story.js?v=20261119-use-binding';
+import {createFinalCutStory} from './final-cut-story.js?v=20261201-review';
 import {createGraphicsQuality} from './graphics-quality.js?v=20261129-polish';
 import {createRumble} from './pad-rumble.js?v=20261119-polish';
-import {recordRun,summaryRows,renderSummary,chapterRecord,formatSeconds} from './run-records.js?v=20261119-polish';
+import {recordRun,summaryRows,renderSummary,chapterRecord,formatSeconds} from './run-records.js';
 import {createPhotoMode} from './photo-mode.js?v=20261129-polish';
 import {createFinalCutPolish,DISCOVERIES,CHAPTER} from './final-cut-polish.js?v=20261119-polish';
 import {createFinalCutAmbience} from './final-cut-ambience.js?v=20261127-perf';
@@ -66,22 +70,41 @@ const text=(id,value)=>{if($(id).textContent!==value)$(id).textContent=value;};
 function clearInput(){feedback.update(run,null,false,0);keys.clear();touch.clear();touchJoystick.reset();touchRun.reset();toggleCrouch=toggleSprint=false;usePressed=chipPressed=chipReleased=false;chipOwner=null;run.ballAim=freshAim();lookX=lookY=0;drag=null;mouse.reset();dirty=true;}
 function beginChip(source){if(!live())return;if(chipOwner!==source)run.ballAim=freshAim();chipOwner=source;chipPressed=true;chipReleased=false;}
 function releaseChip(source){if(chipOwner===source&&live())chipReleased=true;}
-function freshStartState(r){return {route:r.route,stationReceipt:r.stationReceipt,...evidenceFields(r),loadLimit:false,evidence:false,priorEvidence:r.priorEvidence,seed:selectedSeed,shiftMode:selectedShiftMode,difficulty:r.difficulty,runFacts:{id:r.runId,eligible:false,captures:r.captures,balls:0,ballRedirects:0,bellShots:0,crossings:[],elapsed:r.elapsed}};}
-function persist(){const payload=run.mode==='caught'?snapshot(createRun(freshStartState(run),run.route)):snapshot(run),saved=writeRecord(SAVE_KEY,payload);if(run.completed){recordFinaleCompletion(run);RCProgression.complete('final-cut');{const u=new URL(location.href);u.searchParams.delete('from');u.searchParams.delete('replay');if(u.href!==location.href)history.replaceState(null,'',u);}}text('save-note',saved?(run.completed?'Escape saved on this device.':'No checkpoints: failure restarts at the beginning of the chapter.'):'Storage is unavailable. Progress applies for this session only.');savedSerial=run.saveSerial;}
+function freshStartState(r,fromCheckpoint=false){
+ const keepPump=fromCheckpoint&&!!r.pump;
+ return {
+  route:r.route,
+  checkpoint:keepPump?1:0,
+  pump:keepPump,
+  openingSeen:keepPump,
+  basins:keepPump?{spent:Object.entries(r.basins||{}).filter(([id,b])=>id!=='swale'&&b?.state==='spent').map(([id])=>id)}:undefined,
+  stationReceipt:r.stationReceipt,
+  ...evidenceFields(r),
+  loadLimit:keepPump?!!r.loadLimit:false,
+  evidence:keepPump?!!r.evidence:false,
+  priorEvidence:r.priorEvidence,
+  seed:selectedSeed,
+  shiftMode:selectedShiftMode,
+  difficulty:r.difficulty,
+  runFacts:{id:r.runId,eligible:false,captures:r.captures,balls:r.stats?.balls||0,ballRedirects:r.stats?.ballRedirects||0,bellShots:r.stats?.bellShots||0,crossings:[...(r.stats?.crossings||[])],elapsed:r.elapsed}
+ };
+}
+function persist(){const payload=run.mode==='caught'?snapshot(createRun(freshStartState(run,true),run.route)):snapshot(run),saved=writeRecord(SAVE_KEY,payload);if(run.completed){recordFinaleCompletion(run);RCProgression.complete('final-cut');{const u=new URL(location.href);u.searchParams.delete('from');u.searchParams.delete('replay');if(u.href!==location.href)history.replaceState(null,'',u);}}text('save-note',saved?(run.completed?'Escape saved on this device.':run.pump?'Checkpoint saved at the Pump Shelter (earned wing breaks retained).':'Checkpoint saves once you prime the Pump Shelter.'):'Storage is unavailable. Progress applies for this session only.');savedSerial=run.saveSerial;}
 const staged=()=>!preferences.reducedMotion&&!manual&&!!world;
+const caughtShot=()=>Boolean(shot?.mode==='caught'&&performance.now()<shot.until&&staged());
 function cue(name){$('curtain').dataset.cue='';if(!staged())return false;world.cue(name);$('curtain').style.setProperty('--cue',CUE_MS[name]+'ms');void $('curtain').offsetWidth;$('curtain').dataset.cue=name;return true;}
 function stage(mode){if(cue(mode))shot={mode,until:performance.now()+CUE_MS[mode]};}
 function endShot(){if(!shot)return;shot.until=0;dirty=true;paint();}
-function enterRound(){if(run.mode==='complete'){location.assign('./index.html');return;}audio.start();ambience.attach(audio.graph());const resumed=run.mode==='paused';if(run.mode==='caught'){const attempt=run.attempt+1;run=createRun(freshStartState(run),run.route);run.attempt=attempt;savedSerial=-1;}applyDifficulty(run,preferences.difficulty);applyShiftMode(run,selectedShiftMode);run.mode=run.won?'aftermath':'playing';if(!resumed&&run.mode==='playing')cue('start');clearInput();canvas.focus();paint();persist();}
-function primary(){if(!ready||story?.active)return;if(shot){if(shot.mode!=='caught')endShot();return;}enterRound();}
-function pause(){if(photo?.active)photo.exit();if(live()){run.resumeMode=run.mode;run.mode='paused';clearInput();persist();if(document.pointerLockElement)document.exitPointerLock();}else if(run.mode==='paused'){run.mode=run.resumeMode||'playing';canvas.focus();}paint();audio.update(run);}
+function enterRound(){if(run.mode==='complete'){location.assign('./index.html');return;}audio.start();ambience.attach(audio.graph());const resumed=run.mode==='paused';if(run.mode==='caught'){const attempt=run.attempt+1;run=createRun(freshStartState(run,true),run.route);run.attempt=attempt;savedSerial=-1;}applyDifficulty(run,preferences.difficulty);applyShiftMode(run,selectedShiftMode);run.mode=run.won?'aftermath':'playing';if(!resumed&&run.mode==='playing')cue('start');clearInput();canvas.focus();paint();persist();}
+function primary(){if(!ready||story?.active||caughtShot())return;if(shot){if(shot.mode!=='caught')endShot();return;}enterRound();}
+function pause(){if(caughtShot())return;if(photo?.active)photo.exit();if(live()){run.resumeMode=run.mode;run.mode='paused';clearInput();persist();if(document.pointerLockElement)document.exitPointerLock();}else if(run.mode==='paused'){run.mode=run.resumeMode||'playing';canvas.focus();}paint();audio.update(run);}
 function showResultView(view){if(run.mode!=='complete')return;resultView=view;panelMode='';clearInput();paint();$('panel').scrollTop=0;$(view==='credits'?'credits-back':view==='notice'?'notice-back':'show-credits').focus({preventScroll:true});}
 const menu=createDOMGamepadMenu({root:$('panel'),onStart:()=>{if(run.mode==='complete'&&resultView!=='summary')showResultView('summary');else pause();},onBack:()=>{if(run.mode==='complete'&&resultView!=='summary')showResultView('summary');else if(run.mode==='paused')pause();},onDisconnect:()=>{if(device==='gamepad'&&live())pause();}});
-story=createFinalCutStory({useKey:()=>bindings.interact,root:$('shell'),reduced:()=>preferences.reducedMotion,onGesture:()=>audio.start(),fullscreen:()=>{if(document.fullscreenElement)document.exitFullscreen();else $('shell').requestFullscreen().catch(()=>{});},onOpen:()=>{clearInput();if(document.pointerLockElement)document.exitPointerLock();},onClose:()=>{clearInput();dirty=true;paint();$('primary').focus({preventScroll:true});}});
+story=createFinalCutStory({useKey:()=>bindings.interact,root:$('shell'),reduced:()=>preferences.reducedMotion,captions:()=>preferences.soundCaptions,onGesture:()=>{audio.start();audio.update(run);},onSlide:(kind,index)=>{audio.setStory(kind,index);},fullscreen:()=>{if(document.fullscreenElement)document.exitFullscreen();else $('shell').requestFullscreen().catch(()=>{});},onOpen:()=>{clearInput();if(document.pointerLockElement)document.exitPointerLock();},onClose:()=>{audio.setStory(null);audio.update(run);clearInput();dirty=true;paint();$('primary').focus({preventScroll:true});}});
 if(run.completed)winStoryRunId=run.runId;
 $('splash-image').src='./assets/menu/final-cut-scene.webp';$('defeat-image').src='./assets/optimized/final-cut-loss-v2.webp';$('defeat-image').alt='From your fallen viewpoint, Joe grins above the tournament mower as its cutting reels close in under the championship lights.';$('defeat-image').decode().catch(()=>{});
 const recordChoice=document.createElement('div');recordChoice.id='record-choice';recordChoice.hidden=true;
-recordChoice.innerHTML='<p>You are on the public side with what you carried out. Joe is at the fence. Nobody is asking you for anything.</p><div class="actions"><button type="button" id="records-file">Hand the records to the insurer</button><button type="button" id="records-keep">Keep them and walk away</button></div>';
+recordChoice.innerHTML='<p class="rc-choice-lead">You are on the public side with what you carried out. Joe is behind the fence. Nobody is asking you for anything.</p><div class="actions rc-dossier-choices"><button type="button" id="records-file" class="rc-dossier-card"><small>INCIDENT FILE // FORMAL REVIEW</small><strong>Hand the records to the insurer</strong><span>Submit the load-limit warnings and shift logs with your statement so the pilot is formally investigated.</span></button><button type="button" id="records-keep" class="rc-dossier-card"><small>PERSONAL ARCHIVE // WALK AWAY</small><strong>Keep them and walk away</strong><span>Leave your badge at the gate, hold onto the originals yourself, and owe the company nothing else.</span></button></div>';
 $('result').before(recordChoice);
 function chooseRecords(choice){if(run.mode!=='complete'||run.recordChoice)return;run.recordChoice=choice;run.saveSerial++;persist();panelMode='';paint();$('primary').focus({preventScroll:true});}
 $('records-file').onclick=()=>chooseRecords('filed');$('records-keep').onclick=()=>chooseRecords('kept');
@@ -101,12 +124,13 @@ function syncSpatial(){for(const el of document.querySelectorAll('[data-spatial]
 spatialStore.subscribe((v,name,saved)=>{spatial=v;dirty=true;syncSpatial();text('spatial-settings-status',saved?'':'Settings apply for this session. Browser storage is unavailable.');});syncSpatial();for(const el of document.querySelectorAll('[data-spatial]'))el.addEventListener('input',()=>spatialStore.set(el.dataset.spatial,el.type==='checkbox'?el.checked:Number(el.value)));
 for(const el of document.querySelectorAll('[data-feedback]')){const name=el.dataset.feedback;el.value=feedbackPrefs[name];text('feedback-'+name,Math.round(feedbackPrefs[name]*100)+'%');el.addEventListener('input',()=>{feedbackPrefs[name]=feedbackPreferences({...feedbackPrefs,[name]:Number(el.value)})[name];feedback.stop();audio.update(run);text('feedback-'+name,Math.round(feedbackPrefs[name]*100)+'%');text('feedback-settings-status',saveFeedback(feedbackPrefs)?'':'Settings apply for this session. Browser storage is unavailable.');});}
 document.addEventListener('keydown',e=>{
- if(e.target.matches('input,select,summary')&&e.code!=='Escape')return;
+ if(caughtShot()){if(e.code==='KeyF'&&!e.repeat){if(document.fullscreenElement)document.exitFullscreen();else $('shell').requestFullscreen().catch(()=>{});}e.preventDefault();return;}
+ if(e.target?.matches?.('input,select,summary')&&e.code!=='Escape')return;
  if(shot){e.preventDefault();if(!e.repeat&&shot.mode!=='caught')endShot();return;}
  if(e.code==='Escape'){e.preventDefault();if(run.mode==='complete'&&resultView!=='summary')showResultView('summary');else pause();return;}
  if(e.code==='KeyP'&&run.mode==='paused'&&!e.repeat&&ready){e.preventDefault();photo?.toggle();return;}
  if(e.code==='KeyF'){e.preventDefault();if(document.fullscreenElement)document.exitFullscreen();else $('shell').requestFullscreen().catch(()=>{});return;}
- if(!live()){if((e.code===bindings.interact&&!e.repeat||e.code==='Enter'&&!e.target.matches('button,a'))&&resultView==='summary'){e.preventDefault();primary();}return;}
+ if(!live()){if((e.code===bindings.interact&&!e.repeat||e.code==='Enter'&&!e.target?.matches?.('button,a'))&&resultView==='summary'){e.preventDefault();primary();}return;}
  if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Tab'].includes(e.code))e.preventDefault();
  if(device==='touch')clearInput();device='keyboard';keys.add(e.code);
  if(!e.repeat&&e.code===bindings.interact)usePressed=true;
@@ -132,7 +156,7 @@ function input(dt){
  const pads=navigator.getGamepads?.();let pad=null;if(pads)for(let k=0;k<pads.length;k++)if(pads[k]?.connected){pad=pads[k];break;}
  const pressed=pad?pad.buttons.map(b=>b.pressed):emptyButtons;
  if(story.active){story.updatePad(pad,dt);padButtons=pressed;activePad=pad;return {};}
- if(shot?.mode==='caught'&&performance.now()<shot.until&&staged()){padButtons=pressed;activePad=pad;return {};}
+ if(caughtShot()){menu.update(pad,false,dt);padButtons=pressed;activePad=pad;return {};}
  const wasMenu=!live(),consumed=menu.update(pad,wasMenu,dt);
  activePad=pad;
  const deadzone=clamp(Number(preferences.stickDeadzone)||.22,.1,.3);
@@ -151,22 +175,35 @@ function input(dt){
 function paint(){
  window.RCChapterLaunch.update(run.mode,ready);
  if(shot){if(performance.now()<shot.until&&run.mode===shot.mode&&staged()){$('hud').hidden=$('touch').hidden=$('panel').hidden=$('defeat-backdrop').hidden=true;return;}shot=null;world?.cue(null);$('curtain').dataset.cue='';panelMode='';}
- const active=live(),action=nearbyAction(run);
+ const active=live(),action=nearbyAction(run),openingCin=active&&run.mode==='playing'&&!preferences.reducedMotion&&openingSequenceActive(run);
+ if($('curtain').dataset.opening!==String(openingCin))$('curtain').dataset.opening=String(openingCin);
+ if($('shell').dataset.opening!==String(openingCin))$('shell').dataset.opening=String(openingCin);
+ if($('shell').dataset.reduced!==String(!!preferences.reducedMotion))$('shell').dataset.reduced=String(!!preferences.reducedMotion);
  // The screen edge tightens while the working rig is close; never in reduced motion.
- {const j=run.rig,near=active&&run.mode==='playing'&&!preferences.reducedMotion&&j.phase!=='waiting'?clamp(1-(distance(run.player,j)-5)/11,0,1)*(j.speed>0?1:.35):0,level=Math.round(near*(.86+.14*Math.sin(run.time*9))*40);if(level!==edgeLevel){edgeLevel=level;$('edge').style.opacity=String(level/40);}}const arrival=active&&!!run.arrival.reached&&!run.arrival.requested;if(document.body.dataset.themeArrival!==String(arrival))document.body.dataset.themeArrival=String(arrival);document.body.classList.toggle('touch',device==='touch');$('hud').hidden=!active;$('touch').hidden=!active||device!=='touch';$('panel').hidden=active;$('loading').hidden=ready&&run.mode!=='briefing';
- text('objective',objective(run));text('checkpoint',`${run.won?'MACHINE DISABLED':run.pump?'PUMP PREPARED':'ARRIVAL'}${run.evidence?' · RECORD SECURED':''}`);
+ {const j=run.rig,near=active&&run.mode==='playing'&&!openingCin&&!preferences.reducedMotion&&j.phase!=='waiting'?clamp(1-(distance(run.player,j)-5)/11,0,1)*(j.speed>0?1:.35):0,level=Math.round(near*(.86+.14*Math.sin(run.time*9))*40);if(level!==edgeLevel){edgeLevel=level;$('edge').style.opacity=String(level/40);}}const arrival=active&&!!run.arrival.reached&&!run.arrival.requested;if(document.body.dataset.themeArrival!==String(arrival))document.body.dataset.themeArrival=String(arrival);document.body.classList.toggle('touch',device==='touch');$('hud').hidden=!active;$('objective-card').hidden=openingCin;document.querySelector('.hud-tools').hidden=openingCin;$('touch').hidden=!active||openingCin||device!=='touch';$('panel').hidden=active;$('loading').hidden=ready&&run.mode!=='briefing';
+ text('objective',objective(run));text('checkpoint',`${run.won?'MACHINE DISABLED':run.pump?`PUMP PREPARED · ${run.stage}/2 WINGS BROKEN`:'ARRIVAL'}${run.evidence?' · RECORD SECURED':''}`);
+ {const bossEl=$('boss-status');if(bossEl){
+  bossEl.hidden=!active||openingCin||run.won||!run.pump;
+  if(!bossEl.hidden){
+   const swPct=Math.round(clamp(run.water,0,1)*100),armed=run.stage>=2&&swPct>=95;
+   const rigDesc=run.stage>=2?'RIG: BARE TRACTOR (3.7m)':run.stage===1?'RIG: 1 WING (PORT SHEARED)':'RIG: 2 WINGS (10.5m)';
+   text('boss-status',`${rigDesc} · SWALE FLOOD: ${armed?'100% ARMED':swPct+'%'}`);
+   bossEl.dataset.armed=String(armed);
+  }
+ }}
  const messages=finalCutMessages(run,preferences);
  const aim=run.ballAim,chipKey=device==='gamepad'?'X':device==='touch'?'Chip':label('chip'),useKey=device==='gamepad'?'A':device==='touch'?'Use':label('interact');
- $('ball-status').hidden=!active||run.won||messages.urgent;const target=aim.plan?.target;
- const aimTag=aim.plan?.bellHit?'RING BELL · ':aim.plan?.stakeHit!==null&&aim.plan?.stakeHit!==undefined?'TELEMETRY PING · ':aim.plan?.ricochet?'BANK SHOT · ':aim.plan?.rolled?'MOWN ROLL · ':'';
+ $('ball-status').hidden=!active||openingCin||run.won||messages.urgent;const target=aim.plan?.target;
+ const aimTag=aim.plan?.bellHit?'RING BELL · ':aim.plan?.hydrantHit?'CLANG HYDRANT · ':aim.plan?.cabAim?'DAZZLE CAB · ':aim.plan?.ricochet?'BANK SHOT · ':aim.plan?.rolled?'MOWN ROLL · ':'';
  text('ball-status',aim.active?`${aim.plan?.blocked?'BLOCKED · Adjust aim':`${aimTag}${Math.round(aim.power*100)}% · ${Math.round(Math.hypot(target.x-run.player.x,target.y-run.player.y))} m · Release ${chipKey} to chip`} · ${useKey} cancels`:run.ballCount?`${run.ballCount}/3 balls · Hold ${chipKey} to aim`:'0/3 balls · Recover one or use a practice basket');$('ball-status').dataset.blocked=String(!!aim.plan?.blocked);
- $('reticle').hidden=aim.active;
- text('threat',!messages.urgent&&(run.player.focus||preferences.threatCaptions&&threatEssential(run))?threat(run):'');{const extra=!messages.caption&&preferences.soundCaptions&&active?polish.caption():'';text('caption',messages.caption||extra);$('caption').dataset.kind=extra?'event':messages.kind;}
- {const ring=$('charge'),crank=run.valveCranking;ring.hidden=!active||(!aim.active&&!crank);if(!ring.hidden){ring.style.setProperty('--p',String(Math.round(((aim.active?aim.power:crank?.progress)||0)*100)/100));ring.dataset.blocked=String(aim.active&&!!aim.plan?.blocked);}}
+ $('reticle').hidden=aim.active||openingCin;
+ const forceThreat=run.rig.phase==='mired'||run.rig.phase==='reverse-warn'||run.rig.phase==='reverse'||run.rig.phase==='stalk'||(!!run.rig.reedStalk&&run.rig.phase==='announce')||!!run.rig.attack?.hydrant||!!run.rig.trapApproach;
+ text('threat',!openingCin&&!messages.urgent&&(run.player.focus||forceThreat||(preferences.threatCaptions&&threatEssential(run)))?threat(run):'');{const extra=!messages.caption&&preferences.soundCaptions&&active?(polish.caption()||campaignDread.state.cueText):'';text('caption',messages.caption||extra);$('caption').dataset.kind=extra?'event':messages.kind;}
+ {const ring=$('charge'),crank=run.valveCranking;ring.hidden=!active||openingCin||(!aim.active&&!crank);if(!ring.hidden){ring.style.setProperty('--p',String(Math.round(((aim.active?aim.power:crank?.progress)||0)*100)/100));ring.dataset.blocked=String(aim.active&&!!aim.plan?.blocked);}}
  text('dialogue',messages.dialogue);
- $('use').hidden=!action;text('use',`${device==='gamepad'?'A':device==='touch'?'USE':label('interact')} · ${action?.label||''}`);
+ $('use').hidden=!action||openingCin;text('use',`${device==='gamepad'?'A':device==='touch'?'USE':label('interact')} · ${action?.label||''}`);
  touchJoystick.syncActions({canUse:!!action||aim.active,canChip:!run.won&&run.ballCount>0,balls:run.ballCount,aiming:!!aim.active,crouching:!!run.player.crouch,running:!!touchRun.active,listening:!!run.player.focus});
- text('hint',device==='gamepad'?'Left stick move · RT run · R3 rear · A use':device==='touch'?'Pad move · Drag look · Rear glance · Use':`${movementKeyLabel(bindings)} move · ${label('sprint')} run · ${label('look_back')} rear · ${label('interact')} use`);$('hint').hidden=messages.urgent||run.elapsed>18;
+ text('hint',device==='gamepad'?'Left stick move · RT run · R3 rear · A use':device==='touch'?'Pad move · Drag look · Rear glance · Use':`${movementKeyLabel(bindings)} move · ${label('sprint')} run · ${label('look_back')} rear · ${label('interact')} use`);$('hint').hidden=openingCin||messages.urgent||run.elapsed>18;
  text('sound',preferences.muted?'Sound off':'Sound on');$('journal').hidden=!(run.loadLimit||run.groundskeeper)||run.mode==='complete';
  if(!active||panelMode!==run.mode)text('control-guide',`${movementKeyLabel(bindings)} / arrows move; mouse or drag looks. ${onFootActionVerb('sprint','keyboard',feel)} ${label('sprint')} to run; ${onFootActionVerb('crouch','keyboard',feel)} ${label('crouch')} to crouch; ${label('focus')} listens; ${label('look_back')} glances behind; ${label('interact')} uses. Hold ${label('chip')} to charge a ball, look to aim, then release to chip; Use cancels. The dotted arc shows its path. Blocked shots keep the ball. Recover landed balls with Use or refill at a practice-ball basket. ${label('controls')} opens the guide. Controller: left stick move, right stick look, ${onFootActionVerb('sprint','gamepad',feel)} RT to run, ${onFootActionVerb('crouch','gamepad',feel)} LB to crouch, LT listen, R3 rear, A use/cancel, hold/release X chip, Start pause. Touch: ${onFootActionVerb('sprint','touch',feel)} Run to sprint, hold Crouch to crouch. Hold Chip and drag the scene to aim, then release.`);
  if(panelMode!==run.mode){dirty=true;panelMode=run.mode;const caught=run.mode==='caught',complete=run.mode==='complete',paused=run.mode==='paused';
@@ -174,19 +211,19 @@ function paint(){
   $('panel').classList.toggle('briefing',run.mode==='briefing');$('chapter-splash').hidden=run.mode!=='briefing';$('defeat-backdrop').hidden=!caught;$('loss-quote').hidden=!caught;$('loss-story').hidden=!caught;
   $('photo').hidden=!paused;if(complete&&!extra)showRunSummary();
   $('story-replay').hidden=caught||complete;text('story-replay',complete?'Replay ending scene':'Replay story');
-  if(caught){const lines=defeatQuote(run).lines,quote='“'+lines.join(' ')+'”';text('loss-quote',quote);if(quote!==voicedLoss){voicedLoss=quote;(lossVoice??=createJoeVoice({muted:()=>preferences.muted||document.hidden,context:()=>audio.graph()?.ctx,destination:()=>audio.graph()?.buses?.effects,preloadLines:CHAPTER_DEFEAT_LINES['final-cut']})).say(lines,{pan:clamp((run.failure?.side||0)*.35,-1,1),distance:2.4,occluded:false});}}
+  if(caught){const defeatEv={kind:run.failure?.kind,cuttingBank:run.failure?.kind==='cutting-bank',swaleArmed:swaleArmed(run),nearRoad:run.stage>=2||run.player.y>72};const lines=defeatQuote(run,defeatEv).lines,quote='“'+lines.join(' ')+'”';text('loss-quote',quote);if(quote!==voicedLoss){voicedLoss=quote;(lossVoice??=createJoeVoice({muted:()=>preferences.muted||document.hidden,context:()=>audio.graph()?.ctx,destination:()=>audio.graph()?.buses?.effects,preloadLines:CHAPTER_DEFEAT_LINES['final-cut']})).say(lines,{pan:clamp((run.failure?.side||0)*.35,-1,1),distance:2.4,occluded:false});}}
   else if(voicedLoss){voicedLoss='';lossVoice?.stop();}text('loss-story','Joe’s smile returns before the engine settles. To him, this is still a routine review.');
   if(caught){clearInput();$('panel').scrollTop=0;if(document.pointerLockElement)document.exitPointerLock();}
   text('title',caught?run.failure?.title||'A cut too close':complete?(resultView==='credits'?'Credits':resultView==='notice'?'One last notice':outcome.title):paused?'Round suspended':'The Final Cut');
   const perks=[];
   if(run.route==='garage')perks.push('Garage relay (+4.5s blackout)');
-  if(run.route==='drain')perks.push('Sluice pressure (+22% basin fill)');
+  if(run.route==='drain')perks.push('Sluice pressure (+22% swale flood speed)');
   if(run.priorEvidence>0)perks.push(`${run.priorEvidence} Change Request${run.priorEvidence===1?'':'s'} (+${Math.round(run.priorEvidence*120)}ms lamp warning)`);
   const shiftInfo=run.shiftMode&&SHIFT_MODES[run.shiftMode]?` · ${SHIFT_MODES[run.shiftMode].name}`:'';
   $('round-plan').hidden=(!paused||run.seed===0&&!run.shiftMode)&&!(run.mode==='briefing'&&perks.length>0);
   text('round-plan',`${cutPlan(run).name}${shiftInfo} · ${perks.length?`Carryover: ${perks.join(' · ')}`:cutPlan(run).description}`);
   $('tagline').hidden=caught||complete||paused;$('guide').hidden=caught||complete;$('arrival').hidden=caught||complete||paused;
-  text('arrival',run.route==='garage'?'The garage shutter holds. A pedestrian service walk leads to the championship overlook.':run.route==='drain'?'The keeper’s sluice holds. Follow the wet passage to the championship overlook; applause rises beyond the clubhouse.':'The public road lies beyond the championship hole. The overlook is safe. Use the final-round control below it when you are ready.');
+  text('arrival',run.route==='garage'?'The garage shutter holds. A pedestrian service walk leads to the championship overlook.':run.route==='drain'?'The keeper’s sluice holds. Follow the wet passage up to the dark championship overlook.':'The public road lies beyond the championship hole. The overlook is safe. Use the final-round post when you are ready.');
   $('ending-art').hidden=!complete||extra;$('result').hidden=(!caught&&!complete)||extra;$('advice').hidden=!caught;$('retained').hidden=!caught;
   $('completion-details').hidden=!complete||extra;$('final-credits').hidden=!complete||resultView!=='credits';$('post-credits').hidden=!complete||resultView!=='notice';$('primary').hidden=extra;$('comfort').hidden=complete;document.querySelector('.actions a[href="./index.html"]').hidden=complete;
   text('result',caught?run.failure?.cause||'The machine reached you.':complete?outcome.survival+' '+outcome.aftermath:'');
@@ -199,17 +236,32 @@ function paint(){
    $('outcome-records').replaceChildren(...outcome.records.map(r=>{const li=document.createElement('li'),strong=document.createElement('strong');strong.textContent=r.title;li.append(strong,document.createTextNode(r.meaning));return li;}));
    const storedMastery=readRecord(FINAL_CAREER_KEY).mastery,earned=new Set([...(Array.isArray(storedMastery)?storedMastery:[]),...earnedMastery(run)]);$('mastery').hidden=!earned.size;$('mastery-list').replaceChildren(...MASTERY.filter(m=>earned.has(m.id)).map(m=>{const li=document.createElement('li'),strong=document.createElement('strong');strong.textContent=`${earned.has(m.id)?'Earned · ':''}${m.title}`;li.append(strong,document.createTextNode(m.description));return li;}));
   }
-  text('advice',run.failure?.advice||(caught?'Move across his cutting line and use solid refuge before the next pass.':''));text('retained','No checkpoints: failure restarts at the beginning of the chapter.');
-  text('primary',caught?'Restart chapter':complete?'Return to main menu':paused?'Resume':!ready?'Preparing the course…':run.won?'Continue aftermath':'Begin chapter');$('restart').hidden=!paused;
+  text('advice',run.failure?.advice||(caught?'Move across his cutting line, use solid shelter, or crouch inside a sunken sand bunker.':''));
+  text('retained',run.pump?`Checkpoint saved at the Pump Shelter (${run.stage}/2 wings broken retained).`:'Checkpoint saves once you prime the Pump Shelter.');
+  text('save-note',run.completed?'Escape saved on this device.':run.pump?'Checkpoint saved at the Pump Shelter (earned wing breaks retained).':'Checkpoint saves once you prime the Pump Shelter.');
+  text('primary',caught?(run.pump?'Retry from pump shelter':'Restart chapter'):complete?'Return to main menu':paused?'Resume':!ready?'Preparing the course…':run.won?'Continue aftermath':'Begin chapter');$('restart').hidden=!paused;
   if(!active&&ready&&!story.active)$('primary').focus({preventScroll:true});
   if(complete&&ready&&winStoryRunId!==run.runId){winStoryRunId=run.runId;queueMicrotask(()=>{if(run.mode==='complete'&&!story.active)story.open('win');});}
  }
 }
-function update(dt,wall=dt){const controls=input(dt),before=run.mode,stageBefore=run.stage,wonBefore=run.won;controls.viewHalfFov=Math.atan(Math.tan(spatial.fov*Math.PI/360)*canvas.clientWidth/Math.max(1,canvas.clientHeight));controls.reducedMotion=preferences.reducedMotion;if(!story.active)step(run,controls,dt);if(run.mode!==before&&run.mode==='complete')finishRun();if(run.mode!==before&&(run.mode==='caught'||run.mode==='complete'))stage(run.mode);
+let canvasWidth=canvas.clientWidth||1280,canvasHeight=canvas.clientHeight||720;
+function update(dt,wall=dt){const controls=input(dt),before=run.mode,stageBefore=run.stage,wonBefore=run.won;controls.viewHalfFov=Math.atan(Math.tan(spatial.fov*Math.PI/360)*canvasWidth/Math.max(1,canvasHeight));controls.reducedMotion=preferences.reducedMotion;if(!story.active)step(run,controls,dt);if(run.mode!==before&&run.mode==='complete')finishRun();if(run.mode!==before&&(run.mode==='caught'||run.mode==='complete'))stage(run.mode);
  // Hold the eye on the machine each time the ground takes it, if it can be seen.
  if(lineClear(run.player,run.rig)){if(!wonBefore&&run.won)cue('bogged');else if(run.stage>stageBefore&&run.rig.phase==='mired')cue('mired');}
- if(run.saveSerial!==savedSerial)persist();audio.update(run);
- polish.update(run,wall,{live:!story.active,reduced:preferences.reducedMotion,feel:feelOn()});ambience.update(run,{tension:polish.tension,frequency:scoreFrame(run).frequency,reduced:preferences.reducedMotion});
+ if(run.saveSerial!==savedSerial)persist();
+ polish.update(run,wall,{live:!story.active,reduced:preferences.reducedMotion,feel:feelOn()});
+ {const p=run.player,j=run.rig,gap=distance(p,j),rearOn=Math.abs(p.rearAngle||0)>1.8,viewYaw=p.yaw+(p.rearAngle||0),rearDot=((j.x-p.x)*Math.sin(viewYaw)+(j.y-p.y)*Math.cos(viewYaw))/Math.max(1,gap);
+  campaignDread.update({
+   run,time:run.time,dt:wall,live:!story.active&&run.mode==='playing'&&!run.won,reducedMotion:!!preferences.reducedMotion,
+   objectiveRatio:(run.pump?.25:0)+(run.stage||0)*.375,baseTension:polish.tension,
+   danger:run.drama?.phase==='committed'||run.drama?.phase==='approach'||gap<12,
+   rearActive:rearOn,joeVisibleRear:rearOn&&gap<66&&rearDot>.38&&lineClear(p,j),joeDistance:gap,
+   joeCommitment:(j.phase==='pass'||j.phase==='reverse')?'locked':(j.phase==='announce'||j.phase==='reverse-warn')?'closing':'stalking',
+   holdActive:!!run.valveCranking,holdProgress:run.valveCranking?.progress||0,holdId:'valve',
+   nearMissSerial:polish.closeCalls(run),closePassActive:run.drama?.phase==='close-pass',
+  });}
+ audio.setDread(campaignDread.state);audio.update(run);
+ ambience.update(run,{tension:Math.max(polish.tension,campaignDread.state.effectiveDread),frequency:scoreFrame(run).frequency,reduced:preferences.reducedMotion,dread:campaignDread.state});
  feedback.update(run,activePad,!story.active&&device==='gamepad'&&!document.hidden,rumbleStrength());paint();
  // After paint: a capture clears input (and the close-pass effect) first.
  if(run.mode!==before&&run.mode==='caught'&&device==='gamepad'&&!document.hidden)padRumble.pulse(activePad,{duration:320,strong:.8,weak:.5,kind:'capture'});}
@@ -219,6 +271,7 @@ const menuFrameDue=createMenuFrameGate();
 let nextGameplayFrame=0;
 function frame(now){
  requestAnimationFrame(frame);
+ if(!manual&&!ready&&story?.active&&menuFrameDue(now,false)){input(.05);last=now;return;}
  if(ready&&!manual){
   const active=live(),due=active?now+1.8>=nextGameplayFrame:shot?true:menuFrameDue(now,false);
   if(due){
@@ -235,14 +288,15 @@ function frame(now){
   if(!active){last=now;nextGameplayFrame=now;world.poll();}
  }
 }
-new ResizeObserver(()=>{dirty=true;if(manual)draw();}).observe(canvas);
-window.render_game_to_text=()=>JSON.stringify({...diagnostics(run),ready,story:story.snapshot(),inputMethod:device,bindings,resultView,shot:shot?.mode||null,outcome:run.completed?finaleOutcome(run):null,mastery:earnedMastery(run),graphics:world?.stats(),audio:audio.stats(),feedback:feedback.stats(),polish:{...polish.stats(),ambience:ambience.stats(),quality:{choice:quality.choice,level:quality.level,autoSteps:quality.autoSteps},difficulty:run.difficulty||'standard',photo:!!photoView,photosSaved:photo?.saved||0,rumble:{...padRumble.stats},closeCalls:polish.closeCalls(run)},preferences:{reduced:preferences.reducedMotion,muted:preferences.muted,...feedbackPrefs}});
+addEventListener('resize',()=>{if(canvas.clientWidth>0&&canvas.clientHeight>0){canvasWidth=canvas.clientWidth;canvasHeight=canvas.clientHeight;}dirty=true;if(manual)draw();});
+new ResizeObserver(entries=>{const {width,height}=entries[0].contentRect;if(width>0&&height>0){canvasWidth=width;canvasHeight=height;}dirty=true;if(manual)draw();}).observe(canvas);
+window.render_game_to_text=()=>JSON.stringify({...diagnostics(run),ready,story:story.snapshot(),inputMethod:device,bindings,resultView,shot:shot?.mode||null,outcome:run.completed?finaleOutcome(run):null,mastery:earnedMastery(run),graphics:world?.stats(),audio:audio.stats(),feedback:feedback.stats(),dread:campaignDread.stats(),polish:{...polish.stats(),ambience:ambience.stats(),quality:{choice:quality.choice,level:quality.level,autoSteps:quality.autoSteps},difficulty:run.difficulty||'standard',photo:!!photoView,photosSaved:photo?.saved||0,rumble:{...padRumble.stats},closeCalls:polish.closeCalls(run)},preferences:{reduced:preferences.reducedMotion,muted:preferences.muted,...feedbackPrefs}});
 window.advanceTime=async ms=>{manual=true;await world?.whenPresented();const n=Math.ceil(Math.max(0,ms)/(1000/60));for(let k=0;k<n;k++)update(Math.min(1/60,ms/1000-k/60));paint();draw();await new Promise(resolve=>requestAnimationFrame(resolve));};
 if(query.has('test'))window.__finalCut={get run(){return run;},set run(v){story.close('fixture-reset',false);run=v;savedSerial=-1;clearInput();panelMode='';},rigGeometry:()=>world?.rigGeometry(),draw,stage,preferences,spatialStore,polish,quality,ambience,get photo(){return photo;},get world(){return world;}};
-paint();if(run.mode==='briefing'&&run.checkpoint===0&&!story.shouldSkip()){story.open('intro');}world=await createFinalCutScene(canvas,(message,fraction)=>{text('loading',message);if(Number.isFinite(fraction)){$('load-bar').style.setProperty('--p',String(fraction));$('load-bar').setAttribute('aria-valuenow',String(Math.round(fraction*100)));}});world.setQuality(quality.preset);$('load-bar').hidden=true;
+paint();requestAnimationFrame(frame);if(run.mode==='briefing'&&run.checkpoint===0&&!story.shouldSkip()){story.open('intro');}world=await createFinalCutScene(canvas,(message,fraction)=>{text('loading',message);if(Number.isFinite(fraction)){$('load-bar').style.setProperty('--p',String(fraction));$('load-bar').setAttribute('aria-valuenow',String(Math.round(fraction*100)));window.RCChapterLaunch?.progress?.(fraction);}},{initialQuality:quality.preset,initialResolution:spatial.resolution,initialTier:selectedVisualTier});world.setQuality(quality.preset);$('load-bar').hidden=true;
 photo=createPhotoMode({canvas,shell:$('shell'),name:'rough-cut-final-cut',renderNow:()=>draw(true),
  onEnter:()=>{photoView={yaw:0,pitch:0,x:0,y:0,z:0,fov:spatial.fov};dirty=true;},onExit:()=>{photoView=null;dirty=true;paint();$('primary').focus({preventScroll:true});},
  onLook:(dx,dy)=>{photoView.yaw-=dx*.004;photoView.pitch=clamp(photoView.pitch-dy*.004,-1.2,1.2);dirty=true;},onZoom:step=>{photoView.fov=clamp(photoView.fov+step*4,18,85);dirty=true;},
  onMove:(x,y,dt)=>{const heading=-(run.player.yaw+run.player.rearAngle)+photoView.yaw,s=Math.sin(heading),c=Math.cos(heading),nx=photoView.x+(c*x-s*y)*4*dt,nz=photoView.z+(-s*x-c*y)*4*dt,far=Math.hypot(nx,nz),k=far>8?8/far:1;photoView.x=nx*k;photoView.z=nz*k;dirty=true;}});
 $('photo').onclick=()=>{if(run.mode==='paused')photo.enter();};
-ready=true;$('primary').disabled=false;text('loading',run.won?'Ready. The public road lies ahead.':'Ready. The overlook is safe.');panelMode='';paint();draw();requestAnimationFrame(frame);
+ready=true;$('primary').disabled=false;text('loading',run.won?'Ready. The public road lies ahead.':'Ready. The overlook is safe.');panelMode='';paint();draw();

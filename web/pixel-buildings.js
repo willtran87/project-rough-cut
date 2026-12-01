@@ -235,7 +235,34 @@ export function createBuildings({root,mesh,box:softBox,cylinder,torus,lanternAt,
       for(const side of [-1,1])beam(r,'wood',[xx,1.70,3.05],[xx+side*.34,2.18,3.05],.08,0x879080);
     }
     const porchRoof=box(r,'slate',0,2.30,2.73,5.7,.13,1.23,0xa5b6c3,.025);porchRoof.rotation.x=.20;
-    for(let i=0;i<3;i++)box(r,'stone',0,.08+i*.10,3.56-i*.19,2.45,.16,1.0-i*.18,0xb9b9a5,.025);
+    for(let i=0;i<3;i++){
+      box(r,'stone',0,.08+i*.10,3.56-i*.19,2.45,.16,1.0-i*.18,0xb9b9a5,.025);
+      box(r,'stone',0,.155+i*.10,3.56-i*.19+.50-i*.09,2.52,.032,.07,0xd1d3c2,.008);
+    }
+    // Wrought-iron porch step handrails, twin stone topiary urns, and coach lanterns
+    // anchor the Clubhouse entrance and west crossing terrace into the grounds.
+    for(const side of [-1,1]){
+      for(const [pz,py] of [[3.88,.48],[3.02,.76]]){
+        cylinder(r,'iron',side*1.16,py,pz,.024,.82,0x495854);
+        mesh(r,new THREE.SphereGeometry(.038,8,6),'brass',0xcbb682,side*1.16,py+.42,pz);
+      }
+      beam(r,'iron',[side*1.16,.88,3.88],[side*1.16,1.16,3.02],.038,0x495854);
+      beam(r,'iron',[side*1.16,.52,3.88],[side*1.16,.80,3.02],.026,0x495854);
+      // Carved stone planter urns with clipped boxwood spheres flanking the steps.
+      box(r,'stone',side*1.82,.16,3.34,.52,.32,.52,0xb8bca9,.02);
+      cylinder(r,'stone',side*1.82,.42,3.34,.22,.22,0xc5c8b6,.28);
+      torus(r,'stone',side*1.82,.53,3.34,.27,.032,0xcdd0bf).rotation.x=Math.PI/2;
+      mesh(r,new THREE.IcosahedronGeometry(.28,1),'leaf',0x6c886d,side*1.82,.74,3.34);
+      lanternAt(r,side*.84,1.76,2.35,.76);
+    }
+    // West gable terrace plinth, low ashlar kerb wall, planters, and coach lamp facing the crossing.
+    box(r,'stone',-5.68,.09,.50,.56,.18,4.6,0xb2b7a5,.02);
+    for(const zz of [-1.95,2.95]){
+      box(r,'masonry',-5.62,.36,zz,.54,.48,.58,0xbec3b2,.02);
+      box(r,'stone',-5.62,.62,zz,.62,.07,.66,0xcbd0c0,.012);
+      mesh(r,new THREE.IcosahedronGeometry(.25,1),'leaf',0x68846a,-5.62,.83,zz);
+    }
+    lanternAt(r,-5.88,2.16,.50,.82);
     box(r,'wood',0,1.14,2.24,.91,1.93,.12,0xa09471,.025);windowFrame(r,0,1.61,2.32,.54,.58);
     for(const xx of [-3.0,2.5]){
       box(r,'masonry',xx,4.77,-.44,.60,2.15,.64,0xc1bfaa,.025);box(r,'stone',xx,5.85,-.44,.77,.16,.81,0xa5b2ac,.02);
