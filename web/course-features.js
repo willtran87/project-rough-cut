@@ -1,12 +1,12 @@
 import {featureBreakPose} from './back-nine-break-pose.js';
 import {addCourseFeatureCraft} from './chase-feature-craft.js';
 import {planterPlants} from './back-nine-shrub-craft.js';
-import {terrainHeight} from './course-terrain.js';
+import {terrainHeight,terrainSlope} from './course-terrain.js';
 import {isDestructibleFeature,featurePose} from './course-destruction-state.js';
 import {buildMaintenanceBay} from './back-nine-maintenance-bays.js';
 // Authored solid landmarks, merged into the existing spatial/material batches.
 // Shared pixel maps, opaque surfaces, no new lights, animation or draw loop.
-export function buildCourseFeatures({THREE,COURSE,box:staticBox,put:staticPut,cylinder,sphere,circle,scene,batchVehicleParts,addPlant}){
+export function buildCourseFeatures({THREE,COURSE,box:staticBox,put:staticPut,cylinder,sphere,circle,scene,batchVehicleParts,addPlant,stampParkedCart=null}){
  const destructibles=[],maintenanceBays=[];let current=null,plantedStrips=0,foliageClumps=0;
  // Preserve the existing detailed models. Only crushable fixtures leave the
  // permanent spatial batches; three material-batched chunks can fold/scatter.
@@ -27,7 +27,7 @@ export function buildCourseFeatures({THREE,COURSE,box:staticBox,put:staticPut,cy
    const chunks=Array.from({length:3},()=>{const g=new THREE.Group();g.position.set(f.x,0,-f.y);scene.add(g);return g;});
    current={feature:f,chunks};destructibles.push(current);
   }
-  const x=f.x,z=-f.y;addCourseFeatureCraft({THREE,f,box,put,cylinder,sphere});
+  const x=f.x,z=-f.y;if(!(stampParkedCart&&f.kind==='parked-cart'))addCourseFeatureCraft({THREE,f,box,put,cylinder,sphere});
   if(!['service-fence','fallen-tree'].includes(f.kind))staticBox('road',x,.029,z,f.rx*2+.7,.02,f.ry*2+.7);
   if(f.kind==='service-fence'){
    // Low estate windbreaks belong to the course rather than a construction
@@ -39,13 +39,30 @@ export function buildCourseFeatures({THREE,COURSE,box:staticBox,put:staticPut,cy
     continue;
    }
   }else if(f.kind==='parked-cart'){
-   box('iron',x,.4,z,2.3,.2,3.6);box('paint',x,.76,z+1.18,2.24,.7,.9);box('paint',x,.69,z-1.25,2.24,.56,.65);
-   box('seat',x,.87,z+.1,1.9,.22,.8);box('seat',x,1.15,z+.52,1.9,.62,.18);
-   box('paint',x,2.02,z,2.5,.14,3.7);for(const side of [-1,1]){
-    for(const dz of [-1.3,1.3]){box('iron',x+side*1.05,1.38,z+dz,.065,1.25,.065);put(tire,'rubber',x+side*1.08,.39,z+dz,.36,.4,.4);put(tire,'rust',x+side*1.25,.39,z+dz,.035,.18,.18);}
-    box('iron',x+side*.7,.82,z-1.59,.25,.13,.025);box('paint',x+side*1.13,.76,z+.9,.025,.2,.48);
+   if(stampParkedCart){stampParkedCart(x,z,put);continue;}
+   box('iron',x,.4,z,2.22,.18,3.56);
+   box('paint',x,.54,z-.38,2.14,.16,.84);box('rubber',x,.625,z-.38,1.98,.025,.76);
+   box('paint',x,.69,z+.22,2.16,.44,1.02);
+   box('paint',x,.76,z+1.18,2.24,.70,.92);box('paint',x,.73,z-1.24,2.16,.62,.74);
+   box('paint',x,1.02,z-1.08,.44,.07,.88);
+   box('rubber',x,.43,z-1.82,1.98,.11,.12);box('rubber',x,.44,z+1.82,1.88,.11,.12);
+   box('seat',x,.93,z+.14,1.92,.18,.82);box('seat',x,1.24,z+.55,1.92,.58,.18);
+   box('paint',x,2.02,z+.04,2.46,.11,3.66);box('paint',x,2.095,z+.04,2.12,.06,3.32);
+   box('paint',x,1.15,z-1.12,1.96,.16,.03);box('rubber',x,1.24,z-1.12,2.02,.03,.045);
+   for(const side of [-1,1]){
+    for(const dz of [-1.22,1.28]){
+     box('iron',x+side*1.02,1.44,z+dz,.06,1.22,.06);
+     put(tire,'rubber',x+side*1.08,.39,z+dz,.36,.4,.4);
+     put(tire,'iron',x+side*1.23,.39,z+dz,.04,.24,.24);
+     put(tire,'rust',x+side*1.26,.39,z+dz,.03,.11,.11);
+     box('rubber',x+side*1.12,.72,z+dz,.14,.06,.76);
+    }
+    box('iron',x+side*.98,1.12,z+.22,.05,.28,.62);box('seat',x+side*.98,1.26,z+.22,.09,.06,.48);
+    box('iron',x+side*.7,.80,z-1.62,.32,.16,.035);box('rubber',x+side*.7,.80,z-1.64,.26,.11,.02);
+    box('paint',x+side*1.13,.76,z+.9,.025,.2,.48);
    }
-   box('rubber',x,.96,z-.67,1.85,.14,.37);
+   box('rubber',x,.98,z-.72,1.92,.18,.38);
+   box('iron',x-.48,1.08,z-.62,.06,.34,.06);put(rim,'rubber',x-.48,1.24,z-.54,.24,.24,.24);
   }else if(f.kind==='trailer'){
    // Most former loose trailers become orderly grounds stores. Their visible
    // walls occupy the same solid footprint, so the branching lanes stay fair.
@@ -122,11 +139,16 @@ export function buildCourseFeatures({THREE,COURSE,box:staticBox,put:staticPut,cy
    const f=featurePose(run,source);
    const s=run.destruction?.features?.[f.id],active=s?.brokenAt!=null; if(active)broken++;
    const age=active?(reduced?.85:Math.min(.85,Math.max(0,run.time-s.brokenAt))):-1;
-   const poseKey=[f.x,f.y,active,age,s?.dx,s?.dy,s?.power,reduced].join(':');
+   const yaw=f.yaw||0;
+   const poseKey=[f.x,f.y,yaw,active,age,s?.dx,s?.dy,s?.power,reduced].join(':');
    if(d.poseKey===poseKey)continue;d.poseKey=poseKey;
    // Both forms stay visible through loading so every buffer is uploaded.
    if(warmed){d.intact.visible=!active;for(const g of chunks)g.visible=active;}
-   if(!active)d.intact.position.set(f.x,terrainHeight(f.x,f.y),-f.y);
+   if(!active){
+    d.intact.position.set(f.x,terrainHeight(f.x,f.y),-f.y);
+    const slope=source.kind==='parked-cart'?terrainSlope(f.x,f.y,yaw):{pitch:0,roll:0};
+    d.intact.rotation.set(slope.pitch,-yaw,slope.roll,'YXZ');
+   }
    chunks.forEach((g,i)=>{
     if(!active){g.position.set(f.x,terrainHeight(f.x,f.y),-f.y);g.scale.set(1,1,1);g.rotation.set(0,0,0);return;}
     const p=featureBreakPose(f,i,Math.max(0,run.time-s.brokenAt),s,reduced);

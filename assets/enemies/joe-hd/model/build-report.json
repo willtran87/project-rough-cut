@@ -1,7 +1,7 @@
 {
   "meshes": 6,
-  "vertices": 71551,
-  "triangles": 141248,
+  "vertices": 66842,
+  "triangles": 131151,
   "bones": 17,
   "action": "PushWalk",
   "frames": 37,

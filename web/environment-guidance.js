@@ -1,6 +1,6 @@
 import {createDroppedPaper} from './course-dropped-paper.js';
 import * as THREE from './vendor/three/three.module.js';
-import { exitCueState } from './objective-cues.js?v=20261108-clue-refinement';
+import { exitCueState } from './objective-cues.js?v=20261201-victory';
 import { practiceStatus } from './station-feedback.js';
 import {stationFacing} from './station-facing.js';
 
@@ -79,9 +79,9 @@ export function createEnvironmentGuidance(parent,data,{scale,xScale,craftedPaper
  // filing-box lens changes amber -> pale green; a bolt also slides clear so
  // readiness is readable without relying exclusively on color.
  box(sx,.105,sz+1.46,1.53,.035,.018,0x8e7044,'shed-light');
- box(sx+1.48,1.43,sz+1.53,.10,.065,.025,0x8d693c,'shed-lens');
- box(sx+1.48,.99,sz+1.54,.36,.09,.025,0x26372f);
- box(sx+1.43,.99,sz+1.56,.17,.035,.035,0x6e6c53,'shed-bolt');
+ box(sx+1.48,1.62,sz+1.53,.10,.065,.025,0x8d693c,'shed-lens');
+ box(sx+.84,1.16,sz+1.47,.32,.09,.025,0x26372f);
+ box(sx+.80,1.16,sz+1.49,.16,.035,.035,0x6e6c53,'shed-bolt');
  const dx=data.drain.x*xScale,dz=-data.drain.y*scale-.6;
  box(dx+1.37,.89,dz+.29,.14,.075,.025,0x8d693c,'drain-lens');
  box(dx+1.37,.68,dz+.29,.36,.09,.025,0x26372f);

@@ -13,7 +13,7 @@ const ejectionObstacles=[...COURSE.obstacles,...COURSE.features.filter(isDestruc
 // Ejection crosses only a few metres, but coarse sight/navigation samples can
 // step over a thin post. Test the whole ground corridor against the same
 // expanded boxes/circles used by the runner. Runs only when choosing a landing.
-export function ejectionPathClear(a,b,r=.32,run=null){
+export function ejectionPathClear(a,b,r=.32,run=null,ignoreId=null){
  if(blocked(a,r)||blocked(b,r))return false;
  // The airborne exit may clear a low rail, but its landing must not start
  // inside a closed or partly opened gate. Use the current leaf angle.
@@ -27,8 +27,9 @@ export function ejectionPathClear(a,b,r=.32,run=null){
  const left=Math.min(a.x,b.x),right=Math.max(a.x,b.x),bottom=Math.min(a.y,b.y),top=Math.max(a.y,b.y);
  for(const source of shut?[...ejectionObstacles,SHUTTER]:ejectionObstacles){
   const o=source===SHUTTER?SHUTTER:featurePose(run,source);
-  if(o!==SHUTTER&&featureBroken(run,o))continue;
-  const rx=(o.box?o.rx:o.r)+r,ry=(o.box?o.ry:o.r)+r;
+  if(o!==SHUTTER&&(featureBroken(run,o)||ignoreId&&o.id===ignoreId))continue;
+  const cy=Math.abs(Math.cos(o.yaw||0)),sy=Math.abs(Math.sin(o.yaw||0));
+  const rx=(o.box?cy*o.rx+sy*o.ry:o.r)+r,ry=(o.box?sy*o.rx+cy*o.ry:o.r)+r;
   if(right<=o.x-rx||left>=o.x+rx||top<=o.y-ry||bottom>=o.y+ry)continue;
   if(!o.box){
    const t=Math.max(0,Math.min(1,((o.x-a.x)*dx+(o.y-a.y)*dy)/length2));

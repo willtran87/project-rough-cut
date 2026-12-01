@@ -1,0 +1,394 @@
+import * as THREE from './vendor/three/three.module.js';
+import {POT_BUNKERS} from './final-cut-arrival-layout.js';
+import {BASINS} from './final-cut-basin-layout.js';
+import {BREAKABLES,REFUGES,RIG,SECTORS,inside,isCut} from './final-cut-course.js';
+import {actorGroundHeight} from './final-cut-ground-layout.js';
+
+function hash(n){
+ const s=Math.sin(n*127.1+311.7)*43758.5453123;
+ return s-Math.floor(s);
+}
+
+function clearForTurfDetail(x,y,pad=.7){
+ if(x<-21.8||x>21.8||y<20.6||y>91.2)return false;
+ for(const r of REFUGES)if(Math.abs(x-r.x)<r.w/2+1.2+pad&&Math.abs(y-r.y)<r.d/2+1.2+pad)return false;
+ for(const b of POT_BUNKERS){
+  const u=Math.hypot((x-b.x)/(b.rx+pad),(y-b.y)/(b.ry+pad));
+  if(u<1.28)return false;
+ }
+ for(const b of BASINS){
+  if(Math.hypot(x-b.valve.x,y-b.valve.y)<1.3+pad)return false;
+  if(b.final&&Math.abs(x-b.x)<b.w/2+.6&&Math.abs(y-b.y)<b.d/2+.6)return false;
+ }
+ for(const br of BREAKABLES)if(Math.abs(x-br.x)<br.w/2+.9+pad&&Math.abs(y-br.y)<br.d/2+.9+pad)return false;
+ return true;
+}
+
+function mergeParts(parts){
+ const positions=[],normals=[],colors=[],indices=[];
+ let offset=0;
+ for(const {geo,color,matrix}of parts){
+  const g=geo.clone();
+  if(matrix)g.applyMatrix4(matrix);
+  const pos=g.getAttribute('position'),norm=g.getAttribute('normal'),idx=g.getIndex();
+  const c=new THREE.Color(color);
+  for(let i=0;i<pos.count;i++){
+   positions.push(pos.getX(i),pos.getY(i),pos.getZ(i));
+   normals.push(norm.getX(i),norm.getY(i),norm.getZ(i));
+   colors.push(c.r,c.g,c.b);
+  }
+  if(idx){for(let i=0;i<idx.count;i++)indices.push(offset+idx.getX(i));}
+  else{for(let i=0;i<pos.count;i++)indices.push(offset+i);}
+  offset+=pos.count;
+  g.dispose();
+ }
+ const out=new THREE.BufferGeometry();
+ out.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+ out.setAttribute('normal',new THREE.Float32BufferAttribute(normals,3));
+ out.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+ out.setIndex(indices);
+ out.computeBoundingSphere();
+ return out;
+}
+
+function buildStakeGeometry(stripeColor,capColor){
+ const shaft=new THREE.CylinderGeometry(.024,.028,.36,6);
+ const collar=new THREE.CylinderGeometry(.027,.027,.085,6);
+ const band=new THREE.CylinderGeometry(.0275,.0275,.055,6);
+ const cap=new THREE.ConeGeometry(.028,.045,6);
+ const m1=new THREE.Matrix4().makeTranslation(0,.18,0);
+ const m2=new THREE.Matrix4().makeTranslation(0,.31,0);
+ const m3=new THREE.Matrix4().makeTranslation(0,.22,0);
+ const m4=new THREE.Matrix4().makeTranslation(0,.402,0);
+ const geo=mergeParts([
+  {geo:shaft,color:'#d8d4be',matrix:m1},
+  {geo:collar,color:stripeColor,matrix:m2},
+  {geo:band,color:stripeColor,matrix:m3},
+  {geo:cap,color:capColor,matrix:m4},
+ ]);
+ shaft.dispose();collar.dispose();band.dispose();cap.dispose();
+ return geo;
+}
+
+function buildLowTuftGeometry(){
+ const parts=[],blade=new THREE.BufferGeometry();
+ blade.setAttribute('position',new THREE.Float32BufferAttribute([
+  -.042,0,0, .042,0,0, .026,.14,.028, -.024,.14,.024, .004,.27,.078
+ ],3));
+ blade.setIndex([0,1,2, 0,2,3, 3,2,4, 2,1,4, 0,3,4]);
+ blade.computeVertexNormals();
+ const palette=['#587348','#6a8451','#4c6640','#788c56','#5f794b','#86935c'];
+ for(let i=0;i<7;i++){
+  const yaw=i*(Math.PI*2/7)+.28,lean=.14+(i%3)*.08,sc=.78+(i%4)*.11;
+  const m=new THREE.Matrix4()
+   .makeRotationY(yaw)
+   .multiply(new THREE.Matrix4().makeTranslation(.035*(i%2?1:-1),0,.025))
+   .multiply(new THREE.Matrix4().makeRotationX(lean))
+   .multiply(new THREE.Matrix4().makeScale(sc,sc,sc));
+  parts.push({geo:blade,color:palette[i%palette.length],matrix:m});
+ }
+ blade.dispose();
+ return mergeParts(parts);
+}
+
+function buildIronFenceBayGeometry(){
+ const post=new THREE.CylinderGeometry(.045,.045,2.2,6),rail=new THREE.BoxGeometry(.038,.045,5.0),cap=new THREE.BoxGeometry(.11,.05,.11);
+ const parts=[
+  {geo:post,color:'#697a77',matrix:new THREE.Matrix4().makeTranslation(0,1.1,-2.5)},
+  {geo:cap,color:'#98834d',matrix:new THREE.Matrix4().makeTranslation(0,2.22,-2.5)},
+  {geo:rail,color:'#728481',matrix:new THREE.Matrix4().makeTranslation(0,1.3,0)},
+  {geo:rail,color:'#5e706d',matrix:new THREE.Matrix4().makeTranslation(0,.6,0)},
+ ];
+ const out=mergeParts(parts);post.dispose();rail.dispose();cap.dispose();return out;
+}
+
+function buildWoodRailBayGeometry(){
+ const post=new THREE.BoxGeometry(.11,.98,.11),rail=new THREE.BoxGeometry(2.65,.09,.045),cap=new THREE.BoxGeometry(.14,.04,.14);
+ const parts=[
+  {geo:post,color:'#c8c4af',matrix:new THREE.Matrix4().makeTranslation(-1.28,.49,0)},
+  {geo:post,color:'#c8c4af',matrix:new THREE.Matrix4().makeTranslation(1.28,.49,0)},
+  {geo:cap,color:'#dcd7c1',matrix:new THREE.Matrix4().makeTranslation(-1.28,.99,0)},
+  {geo:cap,color:'#dcd7c1',matrix:new THREE.Matrix4().makeTranslation(1.28,.99,0)},
+  {geo:rail,color:'#d5cfb6',matrix:new THREE.Matrix4().makeTranslation(0,.78,.04)},
+  {geo:rail,color:'#beb89f',matrix:new THREE.Matrix4().makeTranslation(0,.42,.04)},
+ ];
+ const out=mergeParts(parts);post.dispose();rail.dispose();cap.dispose();return out;
+}
+
+// Flush championship yardage plates, sprinkler heads, basin margin drains, plus
+// ankle-high collar tufts, tournament stakes, and wreckable perimeter/gallery fences.
+export function createFinalCutFairwayDetail(scene,{box,cyl,sign}){
+ // 1. Flush-to-turf static championship hardware (merged into scene's static batches: 0 extra draws, 0 collision).
+ const yardageMarks=[
+  {y:30,yds:'150',sub:'150 YDS · SOUTH LANE',xs:[-11.5,0,11.5]},
+  {y:54,yds:'100',sub:'100 YDS · MID FAIRWAY',xs:[-11.5,-1.8,11.5]},
+  {y:78,yds:'50',sub:'50 YDS · SWALE APPROACH',xs:[-11.5,-2.5]},
+ ];
+ let flushPlates=0,drains=0,sprinklers=0;
+ for(const row of yardageMarks){
+  for(const x of row.xs){
+   if(!clearForTurfDetail(x,row.y,.35))continue;
+   const h=actorGroundHeight(x,row.y);
+   box('stone',x,h+.006,-row.y,.66,.012,.48);
+   box('dark',x,h+.010,-row.y,.54,.010,.36);
+   box('brass',x,h+.013,-row.y,.46,.008,.28);
+   flushPlates++;
+  }
+  const cx=row.xs[1]??row.xs[0];
+  if(clearForTurfDetail(cx,row.y,.35)){
+   const h=actorGroundHeight(cx,row.y);
+   const plaque=sign(row.sub,cx,h+.019,-row.y,.92,.24,'#e4d8ad','#162d27',scene,'identity');
+   plaque.userData.decal=true;
+   plaque.rotation.x=-Math.PI/2;
+  }
+ }
+ // Recessed cast-iron turf catch-basin grates along low drainage margins.
+ const drainCoords=[
+  [-11.2,22.5],[11.8,22.5],[-1.2,32.2],[7.6,34.8],[-9.8,44.5],[13.2,46.8],
+  [-9.6,56.5],[6.8,61.5],[-2.6,71.2],[15.2,73.5],[-9.5,82.5],[5.5,86.2]
+ ];
+ for(const [x,y]of drainCoords){
+  if(!clearForTurfDetail(x,y,.4))continue;
+  const h=actorGroundHeight(x,y);
+  box('stone',x,h+.006,-y,.64,.012,.42);
+  box('dark',x,h+.010,-y,.50,.010,.28);
+  for(let k=-2;k<=2;k++)box('metal',x+k*.09,h+.014,-y,.045,.008,.24);
+  drains++;
+ }
+ // Flush brass irrigation pop-up heads along the fairway spine.
+ for(let y=24;y<=86;y+=10.5){
+  for(const x of [-6.8,6.8]){
+   if(!clearForTurfDetail(x,y,.45))continue;
+   const h=actorGroundHeight(x,y);
+   cyl('dark',x,h+.007,-y,.13,.012);
+   cyl('brass',x,h+.012,-y,.065,.010);
+   sprinklers++;
+  }
+ }
+
+ // 2. Flattenable tournament yardage/hazard stakes & low collar fescue tufts.
+ const stakes=[];
+ // Fairway collar yardage & gallery stakes along both edges + hazard markers near hollows.
+ for(const side of [-1,1]){
+  for(const [y,kind]of [[24,'guide'],[30,'150'],[37,'hazard'],[44,'guide'],[54,'100'],[61,'hazard'],[70,'guide'],[78,'50'],[85,'guide']]){
+   const x=side*(kind==='hazard'?18.4:20.4)+(hash(y*3.1+side)-.5)*.35;
+   if(!clearForTurfDetail(x,y,.35))continue;
+   stakes.push({x,y,z:actorGroundHeight(x,y),yaw:hash(x*7+y)*.6-.3,scale:kind==='150'||kind==='100'||kind==='50'?1.08:.92,kind});
+  }
+ }
+ // Inner hazard stakes framing the floodable hollows & swale margin (right in Joe's sweep lanes!).
+ const innerHazardStakes=[
+  [-8.6,27.8],[5.8,25.2],[12.8,26.8],[-13.4,37.8],[4.6,49.2],[-8.4,50.8],
+  [13.6,51.2],[-10.8,65.4],[5.2,66.6],[14.4,67.2],[1.8,72.4],[14.8,76.8]
+ ];
+ for(const [x,y]of innerHazardStakes){
+  if(!clearForTurfDetail(x,y,.35))continue;
+  stakes.push({x,y,z:actorGroundHeight(x,y),yaw:hash(x*13+y)*.8-.4,scale:.96,kind:'hazard'});
+ }
+
+ const tufts=[];
+ // Low ankle-high fescue & clover tufts along the first-cut collar, bunker shoulders, and sector margins.
+ for(let i=0;i<220;i++){
+  const band=i%3;
+  let x,y;
+  if(band===0){
+   // First-cut collar transition (|x| in 18.2 .. 21.5)
+   const side=i%2===0?-1:1;
+   x=side*(18.25+hash(i*17.3)*3.15);
+   y=21.5+hash(i*31.7)*68.5;
+  }else if(band===1){
+   // Around pot bunker outer turf shoulders & drain margins
+   const anchor=POT_BUNKERS[i%POT_BUNKERS.length];
+   const ang=hash(i*23.1)*Math.PI*2,rad=1.34+hash(i*41.9)*.55;
+   x=anchor.x+Math.cos(ang)*anchor.rx*rad;
+   y=anchor.y+Math.sin(ang)*anchor.ry*rad;
+  }else{
+   // Sparse low fescue tufts across open fairway strips between rough sectors
+   x=(hash(i*19.7)*2-1)*17.6;
+   y=22.0+hash(i*53.3)*66.0;
+   if(SECTORS.some(s=>inside({x,y},s,-.25)))continue;
+  }
+  if(!clearForTurfDetail(x,y,.28))continue;
+  tufts.push({
+   x,y,z:actorGroundHeight(x,y),
+   yaw:hash(i*11.3)*Math.PI*2,
+   scale:.72+hash(i*29.1)*.52,
+   wide:.88+hash(i*37.9)*.34
+  });
+ }
+
+ const stakeMat=new THREE.MeshLambertMaterial({vertexColors:true});
+ const tuftMat=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide});
+ const guideStakeGeo=buildStakeGeometry('#245544','#d9c074');
+ const hazardStakeGeo=buildStakeGeometry('#9c4234','#dfd8c0');
+ const tuftGeo=buildLowTuftGeometry();
+ const ironFenceGeo=buildIronFenceBayGeometry();
+ const woodRailGeo=buildWoodRailBayGeometry();
+
+ // Perimeter iron rail bays along x = ±25.7 (y = 20..94) + collar split-rail bays that Joe wrecks on contact.
+ const ironFenceItems=[];
+ for(let y=20;y<94;y+=5){
+  const cy=y+2.5;
+  for(const x of [-25.7,25.7])ironFenceItems.push({x,y:cy,z:0,yaw:0,scale:1});
+ }
+ const woodRailItems=[
+  {x:-20.6,y:28.5,yaw:Math.PI/2},{x:20.6,y:28.5,yaw:Math.PI/2},
+  {x:-20.6,y:39.5,yaw:Math.PI/2},{x:20.6,y:42.5,yaw:Math.PI/2},
+  {x:-20.6,y:50.0,yaw:Math.PI/2},{x:20.6,y:52.0,yaw:Math.PI/2},
+  {x:20.6,y:66.5,yaw:Math.PI/2},{x:20.6,y:76.5,yaw:Math.PI/2},
+  {x:4.5,y:31.8,yaw:0},{x:-6.5,y:61.6,yaw:0},
+ ].map(f=>({...f,z:actorGroundHeight(f.x,f.y),scale:1}));
+
+ const guideItems=stakes.filter(s=>s.kind!=='hazard');
+ const hazardItems=stakes.filter(s=>s.kind==='hazard');
+
+ const makeInstanced=(geo,mat,count,name)=>{
+  const m=new THREE.InstancedMesh(geo,mat,Math.max(1,count));
+  m.name=name;
+  m.castShadow=false;
+  m.receiveShadow=true;
+  m.frustumCulled=false;
+  m.raycast=()=>{};
+  if(count===0)m.visible=false;
+  scene.add(m);
+  return m;
+ };
+
+ const guideMesh=makeInstanced(guideStakeGeo,stakeMat,guideItems.length,'FinalCutFairwayGuideStakes');
+ const hazardMesh=makeInstanced(hazardStakeGeo,stakeMat,hazardItems.length,'FinalCutFairwayHazardStakes');
+ const tuftMesh=makeInstanced(tuftGeo,tuftMat,tufts.length,'FinalCutFairwayCollarTufts');
+ const ironFenceMesh=makeInstanced(ironFenceGeo,stakeMat,ironFenceItems.length,'FinalCutWreckableIronFences');
+ const woodRailMesh=makeInstanced(woodRailGeo,stakeMat,woodRailItems.length,'FinalCutWreckableWoodFences');
+
+ const allDynamic=[
+  ...guideItems.map((item,slot)=>({...item,mesh:guideMesh,slot,isStake:true,isFence:false,flat:0,dx:0,dy:1})),
+  ...hazardItems.map((item,slot)=>({...item,mesh:hazardMesh,slot,isStake:true,isFence:false,flat:0,dx:0,dy:1})),
+  ...tufts.map((item,slot)=>({...item,mesh:tuftMesh,slot,isStake:false,isFence:false,flat:0,dx:0,dy:1})),
+  ...ironFenceItems.map((item,slot)=>({...item,mesh:ironFenceMesh,slot,isStake:true,isFence:true,isIron:true,flat:0,dx:0,dy:1})),
+  ...woodRailItems.map((item,slot)=>({...item,mesh:woodRailMesh,slot,isStake:true,isFence:true,isIron:false,flat:0,dx:0,dy:1})),
+ ];
+
+ const dummy=new THREE.Object3D(),upAxis=new THREE.Vector3(0,1,0),tiltAxis=new THREE.Vector3(),quat=new THREE.Quaternion(),spin=new THREE.Quaternion();
+ function writeTransform(d,breeze=0){
+  const f=d.flat;
+  dummy.position.set(d.x,d.z+(f>.01?(d.isFence?.05:.012)*f:0),-d.y);
+  spin.setFromAxisAngle(upAxis,d.yaw+(d.isFence?f*.28*(d.slot%2?1:-1):0));
+  if(f>.001){
+   // Tilt cleanly onto the turf in the world direction (dx, -dy) Joe's rig travelled.
+   tiltAxis.set(-d.dy,0,-d.dx);
+   if(tiltAxis.lengthSq()<1e-6)tiltAxis.set(1,0,0);else tiltAxis.normalize();
+   quat.setFromAxisAngle(tiltAxis,f*(d.isFence?1.52:d.isStake?1.49:1.34));
+   dummy.quaternion.multiplyQuaternions(quat,spin);
+  }else if(breeze!==0&&!d.isStake){
+   tiltAxis.set(1,0,.35).normalize();
+   quat.setFromAxisAngle(tiltAxis,breeze);
+   dummy.quaternion.multiplyQuaternions(quat,spin);
+  }else{
+   dummy.quaternion.copy(spin);
+  }
+  if(d.isStake){
+   dummy.scale.set(d.scale,d.scale*(1-.08*f),d.scale);
+  }else{
+   const w=d.scale*d.wide*(1+.24*f);
+   dummy.scale.set(w,d.scale*(1-.68*f),w);
+  }
+  dummy.updateMatrix();
+  d.mesh.setMatrixAt(d.slot,dummy.matrix);
+ }
+
+ for(const d of allDynamic)writeTransform(d,0);
+ guideMesh.instanceMatrix.needsUpdate=true;
+ hazardMesh.instanceMatrix.needsUpdate=true;
+ tuftMesh.instanceMatrix.needsUpdate=true;
+ ironFenceMesh.instanceMatrix.needsUpdate=true;
+ woodRailMesh.instanceMatrix.needsUpdate=true;
+
+ let lastOwner=null,lastTime=-1,lastCutLen=-1,flattenedCount=0,wreckedFenceCount=0,animatingCount=0;
+ const wreckedEvents=[];
+
+ return {
+  update(r,reduced=false){
+   wreckedEvents.length=0;
+   const dt=lastOwner===r&&r.time>=lastTime?Math.min(.1,r.time-lastTime):0;
+   const reset=lastOwner!==r||r.time<lastTime;
+   lastOwner=r;lastTime=r.time;
+   let guideDirty=false,hazardDirty=false,tuftDirty=false,ironDirty=false,woodDirty=false;
+   if(reset){
+    lastCutLen=-1;flattenedCount=0;wreckedFenceCount=0;animatingCount=0;
+    for(const d of allDynamic){
+     d.flat=0;d.dx=0;d.dy=1;
+     writeTransform(d,0);
+    }
+    guideDirty=hazardDirty=tuftDirty=ironDirty=woodDirty=true;
+   }
+   const j=r.rig,sn=Math.sin(j.yaw),cs=Math.cos(j.yaw);
+   const activeRig=j.speed>.15||j.phase==='pass'||j.phase==='turn'||j.phase==='mired'||j.phase==='reverse';
+   const cutLen=(r.cut?.length||0)+(r.cutAreas?.length||0);
+   const checkCut=cutLen!==lastCutLen;
+   lastCutLen=cutLen;
+   if(!reset&&!activeRig&&!checkCut&&animatingCount===0)return wreckedEvents;
+   const wb=j.wingsBroken||0;
+   const minAcross=j.deployment>.35?(wb>=1?-RIG.bodyHalfWidth:-RIG.halfWidth):-RIG.bodyHalfWidth;
+   const maxAcross=j.deployment>.35?(wb>=2?RIG.bodyHalfWidth:RIG.halfWidth):RIG.bodyHalfWidth;
+   const halfL=RIG.halfLength+.35;
+
+   const markDirty=m=>{
+    if(m===guideMesh)guideDirty=true;
+    else if(m===hazardMesh)hazardDirty=true;
+    else if(m===ironFenceMesh)ironDirty=true;
+    else if(m===woodRailMesh)woodDirty=true;
+    else tuftDirty=true;
+   };
+
+   let stillAnimating=0;
+   for(let i=0;i<allDynamic.length;i++){
+    const d=allDynamic[i];
+    if(d.flat<1){
+     let hit=false;
+     if(activeRig){
+      const rx=d.x-j.x,ry=d.y-j.y,pad=d.isFence?1.65:.22;
+      if(Math.abs(rx)<8.2&&Math.abs(ry)<8.2){
+       const across=rx*cs-ry*sn,along=rx*sn+ry*cs;
+       if(across>=minAcross-pad&&across<=maxAcross+pad&&Math.abs(along)<=halfL+pad*.5){
+        hit=true;d.dx=sn||Math.sign(j.x)||1;d.dy=cs;
+       }
+      }
+     }
+     if(!hit&&!d.isIron&&checkCut&&isCut(r,d)){
+      hit=true;d.dx=sn||1;d.dy=cs||0;
+     }
+     if(hit&&d.flat===0){
+      flattenedCount++;
+      if(d.isFence){wreckedFenceCount++;if(!reset)wreckedEvents.push({x:d.x,y:d.y,iron:!!d.isIron});}
+      d.flat=reduced||reset?1:.08;
+      if(d.flat===1&&!reset){
+       writeTransform(d,0);
+       markDirty(d.mesh);
+      }
+     }
+    }
+    if(d.flat>0&&d.flat<1){
+     d.flat=reduced?1:Math.min(1,d.flat+Math.max(.04,dt*7.5));
+     if(d.flat<1)stillAnimating++;
+     writeTransform(d,0);
+     markDirty(d.mesh);
+    }else if(d.flat===1&&reset){
+     writeTransform(d,0);
+    }
+   }
+   animatingCount=stillAnimating;
+   if(guideDirty)guideMesh.instanceMatrix.needsUpdate=true;
+   if(hazardDirty)hazardMesh.instanceMatrix.needsUpdate=true;
+   if(tuftDirty)tuftMesh.instanceMatrix.needsUpdate=true;
+   if(ironDirty)ironFenceMesh.instanceMatrix.needsUpdate=true;
+   if(woodDirty)woodRailMesh.instanceMatrix.needsUpdate=true;
+   return wreckedEvents;
+  },
+  stats:()=>({flushPlates,drains,sprinklers,stakes:stakes.length,tufts:tufts.length,fences:ironFenceItems.length+woodRailItems.length,wreckedFences:wreckedFenceCount,flattened:flattenedCount}),
+  dispose(){
+   guideMesh.dispose();hazardMesh.dispose();tuftMesh.dispose();ironFenceMesh.dispose();woodRailMesh.dispose();
+   guideStakeGeo.dispose();hazardStakeGeo.dispose();tuftGeo.dispose();ironFenceGeo.dispose();woodRailGeo.dispose();
+   stakeMat.dispose();tuftMat.dispose();
+  }
+ };
+}

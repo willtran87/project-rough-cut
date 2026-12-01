@@ -1,4 +1,4 @@
-#course-settings{position:absolute;inset:0;z-index:25;display:grid;grid-template-columns:minmax(0,1fr);place-items:center;padding:2%;box-sizing:border-box;background:#06150e;color:#e7edd9;font:calc(clamp(15px,1.25vw,23px) * var(--settings-scale,1))/1.4 Georgia,serif;}
+#course-settings{position:absolute;inset:0;z-index:25;display:grid;grid-template-columns:minmax(0,1fr);place-items:center;padding:2%;box-sizing:border-box;background:radial-gradient(ellipse at 50% 44%,rgba(7,19,15,.46) 0%,rgba(4,12,9,.84) 72%,rgba(2,8,6,.95) 100%),var(--settings-art,url('./assets/menu/night-order-scene.webp')) center/cover no-repeat #06150e;color:#e7edd9;font:calc(clamp(15px,1.25vw,23px) * var(--settings-scale,1))/1.4 Georgia,serif;}
 #course-settings[hidden]{display:none;}
 #course-settings *{box-sizing:border-box;}
 .course-settings-card{display:flex;flex-direction:column;width:min(100%,1200px);height:100%;min-width:0;min-height:0;border:1px solid #8c9b70;background:#0b2018;}

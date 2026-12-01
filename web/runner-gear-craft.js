@@ -51,12 +51,22 @@ export function createRunnerGearCraft(T){
   for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){const a=j*(cols+1)+i,b=a+1,c=a+cols+1,d=c+1;indices.push(a,b,d,a,d,c);}
   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('normal',new T.Float32BufferAttribute(normals,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(indices);const result=shape(g,3);g.dispose();return result;
  }
- function finger(x,index){
-  const shorter=index===0?.006:index===3?.003:0,radius=index===0?.0085:.0098;
-  const curve=new T.CatmullRomCurve3([[x,-.303,-.041],[x,-.320,-.050],[x,-.343+shorter,-.043],[x,-.346+shorter,-.030],[x,-.333+shorter,-.018]].map(p=>new T.Vector3(...p)));
+ function finger(x,index,archZ=0){
+  const shorter=index===0?.007:index===3?.004:index===2?.0015:0,radius=index===0?.0086:index===3?.0092:.0100;
+  const curve=new T.CatmullRomCurve3([[x,-.302,-.038+archZ],[x,-.319,-.049+archZ],[x,-.342+shorter,-.043+archZ*.6],[x,-.345+shorter,-.029],[x,-.332+shorter,-.017]].map(p=>new T.Vector3(...p)));
   const segments=12,sides=8,g=new T.TubeGeometry(curve,segments,1,sides,false),p=g.attributes.position,v=new T.Vector3();
   for(let j=0;j<=segments;j++){
-   const t=j/segments,c=curve.getPointAt(t),r=radius*(1-.25*Math.max(0,(t-.65)/.35));
+   const t=j/segments,c=curve.getPointAt(t),knuckle=1+.06*Math.exp(-(((t-.32)/.12)**2)),r=radius*knuckle*(1-.26*Math.max(0,(t-.65)/.35))*Math.min(1,Math.sqrt(Math.max(0,(1-t)*9)));
+   for(let k=0;k<=sides;k++){const i=j*(sides+1)+k;v.fromBufferAttribute(p,i).sub(c).multiplyScalar(r).add(c);p.setXYZ(i,v.x,v.y,v.z);}
+  }
+  g.computeVertexNormals();const result=shape(g,1);g.dispose();return result;
+ }
+ function thumb(side){
+  const s=-side;
+  const curve=new T.CatmullRomCurve3([[s*.029,-.269,-.010],[s*.044,-.283,-.022],[s*.045,-.303,-.032],[s*.033,-.318,-.030]].map(p=>new T.Vector3(...p)));
+  const segments=10,sides=8,g=new T.TubeGeometry(curve,segments,1,sides,false),p=g.attributes.position,v=new T.Vector3();
+  for(let j=0;j<=segments;j++){
+   const t=j/segments,c=curve.getPointAt(t),r=(.0138-.0038*t)*Math.min(1,Math.sqrt(Math.max(0,(1-t)*8)));
    for(let k=0;k<=sides;k++){const i=j*(sides+1)+k;v.fromBufferAttribute(p,i).sub(c).multiplyScalar(r).add(c);p.setXYZ(i,v.x,v.y,v.z);}
   }
   g.computeVertexNormals();const result=shape(g,1);g.dispose();return result;
@@ -81,12 +91,13 @@ export function createRunnerGearCraft(T){
    return result;
   },
   glove(round,fine,box,side){
-   const result=[shape(round,1,0,-.295,-.008,.045,.064,.043),shape(round,1,-side*.043,-.285,-.025,.022,.039,.025,0,0,-side*.3),glovePanel()];
+   const result=[shape(round,1,0,-.294,-.008,.044,.062,.040),shape(round,1,-side*.031,-.278,-.016,.019,.028,.020,0,0,-side*.25),thumb(side),glovePanel()];
    for(let f=0;f<4;f++){
-    const x=-.028+f*.018;result.push(finger(x,side<0?f:3-f));
-    result.push(line([[x-.005,-.321,-.0585],[x,-.322,-.0595],[x+.005,-.321,-.0585]],3,.0007));
+    const x=-.027+f*.018,idx=side<0?f:3-f,archZ=(idx===1||idx===2)?-.003:.0015;
+    result.push(finger(x,idx,archZ));
+    result.push(line([[x-.005,-.320,-.0575+archZ],[x,-.321,-.0585+archZ],[x+.005,-.320,-.0575+archZ]],3,.0007));
    }
-   for(const side of [-1,1])result.push(line([-.317,-.295,-.267].map(y=>{const x=side*.025;return[x,y,gloveBack(x,y)+.002];}),1,.001));
+   for(const s of [-1,1])result.push(line([-.317,-.295,-.267].map(y=>{const x=s*.025;return[x,y,gloveBack(x,y)+.002];}),1,.001));
    result.push(shape(round,3,0,-.259,.012,.047,.013,.031),shape(box,2,0,-.258,.043,.012,.009,.003));
    return result;
   },

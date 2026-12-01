@@ -3,7 +3,7 @@ Run with Blender --background --python tools/build-joe-model.py.
 Coordinates: Blender Z up, +Y forward. Export converts to Three Y up, -Z forward.
 """
 import bpy, bmesh, math, json, os
-from mathutils import Vector, Matrix
+from mathutils import Vector, Matrix, Quaternion
 from pathlib import Path
 P=Path(__file__).resolve().parents[1]
 OUT=P/'assets/enemies/joe-hd/model'
@@ -124,23 +124,103 @@ for sign,side in [(-1,'L'),(1,'R')]:
     bone('Forearm'+side,(sign*.27,-.18,1.16),(sign*.225,.10,1.07),'UpperArm'+side)
     bone('Hand'+side,(sign*.225,.10,1.07),(sign*.225,.17,1.065),'Forearm'+side)
 
-# Anchored cuffs, gripping hands and shoes.
+# Anchored cuffs, anatomical gripping hands and lasted leather shoes.
+def sculpted_palm(side_name, s):
+    # Continuous carpal-to-metacarpal palm loft tucked inside the shirt cuff,
+    # with thenar thumb swell and knuckle ridge instead of a detached sphere.
+    stations=[
+        (.112,  0.000, 1.069, .030, .019),
+        (.124, -s*.002, 1.068, .035, .020),
+        (.138, -s*.004, 1.067, .041, .023),
+        (.152, -s*.002, 1.066, .042, .021),
+        (.163,  0.000, 1.066, .039, .017),
+        (.169,  0.000, 1.065, .033, .011),
+    ]
+    vs=[];uv=[];fs=[];N=20
+    for j,(py,dx,pz,rx,rz) in enumerate(stations):
+        for i in range(N):
+            a=i/N*math.tau
+            dorsal=.0025*math.cos(a*4)*max(0,math.sin(a)) if 1<j<5 else 0
+            arch=-.002*max(0,-math.sin(a))*(1-(math.cos(a))**2) if 1<=j<=4 else 0
+            x=s*.225+dx+rx*math.cos(a)
+            z=pz+(rz+dorsal)*math.sin(a)+arch
+            vs.append((x,py,z));uv.append((.28+i/N*.24,.28+j/(len(stations)-1)*.24))
+    for j in range(len(stations)-1):
+        for i in range(N):
+            a=j*N+i;b=j*N+(i+1)%N;fs.append((a,b,b+N,a+N))
+    fs.extend([tuple(reversed(range(N))),tuple((len(stations)-1)*N+i for i in range(N))])
+    return mesh('Palm'+side_name,vs,fs,'Skin','Hand'+side_name,uv)
+
+def lasted_shoe(side_name, s, foot):
+    # Lasted leather oxford upper and contoured rubber outsole within the exact
+    # authoritative sole height and gait clearance envelope.
+    upper_rows=[
+        (.024, -.308, .065, .143),
+        (.042, -.306, .067, .146),
+        (.064, -.313, .063, .137),
+        (.086, -.340, .056, .108),
+        (.110, -.369, .051, .075),
+        (.132, -.379, .048, .061),
+        (.143, -.380, .045, .055),
+    ]
+    vs=[];uv=[];fs=[];N=28
+    for j,(pz,cy,rx,ry) in enumerate(upper_rows):
+        for i in range(N):
+            a=i/N*math.tau
+            sa=math.sin(a);ca=math.cos(a)
+            # Subtle medial arch tuck and rounded toe-box asymmetry.
+            arch_in=-.006*max(0,-s*sa)*math.exp(-((ca+.12)/.42)**2)*(1-j/len(upper_rows)*.5)
+            toe_taper=1-.08*max(0,ca)**3
+            x=s*.11+(rx*toe_taper+arch_in)*sa
+            y=cy+ry*ca
+            vs.append((x,y,pz));uv.append((i/N*2,j/(len(upper_rows)-1)*1.5))
+    for j in range(len(upper_rows)-1):
+        for i in range(N):
+            a=j*N+i;b=j*N+(i+1)%N;fs.append((a,b,b+N,a+N))
+    fs.extend([tuple(reversed(range(N))),tuple((len(upper_rows)-1)*N+i for i in range(N))])
+    mesh('ShoeUpper'+side_name,vs,fs,'Leather',foot,uv,2)
+
+    sole_rows=[
+        (.007, -.309, .068, .149),
+        (.016, -.308, .071, .152),
+        (.027, -.308, .069, .150),
+        (.032, -.308, .066, .145),
+    ]
+    svs=[];suv=[];sfs=[]
+    for j,(pz,cy,rx,ry) in enumerate(sole_rows):
+        for i in range(N):
+            a=i/N*math.tau;sa=math.sin(a);ca=math.cos(a)
+            waist=1-.07*math.exp(-((ca+.10)/.35)**2)
+            notches=.985 if (j in (1,2) and i%2) else 1.0
+            x=s*.11+rx*waist*notches*sa
+            y=cy+ry*notches*ca
+            # Slight toe spring at the front tip keeps roll clearance natural.
+            spring=.005*max(0,(ca-.55)/.45)**2
+            svs.append((x,y,pz+spring));suv.append((i/N*2,j/(len(sole_rows)-1)))
+    for j in range(len(sole_rows)-1):
+        for i in range(N):
+            a=j*N+i;b=j*N+(i+1)%N;sfs.append((a,b,b+N,a+N))
+    sfs.extend([tuple(reversed(range(N))),tuple((len(sole_rows)-1)*N+i for i in range(N))])
+    mesh('Sole'+side_name,svs,sfs,'Rubber',foot,suv,2)
+    box('Heel'+side_name,(s*.11,-.406,.024),(.118,.078,.032),'Rubber',foot,.008)
+    # Perimeter welt stitch and curved oxford lacing over the instep.
+    welt_pts=[(s*.11+.069*math.sin(k/24*math.tau),-.308+.149*math.cos(k/24*math.tau),.029) for k in range(25)]
+    tube('Welt'+side_name,welt_pts,.0022,'Seam',foot)
+    for k in range(4):
+        ly=-.340+k*.021;lz=.126-k*.009
+        tube('Lace'+side_name+str(k),[(s*.11-.023,ly,lz),(s*.11,ly+.004,lz+.004),(s*.11+.023,ly,lz)],.0026,'Seam',foot)
+
 for s,side in [(-1,'L'),(1,'R')]:
     # The sleeve root overlaps the torso and is sewn into the unified shell.
-    cyl('RibCuff'+side,(s*.225,.065,1.081),(s*.225,.106,1.069),.049,'Sweater','Forearm'+side)
-    cyl('ShirtCuff'+side,(s*.225,.103,1.069),(s*.225,.121,1.065),.042,'Collar','Hand'+side)
-    ellipsoid('Palm'+side,(s*.225,.145,1.067),(.040,.042,.022),'Skin','Hand'+side)
+    cyl('RibCuff'+side,(s*.225,.065,1.081),(s*.225,.106,1.069),.049,'Sweater','Forearm'+side,r2=.045)
+    cyl('ShirtCuff'+side,(s*.225,.103,1.069),(s*.225,.121,1.065),.042,'Collar','Hand'+side,r2=.039)
+    sculpted_palm(side,s)
     for k in range(4):
-        x=s*(.225+(k-1.5)*.017);length=[0,.004,.002,-.006][k]
-        finger('Finger'+side+str(k),[(x,.143,1.078),(x,.168+length,1.078),(x,.183+length,1.059),(x,.182+length,1.040),(x,.167+length,1.033)],[.010,.0105,.009,.008,.003],'Hand'+side)
-        ellipsoid('Knuckle'+side+str(k),(x,.158+length,1.082),(.010,.012,.008),'Skin','Hand'+side)
-    finger('Thumb'+side,[(s*.202,.126,1.065),(s*.183,.144,1.062),(s*.177,.165,1.046),(s*.195,.173,1.034)],[.014,.013,.011,.004],'Hand'+side)
-    # Lasted leather shoe with actual sole, heel, tongue and lace rows.
-    foot='Foot'+side
-    ellipsoid('ShoeUpper'+side,(s*.11,-.315,.077),(.066,.145,.065),'Leather',foot)
-    ellipsoid('Sole'+side,(s*.11,-.31,.026),(.069,.152,.020),'Rubber',foot)
-    box('Heel'+side,(s*.11,-.405,.038),(.12,.075,.046),'Rubber',foot,.008)
-    for k in range(4):tube('Lace'+side+str(k),[(s*.11-.025,-.335+k*.022,.132-k*.003),(s*.11+.025,-.324+k*.022,.13-k*.003)],.003,'Seam',foot)
+        x=s*(.225+(k-1.5)*.0175);length=[0,.005,.003,-.006][k]
+        finger('Finger'+side+str(k),[(x,.146,1.077),(x,.169+length,1.077),(x,.184+length,1.058),(x,.182+length,1.039),(x,.166+length,1.033)],[.0108,.0106,.0092,.0080,.0035],'Hand'+side)
+        ellipsoid('Knuckle'+side+str(k),(x,.159+length*.4,1.081),(.0105,.012,.0075),'Skin','Hand'+side)
+    finger('Thumb'+side,[(s*.201,.128,1.066),(s*.183,.145,1.062),(s*.177,.166,1.046),(s*.195,.173,1.034)],[.0145,.0132,.0110,.0042],'Hand'+side)
+    lasted_shoe(side,s,'Foot'+side)
 
 # Anatomical head topology from MakeHuman's CC0 core mesh, reshaped for Joe.
 # The source and morph targets are retained with their license/provenance.
@@ -190,7 +270,11 @@ def garment_point(p,kind):
         gather=math.exp(-((lower-.50)/.24)**2)*.0015*math.sin(lower*23)
         arm.y+=gather;arm.z+=gather*.45
         armWeight=smooth01((abs(p.x)-1.35)/1.00);pos=body.lerp(arm,armWeight)
-        weights={'Spine':1-armWeight,'UpperArm'+side:armWeight*(1-lower),'Forearm'+side:armWeight*lower}
+        torsoW=1-armWeight
+        hipsW=torsoW*(1-smooth01((body.z-.94)/.11))*.32
+        chestW=torsoW*smooth01((body.z-1.24)/.20)
+        spineW=max(0.0,torsoW-hipsW-chestW)
+        weights={'Hips':hipsW,'Spine':spineW,'Chest':chestW,'UpperArm'+side:armWeight*(1-lower),'Forearm'+side:armWeight*lower}
     else:
         a=source_joint('joint-'+src+'-upper-leg');b=source_joint('joint-'+src+'-knee');c=source_joint('joint-'+src+'-ankle')
         ta,tb,_=bone_defs['Thigh'+side];_,tc,_=bone_defs['Shin'+side]
@@ -268,8 +352,9 @@ for kind in ['Sweater','Trousers']:
                 radial=v.co-center;radial-=axis*radial.dot(axis)
                 if radial.length>1e-6:v.co=center+radial.normalized()*.050
         bm.to_mesh(o.data);bm.free()
-    mod=o.modifiers.new('Cloth thickness','SOLIDIFY');mod.thickness=.003;bpy.ops.object.modifier_apply(modifier=mod.name)
-    mod=o.modifiers.new('Garment runtime topology','DECIMATE');mod.ratio=.38;bpy.ops.object.modifier_apply(modifier=mod.name)
+    if kind!='Sweater':
+        mod=o.modifiers.new('Cloth thickness','SOLIDIFY');mod.thickness=.004;bpy.ops.object.modifier_apply(modifier=mod.name)
+    mod=o.modifiers.new('Garment runtime topology','DECIMATE');mod.ratio=.45 if kind=='Sweater' else .38;bpy.ops.object.modifier_apply(modifier=mod.name)
     if kind=='Sweater':
         # Fit the visible shirt and collar before adding thickness. Projecting
         # both solidified sides onto a surface collapses them and causes flicker.
@@ -284,9 +369,21 @@ for kind in ['Sweater','Trousers']:
         bpy.context.view_layer.objects.active=o
         mod=o.modifiers.new('Open V neckline','BOOLEAN');mod.operation='DIFFERENCE';mod.object=cutter
         bpy.ops.object.modifier_apply(modifier=mod.name);bpy.data.objects.remove(cutter,do_unlink=True)
-        # Newly cut neckline vertices belong to the same torso surface.
-        for vertex in o.data.vertices:
-            if not vertex.groups:o.vertex_groups['Spine'].add([vertex.index],1,'REPLACE')
+        def assign_torso_weights(target_obj, vert_indices=None):
+            for gname in ['Hips','Spine','Chest']:
+                if gname not in target_obj.vertex_groups:target_obj.vertex_groups.new(name=gname)
+            verts=[target_obj.data.vertices[i] for i in vert_indices] if vert_indices is not None else target_obj.data.vertices
+            for v in verts:
+                for gname in ['Hips','Spine','Chest']:target_obj.vertex_groups[gname].remove([v.index])
+                vz=v.co.z
+                hw=(1-smooth01((vz-.94)/.11))*.32
+                cw=smooth01((vz-1.24)/.20)
+                sw=max(0.0,1.0-hw-cw)
+                if hw>1e-4:target_obj.vertex_groups['Hips'].add([v.index],hw,'REPLACE')
+                if sw>1e-4:target_obj.vertex_groups['Spine'].add([v.index],sw,'REPLACE')
+                if cw>1e-4:target_obj.vertex_groups['Chest'].add([v.index],cw,'REPLACE')
+        # Newly cut neckline vertices follow the continuous Spine/Chest torso field.
+        assign_torso_weights(o, [vertex.index for vertex in o.data.vertices if not vertex.groups])
         def fitted_panel(name,points,faces,lift=.004,material='Collar'):
             panel=mesh(name,points,faces,material,'Spine')
             bm=bmesh.new();bm.from_mesh(panel.data)
@@ -301,10 +398,10 @@ for kind in ['Sweater','Trousers']:
                     v.co.y=fitted*(1-neck)+v.co.y*neck
             for li,loop in enumerate(panel.data.loops):
                 co=panel.data.vertices[loop.vertex_index].co;panel.data.uv_layers.active.data[li].uv=(co.x*3,co.z*3) if material=='Skin' else (co.x*4,co.z*4)
-            panel.vertex_groups['Spine'].add(list(range(len(panel.data.vertices))),1,'REPLACE')
             bpy.context.view_layer.objects.active=panel
             mod=panel.modifiers.new('Folded cloth thickness','SOLIDIFY');mod.thickness=.0015
             bpy.ops.object.modifier_apply(modifier=mod.name)
+            assign_torso_weights(panel)
             return panel
         # A continuous curved neck/chest patch closes the open shirt at oblique
         # views. Its perimeter stays under the collar, rather than exposing the
@@ -319,12 +416,14 @@ for kind in ['Sweater','Trousers']:
                 neck_y=-.29+.061*math.sqrt(max(0,1-(x/.063)**2))+.001
                 vs.append((x,chest_y*(1-neck)+neck_y*neck,z));uv.append((x*3,z*3))
                 if i and j:fs.append(((j-1)*NX+i-1,(j-1)*NX+i,j*NX+i,j*NX+i-1))
-        mesh('OpenShirtThroat',vs,fs,'Skin','Spine',uv)
+        throat=mesh('OpenShirtThroat',vs,fs,'Skin','Spine',uv);assign_torso_weights(throat)
         for s in [-1,1]:
             fitted_panel('ShirtV',[(s*.105,-.29,1.520),(s*.028,-.222,1.527),(0,-.22,1.465),(0,-.29,1.395)],[(0,1,2),(0,2,3)])
         for z in [1.423,1.447]:
             hit=garment_surface.ray_cast(Vector((0,.5,z)),Vector((0,-1,0)),2)[0]
-            if hit:ellipsoid('ShirtButton',(0,hit.y+.008,z),(.003,.0015,.003),'Collar','Spine')
+            if hit:
+                btn=ellipsoid('ShirtButton',(0,hit.y+.008,z),(.003,.0015,.003),'Collar','Spine')
+                assign_torso_weights(btn)
         # Open collar band: the neck remains visible above the office shirt.
         vs=[];fs=[];N=48
         for z,rx,ry in [(1.500,.072,.069),(1.530,.067,.067)]:
@@ -354,7 +453,7 @@ for kind in ['Sweater','Trousers']:
                     if hit:q.y=hit.y+.003+.0008*(.5+.5*math.cos(k*math.pi/2))*math.cos(u*math.pi/2)
                     vs.append(q)
                     if k and j:fs.append(((k-1)*columns+j-1,(k-1)*columns+j,k*columns+j,k*columns+j-1))
-            mesh('BoundVneck',vs,fs,'Sweater','Spine')
+            vneck=mesh('BoundVneck',vs,fs,'Sweater','Spine');assign_torso_weights(vneck)
             fitted_panel('FoldedOfficeCollar',[(side*.028,-.221,1.530),(side*.067,-.238,1.532),(side*.092,-.23,1.502),(side*.098,-.19,1.455),(side*.045,-.20,1.485)],[(0,1,2,4),(4,2,3)],.010)
     for face in o.data.polygons:
         side=abs(face.normal.x)>abs(face.normal.y)
@@ -585,34 +684,79 @@ def solve(a,b,L1,L2,pole):
     d=b-a;dist=min(d.length,L1+L2-.0001);axis=d.normalized();along=(L1*L1-L2*L2+dist*dist)/(2*dist)
     side=(Vector(pole)-axis*Vector(pole).dot(axis)).normalized()
     return a+axis*along+side*math.sqrt(max(0,L1*L1-along*along))
-def place(name,a,b):
+def place(name,a,b,twist_z=0.0):
     p=rig.pose.bones[name];rest=ad.bones[name];rotation=(rest.tail_local-rest.head_local).rotation_difference(b-a)
+    if twist_z:rotation=Quaternion((0,0,1),twist_z)@rotation
     p.matrix=Matrix.Translation(a)@rotation.to_matrix().to_4x4()@rest.matrix_local.to_3x3().to_4x4();bpy.context.view_layer.update()
 def gait(t):
     stance=.62;sweep=.46
-    if t<stance:return sweep*(.5-t/stance),0, .12*math.sin(t/stance*math.tau)
+    if t<stance:
+        u=t/stance
+        # Smooth heel-contact dorsiflexion through mid-stance to heel-off push.
+        roll=-.08*(1-smooth01(u/.22))+.15*smooth01((u-.58)/.42)
+        return sweep*(.5-u),0,roll
     q=(t-stance)/(1-stance);q2=q*q*(3-2*q)
-    return sweep*(-.5+q2),.065*math.sin(math.pi*q),-.10*math.sin(math.pi*q)
+    lift=.068*math.sin(math.pi*q)*(.88+.24*math.sin(math.pi*(1-q)))
+    roll=.15*(1-smooth01(q/.30))-.08*smooth01((q-.35)/.65)
+    return sweep*(-.5+q2),lift,roll
+
+hips_rest_inv=ad.bones['Hips'].matrix_local.inverted()
+chest_rest_inv=ad.bones['Chest'].matrix_local.inverted()
+thigh_local={side:hips_rest_inv@bone_defs['Thigh'+side][0] for side in ['L','R']}
+arm_local={side:chest_rest_inv@bone_defs['UpperArm'+side][0] for side in ['L','R']}
+
 rig.animation_data_create();action=bpy.data.actions.new('PushWalk');action.use_fake_user=True;rig.animation_data.action=action
 for f in range(74):
     idle=f>=37
     if f==37:
         action=bpy.data.actions.new('PlantedIdle');action.use_fake_user=True;rig.animation_data.action=action
     keyframe=f-37 if idle else f
-    phase=(f-37)/36 if idle else f/36;scene.frame_set(keyframe);bob=.002*math.sin(phase*math.tau) if idle else .007*math.cos(phase*math.tau*2);shift=Vector((0 if idle else .007*math.sin(phase*math.tau),0,-.055+bob))
-    for name in ['Root','Hips','Spine','Chest','Head']:
-        a,b,_=bone_defs[name];off=Vector((0,0,0)) if name=='Root' else shift;place(name,a+off,b+off)
+    phase=(f-37)/36 if idle else f/36;a=phase*math.tau;scene.frame_set(keyframe)
+    place('Root',bone_defs['Root'][0],bone_defs['Root'][1])
+    hips_d=bone_defs['Hips'][1]-bone_defs['Hips'][0]
+    spine_d=bone_defs['Spine'][1]-bone_defs['Spine'][0]
+    chest_d=bone_defs['Chest'][1]-bone_defs['Chest'][0]
+    head_d=bone_defs['Head'][1]-bone_defs['Head'][0]
+    if idle:
+        # Calm breathing expansion and subtle postural weight settle; frame 0 is exact neutral.
+        breath=math.sin(a);sway=math.sin(a)
+        hip_a=bone_defs['Hips'][0]+Vector((.0018*sway,0,-.055+.0015*breath))
+        place('Hips',hip_a,hip_a+hips_d+Vector((-.0008*sway,0,0)),twist_z=.006*sway)
+        sp_a=rig.pose.bones['Hips'].tail.copy()
+        place('Spine',sp_a,sp_a+spine_d+Vector((-.0008*sway,.0038*breath,.0018*breath)),twist_z=-.005*sway)
+        ch_a=rig.pose.bones['Spine'].tail.copy()
+        place('Chest',ch_a,ch_a+chest_d+Vector((0,.0028*breath,.0022*breath)),twist_z=-.005*sway)
+        hd_a=rig.pose.bones['Chest'].tail.copy()
+        place('Head',hd_a,hd_a+head_d+Vector((0,-.0022*breath,0)),twist_z=.004*sway)
+    else:
+        # Organic counter-rotating gait: lateral weight shift over stance leg,
+        # pelvic list/yaw, opposing chest/shoulder twist, and stabilized gaze.
+        bob=.0085*math.cos(a*2);sway=-.011*math.sin(a);surge=.0035*math.sin(a*2)
+        hip_a=bone_defs['Hips'][0]+Vector((sway,surge,-.055+bob))
+        place('Hips',hip_a,hip_a+hips_d+Vector((.0028*math.sin(a),0,0)),twist_z=-.042*math.cos(a))
+        sp_a=rig.pose.bones['Hips'].tail.copy()
+        place('Spine',sp_a,sp_a+spine_d+Vector((-.0055*math.sin(a),.0038*math.cos(a*2),0)),twist_z=.022*math.cos(a))
+        ch_a=rig.pose.bones['Spine'].tail.copy()
+        place('Chest',ch_a,ch_a+chest_d+Vector((-.0020*math.sin(a),.0020*math.cos(a*2),0)),twist_z=.034*math.cos(a))
+        hd_a=rig.pose.bones['Chest'].tail.copy()
+        place('Head',hd_a,hd_a+head_d+Vector((.0020*math.sin(a),-.0022*math.cos(a*2),0)),twist_z=-.014*math.cos(a))
     for s,side,offset in [(-1,'L',0),(1,'R',.5)]:
         y,lift,roll=(0,0,0) if idle else gait((phase+offset)%1)
-        hip=bone_defs['Thigh'+side][0]+shift;ankle=Vector((s*.11,-.38+y,.12+lift))
-        knee=solve(hip,ankle,.411,.411,(0,1,0));place('Thigh'+side,hip,knee);place('Shin'+side,knee,ankle)
+        hip=rig.pose.bones['Hips'].matrix@thigh_local[side]
+        ankle=Vector((s*.11,-.38+y,.12+lift))
+        knee=solve(hip,ankle,.411,.411,(s*.03,1,0));place('Thigh'+side,hip,knee);place('Shin'+side,knee,ankle)
         toe=ankle+Vector((0,.19,.19*math.tan(roll)-.055));place('Foot'+side,ankle,toe)
-        shoulder=bone_defs['UpperArm'+side][0]+shift;wrist=bone_defs['Forearm'+side][1]
+        shoulder=rig.pose.bones['Chest'].matrix@arm_local[side]
+        wrist=bone_defs['Forearm'+side][1]
         arm_a,arm_b,_=bone_defs['UpperArm'+side];fore_a,fore_b,_=bone_defs['Forearm'+side]
-        elbow=solve(shoulder,wrist,(arm_b-arm_a).length,(fore_b-fore_a).length,(s*.16,-.1,-1));place('UpperArm'+side,shoulder,elbow);place('Forearm'+side,elbow,wrist)
+        elbow=solve(shoulder,wrist,(arm_b-arm_a).length,(fore_b-fore_a).length,(s*.18,-.12,-1));place('UpperArm'+side,shoulder,elbow);place('Forearm'+side,elbow,wrist)
         ha,hb,_=bone_defs['Hand'+side];place('Hand'+side,ha,hb)
     for pb in rig.pose.bones:
         pb.rotation_mode='QUATERNION';pb.keyframe_insert('location',frame=keyframe);pb.keyframe_insert('rotation_quaternion',frame=keyframe);pb.keyframe_insert('scale',frame=keyframe)
+# Reset pose bones to exact bind pose so exported node rest translations match the rig definition.
+for pb in rig.pose.bones:
+    pb.matrix_basis.identity()
+bpy.context.view_layer.update()
 rig.animation_data.action=bpy.data.actions['PushWalk']
 scene.frame_start=0;scene.frame_end=36;scene.frame_set(0)
 model['gaitDistanceMeters']=.46/.62;model['gaitDurationSeconds']=1.2

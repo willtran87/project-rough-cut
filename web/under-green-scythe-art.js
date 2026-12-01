@@ -22,18 +22,23 @@ export function createScytheArt(){
   const y=band*16;s.fillStyle=['#5e6761','#59625c','#606963','#5b645e'][band%4];s.fillRect((band*91)%210,y,520+(band*31)%280,8+(band%3)*2);
   for(let i=0;i<4;i++){const x=(band*173+i*271)%1024;s.fillStyle=band%3?'#68716a':'#505a54';s.fillRect(x,y+4+(i%3)*2,20+(i*17+band*13)%86,2);}
  }
- // Oxide near the socket. The physical cutting edge has a separate finish.
+ // Oxide near the socket and whetstone honing striations along the bevel.
  for(let i=0;i<40;i++){
   const x=850+(i*47)%170,y=(i*83)%512;s.fillStyle=['#4c5149','#5c5746','#716149'][i%3];
   s.fillRect(x,y,8+(i*7)%26,2+(i*3)%8);k.fillStyle='#161616';k.fillRect(x,y,24,10);
+ }
+ for(let i=0;i<64;i++){
+  const x=(i*16+11)%820,y=(i*29)%140;
+  s.fillStyle=i%2?'#8c9890':'#76827a';s.fillRect(x,y,6,2);
+  k.fillStyle='#787878';k.fillRect(x,y,8,3);
  }
  const [grip,g]=canvas(128,256);g.fillStyle='#302f26';g.fillRect(0,0,128,256);
  for(let y=0;y<256;y+=16){g.fillStyle='#484435';g.fillRect(0,y,128,2);g.fillStyle='#22271f';g.fillRect(0,y+2,128,2);for(let x=0;x<128;x+=24){g.fillStyle='#55503c';g.fillRect(x+(y%32)/4,y+10,8,2);}}
  const steelMap=texture(steel),sheenMap=texture(sheen);sheenMap.colorSpace=THREE.NoColorSpace;
  const materials={
   wood:new THREE.MeshPhongMaterial({map:texture(wood),shininess:5,specular:0x191c17}),
-  blade:new THREE.MeshPhongMaterial({map:steelMap,specularMap:sheenMap,shininess:46,specular:0x959c87}),
-  edge:new THREE.MeshPhongMaterial({color:0x9aab9b,shininess:90,specular:0xb4bda5}),
+  blade:new THREE.MeshPhongMaterial({map:steelMap,specularMap:sheenMap,shininess:58,specular:0xb2baa6}),
+  edge:new THREE.MeshPhongMaterial({color:0xcad6c8,shininess:120,specular:0xe4ecd9}),
   iron:new THREE.MeshPhongMaterial({color:0x393e35,shininess:18,specular:0x495447}),
   grip:new THREE.MeshPhongMaterial({map:texture(grip),shininess:7,specular:0x282d20})
  };

@@ -51,6 +51,7 @@ async function allLines() {
     dread: strings(base.dread),
     defeat: strings(defeat.DEFEAT_LINES),
     chapterDefeat: strings(defeat.CHAPTER_DEFEAT_LINES),
+    underGreenTaunts: Array.isArray(defeat.UNDER_GREEN_TAUNTS) ? defeat.UNDER_GREEN_TAUNTS.flatMap(entry => entry.lines) : [],
     backNineStory: strings(backNine.JOE_STORY_CUES),
     baseCapture: base.capture.flatMap(entry => entry.lines),
     backNineLines: strings(backNine.JOE_LINES),
@@ -165,7 +166,16 @@ async function revoice() {
 }
 const existing = () => new Set(fs.existsSync(outDir) ? fs.readdirSync(outDir).filter(f => f.endsWith('.ogg')).map(f => f.slice(0, -4)) : []);
 const missing = () => { const have = existing(); return [...lines].filter(([id]) => !have.has(id)); };
-const writeIndex = () => fs.writeFileSync(path.join(outDir, 'index.txt'), [...existing()].filter(id => lines.has(id)).sort().join('\n') + '\n');
+const writeIndex = () => {
+  const have = existing();
+  const activeIds = [...have].filter(id => lines.has(id)).sort();
+  fs.writeFileSync(path.join(outDir, 'index.txt'), activeIds.join('\n') + '\n');
+  const elevenRecord = path.join(repo, 'assets', 'audio', 'joe-voice', 'elevenlabs.txt');
+  const whispered = fs.existsSync(elevenRecord)
+    ? fs.readFileSync(elevenRecord, 'utf8').split(/\s+/).filter(id => id && have.has(id) && lines.has(id)).sort()
+    : [];
+  fs.writeFileSync(path.join(outDir, 'whispered.txt'), [...new Set(whispered)].join('\n') + '\n');
+};
 
 if (process.argv.includes('--list')) {
   console.log(JSON.stringify({lines: lines.size, characters: [...lines.values()].reduce((a, t) => a + t.length, 0), built: lines.size - missing().length}));

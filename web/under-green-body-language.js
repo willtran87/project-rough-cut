@@ -22,22 +22,30 @@ export function bodyLanguageTarget(joe,{seen=false,since=9,lost=false,time=0,red
   t.chestPitch=.05;t.chestRoll=.045*Math.sin(time*1.7)*wave;t.headYaw=.07*Math.sin(time*1.7+.6)*wave;t.headPitch=-.05;t.intent='guard';return t;
  }
  if(seen){
-  // Spot: a start upright, head up. Commit: shoulders down, leaning in.
-  const spot=1-smooth(since/.55),commit=smooth((since-.3)/.6);
-  t.chestPitch=-.14*spot+.115*commit;t.headPitch=.13*spot-.09*commit;t.chestRoll=.012*Math.sin(time*4.1)*commit*wave;
+  // Spot: a start upright, head up. Commit: shoulders down, leaning in with stride cadence.
+  const spot=1-smooth(since/.55),commit=smooth((since-.3)/.6),stride=clamp((joe.speed||0)/2.6)*wave;
+  const stepPhase=((joe.walk||0)/1.1)*Math.PI*2;
+  t.chestPitch=-.14*spot+.118*commit;t.headPitch=.13*spot-.085*commit;
+  t.chestRoll=(.014*Math.sin(time*4.1)+.018*Math.sin(stepPhase)*stride)*commit*wave;
+  t.chestYaw=.028*Math.cos(stepPhase)*stride*commit*wave;
   t.intent=spot>.4?'spot':'commit';return t;
  }
  if(lost&&since<2.4){
   // Lose: pulls up short, shoulders sag, quick looks left and right.
   const fade=1-smooth((since-1.7)/.7);
-  t.chestPitch=.085*fade;t.headYaw=.6*Math.sin(since*4.4)*fade*wave;t.chestYaw=.13*Math.sin(since*4.4-.5)*fade*wave;t.headPitch=-.03*fade;t.intent='lose';return t;
+  t.chestPitch=.085*fade;t.headYaw=.6*Math.sin(since*4.4)*fade*wave;t.chestYaw=.15*Math.sin(since*4.4-.5)*fade*wave;t.chestRoll=.024*Math.cos(since*4.4)*fade*wave;t.headPitch=-.03*fade;t.intent='lose';return t;
  }
  if(phase==='search'||phase==='water-wait'){
   // Search: stooped, sweeping the passage with head and shoulders, with a
   // hold at each end of the sweep rather than a metronome.
   const s=Math.sin(joe.age*1.25),held=Math.sign(s)*smooth(Math.abs(s)*1.6);
-  t.chestPitch=.1;t.headYaw=.44*held*wave;t.chestYaw=.16*held*wave;t.headPitch=-.04;t.intent='search';return t;
+  t.chestPitch=.1;t.headYaw=.44*held*wave;t.chestYaw=.17*held*wave;t.chestRoll=.022*held*wave;t.headPitch=-.04;t.intent='search';return t;
  }
+ // Normal patrolling stride: calm breathing and subtle shoulder/chest cadence.
+ const patrolStride=clamp((joe.speed||0)/2.0)*wave,step=((joe.walk||0)/1.1)*Math.PI*2;
+ t.chestPitch=.022*patrolStride+.008*Math.sin(time*1.6)*wave*(1-patrolStride);
+ t.chestYaw=.024*Math.cos(step)*patrolStride;
+ t.chestRoll=.015*Math.sin(step)*patrolStride;
  return t;
 }
 export function createBodyLanguage(){

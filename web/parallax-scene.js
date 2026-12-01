@@ -76,7 +76,7 @@ export function createParallax({travelScale=1,showEstate=true,estatePlacements=n
     nightfallProgress=nightfall?.progress||0;
     dome.material.color.copy(domeColor).multiplyScalar(nightfall?.skyScale??1);
     moon.material.color.copy(moonColor).multiplyScalar(nightfall?.moonScale??1);
-    if(canopy&&lastTime!==null&&time<lastTime)motionTime=0;
+    if(lastTime!==null&&time<lastTime)motionTime=0;
     const dt = lastTime === null ? 0 : Math.max(0, Math.min(.1, time - lastTime)); lastTime = time;
     if (!reducedMotion && !paused) motionTime += dt;
     camera.position.copy(view.position);camera.position.x*=travelScale;camera.position.z*=travelScale; camera.quaternion.copy(view.quaternion); camera.fov = view.fov; camera.aspect = view.aspect;

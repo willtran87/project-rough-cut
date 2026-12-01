@@ -151,6 +151,12 @@ export function createFinalCutClubhouse(scene){
    h=Math.max(h,waterLevel-.32+smooth(1.22,.34,skerryR)*(1.95+n1*.95));
   }
 
+  // North Hilltop Pavilion Knoll (-12, -120.5) rising gently behind the Public Road & Scoreboard
+  const npx=x+12.0,npz=z+120.5,npavR=Math.hypot(npx/22.0,npz/11.5)/(1+(n2-.5)*.14);
+  if(npavR<1.25&&z<-112.0){
+   h=Math.max(h,smooth(1.20,.42,npavR)*3.35+smooth(1.25,.85,npavR)*.55*n1);
+  }
+
   // Smoothly grade a 12 m roadbed shelf along the West & East coastal estate roads
   const rd=nearestRoadDist(x,z);
   if(rd.d<10.5){
@@ -832,6 +838,56 @@ export function createFinalCutClubhouse(scene){
  chimney(8.4,eaveY+4.7,1.6);
  chimney(-17.8,eaveY+4.3,-1.8);
  chimney(17.8,eaveY+4.3,2.0);
+
+ // Scenic Hilltop Bell-Cupola Pavilion on the North Ridge (-12, -120.5), matching
+ // the chapter's 2D finale paintings (05-ground-gives, 06-public-road, final-cut-loss).
+ {const savedPos=manorRoot.position.clone(),savedRot=manorRoot.rotation.y;
+  const pavBase=exteriorHeight(-12,-120.5);
+  manorRoot.position.set(-12,pavBase,-120.5);
+  manorRoot.rotation.y=Math.PI; // Faces +Z (south) toward the Public Road and 18th Hole!
+  manorRoot.updateMatrix();
+  const pw=16.4,pd=8.8,pgH=3.6,puH=2.8,pEave=pgH+puH;
+  mbox('#9ea69a',0,.25,-5.2,pw+2.2,.95,1.6,{textured:true,uv:2.2,warm:.26});
+  mbox('#bec3b7',0,.78,-5.2,pw+2.6,.16,1.8,{textured:true,uv:2.0,warm:.30});
+  mbox('#a8b0a4',0,pgH/2-.2,0,pw,pgH+.4,pd,{textured:true,uv:2.8,warm:.22});
+  mbox('#bec3b7',0,pgH+.04,0,pw+.4,.24,pd+.4,{textured:true,uv:2.2});
+  mbox('#dad4c0',0,pgH+puH/2,0,pw+.16,puH,pd+.16,{textured:true,uv:2.8,warm:.18});
+  halfTimberBand(0,pgH+puH/2,-pd/2-.12,pw-.3,puH,6);
+  pitchedRoof(0,pEave,0,pd,pw,3.4,'x',.62);
+  // Colonnaded south verandah with warm lanterns & golden multi-pane windows
+  mbox('#b0b8ac',0,.14,-pd/2-1.3,10.6,.28,2.6,{textured:true,uv:2.2,warm:.32});
+  for(const cx of [-4.6,-2.3,2.3,4.6]){
+   mbox('#aab2a6',cx,.82,-pd/2-2.3,.48,1.36,.48,{textured:true,uv:1.6,warm:.34});
+   mbox('#4d4030',cx,2.18,-pd/2-2.3,.24,1.38,.24,{warm:.30});
+  }
+  mbox('#60717a',0,3.16,-pd/2-1.2,11.2,.18,2.9,{rx:.22});
+  for(const lx of [-3.2,0,3.2])mbox('#ffda8a',lx,2.86,-pd/2-1.5,.88,.08,.34,{emissive:1.42});
+  for(const wx of [-5.2,-2.4,2.4,5.2])tudorWindow(wx,1.85,-pd/2,1.55,1.85,'gold',2);
+  tudorWindow(0,1.85,-pd/2-.06,1.65,1.95,'gold',2);
+  for(const wx of [-4.8,-1.8,1.8,4.8])tudorWindow(wx,pgH+1.45,-pd/2-.08,1.45,1.55,Math.abs(wx)<3?'gold':'amber',2);
+  chimney(-6.4,pEave+3.8,1.1);
+  // Signature open timber-and-copper Bell Cupola crowning the central ridge!
+  const cupBase=pEave+3.15;
+  mbox('#8c948e',0,cupBase+.42,0,2.55,.95,2.55,{textured:true,uv:1.8,warm:.25});
+  mbox('#c2c7bb',0,cupBase+.95,0,2.82,.16,2.82,{textured:true,uv:1.8,warm:.32});
+  for(const sx of [-.98,.98])for(const sz of [-.98,.98]){
+   mbox('#4b3f2f',sx,cupBase+1.92,sz,.22,1.82,.22,{warm:.35});
+   mbox('#bec3b7',sx,cupBase+1.16,sz,.32,.28,.32,{textured:true,uv:1.4});
+  }
+  // Warm interior cupola lantern glow & silhouetted bronze estate bell
+  mbox('#ffcf78',0,cupBase+1.95,0,.78,.92,.78,{emissive:1.36});
+  mcyl('#8b6f36',0,cupBase+1.82,0,.48,.66,{warm:.45});
+  mcyl('#b8974e',0,cupBase+1.50,0,.58,.12,{warm:.50});
+  mbox('#4b3f2f',0,cupBase+2.90,0,2.76,.22,2.76);
+  // Stepped verdigris-copper pyramidal cupola spire & finial
+  for(let tier=0;tier<5;tier++){
+   const f=tier/5,w=3.05*(1-f*.78),h=.42;
+   mbox('#4f6d68',0,cupBase+3.18+tier*.38,0,w,h,w);
+  }
+  mcyl('#c4a459',0,cupBase+5.45,0,.08,1.05,{emissive:.45});
+  mbox('#d4b468',0,cupBase+5.85,0,.62,.08,.08,{emissive:.45});
+  manorRoot.position.copy(savedPos);manorRoot.rotation.y=savedRot;manorRoot.updateMatrix();
+ }
 
  // Shared live atmospheric uniforms so exterior land, pines, and water breathe
  // in 100% lighting harmony with the course from dark Arrival -> Floodlit -> Dawn!

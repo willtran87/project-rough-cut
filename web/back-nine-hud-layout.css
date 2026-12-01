@@ -42,7 +42,7 @@
   padding:9px 12px;gap:6px 12px;align-items:center;
   border-top:1px solid #465241;background:#0a1b16;font-size:11px;line-height:1.4;
  }
- .on-foot #game-shell:has(#hud:not([hidden])) :is(#cart-health,#health-value) {display:none}
+ .on-foot #game-shell:has(#hud:not([hidden])) #integrity[data-condition="wrecked"] :is(#cart-health,#health-value) {display:none}
  #game-shell:has(#hud:not([hidden])) #message-rails {
   grid-area:4 / 1 / 5 / -1;position:static;gap:4px;
  }
@@ -51,7 +51,7 @@
  }
  #game-shell:has(#hud:not([hidden])) #touch {
   grid-area:5 / 1 / 6 / -1;position:static;display:grid;
-  grid-template-columns:repeat(6,minmax(44px,1fr));padding:8px;gap:4px;
+  grid-template-columns:repeat(auto-fit,minmax(42px,1fr));padding:8px;gap:4px;
   border-top:1px solid #465241;align-items:center;
  }
  #game-shell:has(#hud:not([hidden])) #touch div {display:contents}
@@ -59,7 +59,7 @@
   display:contents;
  }
  #game-shell:has(#hud:not([hidden])) #touch button {
-  min-width:44px;min-height:44px;padding:6px;font-size:11px;
+  min-width:0;min-height:44px;padding:6px 4px;font-size:11px;
  }
  #game-shell:has(#hud:not([hidden])) #hint {
   grid-area:6 / 1 / 7 / -1;position:static;padding:8px 12px;

@@ -1,6 +1,6 @@
 import * as THREE from './vendor/three/three.module.js';
 import {createMachineFinishMaterial,tagMachineSurface} from './final-cut-machine-finish.js';
-import {RIG_BANK} from './final-cut-rig.js';
+import {RIG_BANK} from './final-cut-rig.js?v=20261201-review';
 import {hydraulicLayout,hydraulicPartId} from './final-cut-hydraulic-layout.js';
 
 export function createFinalCutHydraulics(body,materials,audit){
@@ -16,14 +16,19 @@ export function createFinalCutHydraulics(body,materials,audit){
    const key=part.type+':'+(part.profile||'round')+':'+part.material;if(!buckets.has(key)){const g=part.type==='box'?new THREE.BoxGeometry():new THREE.CylinderGeometry(1,1,1,part.profile==='hex'?6:12);tagMachineSurface(g,kind[part.material],.37);buckets.set(key,{geometry:g,material,entries:[]});}
    const bucket=buckets.get(key),mesh=new THREE.Object3D();
    const entry={id:hydraulicPartId(sign,part),mesh,index:bucket.entries.length,bucket};bucket.entries.push(entry);return entry;
-  });sides.push({sign,entries,angle:null});
+  });sides.push({sign,entries,angle:null,sheared:false});
  }
  for(const bucket of buckets.values()){bucket.scale=new THREE.InstancedBufferAttribute(new Float32Array(bucket.entries.length*3),3);bucket.scale.setUsage(THREE.DynamicDrawUsage);bucket.geometry.setAttribute('hydraulicScale',bucket.scale);bucket.geometry.computeBoundingSphere();const mesh=new THREE.InstancedMesh(bucket.geometry,bucket.material,bucket.entries.length);mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);mesh.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,1.1,-.4),4.6);body.add(mesh);bucket.mesh=mesh;for(const e of bucket.entries)audit(e.id,mesh,e.index);}
- function update(left,right){
+ function update(left,right,shearedLeft=false,shearedRight=false){
   let changed=false;
-  for(const side of sides){const angle=side.sign<0?left:right;if(side.angle===angle)continue;side.angle=angle;changed=true;const pose=hydraulicLayout(angle,RIG_BANK);side.pose=pose;
+  for(const side of sides){
+   const angle=side.sign<0?left:right,sheared=side.sign<0?!!shearedLeft:!!shearedRight;
+   if(side.angle===angle&&side.sheared===sheared)continue;
+   side.angle=angle;side.sheared=sheared;changed=true;const pose=hydraulicLayout(angle,RIG_BANK);side.pose=pose;
    pose.parts.forEach((part,i)=>{const {mesh,bucket,index}=side.entries[i];
-    if(part.type==='tube'){
+    if(sheared){
+     mesh.position.set(side.sign*1.45,.9,-.4);mesh.scale.set(0,0,0);mesh.rotation.set(0,0,0);
+    }else if(part.type==='tube'){
      const a=part.start,b=part.end;direction.set(side.sign*(b.side-a.side),b.height-a.height,-(b.forward-a.forward));
      mesh.position.set(side.sign*(a.side+b.side)/2,(a.height+b.height)/2,-(a.forward+b.forward)/2);mesh.scale.set(part.radius,direction.length(),part.radius);mesh.quaternion.setFromUnitVectors(up,direction.normalize());
     }else{mesh.position.set(side.sign*part.side,part.height,-part.forward);mesh.rotation.set(0,0,side.sign*part.rotation);mesh.scale.set(part.width,part.tall,part.depth);}

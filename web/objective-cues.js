@@ -3,6 +3,7 @@ import * as THREE from './vendor/three/three.module.js';
 import {buildCourseSignCraft,paintCourseSignPatina} from './course-sign-craft.js';
 import {createCourseSignLamp} from './course-sign-lamp.js';
 import {createCourseSignFamilyLighting} from './course-sign-family-lighting.js';
+import {stationFacing} from './station-facing.js';
 
 // Fixed physical signs with shielded reading fixtures; the opening lamp also lights the world.
 // One atlas; physical depth/occlusion; no navigation input or overlays.
@@ -18,7 +19,7 @@ export function exitCueState(frame){
  const checks=IDS.slice(0,3).filter(id=>(frame.completed||[]).includes(id)).length;
  return ['shed','drain'].map(route=>{
   const access=route==='shed'?!!frame.hasKey:!!frame.valveOpen,ready=checks===3&&access;
-  const phase=ready&&frame.exitRoute===route&&frame.sealing?'opening':ready&&frame.exitRoute===route&&frame.exitFiling?'filing':ready?'ready':!access?(checks===3?'access':'locked'):'checks';
+  const phase=ready&&frame.exitRoute===route&&(frame.sealing||frame.exitComplete)?'opening':ready&&frame.exitRoute===route&&frame.exitFiling?'filing':ready?'ready':!access?(checks===3?'access':'locked'):'checks';
   return {route,checks,access,ready,phase,cell:15+(route==='drain'?6:0)+['locked','access','checks','ready','filing','opening'].indexOf(phase)};
  });
 }
@@ -40,7 +41,7 @@ export function createObjectiveCues(parent,data,{scale,xScale}){
   else if(i===3){frameRect(x+20,y+24,20,18,4,ink);g.fillStyle=ink;g.fillRect(x+28,y+40,5,23);g.fillRect(x+32,y+52,9,4);g.fillRect(x+32,y+60,9,4);}
   else {frameRect(x+19,y+29,27,28,4,ink);g.fillStyle=ink;g.fillRect(x+30,y+24,5,38);g.fillRect(x+16,y+40,33,5);}
   text(NAMES[i][0],x+64,y+21,2,ink);text(NAMES[i][1],x+64,y+43,2,ink);
-  text(done?(i<3?'FILED':i===3?'TAKEN':'OPEN'):row===2?'THIS WAY':i<3?'FIELD CHECK':'EXIT ACCESS',x+64,y+74,1,ink);
+  text(done?(i<3?'FILED':i===3?'TAKEN':'OPEN'):row===2?'THIS WAY':i<3?'FIELD CHECK':i===3?'SURFACE EXIT':'TUNNEL EXIT',x+64,y+74,1,ink);
   if(row===2&&i<3){const left=i===1;g.fillStyle=ink;g.fillRect(x+153,y+60,24,4);for(let k=0;k<5;k++)g.fillRect(x+(left?150+k*3:178-k*3),y+60-k*3,4,4);for(let k=0;k<5;k++)g.fillRect(x+(left?150+k*3:178-k*3),y+60+k*3,4,4);}
  }
  // Both exits have explicit prerequisites and commitment states. The wording
@@ -54,7 +55,7 @@ export function createObjectiveCues(parent,data,{scale,xScale}){
   else {g.fillRect(x+21,y+39,24,22);frameRect(x+24,y+24,18,22,4,ink);g.fillStyle='#493c2a';g.fillRect(x+31,y+45,4,9);}
   text(route?'DRAIN EXIT':'SHED EXIT',x+64,y+19,2,ink);
   const status=['LOCKED',route?'VALVE':'NEED KEY','CHECKS','READY','FILING','OPENING'][phase];
-  const detail=[route?'3 CHECKS AND VALVE':'3 CHECKS AND KEY',route?'OPEN THE DRAIN VALVE':'FIND THE SHED KEY','FINISH ALL 3 CHECKS','USE AND STAY STILL','STAY STILL TO FILE','RELEASE GRANTED'][phase];
+  const detail=[route?'UNDER THE GREEN':'THE BACK NINE',route?'OPEN THE DRAIN VALVE':'FIND THE SHED KEY','FINISH ALL 3 CHECKS','USE AND STAY STILL','STAY STILL TO FILE','RELEASE GRANTED'][phase];
   text(status,x+64,y+45,2,ink);text(detail,x+14,y+80,1,ink);
  }
  // Five cells distinguish optional supplies and the shot-only practice target.
@@ -80,8 +81,8 @@ export function createObjectiveCues(parent,data,{scale,xScale}){
  paintCourseSignPatina(g);
  const atlas=new THREE.CanvasTexture(canvas);atlas.colorSpace=THREE.SRGBColorSpace;atlas.magFilter=atlas.minFilter=THREE.NearestFilter;atlas.generateMipmaps=false;
  const root=new THREE.Group();root.name='ObjectiveWayfinding';root.visible=false;parent.add(root);
- const entries=data.actions.map((a,i)=>({id:a.id,index:i,x:a.x,z:a.y,y:i===0?3.15:2.85,yaw:i===0?-Math.PI/2:0,junction:false}));
- entries.push({id:'shed-key',index:3,x:data.key.x,z:data.key.y,y:2.32,yaw:Math.PI/2,junction:false},{id:'sprinkler',index:4,x:data.valve.x,z:data.valve.y,y:2.32,yaw:Math.PI/2,junction:false});
+ const entries=data.actions.map((a,i)=>({id:a.id,index:i,x:a.x,z:a.y,y:i===0?3.15:2.85,yaw:stationFacing(a),junction:false}));
+ entries.push({id:'shed-key',index:3,x:data.key.x,z:data.key.y,y:2.38,yaw:stationFacing(data.key),junction:false},{id:'sprinkler',index:4,x:data.valve.x,z:data.valve.y,y:2.38,yaw:stationFacing(data.valve),junction:false});
  // Beside the authored path turns, outside the walking lane. Arrows describe
  // the existing connected approaches, not straight-line routes through cover.
  for(const [i,x,z]of [[0,-9,123],[1,9,350],[2,-9,565]])entries.push({id:IDS[i],index:i,x,z,y:1.7,junction:true});
@@ -90,8 +91,8 @@ export function createObjectiveCues(parent,data,{scale,xScale}){
  // suspension cables clear of the text. Neither header enters the approach.
  entries.push({id:'shed-exit',route:'shed',x:data.shed.x,z:data.shed.y-1.72/scale,y:2.82,boardScale:1.3,exit:true},
   {id:'drain-exit',route:'drain',x:data.drain.x,z:data.drain.y+.12/scale,y:3.24,boardScale:1.15,exit:true});
- for(const a of data.reviews)entries.push({id:a.id,x:a.x,z:a.y,y:1.95,supply:true});
- entries.push({id:'practice-bell',x:data.practice.x,z:data.practice.y,y:1.95,practice:true});
+ for(const a of data.reviews)entries.push({id:a.id,x:a.x,z:a.y,y:2.32,yaw:stationFacing(a),supply:true});
+ entries.push({id:'practice-bell',x:data.practice.x,z:data.practice.y,y:2.22,yaw:stationFacing(data.practice),practice:true});
  const bp=[],bc=[],sp=[],uv=[],sc=[],indices=[],boxGeo=new THREE.BoxGeometry(1,1,1).toNonIndexed(),color=new THREE.Color();
  let readingLamp=null;const familyLighting=createCourseSignFamilyLighting();
  function box(x,y,z,w,h,d,tint){color.setHex(tint);const a=boxGeo.attributes.position;for(let i=0;i<a.count;i++){bp.push(x+a.getX(i)*w,y+a.getY(i)*h,z+a.getZ(i)*d);bc.push(color.r,color.g,color.b);}}
@@ -117,7 +118,7 @@ export function createObjectiveCues(parent,data,{scale,xScale}){
    else for(let i=0;i<7;i++){const a=(i+.5)/7*Math.PI;box(x+Math.cos(a)*1.14,.12+Math.sin(a)*1.14,z+.16,.065,.065,.025,0x647056);}
    for(const side of [-1,1])for(let i=0;i<3;i++)box(x+side*.64,.035,z+.38+i*.38,.10,.025,.20,0x647056);
   }
-  if(entry.practice){const radius=data.practice.radius*scale;for(let i=0;i<32;i++){const a=i*Math.PI/16;box(x+Math.cos(a)*radius,.035,z+Math.sin(a)*radius,.14,.025,.14,0xb69a60);}}
+  // Single ground chalk circle is rendered by environment-guidance.js so two rings never overlap.
   entry.accentEnd=bc.length/3;
   if(entry.approach)readingLamp=createCourseSignLamp(root,box,{x,y,z,yaw:entry.yaw||0,scale,xScale});
   else familyLighting.fixtures(box,{x,y,z,size,yaw:entry.yaw||0,twoSided:!entry.junction});
@@ -171,7 +172,7 @@ export function createObjectiveCues(parent,data,{scale,xScale}){
   }
   signGeo.attributes.uv.needsUpdate=signGeo.attributes.color.needsUpdate=bodyGeo.attributes.color.needsUpdate=true;
  }
- update({completed:[],hasKey:false,valveOpen:false});
+ update({completed:[],hasKey:false,valveOpen:false,clearNavigation:true,time:0,joe:data.joe||{x:0,y:500}});
  let disposed=false;
  function dispose(){
   if(disposed)return;disposed=true;

@@ -42,11 +42,11 @@ export function updateTactics(run,input,dt,visible){
    s.active=-1;j.repath=0;s.result='spotted';run.message='Distraction lost · Joe spotted you. Find cover.';run.messageTime=2;
   }
  }
- for(let i=0;i<TACTIC_STATIONS.length;i++){
+ if(distance(c,j)>=6)for(let i=0;i<TACTIC_STATIONS.length;i++){
   const station=TACTIC_STATIONS[i];if(s.used&(1<<i)||s.brokenAt[i]!==null||station.kind==='cart'&&state.brokenAt!==null)continue;
   if(distance(c,station)<4.5){s.near=i;break;}
  }
- if(s.near<0||!(input.use??input.brake)||Math.abs(c.speed)>.7||distance(c,j)<6){s.hold=0;return;}
+ if(s.near<0||!(input.use??input.brake)||Math.abs(c.speed)>.7){s.hold=0;return;}
  s.hold+=dt;if(s.hold<TACTIC_HOLD)return;
  const i=s.near,station=TACTIC_STATIONS[i];s.used|=1<<i;s.hold=0;s.serial++;s.started=run.time;
  if(station.kind==='water'){
@@ -71,16 +71,16 @@ export function tacticCaption(run){
  return Math.abs((run.foot||run.cart).speed)>.7?`Stop here · ${label.toLowerCase()}`:`Hold Use · ${label}${s.hold>0?' '+Math.floor(s.hold/TACTIC_HOLD*100)+'%':''} · single use`;
 }
 
-export const EXIT_RELEASE={x:-23,y:795.5},EXIT_RELEASE_SECONDS=1.3,EXIT_CLEARANCE=.56;
+export const EXIT_RELEASE={x:-23,y:795.5},EXIT_RELEASE_SECONDS=3.1,EXIT_OPEN_SECONDS=2.2,EXIT_CLEARANCE=.56;
 export function createExitRelease(){return {hold:0,released:false,open:0,near:false};}
 export function updateExitRelease(run,input,dt,from){
  const s=run.exitRelease,c=run.foot||run.cart;if(!s||run.mode!=='driving')return;
  s.near=distance(c,EXIT_RELEASE)<4.5;
  if(!s.released){
   s.hold=run.checkpoint===2&&s.near&&(input.use??input.brake)&&Math.abs(c.speed)<.7?s.hold+dt:0;
-  if(s.hold>=EXIT_RELEASE_SECONDS){s.released=true;run.message='Shutter freed · get inside and hold Use to lock it!';run.messageTime=4;emitCourseCue(run.courseFX,'metal',EXIT_RELEASE,.8);run.events.push({type:'exit-released',time:run.time});}
+  if(s.hold>=EXIT_RELEASE_SECONDS){s.released=true;run.message='Shutter freed · wait for it to grind open, then get inside!';run.messageTime=4;emitCourseCue(run.courseFX,'metal',EXIT_RELEASE,.8);run.events.push({type:'exit-released',time:run.time});}
  }
- if(s.released)s.open=Math.min(1,s.open+dt/1.15);
+ if(s.released)s.open=Math.min(1,s.open+dt/EXIT_OPEN_SECONDS);
  if(s.open<EXIT_CLEARANCE){
   const barrier={x:-23,y:800,rx:5.5,ry:.15};
   // A release never pushes the actor through the shutter. Reverse remains
@@ -90,5 +90,5 @@ export function updateExitRelease(run,input,dt,from){
 }
 export function exitCaption(run){const s=run.exitRelease;if(!s||run.checkpoint<2||(run.foot||run.cart).y<765)return '';
  if(!s.released)return s.near?`Hold Use · free the jammed shutter${s.hold?' '+Math.floor(s.hold/EXIT_RELEASE_SECONDS*100)+'%':''}`:'GARAGE AHEAD · stop at the shutter release';
- return s.open<EXIT_CLEARANCE?'Shutter lifting · move through as it clears':'Shutter open · get fully inside and hold Use';
+ return s.open<EXIT_CLEARANCE?`Shutter grinding open · ${Math.min(99,Math.floor(s.open/EXIT_CLEARANCE*100))}% · survive until it clears`:'Shutter open · get fully inside and hold Use';
 }

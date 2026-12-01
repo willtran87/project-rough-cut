@@ -1,10 +1,12 @@
 import * as THREE from './vendor/three/three.module.js';
+import {mergeGeometries} from './vendor/three/addons/utils/BufferGeometryUtils.js';
 import {REFUGES,MOVEMENT} from './final-cut-course.js';
 import {BASINS} from './final-cut-basin-layout.js';
 import {FLOOD_MASTS} from './final-cut-atmosphere.js';
 import {footstepSurface} from './final-cut-footsteps.js';
 import {groundHeight} from './final-cut-arrival-layout.js';
-import {RIG_WHEELS} from './final-cut-rig.js';
+import {RIG_WHEELS} from './final-cut-rig.js?v=20261201-review';
+import {createPlayerViewAtlas,buildSingleDrawGlovedReachGeometry,attachReachArticulationShader,buildSingleDrawGlovedClubGeometry} from './player-hand-craft.js';
 
 // Decorative life for the final round, all in ONE instanced draw: moths at the
 // shelter lamps, ground mist over the hollows, floodlight glints on standing
@@ -37,18 +39,6 @@ function paintAtlas(){
  at(SPRITE.streak,()=>{const r=g.createRadialGradient(0,0,0,0,0,30);r.addColorStop(0,'rgba(255,255,255,1)');r.addColorStop(.3,'rgba(255,255,255,.5)');r.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=r;g.fillRect(-32,-32,64,64);});
  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.NoColorSpace;t.generateMipmaps=false;t.minFilter=t.magFilter=THREE.LinearFilter;return t;
 }
-function paintArmTexture(){
- const c=document.createElement('canvas');c.width=32;c.height=32;const g=c.getContext('2d');
- g.fillStyle='#eceee8';g.fillRect(0,0,32,32);
- for(let y=0;y<32;y++)for(let x=0;x<32;x++){
-  const rib=(x+(y&1))%4===0,seam=y===5||y===26,edge=x===0||x===31||y===0||y===31;
-  if(edge){g.fillStyle='rgba(12,20,18,.22)';g.fillRect(x,y,1,1);}
-  else if(seam&&(x%3!==0)){g.fillStyle='rgba(255,252,236,.22)';g.fillRect(x,y,1,1);g.fillStyle='rgba(12,20,18,.24)';g.fillRect(x,y+1,1,1);}
-  else if(rib){g.fillStyle='rgba(18,28,24,.10)';g.fillRect(x,y,1,1);}
-  else if(((x*17+y*31)&7)===0){g.fillStyle='rgba(255,255,250,.08)';g.fillRect(x,y,1,1);}
- }
- const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.generateMipmaps=false;t.minFilter=t.magFilter=THREE.NearestFilter;return t;
-}
 const VERT=`attribute vec4 iPos,iCol,iInfo;varying vec2 vUv;varying vec4 vCol;varying float vAdd,vFog;uniform float fogNear,fogFar;
 void main(){
  float c=cos(iInfo.y),s=sin(iInfo.y);vec2 q=position.xy*vec2(iInfo.w,1.);q=vec2(q.x*c-q.y*s,q.x*s+q.y*c)*iPos.w;
@@ -71,13 +61,18 @@ export function createFinalCutEffects(scene,camera,{lite=false}={}){
  const uniforms={map:{value:map},fogColor:{value:new THREE.Color()},fogNear:{value:42},fogFar:{value:138}};
  const material=new THREE.ShaderMaterial({uniforms,vertexShader:VERT,fragmentShader:FRAG,transparent:true,depthWrite:false,blending:THREE.CustomBlending,blendEquation:THREE.AddEquation,blendSrc:THREE.OneFactor,blendDst:THREE.OneMinusSrcAlphaFactor,blendSrcAlpha:THREE.OneFactor,blendDstAlpha:THREE.OneMinusSrcAlphaFactor});
  const mesh=new THREE.Mesh(geometry,material);mesh.name='FinalCutEffects';mesh.frustumCulled=false;mesh.renderOrder=6;scene.add(mesh);
- // The chipping club and interaction reach hand share pixel-textured sleeve/glove craft.
- const armMap=paintArmTexture(),armBox=new THREE.BoxGeometry();
- const clubMaterial=new THREE.MeshBasicMaterial({map:armMap,fog:false,depthTest:false,depthWrite:false,transparent:true}),club=new THREE.InstancedMesh(armBox,clubMaterial,4),clubPivot=new THREE.Group(),m4=new THREE.Object3D();
- [[.11,-.09,.13,.07,.34,.07,'#2f4a43'],[0,.02,0,.05,.09,.055,'#8f8a70'],[0,-.42,0,.014,.8,.014,'#8d9a99'],[.03,-.83,0,.09,.034,.045,'#c9d2cf']].forEach(([x,y,z,w,h,d,color],i)=>{m4.position.set(x,y,z);m4.scale.set(w,h,d);m4.rotation.set(i?0:2.19,0,i?0:-.6);m4.updateMatrix();club.setMatrixAt(i,m4.matrix);club.setColorAt(i,new THREE.Color(color));});
+ // The chipping club and interaction reach hand share sculpted pixel-textured
+ // twill sleeves, buttoned cuffs, and stitched suede/leather work gloves.
+ const armMap=createPlayerViewAtlas(THREE);
+ const clubGeometry=buildSingleDrawGlovedClubGeometry(THREE,mergeGeometries);
+ const clubMaterial=new THREE.MeshBasicMaterial({map:armMap,vertexColors:true,fog:false,depthTest:true,depthWrite:true});
+ const club=new THREE.Mesh(clubGeometry,clubMaterial),clubPivot=new THREE.Group();
  club.name='FinalCutClub';club.frustumCulled=false;club.renderOrder=20;clubPivot.add(club);camera.add(clubPivot);
- const reachMaterial=new THREE.MeshBasicMaterial({map:armMap,fog:false,depthTest:false,depthWrite:false,transparent:true}),reach=new THREE.InstancedMesh(armBox,reachMaterial,5),reachPivot=new THREE.Group();
- [[.13,-.15,.15,.074,.34,.074,2.10,0,-.52,'#2f4a43'],[.035,-.018,.034,.062,.056,.064,2.10,0,-.52,'#203630'],[0,.034,-.014,.058,.082,.048,1.62,0,-.18,'#969075'],[-.034,.036,-.020,.024,.052,.026,1.32,.34,.42,'#857f65'],[.004,.064,-.048,.054,.046,.042,.74,0,-.12,'#807a61']].forEach(([x,y,z,w,h,d,rx,ry,rz,color],i)=>{m4.position.set(x,y,z);m4.scale.set(w,h,d);m4.rotation.set(rx,ry,rz);m4.updateMatrix();reach.setMatrixAt(i,m4.matrix);reach.setColorAt(i,new THREE.Color(color));});
+ const reachCurl={value:new THREE.Vector2(0,0)};
+ const reachGeometry=buildSingleDrawGlovedReachGeometry(THREE,mergeGeometries);
+ const reachMaterial=new THREE.MeshBasicMaterial({map:armMap,vertexColors:true,fog:false,depthTest:true,depthWrite:true});
+ attachReachArticulationShader(reachMaterial,reachCurl);
+ const reach=new THREE.Mesh(reachGeometry,reachMaterial),reachPivot=new THREE.Group();
  reach.name='FinalCutReachHand';reach.frustumCulled=false;reach.renderOrder=20;reach.visible=false;reachPivot.add(reach);camera.add(reachPivot);if(!camera.parent)scene.add(camera);
  const particles=[],flushed=new WeakMap();let seed=90217,owner=null,last=0,stride=0,enabled=true,count=0,emitted=0,sprayDebt=0,swing=-1,raise=0,backswing=0,useDip=-1,reachAge=-1,reachDuration=.48,reachKind='';
  const random=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;},spread=v=>(random()-.5)*2*v;
@@ -100,9 +95,20 @@ export function createFinalCutEffects(scene,camera,{lite=false}={}){
  function events(r,from){
   for(const e of r.events){if(e.time<=from||e.time>r.time)continue;const j=r.rig,x=e.x??j.x,z=-(e.y??j.y);
    if(e.type==='mired'||e.type==='victory'){burst('water',x,.2,z,e.type==='victory'?30:22,1.25);burst('mud',x,.2,z,12);for(let k=0;k<3;k++)ripple(x+spread(2),z+spread(2),2.4);}
+   else if(e.type==='hydrant-burst'){burst('spark',x,1.1,z,26,1.55);burst('water',x,.8,z,34,1.65);burst('mud',x,.25,z,16,1.3);}
+   else if(e.type==='rig-ignition'){for(const s of [-1.3,1.3]){const st=world(j,-2.05,s);burst('dust',st.x,3.25,st.z,10,1.6);burst('spark',st.x,3.2,st.z,14,1.05);}}
+   else if(e.type==='hydrant-clang'){burst('spark',x,1.55,z,12,1.0);burst('water',x,1.4,z,8,.7);if(!e.byBall){useDip=0;reachKind='bell';reachAge=0;reachDuration=.42;}}
+   else if(e.type==='bunker-overpass'){burst('dust',x,.15,z,14,1.4);burst('spark',x,.48,z,14,1.25);}
+   else if(e.type==='reverse-alarm'){const b=world(j,-2.5,0);burst('spark',b.x,.9,b.z,8,.8);}
    else if(e.type==='slip'){burst('water',x,.15,z,10,.8);burst('mud',x,.15,z,8,.8);}
    else if(e.type==='tear-free')burst('mud',x,.2,z,18,1.2);
-   else if(e.type==='break-prop'){burst('wood',x,.5,z,12);burst('spark',x,.6,z,5);burst('dust',x,.3,z,3);}
+   else if(e.type==='break-prop'){
+    const big=e.cover||e.id==='hospitality-table'?2.2:1;
+    burst(e.kind==='hedge'?'turf':'wood',x,.7,z,Math.round(16*big),big>1?1.55:1.1);
+    if(e.kind==='hedge')burst('wood',x,.35,z,10,1.15);
+    burst('spark',x,.65,z,Math.round(7*big),big>1?1.35:1);
+    burst('dust',x,.45,z,Math.round(5*big),big>1?1.35:1);
+   }
    else if(e.type==='blocked-pass'){const f=world(j,3.2,0);burst('spark',f.x,.7,f.z,10);burst('dust',f.x,.4,f.z,2);}
    else if(e.type==='ball-land'){burst('turf',x,.06,z,4,.7);burst('dust',x,.1,z,1);}
    else if(e.type==='ball-ricochet'){burst('spark',x,.9,z,8,.9);burst('dust',x,.8,z,3,.7);}
@@ -129,7 +135,7 @@ export function createFinalCutEffects(scene,camera,{lite=false}={}){
   setEnabled(value){enabled=!!value;mesh.visible=enabled;if(!enabled){particles.length=0;club.visible=false;reach.visible=false;}},
   // feel: the caller's permission for motion additions (false under reduced
   // motion). Returns a small view offset for the Use dip and chip swing.
-  update(r,{reduced=false,wash=0,bankLevels=null,fog=null,action=null,birds=null,feel=true,photo=false}={}){
+  update(r,{reduced=false,wash=0,bankLevels=null,fog=null,action=null,birds=null,wreckedFences=null,feel=true,photo=false}={}){
    const view={pitch:0,height:0},smooth=(a,b,v)=>{const q=Math.max(0,Math.min(1,(v-a)/(b-a)));return q*q*(3-2*q);};
    if(owner!==r){owner=r;last=r.time;particles.length=0;stride=Math.floor((r.player.walk||0)/.8);swing=useDip=reachAge=-1;reachKind='';raise=backswing=0;sprayDebt=0;}
    const dt=Math.max(0,Math.min(.1,r.time-last)),from=last;last=r.time;
@@ -138,6 +144,10 @@ export function createFinalCutEffects(scene,camera,{lite=false}={}){
    const lit=.3+.7*wash,p=r.player,j=r.rig,t=reduced?0:r.time;
    if(dt>0&&!reduced){
     events(r,from);
+    if(wreckedFences?.length)for(const wf of wreckedFences){
+     burst('spark',wf.x,.85,-wf.y,wf.iron?14:6,1.25);
+     burst(wf.iron?'dust':'wood',wf.x,.55,-wf.y,wf.iron?5:12,1.2);
+    }
     // Footfalls: one contact per 0.8 m, matching the footstep sound's stride.
     const step=Math.floor((p.walk||0)/.8);
     if(step!==stride){stride=step;const surface=footstepSurface(r),running=p.speed>MOVEMENT.walk*1.1,h=groundHeight(p)+.04;
@@ -145,13 +155,14 @@ export function createFinalCutEffects(scene,camera,{lite=false}={}){
      else if(running)burst(surface==='turf'||surface==='rough'?'turf':'dust',p.x,h,-p.y,surface==='turf'||surface==='rough'?2:1,.6);
     }
     // Wheels: turf thrown behind a working pass, mud flung while stuck.
-    const mired=j.phase==='mired',rate=mired?Math.max(6,34-j.age*4):j.phase==='pass'&&j.speed>1?(lite?8:16):0;sprayDebt=Math.min(6,sprayDebt+rate*dt);
+    const violentFirst=!j.attack&&j.passSerial===1&&j.phase==='pass';
+    const mired=j.phase==='mired',rate=mired?Math.max(6,34-j.age*4):j.phase==='pass'&&j.speed>1?(violentFirst?(lite?18:36):(lite?8:16)):0;sprayDebt=Math.min(8,sprayDebt+rate*dt);
     while(sprayDebt>=1){sprayDebt--;const w=RIG_WHEELS[Math.floor(random()*RIG_WHEELS.length)],at=world(j,w.forward-(mired?0:.7),w.side),back=world({x:0,y:0,yaw:j.yaw},-1,0);
      if(mired){emit(random()<.6?SPRITE.chunk:SPRITE.drop,at.x,.2,at.z,back.x*(2+random()*3)+spread(1.5),2+random()*3.2,back.z*(2+random()*3)+spread(1.5),{life:1+random()*.6,size:.07+random()*.08,tint:random()<.6?TINT.mud:TINT.water,spin:spread(10),drag:.3});}
      else emit(SPRITE.chunk,at.x,.12,at.z,back.x*(1.5+random()*2.5)+spread(.8),.9+random()*1.7,back.z*(1.5+random()*2.5)+spread(.8),{life:.7+random()*.5,size:.045+random()*.05,tint:random()<.75?TINT.turf:TINT.mud,spin:spread(10),drag:.5});
     }
-    // Strained port wing in Stage 1+ throws occasional hydraulic/verge sparks while moving.
-    if(r.stage>=1&&j.speed>2&&!r.won&&random()<dt*4.5){const sp=world(j,1.2,-2.8);emit(SPRITE.spark,sp.x,.35+random()*.2,sp.z,spread(2.8),1.4+random()*2,spread(2.8),{life:.28+random()*.3,size:.08+random()*.05,tint:TINT.spark,mode:2,gravity:7,drag:1.2});}
+    // Sheared wing hinge stubs throw hydraulic sparks on Stage 1 (port) & Stage 2 (both sides).
+    if(r.stage>=1&&j.speed>1.5&&!r.won&&random()<dt*(r.stage>=2?8.5:5)){const s=r.stage>=2&&random()<.5?1:-1,sp=world(j,1.25,s*1.62);emit(SPRITE.spark,sp.x,.55+random()*.22,sp.z,spread(3.2),1.5+random()*2.2,spread(3.2),{life:.3+random()*.32,size:.085+random()*.055,tint:TINT.spark,mode:2,gravity:7,drag:1.2});}
     if(birds)for(const b of birds){let seen=flushed.get(r);if(!seen)flushed.set(r,seen=new Set());if(seen.has(b.id))continue;seen.add(b.id);
      const away=Math.atan2(b.x-p.x,-b.y+p.y);for(let k=0;k<3;k++)emit(SPRITE.bird,b.x+spread(.8),1+random()*.6,-b.y+spread(.8),Math.sin(away+spread(.5))*(4+random()*2),3+random()*1.5,Math.cos(away+spread(.5))*(4+random()*2),{life:2.8,size:.5+random()*.15,tint:TINT.bird,alpha:.95,gravity:-.6,drag:.1,flap:13+random()*4,ground:false});
      burst('turf',b.x,.8,-b.y,5,.8);}
@@ -194,36 +205,52 @@ export function createFinalCutEffects(scene,camera,{lite=false}={}){
    if(reachAge>=0){reachAge+=dt;if(reachAge>=reachDuration||!moving)reachAge=-1;}
    const target=aim.active||swing>=0&&swing<.4?1:0;raise=moving?raise+(target-raise)*Math.min(1,dt*14):target;if(aim.active)backswing=aim.power||0;
    club.visible=!photo&&r.mode!=='caught'&&raise>.02;
-   if(club.visible){const s=swing>=0?Math.min(1,swing/.16):0,ease=1-(1-s)*(1-s),back=-.1+backswing*.7,angle=swing>=0?back+(-1.15-back)*ease:back;
-    clubPivot.scale.setScalar(.85);clubPivot.position.set(.2,-.1-(1-raise)*.45,-.5);clubPivot.rotation.set(.95,0,angle);clubMaterial.color.setScalar(.35+.65*wash);clubMaterial.opacity=Math.min(1,raise*1.5);}
+   if(club.visible){
+    const vm=.44,swingProg=swing>=0?Math.min(1,swing/.38):0,follow=swing>=0?Math.sin(swingProg*Math.PI):0;
+    const breath=moving?Math.sin(t*1.85)*.006*(1-backswing*.5)+Math.sin((p.walk||0)*Math.PI*2.5)*.005*Math.min(1,(p.speed||0)/3):0;
+    const swayX=moving?Math.cos(t*.92)*.004+Math.cos((p.walk||0)*Math.PI*1.25)*.005*Math.min(1,(p.speed||0)/3):0;
+    const angle=-.42-backswing*.72+follow*(moving?1.18:.32)+breath*.7;
+    const lateral=(camera.aspect<1?.06+.30*Math.sin(angle):.34)+swayX;
+    const lower=(1-raise)*.38+(swing>=0?smooth(.24,.38,swing)*.35:0);
+    clubPivot.scale.setScalar(vm);
+    clubPivot.position.set(lateral*vm,(-.42-lower-backswing*.018+breath)*vm,(-.66+backswing*.025)*vm);
+    clubPivot.rotation.set(swing>=0?follow*(moving?-.60:-.14):-.10-backswing*.08,swing>=0?-follow*.15:backswing*.06,angle);
+    const shade=.42+.58*wash;clubMaterial.color.setRGB(shade,shade*.99,shade*.96);
+   }
    reach.visible=!photo&&!club.visible&&moving&&r.mode!=='caught'&&reachAge>=0;
    if(reach.visible){
-    const u=reachAge/reachDuration,enter=smooth(0,.24,u),leave=1-smooth(.74,1,u),env=enter*leave;
-    let px=.15,py=-.38+.24*env,pz=-.35-.11*env,rx=.88,ry=.08,rz=-.16;
+    const vm=.50,u=reachAge/reachDuration,enter=smooth(0,.24,u),leave=1-smooth(.74,1,u),env=enter*leave;
+    const baseX=camera.aspect<1?.11:.19;
+    let px=baseX,py=-.37+.15*env,pz=-.43-.08*env,rx=-.14+.20*env,ry=.12,rz=-.10,wristFlex=.08*env,fingerGrip=-.35*env;
     if(reachKind==='valve'){
-     const crank=smooth(.20,.72,u);
-     px=.14-.06*env+Math.cos(crank*2.2)*.018*env;py=-.37+.23*env+Math.sin(crank*2.2)*.018*env;pz=-.34-.12*env;
-     rx=.86+.12*Math.sin(crank*Math.PI);ry=.12-.18*crank;rz=.26-.88*crank;
+     const crank=smooth(.20,.76,u);
+     px=baseX-.04*env+Math.cos(crank*2.4)*.022*env;py=-.36+.15*env+Math.sin(crank*2.4)*.022*env;pz=-.43-.09*env;
+     rx=-.10+.22*env+.08*Math.sin(crank*Math.PI);ry=.14-.14*crank;rz=.22-.82*crank;
+     wristFlex=.10*env-.12*crank;fingerGrip=-.62*env;
     }else if(reachKind==='pump'){
      const pull=smooth(.22,.70,u);
-     px=.15-.03*env;py=-.36+.28*enter-.14*pull-(1-leave)*.18;pz=-.35-.11*env;
-     rx=.94-.42*pull;ry=.06;rz=-.14-.12*pull;
+     px=baseX-.025*env;py=-.36+.18*enter-.09*pull-(1-leave)*.12;pz=-.43-.08*env+.03*pull;
+     rx=-.12+.24*enter-.32*pull;ry=.10;rz=-.10-.08*pull;
+     wristFlex=-.22*pull+.08*enter;fingerGrip=-.65*env;
     }else if(reachKind==='breaker'){
-     const snap=smooth(.20,.50,u);
-     px=.16-.02*env;py=-.35+.26*enter-.13*snap-(1-leave)*.16;pz=-.34-.10*env;
-     rx=.92-.45*snap;ry=.05;rz=-.12-.08*snap;
+     const snap=smooth(.20,.52,u);
+     px=baseX-.018*env;py=-.35+.18*enter-.09*snap-(1-leave)*.11;pz=-.42-.08*env;
+     rx=-.10+.25*enter-.34*snap;ry=.09;rz=-.08-.06*snap;
+     wristFlex=-.24*snap+.10*enter;fingerGrip=-.52*env;
     }else if(reachKind==='bell'){
      const tug=Math.sin(Math.max(0,Math.min(1,(u-.18)/.48))*Math.PI);
-     px=.13-.03*env;py=-.35+.29*env-.085*tug;pz=-.34-.10*env;
-     rx=.98-.26*tug;ry=.08;rz=-.14;
+     px=baseX-.02*env;py=-.34+.20*env-.07*tug;pz=-.42-.08*env;
+     rx=-.08+.26*env-.22*tug;ry=.10;rz=-.10;
+     wristFlex=-.18*tug;fingerGrip=-.58*env;
     }
-    reachPivot.scale.setScalar(.88);reachPivot.position.set(px,py,pz);reachPivot.rotation.set(rx,ry,rz);
-    reachMaterial.color.setScalar(.38+.62*wash);reachMaterial.opacity=Math.min(1,env*1.65);
+    reachCurl.value.set(wristFlex,fingerGrip);
+    reachPivot.scale.setScalar(vm);reachPivot.position.set(px*vm,py*vm,pz*vm);reachPivot.rotation.set(rx,ry,rz);
+    const rShade=.44+.56*wash;reachMaterial.color.setRGB(rShade,rShade*.99,rShade*.96);
    }
    if(moving){if(swing>=0&&swing<.3)view.pitch+=Math.sin(swing/.3*Math.PI)*.012;if(useDip>=0){const u=Math.sin(useDip/.32*Math.PI);view.pitch-=u*.018;view.height-=u*.025;}}
    return view;
   },
   stats:()=>({enabled,instances:count,particles:particles.length,emitted,capacity:CAPACITY,draws:enabled?1+(club.visible?1:0)+(reach.visible?1:0):0,moths:LAMP_SITES.length*MOTHS_PER_LAMP,mist:lite?0:MIST.length,club:club.visible,reach:reach.visible,reachKind:reach.visible?reachKind:null}),
-  dispose(){map.dispose();armMap.dispose();material.dispose();geometry.dispose();plane.dispose();armBox.dispose();clubMaterial.dispose();reachMaterial.dispose();club.dispose();reach.dispose();},
+  dispose(){map.dispose();armMap.dispose();material.dispose();geometry.dispose();plane.dispose();clubGeometry.dispose();reachGeometry.dispose();clubMaterial.dispose();reachMaterial.dispose();clubPivot.removeFromParent();reachPivot.removeFromParent();},
  };
 }

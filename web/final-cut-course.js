@@ -1,7 +1,8 @@
 // Metres: x across the hole, y towards the public road; yaw 0 faces +y.
-import {ARRIVAL_WALLS,ARRIVAL_SPAWNS,ACCESS,OVERLOOK_ACCESS,ACCESS_FENCE,ACCESS_GATE} from './final-cut-arrival-layout.js';
+import {ARRIVAL_WALLS,ARRIVAL_SPAWNS,ACCESS,OVERLOOK_ACCESS,ACCESS_FENCE,ACCESS_GATE,POT_BUNKERS,potBunkerAt,inPotBunker} from './final-cut-arrival-layout.js';
+export {POT_BUNKERS,potBunkerAt,inPotBunker};
 import {ROUTE_WALLS,FORK_BASKET,FORK_SIGN} from './final-cut-route-layout.js';
-import {rigHit,CUT_HALF_WIDTH,RIG_BODY,RIG_WHEELS} from './final-cut-rig.js';
+import {rigHit,CUT_HALF_WIDTH,RIG_BODY,RIG_WHEELS} from './final-cut-rig.js?v=20261201-review';
 import {refugeFurniture,refugeFurnitureSolids} from './final-cut-refuge-layout.js';
 import {VALVES,BREAKER} from './final-cut-basin-layout.js';
 export const SAVE_KEY='rough-cut.final-cut.v1';
@@ -39,12 +40,8 @@ export const PUMP={id:'pump',x:8,y:14,label:'Prime the irrigation pump'};
 // ringing it means leaving stone.
 export const BELL={id:'bell',x:-6,y:80.4,label:'Ring the groundskeeping bell'};
 export const NOTE={id:'record',x:11.5,y:11.5,label:'Take the load-limit record'};
-export const TELEMETRY_STAKES=[
- {id:'telemetry-0',lane:0,x:14.2,y:20.15,label:'Trigger turf-telemetry moisture ping · near strip'},
- {id:'telemetry-1',lane:1,x:-20.5,y:55.9,label:'Trigger turf-telemetry moisture ping · middle strip'},
- {id:'telemetry-2',lane:2,x:-15.5,y:72.1,label:'Trigger turf-telemetry moisture ping · far strip'},
-];
-export const PAVILION_OVERRIDE={id:'scoreboard-override',x:2.35,y:98.8,label:'Broadcast recovered records to the championship scoreboard'};
+export const TELEMETRY_STAKES=[];
+export const PAVILION_OVERRIDE={id:'scoreboard-override',x:-3.35,y:91.8,label:'Broadcast recovered records to the championship scoreboard'};
 export const DISPATCH_FILE={id:'dispatch-file',x:-3.4,y:100.5,label:'Lock recovered records in the insurer night-drop box'};
 export const DISPATCH_KEEP={id:'dispatch-keep',x:3.4,y:100.5,label:'Seal the records in your own coat · keep them out of insurer hands'};
 export const BALL_BASKETS=[{id:'balls-bunker',x:-13,y:13},{id:'balls-pump',x:12.5,y:14.5},{id:'balls-pavilion',x:-23.5,y:83.5},FORK_BASKET].map(b=>({...b,label:'Refill golf balls'}));
@@ -55,8 +52,17 @@ export const ROAD_FENCE=[{x:-13.5,y:94,w:23,d:.1,h:2.6},{x:13.5,y:94,w:23,d:.1,h
 export const BREAKABLES=[
  {id:'hospitality-table',kind:'table',x:8,y:26,w:2.4,d:1.6,h:1},
  {id:'bunker-bench',kind:'bench',x:-10,y:26,w:2.2,d:.8,h:1.1},
- {id:'review-board',kind:'board',x:-2,y:50,w:2.4,d:1.2,h:1.5},
+ {id:'south-crates',kind:'crates',name:'groundskeeping crate stack',x:9.2,y:35,w:2.5,d:1.9,h:1.88,cover:true},
+ {id:'starter-kiosk',kind:'kiosk',name:'wooden starter hut',x:-13.5,y:38.5,w:2.8,d:2.2,h:2.35,cover:true},
+ {id:'west-fence-run',kind:'fence',name:'fairway rail fence',x:-11.5,y:45.2,w:4.6,d:.55,h:1.35},
+ {id:'review-board',kind:'board',name:'championship review board',x:-2,y:50,w:2.4,d:1.2,h:1.5},
+ {id:'sponsor-wall-east',kind:'wall-board',name:'sponsor leaderboard wall',x:11.2,y:50,w:3.4,d:1.1,h:2.15,cover:true},
+ {id:'mid-hedge',kind:'hedge',name:'boxwood privacy hedge',x:-12.8,y:55.2,w:3.2,d:1.35,h:1.92,cover:true},
+ {id:'turf-shed',kind:'kiosk',name:'wooden tool shed',x:7.5,y:59.5,w:2.7,d:2.1,h:2.3,cover:true},
+ {id:'east-fence-run',kind:'fence',name:'fairway rail fence',x:12.5,y:63.2,w:4.6,d:.55,h:1.35},
+ {id:'north-crates',kind:'crates',name:'seed-crate barricade',x:-13.2,y:66,w:2.5,d:1.85,h:1.88,cover:true},
  {id:'final-bench',kind:'bench',x:20,y:66,w:2.2,d:.8,h:1.1},
+ {id:'marshal-booth',kind:'wall-board',name:'marshal scoring screen',x:-2.2,y:81.8,w:3.1,d:1.25,h:2.1,cover:true},
  {id:'green-bench',kind:'bench',x:-14,y:87,w:2.2,d:.8,h:1.1},
 ];
 // The final central patch leaves a clear approach to the nursery's west edge.
@@ -85,6 +91,7 @@ export function segmentBox(a,b,box,pad=0){
  }return true;
 }
 export const lineClear=(a,b,height=1.5)=>!SIGHT_OBSTACLES.some(w=>w.h>=height&&(w.bottom||0)<=height&&segmentBox(a,b,w));
+export const breakableOccludes=(r,a,b,height=1.45)=>BREAKABLES.some(w=>w.cover&&w.h>=height&&!(r.broken&&r.broken.includes(w.id))&&segmentBox(a,b,w));
 function cutSegHit(p,a,w){
  const dx=a.bx-a.ax,dy=a.by-a.ay,len2=dx*dx+dy*dy;if(len2<1e-9)return false;
  const t=clamp(((p.x-a.ax)*dx+(p.y-a.ay)*dy)/len2,0,1);

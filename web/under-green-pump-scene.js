@@ -17,6 +17,9 @@ export function createPumpControl({scene,box,put,cyl,materials,makeSign}){
  for(const x of [-.28,.28])for(const z of [-.31,.31]){
   box('machineRust',x,.035,z,.13,.07,.13,root);put(cyl,'machineSteel',x,.081,z,.027,.025,.027,0,0,0,root);
  }
+ // Cast-iron mounting collar and rust-stained seal ground the lever pedestal on the slab.
+ box('machineIron',0,.018,0,.78,.036,.88,root);
+ box('machineRust',0,.008,0,.84,.014,.94,root);
  for(const x of [-.25,.25])for(const y of [.49,.73])put(cyl,'iron',x,y,.427,.025,.015,.025,Math.PI/2,0,0,root);
  const lever=new THREE.Group();lever.userData.dynamic=true;lever.position.set(0,.98,.06);root.add(lever);
  put(cyl,'brass',0,0,0,.12,.17,.12,0,0,Math.PI/2,lever);

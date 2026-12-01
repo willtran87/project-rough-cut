@@ -29,7 +29,10 @@ export function captureCourseCheckpoint(h, player, yaw) {
   return {
     version: 2, x: player.x, y: player.y, yaw, pitch: player.pitch || 0,
     elapsed: h.elapsed,
-    joe: {x:h.joe.x, y:h.joe.y, patrolIndex:h.joe.patrolIndex, patrolSeed:h.joe.patrolSeed},
+    joe: {
+      x:h.joe.x, y:h.joe.y, patrolIndex:h.joe.patrolIndex, patrolSeed:h.joe.patrolSeed,
+      backlog:h.joe.brain?.backlog ? copy(h.joe.brain.backlog) : undefined,
+    },
     // Keep the small legacy summary for existing presentation/debug consumers.
     checks:[...h.nightOrderActionsCompleted], key:h.keyCollected,
     drain:h.drainUnlocked, balls:h.golfBalls,
@@ -51,7 +54,12 @@ export function restoreCourseCheckpoint(h, player, checkpoint) {
   for (const key of ['x','y','patrolIndex','patrolSeed']) {
     if (checkpoint.joe[key] !== undefined) h.joe[key] = checkpoint.joe[key];
   }
-  Object.assign(h.joe, {mode:'patrol', patrolPause:2, effectLastX:h.joe.x, effectLastY:h.joe.y});
+  if (checkpoint.joe.backlog) {
+    if (h.joe.brain) h.joe.brain.backlog = copy(checkpoint.joe.backlog);
+    else h.joe.restoredBacklog = copy(checkpoint.joe.backlog);
+  }
+  h.suspicionTarget = null;
+  Object.assign(h.joe, {mode:'patrol', patrolPause:2, patrolCustomTarget:null, effectLastX:h.joe.x, effectLastY:h.joe.y});
 }
 
 export function courseCheckpointSafe(h, distance) {
