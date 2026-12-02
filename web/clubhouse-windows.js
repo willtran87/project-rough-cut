@@ -29,14 +29,14 @@ export function createClubhouseWindows(parent,{roomKind='clubhouse',name='Clubho
       varying vec3 vRay,vRight,vUp,vSize;
       varying float vSeed,vRoomLight;
       #include <fog_pars_fragment>
-      float boxHit(vec3 ro,vec3 rd,vec3 lo,vec3 hi){
-        vec3 inv=1.0/rd,a=(lo-ro)*inv,b=(hi-ro)*inv;
+      float boxHit(vec3 ro,vec3 inv,vec3 lo,vec3 hi){
+        vec3 a=(lo-ro)*inv,b=(hi-ro)*inv;
         vec3 near=min(a,b),far=max(a,b);
         float enter=max(max(near.x,near.y),near.z),leave=min(min(far.x,far.y),far.z);
         return leave>=max(enter,0.0)?max(enter,0.0):10000.0;
       }
-      ${workshop?`void roomObject(vec3 ro,vec3 ray,vec3 lo,vec3 hi,vec3 base,inout float nearest,inout vec3 col){
-        float f=boxHit(ro,ray,lo,hi);
+      ${workshop?`void roomObject(vec3 ro,vec3 ray,vec3 invRay,vec3 lo,vec3 hi,vec3 base,inout float nearest,inout vec3 col){
+        float f=boxHit(ro,invRay,lo,hi);
         if(f>=nearest)return;
         nearest=f;vec3 p=ro+ray*f,edge=min(abs(p-lo),abs(p-hi));
         float shade=edge.x<edge.y&&edge.x<edge.z?.66:edge.y<edge.z?(p.y>(lo.y+hi.y)*.5?1.05:.50):.82;
@@ -47,11 +47,12 @@ export function createClubhouseWindows(parent,{roomKind='clubhouse',name='Clubho
         vec3 ray=vec3(dot(vRay,right)/vSize.x,dot(vRay,up)/vSize.y,-dot(vRay,normal)/vSize.z);
         ray=sign(ray+vec3(.000001))*max(abs(ray),vec3(.00001));
         ray.z=max(.00001,ray.z);
+        vec3 invRay=1.0/ray;
         // Quantized aperture samples keep the detail in the game's pixel idiom.
         vec2 samples=${workshop?'max(vec2(72.),floor(vSize.xy*192.))':'vec2(72.,96.)'};
         vec2 uv=(floor(vUv*samples)+.5)/samples;
         vec3 ro=vec3(uv,0.0);
-        vec3 far=(step(vec3(0.),ray)-ro)/ray;
+        vec3 far=(step(vec3(0.),ray)-ro)*invRay;
         float t=min(min(far.x,far.y),far.z);
         vec3 hit=ro+ray*t;
         float floorTile=mod(floor(hit.x*7.)+floor(hit.z*9.),2.);
@@ -88,25 +89,25 @@ export function createClubhouseWindows(parent,{roomKind='clubhouse',name='Clubho
         }
         float nearest=t,f;
         // Bench top and front legs, with paper left beside a closed tool case.
-        roomObject(ro,ray,vec3(.07,.29,.48),vec3(.93,.35,.92),vec3(.23,.14,.059),nearest,col);
-        roomObject(ro,ray,vec3(.10,0.,.52),vec3(.16,.29,.58),vec3(.09,.057,.024),nearest,col);
-        roomObject(ro,ray,vec3(.83,0.,.52),vec3(.89,.29,.58),vec3(.09,.057,.024),nearest,col);
-        roomObject(ro,ray,vec3(.58,.351,.61),vec3(.82,.46,.81),vec3(.064,.092,.075),nearest,col);
-        roomObject(ro,ray,vec3(.20,.351,.56),vec3(.43,.355,.71),vec3(.48,.37,.20),nearest,col);
+        roomObject(ro,ray,invRay,vec3(.07,.29,.48),vec3(.93,.35,.92),vec3(.23,.14,.059),nearest,col);
+        roomObject(ro,ray,invRay,vec3(.10,0.,.52),vec3(.16,.29,.58),vec3(.09,.057,.024),nearest,col);
+        roomObject(ro,ray,invRay,vec3(.83,0.,.52),vec3(.89,.29,.58),vec3(.09,.057,.024),nearest,col);
+        roomObject(ro,ray,invRay,vec3(.58,.351,.61),vec3(.82,.46,.81),vec3(.064,.092,.075),nearest,col);
+        roomObject(ro,ray,invRay,vec3(.20,.351,.56),vec3(.43,.355,.71),vec3(.48,.37,.20),nearest,col);
         // Two wall shelves and cans of different heights, behind the bench.
         for(int row=0;row<2;row++){
           float y=.54+float(row)*.22;
-          roomObject(ro,ray,vec3(.09,y,.82),vec3(.49,y+.025,.98),vec3(.16,.096,.037),nearest,col);
+          roomObject(ro,ray,invRay,vec3(.09,y,.82),vec3(.49,y+.025,.98),vec3(.16,.096,.037),nearest,col);
           for(int i=0;i<3;i++){
             float x=.12+float(i)*.115,high=.065+mod(float(i+row),2.)*.045;
-            roomObject(ro,ray,vec3(x,y+.026,.86),vec3(x+.065,y+.026+high,.95),i==1?vec3(.17,.10,.055):vec3(.115,.15,.13),nearest,col);
+            roomObject(ro,ray,invRay,vec3(x,y+.026,.86),vec3(x+.065,y+.026+high,.95),i==1?vec3(.17,.10,.055):vec3(.115,.15,.13),nearest,col);
           }
         }
         // Hanging hand tools have separate handles and heads.
         for(int i=0;i<2;i++){
           float x=.63+float(i)*.18;
-          roomObject(ro,ray,vec3(x,.51,.955),vec3(x+.018,.77,.98),vec3(.25,.17,.075),nearest,col);
-          roomObject(ro,ray,vec3(x-.035,.73,.945),vec3(x+.053,.775,.99),vec3(.065,.085,.077),nearest,col);
+          roomObject(ro,ray,invRay,vec3(x,.51,.955),vec3(x+.018,.77,.98),vec3(.25,.17,.075),nearest,col);
+          roomObject(ro,ray,invRay,vec3(x-.035,.73,.945),vec3(x+.053,.775,.99),vec3(.065,.085,.077),nearest,col);
         }
         // Keep the room a restrained local accent in the dark course.
         col*=.62;
@@ -114,18 +115,18 @@ export function createClubhouseWindows(parent,{roomKind='clubhouse',name='Clubho
         // Table, legs, empty chair and an abandoned paper. Ray intersections
         // naturally occlude one another as the player walks past the window.
         float nearest=t,f;
-        f=boxHit(ro,ray,vec3(.13,.35,.43),vec3(.87,.40,.88));
+        f=boxHit(ro,invRay,vec3(.13,.35,.43),vec3(.87,.40,.88));
         if(f<nearest){nearest=f;col=vec3(.15,.09,.035);}
-        f=boxHit(ro,ray,vec3(.17,0.,.47),vec3(.21,.35,.51));
+        f=boxHit(ro,invRay,vec3(.17,0.,.47),vec3(.21,.35,.51));
         if(f<nearest){nearest=f;col=vec3(.07,.04,.016);}
-        f=boxHit(ro,ray,vec3(.77,0.,.78),vec3(.81,.35,.82));
+        f=boxHit(ro,invRay,vec3(.77,0.,.78),vec3(.81,.35,.82));
         if(f<nearest){nearest=f;col=vec3(.07,.04,.016);}
         float shift=mod(vSeed,2.)*.30;
-        f=boxHit(ro,ray,vec3(.27+shift,.16,.90),vec3(.49+shift,.66,.96));
+        f=boxHit(ro,invRay,vec3(.27+shift,.16,.90),vec3(.49+shift,.66,.96));
         if(f<nearest){nearest=f;col=vec3(.075,.045,.018);}
-        f=boxHit(ro,ray,vec3(.25+shift,.19,.77),vec3(.51+shift,.24,.96));
+        f=boxHit(ro,invRay,vec3(.25+shift,.19,.77),vec3(.51+shift,.24,.96));
         if(f<nearest){nearest=f;col=vec3(.10,.055,.020);}
-        f=boxHit(ro,ray,vec3(.42,.401,.56),vec3(.62,.405,.70));
+        f=boxHit(ro,invRay,vec3(.42,.401,.56),vec3(.62,.405,.70));
         if(f<nearest){nearest=f;col=vec3(.62,.51,.29);}
         `}
         col*=.78+.22*sqrt(max(0.,sin(uv.x*3.14159)*sin(uv.y*3.14159)));

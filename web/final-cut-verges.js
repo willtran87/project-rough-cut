@@ -3,6 +3,7 @@ import * as Art from './pixel-art.js';
 import {SECTORS,inside} from './final-cut-course.js';
 import {createPlantContacts,plantContactGLSL} from './final-cut-plant-contact.js?v=20261129-nowalls1';
 import {foundationPlantLayout,FOUNDATION_BEDS} from './final-cut-foundation-layout.js';
+import {optimizeShaderLightLoops} from './final-cut-light-cull.js';
 
 const random=n=>{const x=Math.sin(n*127.1+19.7)*43758.5453;return x-Math.floor(x);};
 const crops=[[0,100,420,475],[420,90,415,485],[835,100,419,475],[0,665,420,480],[420,665,415,480],[835,665,419,480]];
@@ -17,15 +18,16 @@ export function createFinalCutVerges(scene,{materials}){
   s.vertexShader=plantContactGLSL+'\nattribute vec3 plantRoot; uniform float vergeTime; uniform float vergeReduced;\n'+s.vertexShader;
   s.vertexShader=s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
    float height=max(0.0,position.y-plantRoot.y);
-   float wind=sin(vergeTime*.8+plantRoot.x*.17+plantRoot.z*.13)*.035*(1.0-vergeReduced);
-   float push=plantRecovery(vergeTime-plantHit.z);
-   transformed.x+=height*height*wind;
-   transformed.xz+=plantHit.xy*height*push*.65;
-   transformed.y-=height*push*.28;
+   if(vergeReduced<.5)transformed.x+=height*height*sin(vergeTime*.8+plantRoot.x*.17+plantRoot.z*.13)*.035;
+   if(plantHit.z>-500.0){
+    float push=plantRecovery(vergeTime-plantHit.z);
+    transformed.xz+=plantHit.xy*height*push*.65;
+    transformed.y-=height*push*.28;
+   }
   `);
  };
- material.onBeforeCompile=vertex;material.customProgramCacheKey=()=> 'final-cut-verge-plants-v1';
- const depth=new THREE.MeshDepthMaterial({map:atlas,alphaTest:.3,side:THREE.DoubleSide,depthPacking:THREE.RGBADepthPacking});depth.onBeforeCompile=vertex;depth.customProgramCacheKey=()=> 'final-cut-verge-depth-v1';
+ material.onBeforeCompile=s=>{vertex(s);optimizeShaderLightLoops(s);};material.customProgramCacheKey=()=> 'final-cut-verge-plants-v2-lc';
+ const depth=new THREE.MeshDepthMaterial({map:atlas,alphaTest:.3,side:THREE.DoubleSide,depthPacking:THREE.RGBADepthPacking});depth.onBeforeCompile=vertex;depth.customProgramCacheKey=()=> 'final-cut-verge-depth-v2';
  const plants=[],buckets=new Map(),meshes=[],resources=[material,depth];
  const bucket=(x,y)=>{const key=(x<0?'west':'east')+Math.floor((y+20)/30);if(!buckets.has(key))buckets.set(key,{p:[],uv:[],c:[],root:[],index:[]});return buckets.get(key);};
  function plant(x,y,h,type,seed,base=.025){

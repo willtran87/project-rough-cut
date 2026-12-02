@@ -201,7 +201,7 @@
    presentWin(currentMode==='complete'&&!closingSubView);
   }
   panel._syncWin=syncWin;
-  return {update(mode){if(mode==='paused')syncPause();if(mode===previous)return;previous=mode;currentMode=mode;
+  return {update(mode){if(mode===previous)return;previous=mode;currentMode=mode;if(mode==='paused')syncPause();
    pauseAside.hidden=mode!=='paused';
    if(mode!=='complete'){delete panel.dataset.closing;for(const actions of panel.querySelectorAll('.rc-closing-actions'))actions.hidden=true;}
    if(mode!=='caught')presentLoss(false);

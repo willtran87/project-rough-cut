@@ -459,12 +459,11 @@ export async function createUnderGreenScene(canvas,onProgress=()=>{},{captureBuf
   resolutionScale=Number.isFinite(prefs.resolution)?Math.min(1,Math.max(.5,prefs.resolution)):1;resize(false);const p=r.player,yaw=p.yaw+(p.rearAngle||0),bob=panicCameraMotion(p,r.joe,prefs.cameraBob,prefs.reduced);if(camera.fov!==prefs.fov){camera.fov=prefs.fov;camera.updateProjectionMatrix();}camera.position.set(p.x,(p.eyeHeight??1.65)+bob.height,-p.y);camera.rotation.set(p.pitch+bob.pitch,-yaw,bob.roll,'YXZ');if(photoPose){camera.position.set(photoPose.x,photoPose.height,-photoPose.y);camera.rotation.set(photoPose.pitch,-photoPose.yaw,0,'YXZ');camera.fov=photoPose.fov;camera.updateProjectionMatrix();}else drainTransitions.apply(camera,r,performance.now(),prefs.fov);polish.update(r,prefs,feel,!!photoPose);drainDraught.value=r.time;
   batchCulling?.update(camera);contactShade.update(camera);flood.update(r,false);const apparition=haunting.sample(r,prefs.reduced);ghost.show(apparition?{x:apparition.x,y:0,z:-apparition.y,yaw:apparition.yaw}:null,apparition?.alpha||0,apparition?.motion);
   practicalLighting.update(camera,r.time,prefs.reduced);atmosphere.update(r.time,prefs.reduced);playerLight.position.copy(camera.position);joe.update(r,prefs.reduced);joeCastShadow.update(r,prefs.reduced);const waterStates=WATERS.map(w=>waterState(w,r.time,r.bypass,r.bypassAt));drainWater.update(r,waterStates,false,joe.stats());wetGround.update(r,waterStates,false);humidity.update(r,prefs.reduced);strikeDebris.update(r,prefs.reduced);
-  signalBank.update(waterObjects.map(v=>{const state=waterState(v.w,r.time,r.bypass,r.bypassAt);return state.danger?0:state.phase==='warning'?1:2;}));
+  signalBank.update(waterStates.map(state=>state.danger?0:state.phase==='warning'?1:2));
   for(const valve of pipeValves){const age=r.time-r.bypassAt-valve.source.age,progress=r.bypass?Math.min(1,Math.max(0,(age+.35)/.35)):0;valve.spindle.rotation.y=progress*Math.PI/2;valve.status.material=materials[progress>=1?(valve.source.id==='return'?'redSignal':'greenSignal'):'amberSignal'];}
   hatch.rotation.y=arrivalDoorAngle(r.joe.phase,r.joe.age,ARRIVAL.doorSeconds,prefs.reduced);pumpControl.update(r);noteRoot.visible=!r.evidence;keeperGate.update(r.gate);keeperRelease.update(r);
   renderStarted=performance.now();renderer.autoClear=false;renderer.clear();
   drawCalls=0;triangles=0;
-  renderer.clearDepth();
   const actorVisible=joe.root.visible;actorCulled=false;
   if(actorFrustum&&actorVisible){
    camera.updateMatrixWorld();actorFrustum.setFromProjectionMatrix(actorProjection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
@@ -485,7 +484,7 @@ export async function createUnderGreenScene(canvas,onProgress=()=>{},{captureBuf
  // Initialize the same absent pose used by the first ordinary draw, including
  // Joe's wear attributes, before preparing its GPU resources. No time advances.
  joe.update(initialRun,reduced);
- onProgress('Warming the underground course…');const preparation=await prepareDrainRendering(renderer,scene,camera,{extraMaterials:fogMaterials.warmMaterials()});
+ onProgress('Warming the underground course…');const preparation=await prepareDrainRendering(renderer,scene,camera,{extraMaterials:[...fogMaterials.warmMaterials(),materials.redSignal,materials.greenSignal]});
  if(!software)await polish.finish.warmAsync(canvas.width,canvas.height);
  const actorSubmission=software?separateSoftwareActorDraws(renderer,joe.root):null;
  function inspectClearance(points){batchCulling?.restore();scene.updateMatrixWorld(true);const ray=new THREE.Raycaster(),hits=[],dirs=[new THREE.Vector3(1,0,0),new THREE.Vector3(-1,0,0),new THREE.Vector3(0,1,0),new THREE.Vector3(0,-1,0),new THREE.Vector3(0,0,1),new THREE.Vector3(0,0,-1)];ray.far=.17;const sides=structureMeshes.map(m=>m.material.side);for(const m of structureMeshes)m.material.side=THREE.DoubleSide;

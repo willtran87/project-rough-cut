@@ -391,7 +391,7 @@ export async function createChaseScene(renderer,software,onProgress=()=>{}){
  const sceneryContacts=createSceneryContacts(scene,COURSE,courseDetail.contactPlants,software?batchCulling:null);
  const practicalLights=createBackNinePracticalLights(practicalLightAnchors(lanterns,COURSE.checkpoints));
  let mergeSlice=performance.now();
- for(const [key,b] of batches){if(key.startsWith('pathLamp:')){b.material=b.material.clone();roadLights.push({material:b.material,y:Number(key.split(':')[1])*48+24});}const g=mergeIndexedGeometries(b.geometries);g.computeBoundingSphere();g.computeBoundingBox();const mesh=new THREE.Mesh(g,b.material);mesh.matrixAutoUpdate=false;/* world-space static batch: identity transform, never moved */if(key.startsWith('turfMargin:'))mesh.renderOrder=-3;else if(key.startsWith('soilMargin:'))mesh.renderOrder=-2;else if(key.startsWith('sandMargin:'))mesh.renderOrder=-1;if(key.startsWith('plantCourse:'))g.boundingSphere.radius+=1.25;scene.add(mesh);const pieces=batchCulling.register(mesh,b.geometries,{maxTrianglesPerPart:software?64:Infinity,rasterCull:software&&rasterGround.has(key.split(':')[0]),...(key.startsWith('plantCourse:')?{maxDistance:software?32:60,boundsPadding:1.25}:software&&key.startsWith('windbreakLeaf:')?{boundsPadding:.05}:{})});localLights?.register(mesh,pieces);for(const piece of b.geometries)piece.dispose();b.geometries.length=0;if(performance.now()-mergeSlice>=8){await yieldCpuPreparation();mergeSlice=performance.now();}}
+ for(const [key,b] of batches){if(key.startsWith('pathLamp:')){b.material=b.material.clone();roadLights.push({material:b.material,y:Number(key.split(':')[1])*48+24});}const g=mergeIndexedGeometries(b.geometries);g.computeBoundingSphere();g.computeBoundingBox();const mesh=new THREE.Mesh(g,b.material);mesh.matrixAutoUpdate=false;/* world-space static batch: identity transform, never moved */const bKind=key.split(':')[0];if(key.startsWith('turfMargin:'))mesh.renderOrder=-3;else if(key.startsWith('soilMargin:'))mesh.renderOrder=-2;else if(key.startsWith('sandMargin:'))mesh.renderOrder=-1;else if(!software&&['grass','rough','road','pathEdge','track','sand','wet'].includes(bKind))mesh.renderOrder=1;if(key.startsWith('plantCourse:'))g.boundingSphere.radius+=1.25;scene.add(mesh);const pieces=batchCulling.register(mesh,b.geometries,{maxTrianglesPerPart:software?64:Infinity,rasterCull:software&&rasterGround.has(bKind),...(key.startsWith('plantCourse:')?{maxDistance:software?32:60,boundsPadding:1.25}:software&&key.startsWith('windbreakLeaf:')?{boundsPadding:.05}:{})});localLights?.register(mesh,pieces);for(const piece of b.geometries)piece.dispose();b.geometries.length=0;if(performance.now()-mergeSlice>=8){await yieldCpuPreparation();mergeSlice=performance.now();}}
  await yieldCpuPreparation();
  const garageMotion=createGarageMotion(scene,materials),shutter=garageMotion.root;
  const hemi=new THREE.HemisphereLight(0xb7cbd8,0x48503e,.5);scene.add(hemi);scene.add(new THREE.AmbientLight(0x87958a,.09));const moon=new THREE.DirectionalLight(0xa9c7d9,.88);moon.position.set(-30,55,10);scene.add(moon);
@@ -830,9 +830,9 @@ export async function createChaseScene(renderer,software,onProgress=()=>{}){
   mowerLight.intensity=beaconPose.power*clamp((75-distance(c,j))/20,0,1);beaconShadows.update(run.time);
   courseDetail.update(run,reducedMotion,j,headlamp,mowerLight,headlights.mower);
   beaconPose.range=mowerLight.distance;beaconPose.intensity=mowerLight.intensity;
-  // Low quality refreshes the three lamp shadow maps on every third frame.
+  // Low quality refreshes the three lamp shadow maps staggered across three frames.
   // A skipped refresh is owed, so a lamp that stops never keeps a stale map.
-  polishFrame++;if(!quality.shadows)for(const light of localSources){if(!light.shadow||!light.castShadow)continue;if(light.shadow.needsUpdate)shadowOwed.add(light);if(polishFrame%3)light.shadow.needsUpdate=false;else if(shadowOwed.delete(light))light.shadow.needsUpdate=true;}
+  polishFrame++;if(!quality.shadows)localSources.forEach((light,idx)=>{if(!light.shadow||!light.castShadow)return;if(light.shadow.needsUpdate)shadowOwed.add(light);if((polishFrame+idx)%3)light.shadow.needsUpdate=false;else if(shadowOwed.delete(light))light.shadow.needsUpdate=true;});
   if(finish){const driving=run.mode==='driving',struck=driving&&hit?.damaged&&hitAge<.14&&!reducedMotion?(1-hitAge/.14)*.15*(hit.strength||0)*flash:0;finishPulse=driving&&!reducedMotion?clamp(pulse,0,1)*flash:0;finishFlash=struck;
    finish.setReduced(reducedMotion);finish.setTension(driving||run.mode==='dying'?fear:0);finish.setPulse(finishPulse);finish.setFlash(struck,0xff7a48);}
   // The seated skeleton disables per-mesh culling because its rest bounds
@@ -855,8 +855,9 @@ export async function createChaseScene(renderer,software,onProgress=()=>{}){
   // by irrigation art and follow the same authoritative wet/dry state.
   // Water keeps moving under Reduced motion; only the camera is calmed.
   const tireSpray=!run.foot&&c.surface==='wet'&&Math.abs(c.speed)>3;let count=0;
-  if(tireSpray)for(let i=0;i<28;i++){const t=(run.time*(2.3+(i%5)*.22)+i*.618)%1,side=i%2?1:-1,x=side*(.8+t*(.5+(i%7)*.14)),z=Math.sign(c.speed)*(.9+t*Math.min(3.4,Math.abs(c.speed)*(.12+(i%4)*.04)));dummy.position.set(c.x+Math.cos(c.yaw)*x-Math.sin(c.yaw)*z,terrainHeight(c.x,c.y)+.13+Math.sin(t*Math.PI)*.65,-c.y+Math.sin(c.yaw)*x+Math.cos(c.yaw)*z);dummy.rotation.set(0,-c.yaw,side*.6);dummy.scale.set(3,1.8+t*3,3).multiplyScalar(1-t*.55);dummy.updateMatrix();spray.setMatrixAt(count++,dummy.matrix);}spray.count=count;spray.visible=count>0;if(count){spray.instanceMatrix.needsUpdate=true;spray.computeBoundingSphere();}
+  if(tireSpray)for(let i=0;i<28;i++){const t=(run.time*(2.3+(i%5)*.22)+i*.618)%1,side=i%2?1:-1,x=side*(.8+t*(.5+(i%7)*.14)),z=Math.sign(c.speed)*(.9+t*Math.min(3.4,Math.abs(c.speed)*(.12+(i%4)*.04)));dummy.position.set(c.x+Math.cos(c.yaw)*x-Math.sin(c.yaw)*z,terrainHeight(c.x,c.y)+.13+Math.sin(t*Math.PI)*.65,-c.y+Math.sin(c.yaw)*x+Math.cos(c.yaw)*z);dummy.rotation.set(0,-c.yaw,side*.6);dummy.scale.set(3,1.8+t*3,3).multiplyScalar(1-t*.55);dummy.updateMatrix();spray.setMatrixAt(count++,dummy.matrix);}spray.count=count;spray.visible=count>0;if(count){spray.instanceMatrix.clearUpdateRanges();spray.instanceMatrix.addUpdateRange(0,count*16);spray.instanceMatrix.needsUpdate=true;}
  }
+ spray.frustumCulled=false;
  update({time:0,cart:{...COURSE.start,yaw:0,speed:0},joe:{x:0,y:3,yaw:0,speed:0}});
  await Art.source('rough-cut-verge-atlas-v1');pines.warm();tracks.warm();clippings.warm();experienceArt.warm();irrigationArt.warm();nightFx.warm();
  // Prepare distant roofs/foliage before driving in bounded upload batches.
@@ -874,11 +875,11 @@ export async function createChaseScene(renderer,software,onProgress=()=>{}){
  // Deduplication removes redundant preparation proxies, not their dormant
  // material variants. Give every variant the same lighting specialization,
  // so first use after a driving/foot transition reuses its prepared program.
- if(software){const lit=new Set([...Object.values(materials),...(localLights?.allMaterials()||[]),...pines.allMaterials()]);scene.traverse(o=>{for(const m of (Array.isArray(o.material)?o.material:[o.material]))if(m)lit.add(m);});for(const m of lit)specializeQuadraticLights(m,localSources);}
+ {const lit=new Set([...Object.values(materials),...(localLights?.allMaterials()||[]),...pines.allMaterials()]);scene.traverse(o=>{for(const m of (Array.isArray(o.material)?o.material:[o.material]))if(m)lit.add(m);});for(const m of lit)specializeQuadraticLights(m,localSources);}
  scene.traverse(o=>{if(o.isMesh&&o.layers.test(camera.layers))o.receiveShadow=true;});
  // Include dormant light-culling variants, not only the representatives kept
  // for warm-up. They must share the prepared key on their first visible use.
- const shadowMaterials=new Set([...Object.values(materials),...(localLights?.allMaterials()||[]),...pines.allMaterials()]);scene.traverse(o=>{for(const m of(Array.isArray(o.material)?o.material:[o.material]))if(m)shadowMaterials.add(m);});for(const m of shadowMaterials){skipUnlitBeaconLookups(m);finishBackNineBeacon(m);finishHeadlightGround(m,software);localMist.finish(m);practicalLights.apply(m);}
+ const shadowMaterials=new Set([...Object.values(materials),...(localLights?.allMaterials()||[]),...pines.allMaterials()]);scene.traverse(o=>{for(const m of(Array.isArray(o.material)?o.material:[o.material]))if(m)shadowMaterials.add(m);});for(const m of shadowMaterials){skipUnlitBeaconLookups(m);finishBackNineBeacon(m);finishHeadlightGround(m,true);localMist.finish(m);practicalLights.apply(m);}
  // Rain sheen goes on last so it can read every earlier ground finish. The
  // software path keeps its ground shaders exactly as they were.
  if(!software){for(const name of ['road','track','trackMargin','pathEdge'])if(finishWetSheen(materials[name],nightFx.lamps,nightFx.wetTime,1))wetSheenMaterials++;for(const name of ['grass','mown','turfMargin','soilMargin','rough'])if(finishWetSheen(materials[name],nightFx.lamps,nightFx.wetTime,.5))wetSheenMaterials++;}
@@ -886,12 +887,12 @@ export async function createChaseScene(renderer,software,onProgress=()=>{}){
  const instanceCulling=software?(/swiftshader/i.test(rendererInfo?context.getParameter(rendererInfo.UNMASKED_RENDERER_WEBGL):'')?createRigidVertexBatches(scene):createRigidInstanceCulling(scene)):null;instanceCulling?.update(camera);
  releaseBakedContours();
  const warmHidden=[];scene.traverse(o=>{if(!o.isLight&&(!o.visible||(o.isInstancedMesh&&o.count===0)))warmHidden.push([o,o.visible,o.frustumCulled,o.isInstancedMesh?o.count:0]);});
- for(const [o]of warmHidden){o.visible=true;if(o.isMesh)o.frustumCulled=false;if(o.isInstancedMesh)o.count=Math.max(1,o.instanceMatrix?.count||1);}
+ for(const [o]of warmHidden){o.visible=true;if(o.isMesh)o.frustumCulled=false;if(o.isInstancedMesh)o.count=1;}
  const programsReady=(async()=>{await renderer.compileAsync(backdrop.scene,backdrop.camera);await renderer.compileAsync(scene,camera);})();programsReady.catch(()=>{});
  let texturePreparation;
  try{texturePreparation=await prepareCourseTextures(renderer,maps,()=>closed);await programsReady;}
  finally{for(const [o,vis,culled,cnt]of warmHidden){o.visible=vis;if(o.isMesh)o.frustumCulled=culled;if(o.isInstancedMesh)o.count=cnt;}}
- onProgress('Preparing course details…');preparation=await prepareCourseBuffers(renderer,scene,camera,()=>closed);const skyPreparation=await prepareCourseBuffers(renderer,backdrop.scene,backdrop.camera,()=>closed);preparation.textures=texturePreparation;preparation.surfaces=surfaces.stats();preparation.batches+=skyPreparation.batches;preparation.maxBytes=Math.max(preparation.maxBytes,skyPreparation.maxBytes);if(localLights)scene.remove(localLights.preparation);pines.finishWarm();tracks.finishWarm();courseFeatures.finishWarm();staffSighting.finishWarm();pines.update(camera,localSources);if(closed)throw new Error('Level closed');beaconShadows.warm(renderer,camera);await waitForGPU(renderer,()=>closed);
+ onProgress('Preparing course details…');preparation=await prepareCourseBuffers(renderer,scene,camera,()=>closed);const skyPreparation=await prepareCourseBuffers(renderer,backdrop.scene,backdrop.camera,()=>closed);preparation.textures=texturePreparation;preparation.surfaces=surfaces.stats();preparation.batches+=skyPreparation.batches;preparation.maxBytes=Math.max(preparation.maxBytes,skyPreparation.maxBytes);if(localLights)scene.remove(localLights.preparation);pines.finishWarm();tracks.finishWarm();courseFeatures.finishWarm();staffSighting.finishWarm();pines.update(camera,localSources);if(closed)throw new Error('Level closed');beaconShadows.warm(renderer,camera);if(!software)headlights.warm(renderer,camera);await waitForGPU(renderer,()=>closed);
  const runoverVisible=()=>wasOnFoot&&runner.root.visible&&presentedDeath!==null;
  return {scene,camera,update,draw(){
   instanceCulling?.update(camera);

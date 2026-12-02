@@ -4,7 +4,7 @@ import {TEE_ANOMALY,teeAnomalyPose} from './course-first-impression.js';
 // collision and navigation collections; the optional apparition setting owns it.
 export function createTeeAnomaly(parent,{scale,xScale}){
  const root=new THREE.Group();root.name='tee-anomaly';root.position.set(TEE_ANOMALY.x*xScale,0,-TEE_ANOMALY.y*scale);parent.add(root);
- const ball=new THREE.Mesh(new THREE.IcosahedronGeometry(.065,2),new THREE.MeshStandardMaterial({color:0xd3dfcc,roughness:.84,emissive:0x344b3b,emissiveIntensity:.34,transparent:true}));root.add(ball);
+ const ball=new THREE.Mesh(new THREE.IcosahedronGeometry(.065,2),new THREE.MeshLambertMaterial({color:0xd3dfcc,emissive:0x344b3b,emissiveIntensity:.34,transparent:true}));root.add(ball);
  // A planted shadow remains on the turf as the ball rises against gravity.
  const shadow=new THREE.Mesh(new THREE.CircleGeometry(.09,16),new THREE.MeshBasicMaterial({color:0x030b08,transparent:true,opacity:.65,depthWrite:false}));
  shadow.rotation.x=-Math.PI/2;shadow.position.y=.012;root.add(shadow);root.visible=false;

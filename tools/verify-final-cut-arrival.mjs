@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {createRun,step,snapshot,readSave,nearbyAction} from '../web/final-cut-sim.js';
 import {BOARD_READY,BOARD_WALK,BOARD_TURN,BOARD_CLIMB,boardingPose} from '../web/final-cut-arrival.js';
-import {OVERLOOK,ARRIVAL_SPAWNS,ACCESS,ACCESS_FENCE,groundHeight} from '../web/final-cut-arrival-layout.js';
+import {OVERLOOK,ARRIVAL_SPAWNS,OVERLOOK_ACCESS,ACCESS_FENCE,groundHeight} from '../web/final-cut-arrival-layout.js';
 import {solid} from '../web/final-cut-course.js';
 import {traverse} from './probe-final-cut.mjs';
 const checks=[],runs=[],tick=(r,n,i={},hz=60)=>{for(let k=0;k<n*hz;k++)step(r,i,1/hz);};
@@ -16,7 +16,7 @@ for(const route of ['garage','drain','direct']){
 }
 checks.push('Three valid distinct spawns; Joe starts already mounted in the darkened cab; three-minute observation never starts cutting before the ROUND button is pressed');
 for(const hz of [30,60,120]){
- const r=createRun();r.mode='playing';Object.assign(r.player,{x:-2,y:17.3,yaw:-Math.PI/2});assert.equal(nearbyAction(r)?.id,ACCESS.id);step(r,{use:true},1/hz);assert(r.arrival.requested);
+ const r=createRun();r.mode='playing';assert(!solid({x:-3.5,y:17.3}));Object.assign(r.player,{x:-2,y:17.3,yaw:-Math.PI/2});assert.equal(nearbyAction(r),null);Object.assign(r.player,{x:-2,y:4.1,yaw:-Math.PI/2});assert.equal(nearbyAction(r)?.id,OVERLOOK_ACCESS.id);step(r,{use:true},1/hz);assert(r.arrival.requested);
  const startX=r.player.x,startY=r.player.y;
  while(!r.arrival.open){const before=r.rig.x;step(r,{forward:1},1/hz);assert.equal(r.mode,'playing');assert(r.time<45);assert.equal(r.player.x,startX);assert.equal(r.player.y,startY);if(r.rig.phase==='pass'&&before>=-21.8)assert(r.rig.x>=-21.8-.35||r.arrival.open);}
  assert.equal(r.rig.phase,'pass');assert(r.rig.x<-21.8);assert(r.broken.includes('hospitality-table'));assert.equal(r.cut.filter(id=>id.startsWith('rough-0-')).length,3);assert(r.cutAreas.some(a=>a.y===26&&a.lo<-23.5));

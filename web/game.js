@@ -580,6 +580,9 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
       ) {
         // The spatial renderer owns its source art. Keep only shared HUD/scare
         // images in this loader; legacy scenery is decoded on explicit fallback.
+        if(phase === "boot" && entry.label === "opening" && window.RCIntroPresentation && window.RCCourseMenu){
+          entry.status="deferred";continue;
+        }
         if(phase === "course" && window.RCScene3D && !RCScene3D.legacy && !RCScene3D.stats().error && !["field kit","horror flash","screen tear"].includes(entry.label)){
           entry.status="deferred";continue;
         }
@@ -60770,14 +60773,16 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
           dt,
           moving,
         );
+        const postJoeEnv = getPlayerEnvironmentState();
+        hole.environment = postJoeEnv;
         updateComposure(
           dt,
           moving,
-          getPlayerEnvironmentState(),
+          postJoeEnv,
         );
         updateNerveHold(
           dt,
-          getPlayerEnvironmentState(),
+          postJoeEnv,
           moving,
         );
         if (
@@ -60802,7 +60807,7 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
         }
         updateCadenceRead(
           dt,
-          getPlayerEnvironmentState(),
+          postJoeEnv,
           moving,
         );
         if (
@@ -60827,7 +60832,7 @@ import {DISPLAY_TEXT_REPLACEMENTS} from './night-order/display-text.js?v=2026111
         }
         updateBlindsideTransfer(
           dt,
-          getPlayerEnvironmentState(),
+          postJoeEnv,
           moving,
         );
         const joeDistance = worldDistance(hole.joe, state.player);

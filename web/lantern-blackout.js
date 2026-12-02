@@ -4,6 +4,7 @@
 // (a hash of position), and a dying lantern gutters before it goes out.
 export const LANTERN_BLACKOUT={perLevel:.26,max:.78,gutter:1.6,radius:.6,slots:32};
 const rank=(x,z)=>{const a=Math.sin(x*12.9898+z*78.233)*43758.5453;return a-Math.floor(a);};
+const orderCache=new WeakMap(),allLitCache=new WeakMap();
 /**
  * @param sites  path lantern positions in scene metres ({x,z})
  * @param state  {level, since} from the game: completed checks, seconds since the last
@@ -11,7 +12,10 @@ const rank=(x,z)=>{const a=Math.sin(x*12.9898+z*78.233)*43758.5453;return a-Math
  */
 export function lanternBlackout(sites,state,time=0,steady=false){
  const level=Math.max(0,Math.min(3,state?.level|0)),since=Number.isFinite(state?.since)?state.since:1e9;
- const order=sites.map((s,i)=>({i,r:rank(s.x,s.z)})).sort((a,b)=>a.r-b.r),out=new Array(sites.length).fill(1);
+ if(level<=0){let lit=allLitCache.get(sites);if(!lit||lit.length!==sites.length){lit=new Array(sites.length).fill(1);allLitCache.set(sites,lit);}return lit;}
+ let order=orderCache.get(sites);
+ if(!order||order.length!==sites.length){order=sites.map((s,i)=>({i,r:rank(s.x,s.z)})).sort((a,b)=>a.r-b.r);orderCache.set(sites,order);}
+ const out=new Array(sites.length).fill(1);
  const share=k=>Math.round(sites.length*Math.min(LANTERN_BLACKOUT.max,k*LANTERN_BLACKOUT.perLevel));
  const before=share(level-1),now=share(level);
  order.forEach(({i},n)=>{

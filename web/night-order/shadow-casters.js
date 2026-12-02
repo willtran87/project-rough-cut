@@ -17,13 +17,13 @@ export function createShadowCasterMerge(THREE,root,lights=[],{cell=12}={}){
  // material (shadowSide, or the opposite of side), so group by those.
  const sideOf=m=>m.side+'/'+m.shadowSide;
  const mergeable=o=>{
-  if(!o.isMesh||o.isInstancedMesh||o.isSkinnedMesh||!o.castShadow||o.name||Array.isArray(o.material)||!(o.layers.mask&1))return false;
+  if(!o.isMesh||o.isInstancedMesh||o.isSkinnedMesh||!o.castShadow||o.name||o.userData?.keepDynamic||Array.isArray(o.material)||!(o.layers.mask&1))return false;
   const m=o.material,g=o.geometry;
   if(!m?.visible||m.alphaTest>0||m.alphaToCoverage||(m.displacementMap&&m.displacementScale!==0)||m.clippingPlanes?.length)return false;
   if(o.customDepthMaterial&&(o.customDepthMaterial.alphaTest>0||Object.prototype.hasOwnProperty.call(o.customDepthMaterial,'onBeforeCompile')))return false;
   if(o.customDistanceMaterial||o.morphTargetInfluences?.length||g.morphAttributes?.position||!g.attributes.position)return false;
   if(g.drawRange.start!==0||g.drawRange.count!==Infinity)return false;
-  for(let q=o;q&&q!==root;q=q.parent){if(!q.visible)return false;if(q!==o&&q.name)return false;}
+  for(let q=o;q&&q!==root;q=q.parent){if(!q.visible||q.userData?.keepDynamic)return false;if(q!==o&&q.name)return false;}
   return true;
  };
  root.updateMatrixWorld(true);

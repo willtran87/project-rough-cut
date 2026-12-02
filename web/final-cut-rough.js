@@ -1,6 +1,7 @@
 import * as THREE from './vendor/three/three.module.js';
 import * as Art from './pixel-art.js';
 import {SECTORS,isCut} from './final-cut-course.js';
+import {optimizeShaderLightLoops,attachLightLoopOptimization} from './final-cut-light-cull.js';
 
 // Each rooted clump owns the same cut sample as the original rough. Mowing
 // swaps the standing plant for small physical stubble; the artwork never owns
@@ -25,31 +26,40 @@ export function createFinalCutRough(scene){
   shader.vertexShader='attribute float roughVariant; uniform float roughTime; uniform float roughReduced; uniform vec4 roughWalker; uniform vec4 roughReels;\n'+shader.vertexShader;
   shader.vertexShader=shader.vertexShader.replace('#include <uv_vertex>','#include <uv_vertex>\n#ifdef USE_MAP\nvMapUv.x=(vMapUv.x+roughVariant)/3.0;\n#endif');
   shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
-   vec4 root=modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.);
-   float gustBase=clamp(.5+.5*sin(roughTime*.42-root.x*.07-root.z*.1),0.,1.);
-   float gust=gustBase*gustBase*gustBase;
-   float breeze=(sin(roughTime*.8+root.x*.17+root.z*.13)*.035+gust*(.21+.05*sin(roughTime*3.1+root.x*.9+root.z*.7)))*(1.-roughReduced);
-   // Blades lean away from the walker and recover slowly along the wake; the
-   // working reels shake and flatten the stand just ahead of the cut.
+   vec3 root=(modelMatrix*vec4(instanceMatrix[3].xyz,1.0)).xyz;
+   float lean=position.y*position.y;
+   float breeze=0.0;
+   if(roughReduced<.5){
+    float gustBase=clamp(.5+.5*sin(roughTime*.42-root.x*.07-root.z*.1),0.,1.);
+    float gust=gustBase*gustBase*gustBase;
+    breeze=sin(roughTime*.8+root.x*.17+root.z*.13)*.035+gust*(.21+.05*sin(roughTime*3.1+root.x*.9+root.z*.7));
+   }
+   transformed.x+=lean*breeze;
    vec2 away=root.xz-roughWalker.xy,trail=root.xz-roughWalker.zw,churned=root.xz-roughReels.xy;
-   float reach=length(away),part=1.-smoothstep(.35,1.8,reach),wake=(1.-smoothstep(.2,1.25,length(trail)))*.6;
-   float churn=(1.-smoothstep(2.,7.,length(churned)))*roughReels.z;
-   vec2 push=away/max(reach,.001)*part*1.05+trail/max(length(trail),.001)*wake*.5*(1.-part);
-   push+=(churned/max(length(churned),.001)*.2+vec2(sin(roughTime*23.+root.x*3.1),cos(roughTime*19.+root.z*2.7))*.1*(1.-roughReduced))*churn;
-   vec3 axisX=instanceMatrix[0].xyz,axisZ=instanceMatrix[2].xyz;float lean=position.y*position.y;
-   transformed.x+=lean*(breeze+dot(vec3(push.x,0.,push.y),axisX)/max(dot(axisX,axisX),.0001));
-   transformed.z+=lean*dot(vec3(push.x,0.,push.y),axisZ)/max(dot(axisZ,axisZ),.0001);
-   transformed.y-=lean*(max(part,wake)*.3+churn*.12);
+   float away2=dot(away,away),trail2=dot(trail,trail),churn2=dot(churned,churned);
+   if(away2<3.24||trail2<1.5625||(roughReels.z>0.0&&churn2<49.0)){
+    float reach=sqrt(away2),part=1.-smoothstep(.35,1.8,reach);
+    float trailLen=sqrt(trail2),wake=(1.-smoothstep(.2,1.25,trailLen))*.6;
+    float churnLen=sqrt(churn2),churn=(1.-smoothstep(2.,7.,churnLen))*roughReels.z;
+    vec2 push=away/max(reach,.001)*part*1.05+trail/max(trailLen,.001)*wake*.5*(1.-part);
+    if(churn>0.0)push+=(churned/max(churnLen,.001)*.2+vec2(sin(roughTime*23.+root.x*3.1),cos(roughTime*19.+root.z*2.7))*.1*(1.-roughReduced))*churn;
+    vec3 axisX=instanceMatrix[0].xyz,axisZ=instanceMatrix[2].xyz;
+    transformed.x+=lean*(dot(vec3(push.x,0.,push.y),axisX)/max(dot(axisX,axisX),.0001));
+    transformed.z+=lean*dot(vec3(push.x,0.,push.y),axisZ)/max(dot(axisZ,axisZ),.0001);
+    transformed.y-=lean*(max(part,wake)*.3+churn*.12);
+   }
   `);
  };
- const material=new THREE.MeshLambertMaterial({map,vertexColors:false,color:'#aab39c',alphaTest:.3,side:THREE.DoubleSide});material.onBeforeCompile=animate;material.customProgramCacheKey=()=> 'final-cut-authored-rough-v3-gusts';
- const depth=new THREE.MeshDepthMaterial({map,alphaTest:.3,depthPacking:THREE.RGBADepthPacking,side:THREE.DoubleSide});depth.onBeforeCompile=animate;depth.customProgramCacheKey=()=> 'final-cut-authored-rough-depth-v3-gusts';
+ const material=new THREE.MeshLambertMaterial({map,vertexColors:false,color:'#aab39c',alphaTest:.3,side:THREE.DoubleSide});
+ material.onBeforeCompile=shader=>{animate(shader);optimizeShaderLightLoops(shader);};
+ material.customProgramCacheKey=()=> 'final-cut-authored-rough-v4-gusts-lc';
+ const depth=new THREE.MeshDepthMaterial({map,alphaTest:.3,depthPacking:THREE.RGBADepthPacking,side:THREE.DoubleSide});depth.onBeforeCompile=animate;depth.customProgramCacheKey=()=> 'final-cut-authored-rough-depth-v4-gusts';
  const stub=new THREE.BufferGeometry(),sp=[],si=[];
  for(let blade=0;blade<3;blade++){
   const a=blade*2.39,cs=Math.cos(a),sn=Math.sin(a),first=sp.length/3;
   for(let row=0;row<3;row++){const t=row/2,width=(1-t)*.008+.002,x=Math.cos(a*3)*.016+t*t*.009,z=Math.sin(a*3)*.016,h=(.035+blade*.008)*t;for(const side of [-1,1])sp.push(x+side*width*cs,h,z+side*width*sn);if(row<2){const q=first+row*2;si.push(q,q+1,q+2,q+1,q+3,q+2);}}
  }
- stub.setAttribute('position',new THREE.Float32BufferAttribute(sp,3));stub.setIndex(si);stub.computeVertexNormals();const stubMaterial=new THREE.MeshLambertMaterial({color:'#77834d',side:THREE.DoubleSide});
+ stub.setAttribute('position',new THREE.Float32BufferAttribute(sp,3));stub.setIndex(si);stub.computeVertexNormals();const stubMaterial=attachLightLoopOptimization(new THREE.MeshLambertMaterial({color:'#77834d',side:THREE.DoubleSide}),'stub-lc');
  for(const sector of SECTORS){
   const count=18*12,g=geometry.clone(),variants=new Float32Array(count),root=new THREE.Group(),tufts=[];root.position.set(sector.x,0,-sector.y);scene.add(root);
   for(let i=0;i<count;i++)variants[i]=(i+Math.floor(i/18))%3;g.setAttribute('roughVariant',new THREE.InstancedBufferAttribute(variants,1));

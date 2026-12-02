@@ -52,7 +52,6 @@ export function createJoeCastShadow({scene,joe,lamps}){
    material.opacity=opacity;root.visible=enabled&&opacity>.003&&joe.root.visible;
    uniforms.castLight.value.set(lamp.x,lamp.height??2.8,-lamp.y);
    uniforms.castBounds.value.set(bay.receiver.minX,bay.receiver.maxX,-bay.receiver.maxY,-bay.receiver.minY);
-   joe.root.updateMatrixWorld(true);
    for(const {source,mesh}of copies){mesh.matrix.copy(source.matrixWorld);mesh.visible=source.visible;}
   },
   stats:()=>({active,opacity:root.visible?opacity:0,visible:root.visible,casters:copies.length,skinned:copies.filter(c=>c.source.isSkinnedMesh).length,receivers:JOE_SHADOW_BAYS.map(b=>b.id),textures:0,renderTargets:0,stencilUnion:true}),

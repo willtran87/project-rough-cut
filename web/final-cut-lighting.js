@@ -54,8 +54,9 @@ export function createFinalCutHeadlights(renderer,body,{software=false}={}){
   const j=r.rig,wAge=r.won?r.ending.age:0;
   const stationary=!manual&&j.x===p0&&j.y===p1&&j.yaw===p2&&pan===p7&&r.arrival.gate===p8&&r.ending.gate===p9&&wAge===p10;
   const depKey=stationary?Math.round(j.deployment*14)/14:j.deployment;
-  const changed=j.x!==p0||j.y!==p1||j.yaw!==p2||depKey!==p3||j.distance!==p4||j.steering!==p5||j.reelAngle!==p6||pan!==p7||r.arrival.gate!==p8||r.ending.gate!==p9||wAge!==p10;
+  const reelKey=stationary?p6:Math.round((j.reelAngle||0)*6)/6;
+  const changed=j.x!==p0||j.y!==p1||j.yaw!==p2||depKey!==p3||j.distance!==p4||j.steering!==p5||reelKey!==p6||pan!==p7||r.arrival.gate!==p8||r.ending.gate!==p9||wAge!==p10;
   for(const light of lights){light.intensity=intensity;if(intensity>0&&changed)light.shadow.needsUpdate=true;}
-  if(intensity>0&&changed){p0=j.x;p1=j.y;p2=j.yaw;p3=depKey;p4=j.distance;p5=j.steering;p6=j.reelAngle;p7=pan;p8=r.arrival.gate;p9=r.ending.gate;p10=wAge;updates++;}
+  if(intensity>0&&changed){p0=j.x;p1=j.y;p2=j.yaw;p3=depKey;p4=j.distance;p5=j.steering;p6=reelKey;p7=pan;p8=r.arrival.gate;p9=r.ending.gate;p10=wAge;updates++;}
  },stats:()=>({lights:2,mapSize,filter:software?'basic':'pcf',updates,intensity:lights[0].intensity,peakIntensity:HEADLIGHT_INTENSITY,profile:[128,128],shadows:lights.every(l=>!!l.shadow.map)}),dispose(){profile.dispose();for(const light of lights){light.shadow.map?.dispose();light.shadow.mapPass?.dispose();}}};
 }

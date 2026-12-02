@@ -956,6 +956,7 @@ export function createFinalCutClubhouse(scene){
   for(const {q,g}of splitQuadrants(bucket.pos,bucket.idx,attrs)){
    const mesh=new THREE.Mesh(g,m);
    mesh.name=name+'-'+q;
+   mesh.renderOrder=2;
    mesh.castShadow=false;mesh.receiveShadow=false;
    mesh.matrixAutoUpdate=false;mesh.updateMatrix();
    mesh.raycast=()=>{};
@@ -1003,6 +1004,7 @@ export function createFinalCutClubhouse(scene){
   for(const {q,g}of splitQuadrants(waterBucket.pos,waterBucket.idx,wAttrs)){
    const wMesh=new THREE.Mesh(g,wm);
    wMesh.name='FinalCutWaterfront-Water-'+q;
+   wMesh.renderOrder=2;
    wMesh.castShadow=false;wMesh.receiveShadow=false;
    wMesh.matrixAutoUpdate=false;wMesh.updateMatrix();
    wMesh.raycast=()=>{};

@@ -1,5 +1,6 @@
 import * as THREE from './vendor/three/three.module.js';
 import * as Art from './pixel-art.js';
+import {optimizeShaderLightLoops} from './final-cut-light-cull.js';
 
 // One shared authored atlas, projected in physical metres on each manufactured
 // part. Coordinates travel with the chassis, wheel or cutting unit. No screen
@@ -152,6 +153,7 @@ export function createMachineFinishMaterial(tireFilm=null){
    diffuseColor.rgb*=pow(max(pigment,vec3(0.0)),vec3(.8));
   `);
   shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>','vec3 machineShade=floor(sqrt(max(outgoingLight,vec3(0.0)))*48.0+.5)/48.0;outgoingLight=machineShade*machineShade;\n#include <opaque_fragment>');
+  optimizeShaderLightLoops(shader);
   if(tireFilm){
    shader.fragmentShader='uniform vec4 tireFilm;\n'+shader.fragmentShader;
    shader.fragmentShader=shader.fragmentShader.replace('diffuseColor.rgb*=pow',`
@@ -166,6 +168,6 @@ export function createMachineFinishMaterial(tireFilm=null){
     diffuseColor.rgb*=pow`);
   }
  };
- m.customProgramCacheKey=()=> 'final-cut-authored-machine-2'+(tireFilm?'-tire':'');return m;
+ m.customProgramCacheKey=()=> 'final-cut-authored-machine-3-lc'+(tireFilm?'-tire':'');return m;
 }
 

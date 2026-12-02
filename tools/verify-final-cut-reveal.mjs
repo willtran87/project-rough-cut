@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import {createRun,step,snapshot,nearbyAction} from '../web/final-cut-sim.js';
 import {BOARD_READY,BOARD_STARTUP} from '../web/final-cut-arrival.js';
 import {rigLampState,courseLightState,openingBankLevels} from '../web/final-cut-reveal.js';
-import {OVERLOOK_ACCESS,ACCESS} from '../web/final-cut-arrival-layout.js';
+import {OVERLOOK_ACCESS} from '../web/final-cut-arrival-layout.js';
 const checks=[],runs=[];
 for(const hz of [30,60,120]){
  const r=createRun();r.mode='playing';assert.equal(nearbyAction(r),OVERLOOK_ACCESS);
@@ -30,8 +30,8 @@ for(const hz of [30,60,120]){
 checks.push('30/60/120 Hz: Joe waits mounted in pitch darkness, ROUND button ignites cab spotlight first, then markers, headlamps and sequential floodlight banks, then violent first-row mow opens gate');
 for(const age of [0,BOARD_READY-BOARD_STARTUP-.1,BOARD_READY-BOARD_STARTUP+.3,BOARD_READY-.2]){const r=createRun({arrival:{reached:true,age,motionVersion:3,requested:true}});r.mode='playing';const before=rigLampState(r);const restored=createRun(snapshot(r));assert.deepEqual(rigLampState(restored),before);r.mode='paused';step(r,{},2);assert.deepEqual(rigLampState(r),before);if(age<=BOARD_READY-BOARD_STARTUP)assert.equal(before.marker,0);}
 checks.push('Startup marker lighting follows saved boarding clock and stays frozen while paused');
-const legacy=createRun();legacy.mode='playing';Object.assign(legacy.player,{x:-2,y:17.3,yaw:-Math.PI/2});assert.equal(nearbyAction(legacy),ACCESS);step(legacy,{use:true},1/60);assert(legacy.arrival.requested);
-checks.push('Existing ground-level control remains usable and requests the same single encounter');
+const fenceSpot=createRun();fenceSpot.mode='playing';Object.assign(fenceSpot.player,{x:-2,y:17.3,yaw:-Math.PI/2});assert.equal(nearbyAction(fenceSpot),null);step(fenceSpot,{use:true},1/60);assert(!fenceSpot.arrival.requested);
+checks.push('Fence-level start post is removed; only the elevated overlook ROUND post begins the encounter');
 for(const age of [0,2,4,8,12]){const r=createRun({checkpoint:2,ending:{age}});assert.deepEqual(rigLampState(r),{marker:Math.max(0,1-age/8),beam:Math.max(0,1-age/8),cab:Math.max(0,1-age/8)});assert.equal(courseLightState(r),1);}
 checks.push('Both light sets share the physical aftermath fade and remain off after shutdown');
 checks.push('Tournament floodlights stay off until player-requested reveal, rise smoothly with deployment and remain on through victory/reload after the rig lights fade');

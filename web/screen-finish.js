@@ -50,10 +50,14 @@ void main(){
  g=mix(vec3(l),g,saturation);
  g=(g-.1)*contrast+.1;
  g*=mix(shadowTint,highTint,smoothstep(0.,.75,l));
- vec2 q=(vUv-.5)*vec2(1.,.84);
- g*=1.-smoothstep(.34,.86,length(q))*(vignette+pulse*.4);
- float tick=floor(time*24.);g+=(hash(floor(gl_FragCoord.xy/grainScale)+vec2(mod(tick*37.,251.),mod(tick*91.,241.)))-.5)*grain;
- g=mix(g,flashColor,flash);
+ if(vignette+pulse>0.){
+  vec2 q=(vUv-.5)*vec2(1.,.84);
+  g*=1.-smoothstep(.34,.86,length(q))*(vignette+pulse*.4);
+ }
+ if(grain>0.){
+  float tick=floor(time*24.);g+=(hash(floor(gl_FragCoord.xy/grainScale)+vec2(mod(tick*37.,251.),mod(tick*91.,241.)))-.5)*grain;
+ }
+ if(flash>0.)g=mix(g,flashColor,flash);
  gl_FragColor=vec4(clamp(g,0.,1.)*fade,1.);
 }`;
 
