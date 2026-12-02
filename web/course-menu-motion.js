@@ -6,7 +6,8 @@
  const panel=document.getElementById('course-menu'),feature=panel?.querySelector('.course-menu-feature'),caption=feature?.querySelector('figcaption');if(!caption)return;
  const layer=document.createElement('div');layer.className='menu-mist';layer.setAttribute('aria-hidden','true');
  layer.innerHTML='<i class="menu-mist-moon"></i><i class="menu-mist-far"></i><i class="menu-mist-near"></i>';caption.before(layer);
- const [moon,far,near]=layer.children,pictures=()=>feature.querySelectorAll(':scope>img');
+ const [moon,far,near]=layer.children;let cachedPics=null;const pictures=()=>cachedPics||(cachedPics=[...feature.querySelectorAll(':scope>img')]);
+ new MutationObserver(()=>{cachedPics=null;}).observe(feature,{childList:true});
  const reduced=matchMedia('(prefers-reduced-motion: reduce)'),fine=matchMedia('(hover: hover) and (pointer: fine)');
  let raf=null,last=0,time=0,frames=0,targetX=0,targetY=0,x=0,y=0,parallax=false;
  const still=()=>reduced.matches||panel.dataset.reduced==='true';

@@ -1,6 +1,7 @@
 import * as THREE from './vendor/three/three.module.js';
 import {joeExpression} from './final-cut-joe-expression.js';
 import {JOE_GARMENT_VERTEX,JOE_GARMENT_POSITION,JOE_GARMENT_FRAGMENT,joeGarmentFinish} from './final-cut-joe-garments.js';
+import {optimizeShaderLightLoops} from './final-cut-light-cull.js';
 
 // The riding rig retains Level 1's body maps and face-mask vertex channel.
 // Apply the same material language without changing its skinning or cab pose.
@@ -132,8 +133,9 @@ export async function finishFinalCutJoe(actor){
      vec3 joeShade=floor(sqrt(max(outgoingLight,vec3(0.0)))*48.0+.5)/48.0;
      outgoingLight=joeShade*joeShade;
      #include <opaque_fragment>`);
+    optimizeShaderLightLoops(shader);
    };
-   material.customProgramCacheKey=()=>`final-cut-joe-finish-4-${face?'face':skin?'skin':garment?m.name:'body'}`;
+   material.customProgramCacheKey=()=>`final-cut-joe-finish-5-lc-${face?'face':skin?'skin':garment?m.name:'body'}`;
    materials.add(material);return material;
   });
   o.material=Array.isArray(o.material)?next:next[0];

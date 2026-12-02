@@ -1,5 +1,5 @@
 // Metres: x across the hole, y towards the public road; yaw 0 faces +y.
-import {ARRIVAL_WALLS,ARRIVAL_SPAWNS,ACCESS,OVERLOOK_ACCESS,ACCESS_FENCE,ACCESS_GATE,POT_BUNKERS,potBunkerAt,inPotBunker} from './final-cut-arrival-layout.js';
+import {ARRIVAL_WALLS,ARRIVAL_SPAWNS,OVERLOOK_ACCESS,ACCESS_FENCE,ACCESS_GATE,POT_BUNKERS,potBunkerAt,inPotBunker} from './final-cut-arrival-layout.js';
 export {POT_BUNKERS,potBunkerAt,inPotBunker};
 import {ROUTE_WALLS,FORK_BASKET,FORK_SIGN} from './final-cut-route-layout.js';
 import {rigHit,CUT_HALF_WIDTH,RIG_BODY,RIG_WHEELS} from './final-cut-rig.js?v=20261201-review';
@@ -47,7 +47,7 @@ export const DISPATCH_KEEP={id:'dispatch-keep',x:3.4,y:100.5,label:'Seal the rec
 export const BALL_BASKETS=[{id:'balls-bunker',x:-13,y:13},{id:'balls-pump',x:12.5,y:14.5},{id:'balls-pavilion',x:-23.5,y:83.5},FORK_BASKET].map(b=>({...b,label:'Refill golf balls'}));
 export const SWALE={x:8,y:74,w:12,d:12};
 export const GATE={x:0,y:94,w:4,d:.1,h:2.6};
-export const FIXTURES=[...REFUGE_TIMBER_POSTS,...REFUGE_FURNITURE_SOLIDS,{id:'pump-machine',...PUMP,w:1,d:.6,h:1.6},{id:'record-stand',...NOTE,w:.9,d:.55,h:1.4},{...ACCESS,w:.46,d:.46,h:1.65},{...OVERLOOK_ACCESS,id:'overlook-control',w:.46,d:.46,h:1.58},FORK_SIGN,...BALL_BASKETS.map(b=>({...b,w:.6,d:.6,h:.55})),...VALVES,BREAKER];
+export const FIXTURES=[...REFUGE_TIMBER_POSTS,...REFUGE_FURNITURE_SOLIDS,{id:'pump-machine',...PUMP,w:1,d:.6,h:1.6},{id:'record-stand',...NOTE,w:.9,d:.55,h:1.4},{...OVERLOOK_ACCESS,id:'overlook-control',w:.46,d:.46,h:1.58},FORK_SIGN,...BALL_BASKETS.map(b=>({...b,w:.6,d:.6,h:.55})),...VALVES,BREAKER];
 export const ROAD_FENCE=[{x:-13.5,y:94,w:23,d:.1,h:2.6},{x:13.5,y:94,w:23,d:.1,h:2.6}];
 export const BREAKABLES=[
  {id:'hospitality-table',kind:'table',x:8,y:26,w:2.4,d:1.6,h:1},

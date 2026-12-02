@@ -70,7 +70,8 @@ const {bindings}=bindKeyboardSettings($('chase-keyboard'),{profile:'chase',store
  onChange(value){settings.chaseKeyboardBindings={...value};keys.clear();touch.clear();pendingVehicleToggle=false;briefSignature='';needsDraw=true;paintUI();}});
 const down=action=>keys.has(bindings[action]);
 const campaignUI=bindCampaignSettings($('chase-comfort'),settings,key=>{needsDraw=true;if(key==='graphicsQuality')quality.set(settings.graphicsQuality,{persist:false});if(key==='filmGrain')applyQuality();if(key==='difficulty'){applyDifficulty(run,settings.difficulty);uiMode='';}audio.update(run,['driving','sealing','dying'].includes(run.mode));paintUI();});
-const renderer=new THREE.WebGLRenderer({canvas:$('game'),antialias:false,alpha:false,preserveDrawingBuffer:true,powerPreference:'low-power'});
+const preserveBuffer=location.search.includes('test')&&!location.search.includes('live');
+const renderer=new THREE.WebGLRenderer({canvas:$('game'),antialias:false,alpha:false,preserveDrawingBuffer:preserveBuffer,powerPreference:'high-performance'});
 renderer.setPixelRatio(1);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
 const gl=renderer.getContext(),debug=gl.getExtension('WEBGL_debug_renderer_info'),gpu=debug?gl.getParameter(debug.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER),software=/swiftshader|llvmpipe|software|microsoft basic render/i.test(gpu);
 // Polish pass: quality preset (and its automatic step-down), controller
@@ -82,7 +83,7 @@ const carried={carriedSeconds:0,carriedCalls:0,retries:0};let summary=null,hitSt
 const photo=createPhotoMode({canvas:$('game'),shell:$('game-shell'),name:'back-nine',renderNow:()=>{world?.draw();},onEnter:()=>{world.photo.begin(run);needsDraw=true;},onExit:()=>{world.photo.end();needsDraw=true;$('photo-mode').focus({preventScroll:true});},onLook:(dx,dy)=>{world.photo.look(dx,dy);needsDraw=true;},onZoom:sign=>{world.photo.zoom(sign);needsDraw=true;},onMove:(x,y,dt)=>{world.photo.move(x,y,dt);needsDraw=true;}});
 const relayRetry=()=>run.checkpoint>0&&difficultyOf(settings.difficulty).checkpoints;
 let pendingFootContacts=[],renderStarted=0,frames=0,gamepadButtons=[],uiMode='',announcedImpact=null,announcedRam='',pausedMode='driving',foreground=true;
-const presentationWake=createFrameWake(()=>render(false),()=>software&&!manual&&foreground&&!document.hidden&&ready&&!openingActive&&(['driving','sealing','dying'].includes(run.mode)||needsDraw));
+const presentationWake=createFrameWake(()=>render(false),()=>!manual&&foreground&&!document.hidden&&ready&&!openingActive&&(['driving','sealing','dying'].includes(run.mode)||needsDraw));
 let openingActive=false,openingSlide=0,preparePromise=null,inputMethod=coarsePointer.matches?'touch':'keyboard',briefSignature='';
 let guideReview=false,briefArtRequested=false;
 function prepareBriefArt(){if(briefArtRequested)return;briefArtRequested=true;const image=$('brief-image');image.src='./assets/menu/back-nine-scene.webp';image.decode().catch(()=>{$('brief-art').dataset.failed='true';});}
@@ -185,7 +186,7 @@ function paintUI(){
  if(uiMode!==run.mode&&!(run.mode==='paused'&&['driving','sealing','dying'].includes(uiMode)))needsDraw=true;const driving=['driving','sealing','dying'].includes(run.mode),target=run.checkpoint<2?COURSE.checkpoints[run.checkpoint]:COURSE.finish;
  setClass(document.documentElement,'touch-mode',coarsePointer.matches);
  setHidden('hud',!driving);setHidden('pause',run.mode==='dying');setHidden('touch',run.mode!=='driving'||!coarsePointer.matches);setHidden('panel',driving);
- setText('objective',backNineInstruction(objective(run),inputMethod,bindings));setText('distance',`${Math.ceil(distance(player,target))} m · ${run.checkpoint}/2 relays online`);setText('speed',run.foot?'ON FOOT':`${speedMph(player.speed)} mph`);setText('surface',{path:'CART PATH',rough:'ROUGH · JOE HAS THE ADVANTAGE',sand:'BUNKER · SLOW GOING',wet:'WET TURF · EASE THE STEERING'}[player.surface]);setText('integrity-label',run.cart.health<=0?'CART WRECKED':run.foot?'CART PARKED':cartCondition(run.cart.health).label);
+ setText('objective',backNineInstruction(objective(run),inputMethod,bindings));setText('distance',`${Math.ceil(distance(player,target))} m · ${run.checkpoint}/2 relays online`);setText('speed',run.foot?'ON FOOT':`${speedMph(player.speed)} mph`);setText('integrity-label',run.cart.health<=0?'CART WRECKED':run.foot?'CART PARKED':cartCondition(run.cart.health).label);
  const health=Math.ceil(run.cart.health);if($('cart-health').value!==health)$('cart-health').value=health;setText('health-value',health+'%');setData($('integrity'),'condition',cartCondition(run.cart.health).stage);setClass($('integrity').parentElement,'low-health',health<=30);setClass(document.documentElement,'on-foot',!!run.foot);
  setText('hint',backNineHint(inputMethod,!!run.foot,bindings));paintHold(driving);
  setText('surface',run.foot?(player.speed>.2?'RUNNING':'KEEP MOVING'):{path:'CART PATH',rough:'ROUGH · JOE HAS THE ADVANTAGE',sand:'BUNKER · SLOW GOING',wet:'WET TURF · EASE THE STEERING'}[player.surface]);
@@ -193,12 +194,12 @@ function paintUI(){
  const vehicleButton=driveButtons.get('vehicle');
  if(vehicleButton){const swap=swapCartCandidate(run),hideVehicle=run.cart.health<=0&&!canEnterCart(run);if(vehicleButton.hidden!==hideVehicle)vehicleButton.hidden=hideVehicle;if(!hideVehicle){const vLabel=run.foot?'Board':swap?'Swap':'Exit';if(vehicleButton.textContent!==vLabel)vehicleButton.textContent=vLabel;setData(vehicleButton,'ready',!run.foot||canEnterCart(run));}}
 
- setText('district',district(chaseActor(run).y));setText('crew-count',`Crew logs ${CREW_LOGS.filter((_,i)=>run.story.collected&(1<<i)).length}/2 · optional`);
- const effect=run.impact,edge=$('impact-edge'),edgeStrength=(driving||run.mode==='dying')&&effect.age<.62&&!settings.reducedMotion?Math.sin(Math.min(1,effect.age/.045)*Math.PI/2)*Math.exp(-effect.age*6)*effect.strength*chaseControls.prefs.flash*.7:0;const opacity=String(Math.round(edgeStrength*1000)/1000),impactX=`${Math.round(-(effect.side||0)*28)}px`;if(edge.style.opacity!==opacity)edge.style.opacity=opacity;if(edge.style.getPropertyValue('--impact-x')!==impactX)edge.style.setProperty('--impact-x',impactX);
+ setText('district',district(chaseActor(run).y));{const cm=run.story.collected|0,cc=((cm&1)+(cm>>1&1));setText('crew-count',`Crew logs ${cc}/2 · optional`);}
+ const effect=run.impact,edge=$('impact-edge'),edgeStrength=(driving||run.mode==='dying')&&effect.age<.62&&!settings.reducedMotion?Math.sin(Math.min(1,effect.age/.045)*Math.PI/2)*Math.exp(-effect.age*6)*effect.strength*chaseControls.prefs.flash*.7:0;const opacity=String(Math.round(edgeStrength*1000)/1000);if(edge.style.opacity!==opacity)edge.style.opacity=opacity;if(edgeStrength>0){const impactX=`${Math.round(-(effect.side||0)*28)}px`;if(edge.style.getPropertyValue('--impact-x')!==impactX)edge.style.setProperty('--impact-x',impactX);}
  const struck=driving&&run.impact.age<1.1;setClass($('integrity').parentElement,'impact',struck);
  if(struck&&announcedImpact!==run.impact){announcedImpact=run.impact;setText('status',run.impact.damaged?`Cart hit. ${Math.ceil(run.cart.health)} percent health remaining.`:'Vehicle impact.');}
  const t=run.tension||{},reduced=settings.reducedMotion??reducedMotion.matches,dreadLevel=clamp(Math.max(t.intensity||0,campaignDread.state.effectiveDread)+campaignDread.state.adrenalineSurge*.18,0,1);
- $('dread').style.opacity=driving?String(reduced?(dreadLevel>.5?.18:0):Math.round(dreadLevel*550)/1000):'0';
+ {const dreadEl=$('dread'),dreadOp=driving?String(reduced?(dreadLevel>.5?.18:0):Math.round(dreadLevel*550)/1000):'0';if(dreadEl.style.opacity!==dreadOp)dreadEl.style.opacity=dreadOp;}
  const joeDistance=distance(player,run.joe);
  const messages=driving?chaseMessages(run,{routeHints:chaseControls.prefs.routeHints,soundCaptions:settings.soundCaptions,coarse:coarsePointer.matches,method:inputMethod,bindings,dread:campaignDread.state}):{banner:'',sound:'',dialogue:''};
  const hidingSlot=joeReactions.hidingLine(run)&&['cruise','search'].includes(run.encounter?.owner)&&!['opening','gather'].includes(run.pressure?.phase);
@@ -237,7 +238,7 @@ function render(paint=true){const frameStarted=performance.now();if(openingActiv
  // Keep HUD effects in step with presented software frames. Updating opacity
  // while the GPU is busy queues full-stage compositor work ahead of the next
  // world frame. Menu/mode changes still paint immediately, including pause.
- const deferUI=software&&ready&&['driving','sealing','dying'].includes(run.mode)&&uiMode===run.mode;
+ const deferUI=ready&&['driving','sealing','dying'].includes(run.mode)&&uiMode===run.mode;
  if(paint&&!deferUI)paintUI();if(!ready||document.hidden||!foreground||(run.mode!=='driving'&&run.mode!=='sealing'&&run.mode!=='dying'&&!needsDraw)){if(ready&&!document.hidden&&foreground)busy();presentationWake.cancel();return;}
  // RAF still owns input and fixed-step simulation. A software frame that
  // finishes between display ticks can present promptly instead of idling for
@@ -255,7 +256,7 @@ function render(paint=true){const frameStarted=performance.now();if(openingActiv
  const gameplay=['driving','sealing','dying'].includes(run.mode);
  if(!photo.active)world.update(run,{rear:run.lookBack,reducedMotion:settings.reducedMotion??reducedMotion.matches,shake:chaseControls.prefs.shake,flash:chaseControls.prefs.flash,pulse:audio.pulse()});pendingFootContacts=world.drainRunnerContacts();world.draw();frames++;
  if(gameplay){rumbleFeedback(run,firstPad(),pendingFootContacts);if(!manual&&!software&&lastGameplayFrame)quality.frame(frameStarted-lastGameplayFrame);lastGameplayFrame=frameStarted;}else{lastGameplayFrame=0;if(run.mode!=='complete')rumble.stop();}
-fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);gl.flush();}
+ if(software||manual){if(fence)gl.deleteSync(fence);fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);gl.flush();}else{audio.presentRunner(run,pendingFootContacts,foreground&&!document.hidden&&!openingActive);pendingFootContacts=[];}}
 window.addEventListener('resize',()=>{needsDraw=true;});
 window.addEventListener('fullscreenchange',()=>{needsDraw=true;});
 window.advanceTime=async milliseconds=>{manual=true;presentationWake.cancel();const n=Math.max(1,Math.round(milliseconds/(1000/60)));for(let i=0;i<n;i++)simulate(1/60);await whenPresented();render();await whenPresented();};
@@ -273,12 +274,12 @@ function frame(now){
  const delta=Math.min(.1,(now-last)/1000);last=now;
  const active=!openingActive&&(['driving','sealing','dying'].includes(run.mode)||run.mode==='complete'&&run.finale.tail>0);
  if(!manual&&(ready||openingActive)&&menuFrameDue(now,active)){
-  if(active){idleUIKey='';accumulator+=delta;
+  if(active){idleUIKey='';const stepDt=delta>.0152&&delta<.0182?1/60:delta;accumulator+=stepDt;
    // Hit-stop: a damaging ram holds the picture for a few hundredths of a
    // second. Wall-clock only: the held time is dropped, never simulated
    // differently, and scripted stepping (advanceTime) bypasses it.
    if(now<hitStopUntil)accumulator=0;
-   let steps=0;while(accumulator>=1/60&&steps++<6){simulate(1/60);accumulator-=1/60;}
+   let steps=0;while(accumulator>=1/60-1e-6&&steps++<6){simulate(1/60);accumulator=Math.max(0,accumulator-1/60);}
    if(hitStopRun!==run){hitStopRun=run;hitStopSerial=run.impact.serial;}else if(run.impact.serial!==hitStopSerial){hitStopSerial=run.impact.serial;if(run.impact.damaged&&run.impact.age<.06&&run.mode==='driving'&&!(settings.reducedMotion??reducedMotion.matches))hitStopUntil=now+(35+50*Math.min(1,run.impact.strength||0))*chaseControls.prefs.shake;}
    render();}
   else{accumulator=0;input();const key=JSON.stringify([run.mode,run.checkpoint,inputMethod,guideReview,ready,settings,chaseControls.prefs]);

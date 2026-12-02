@@ -82,9 +82,17 @@ export async function createTrimmerJoe(scene,materials){
  const scythe=buildGrassScythe(body,materials);
  const footShadows=['FootL','FootR'].map(name=>{const mesh=new THREE.Mesh(featheredContactGeometry(),contactShadeMaterial(.34));mesh.name='Joe contact shade '+name;mesh.rotation.x=-Math.PI/2;mesh.scale.set(.19,.28,1);mesh.renderOrder=-3;root.add(mesh);return mesh;});
 
+ let initialized=false;
+ const qRootFeet=new THREE.Quaternion(),qRoot=new THREE.Quaternion(),qTool=new THREE.Quaternion(),qTurn=new THREE.Quaternion(),qRot=new THREE.Quaternion(),qHead=new THREE.Quaternion();
+ const vShift=new THREE.Vector3(),vHip=new THREE.Vector3(),vLocal=new THREE.Vector3(),vDrive=new THREE.Vector3(),vPole=new THREE.Vector3(),vGrip=new THREE.Vector3(),vPalm=new THREE.Vector3(),vTmp=new THREE.Vector3();
+ const vHomes=[new THREE.Vector3(),new THREE.Vector3()],qLegRots=[new THREE.Quaternion(),new THREE.Quaternion()];
+ const rawFeetScratch=legs.map(()=>({position:new THREE.Vector3(),rotation:new THREE.Quaternion(),corrected:false}));
+ const footHeights=[0,0],rawPosList=[rawFeetScratch[0]?.position,rawFeetScratch[1]?.position],rawRotList=[rawFeetScratch[0]?.rotation,rawFeetScratch[1]?.rotation];
  return {root,update(r,reduced){
-  const j=r.joe,pose=trimmerPose(j);root.visible=j.phase!=='absent'&&(j.phase!=='enter'||j.age>.25);root.position.set(j.x,0,-j.y);root.rotation.y=-j.yaw;
+  const j=r.joe;root.visible=j.phase!=='absent'&&(j.phase!=='enter'||j.age>.25);root.position.set(j.x,0,-j.y);root.rotation.y=-j.yaw;
   if(lastRun!==r){lastRun=r;lastTime=r.time;blend=j.speed>.1?1:0;idleTime=0;footwork.reset();walkingSupports.reset();footEvents.reset();swingBody.reset();bodyLanguage.reset();}
+  if(j.phase==='absent'&&initialized){lastTime=r.time;state.pose='absent';footEvents.update({owner:r,time:r.time,body:j,feet:state.soleContacts||[],phase:'absent',enabled:false});return;}
+  const pose=trimmerPose(j);
   const dt=Math.max(0,Math.min(.1,r.time-lastTime));lastTime=r.time;
   // Mixer caches unchanged property values. Restore its last base pose before
   // procedural edits so duplicate renders cannot accumulate head/chest/IK turns.
@@ -97,38 +105,40 @@ export async function createTrimmerJoe(scene,materials){
   // Stand him up out of the push-bar stoop; the head stays level.
   const spine=bones.get('Spine');if(spine){spine.rotateX(STOOP);head?.rotateX(-STOOP*.5);}
   root.updateMatrixWorld(true);
-  const rootRotationForFeet=root.getWorldQuaternion(new THREE.Quaternion());
+  root.getWorldQuaternion(qRootFeet);
   // Recenter the walking stance inside Joe's existing navigation body and
   // soften his knees enough to reach the longer steps without stretching.
   // Retain that knee bend while turning; straightening at a stop can pull a
   // planted ankle out of reach during the following pivot.
-  const hips=bones.get('Hips'),shift=new THREE.Vector3(0,-HIP_DROP,-HIP_FORWARD*blend).applyQuaternion(rootRotationForFeet);
-  const hipPosition=hips.getWorldPosition(new THREE.Vector3()).add(shift);
-  hips.position.copy(hips.parent.worldToLocal(hipPosition));root.updateMatrixWorld(true);
-  let rawFeet=legs.map(l=>({position:l.foot.getWorldPosition(new THREE.Vector3()),rotation:l.foot.getWorldQuaternion(new THREE.Quaternion())}));
-  rawFeet.forEach((f,i)=>{
-   const local=root.worldToLocal(f.position.clone()),center=legs[i].home.z-HIP_FORWARD*blend;
-   local.z=center+(local.z-center)*(1+(WALK_CYCLE/BAKED_CYCLE-1)*blend);local.y+=HIP_DROP;
-   f.position.copy(root.localToWorld(local));f.corrected=clearSole(legs[i],f.position,f.rotation)||blend>.0001;
-  });
-  rawFeet=walkingSupports.update({time:r.time,moving,rootPosition:root.position,raw:rawFeet,heights:rawFeet.map((f,i)=>soleHeight(legs[i],f.position,f.rotation))});
+  const hips=bones.get('Hips');vShift.set(0,-HIP_DROP,-HIP_FORWARD*blend).applyQuaternion(qRootFeet);
+  hips.getWorldPosition(vHip).add(vShift);
+  hips.position.copy(hips.parent.worldToLocal(vHip));root.updateMatrixWorld(true);
+  for(let i=0;i<legs.length;i++){
+   const rf=rawFeetScratch[i];legs[i].foot.getWorldPosition(rf.position);legs[i].foot.getWorldQuaternion(rf.rotation);
+   vLocal.copy(rf.position);root.worldToLocal(vLocal);const center=legs[i].home.z-HIP_FORWARD*blend;
+   vLocal.z=center+(vLocal.z-center)*(1+(WALK_CYCLE/BAKED_CYCLE-1)*blend);vLocal.y+=HIP_DROP;
+   rf.position.copy(root.localToWorld(vLocal));rf.corrected=clearSole(legs[i],rf.position,rf.rotation)||blend>.0001;
+   footHeights[i]=soleHeight(legs[i],rf.position,rf.rotation);
+   vHomes[i].copy(legs[i].home);root.localToWorld(vHomes[i]);
+   qLegRots[i].copy(qRootFeet).multiply(legs[i].rotation);
+  }
+  const rawFeet=walkingSupports.update({time:r.time,moving,rootPosition:root.position,raw:rawFeetScratch,heights:footHeights});
+  for(let i=0;i<rawFeet.length;i++){rawPosList[i]=rawFeet[i].position;rawRotList[i]=rawFeet[i].rotation;}
   const placedFeet=footwork.update({time:r.time,moving,turnRate:j.turnRate||0,rootPosition:root.position,
-   raw:rawFeet.map(f=>f.position),rawRotations:rawFeet.map(f=>f.rotation),
-   homes:legs.map(l=>root.localToWorld(l.home.clone())),
-   rotations:legs.map(l=>rootRotationForFeet.clone().multiply(l.rotation))});
+   raw:rawPosList,rawRotations:rawRotList,homes:vHomes,rotations:qLegRots});
   // Carry the cut through the hips. The feet keep the targets solved above,
   // so turning and driving the hips bends the knees instead of sliding him.
   const swing=swingBody.update(j,pose,dt);state.swing={...swing};
   if(swing.active){
-   const drive=new THREE.Vector3(swing.shift,-swing.drop,-swing.reach).applyQuaternion(rootRotationForFeet);
-   hips.position.copy(hips.parent.worldToLocal(hips.getWorldPosition(new THREE.Vector3()).add(drive)));hips.rotateY(swing.turn);root.updateMatrixWorld(true);
+   vDrive.set(swing.shift,-swing.drop,-swing.reach).applyQuaternion(qRootFeet);
+   hips.position.copy(hips.parent.worldToLocal(hips.getWorldPosition(vHip).add(vDrive)));hips.rotateY(swing.turn);root.updateMatrixWorld(true);
   }
   state.footError=0;state.footContacts=[];
   for(let i=0;i<legs.length;i++){
    if(!placedFeet&&!rawFeet[i].corrected&&!swing.active)continue;
-   const leg=legs[i],foot=placedFeet?.[i]||rawFeet[i],pole=new THREE.Vector3(0,0,-1).applyQuaternion(rootRotationForFeet);
+   const leg=legs[i],foot=placedFeet?.[i]||rawFeet[i];vPole.set(0,0,-1).applyQuaternion(qRootFeet);
    clearSole(leg,foot.position,foot.rotation);
-   state.footError=Math.max(state.footError,solveTwoBoneGrip(leg.upper,leg.lower,leg.foot,foot.position,pole,foot.rotation));
+   state.footError=Math.max(state.footError,solveTwoBoneGrip(leg.upper,leg.lower,leg.foot,foot.position,vPole,foot.rotation));
    state.footContacts[i]={planted:!!foot.planted,settling:!!foot.settling,target:foot.position.toArray()};
   }
   const acting=attackActing(j,pose);state.acting=acting;
@@ -140,21 +150,24 @@ export async function createTrimmerJoe(scene,materials){
   if(head){head.rotateY(-acting.yaw-swing.turn*.9);head.rotateX(pose.raised*.1-(acting.pitch+swing.pitch)*.6);head.rotateZ(-(acting.roll+swing.roll)*.65);if(j.phase==='search'&&!reduced)head.rotateY(Math.sin(j.age*.8)*.2);}
   tool.position.set(0,pose.height,-TRIMMER.pivotForward);tool.rotation.set(pose.pitch,-pose.angle,0,'YXZ');root.updateMatrixWorld(true);
   state.handError=0;state.handPositions=[];state.grips=[];
-  const rootRotation=root.getWorldQuaternion(new THREE.Quaternion()),toolRotation=tool.getWorldQuaternion(new THREE.Quaternion());
+  root.getWorldQuaternion(qRoot);tool.getWorldQuaternion(qTool);
   for(const arm of arms){
-   const g=arm.hold.hand,turn=toolRotation.clone().multiply(arm.align),rotation=turn.clone().multiply(arm.rest);
-   const grip=body.localToWorld(new THREE.Vector3(g[0],g[1],-g[2])).addScaledVector(arm.palm.clone().applyQuaternion(turn),-PALM),pole=new THREE.Vector3(arm.side*.8,-.4,.6).applyQuaternion(rootRotation);
-   state.handError=Math.max(state.handError,solveTwoBoneGrip(arm.upper,arm.lower,arm.hand,grip,pole,rotation));
-   state.handPositions.push(arm.hand.getWorldPosition(new THREE.Vector3()).toArray());state.grips.push(grip.toArray());
+   const g=arm.hold.hand;qTurn.copy(qTool).multiply(arm.align);qRot.copy(qTurn).multiply(arm.rest);
+   vPalm.copy(arm.palm).applyQuaternion(qTurn);
+   vGrip.set(g[0],g[1],-g[2]);body.localToWorld(vGrip).addScaledVector(vPalm,-PALM);vPole.set(arm.side*.8,-.4,.6).applyQuaternion(qRoot);
+   state.handError=Math.max(state.handError,solveTwoBoneGrip(arm.upper,arm.lower,arm.hand,vGrip,vPole,qRot));
+   state.handPositions.push(arm.hand.getWorldPosition(vTmp).toArray());state.grips.push(vGrip.toArray());
   }
-  state.footPositions=['FootL','FootR'].map(name=>root.worldToLocal(bones.get(name).getWorldPosition(new THREE.Vector3())).toArray());
-  const soundFeet=legs.map(l=>{const p=l.foot.getWorldPosition(new THREE.Vector3()),q=l.foot.getWorldQuaternion(new THREE.Quaternion());return {x:p.x,y:-p.z,height:soleHeight(l,p,q)};});
-  finish.bind(actor,root,arms);finish.update(r,soundFeet);
+  state.footPositions=['FootL','FootR'].map(name=>root.worldToLocal(bones.get(name).getWorldPosition(vTmp)).toArray());
+  const soundFeet=legs.map(l=>{l.foot.getWorldPosition(vTmp);l.foot.getWorldQuaternion(qTurn);return {x:vTmp.x,y:-vTmp.z,height:soleHeight(l,vTmp,qTurn)};});
+  finish.bind(actor,root,arms);finish.update(r,soundFeet);initialized=true;
   expressionRig.set(underGreenJoeExpression(r));state.expression=expressionRig.stats();
   footEvents.update({owner:r,time:r.time,body:j,feet:soundFeet,phase:j.phase,enabled:root.visible&&['playing','aftermath'].includes(r.mode)});
   state.footsteps=footEvents.stats();state.soleContacts=soundFeet;state.soleHeights=soundFeet.map(f=>Math.round(f.height*1e9)/1e9);
-  state.footPositions.forEach((p,i)=>{const height=Math.max(0,soundFeet[i].height),fade=Math.exp(-height*10);const center=root.worldToLocal(legs[i].foot.localToWorld(legs[i].soleCenter.clone()));footShadows[i].position.set(center.x,.004,center.z);footShadows[i].scale.set(.19+height*.12,.28+height*.12,1);footShadows[i].material.opacity=.34*fade;});state.contactShade=footShadows.map((mesh,i)=>({soleHeight:soundFeet[i].height,opacity:mesh.material.opacity,position:mesh.getWorldPosition(new THREE.Vector3()).toArray()}));state.headRotation=head?.getWorldQuaternion(new THREE.Quaternion()).toArray();
-  const endpoint=([x,forward])=>{const v=body.localToWorld(new THREE.Vector3(x,TRIMMER.bladeHeight,-forward));return {x:v.x,y:-v.z,height:v.y};};
+  state.footPositions.forEach((p,i)=>{const height=Math.max(0,soundFeet[i].height),fade=Math.exp(-height*10);vTmp.copy(legs[i].soleCenter);const center=root.worldToLocal(legs[i].foot.localToWorld(vTmp));footShadows[i].position.set(center.x,.004,center.z);footShadows[i].scale.set(.19+height*.12,.28+height*.12,1);footShadows[i].material.opacity=.34*fade;});
+  root.updateMatrixWorld(true);
+  state.contactShade=footShadows.map((mesh,i)=>({soleHeight:soundFeet[i].height,opacity:mesh.material.opacity,position:mesh.getWorldPosition(vTmp).toArray()}));state.headRotation=head?.getWorldQuaternion(qHead).toArray();
+  const endpoint=([x,forward])=>{vTmp.set(x,TRIMMER.bladeHeight,-forward);body.localToWorld(vTmp);return {x:vTmp.x,y:-vTmp.z,height:vTmp.y};};
   state.blade={near:endpoint(SCYTHE_CONTACT.near),far:endpoint(SCYTHE_CONTACT.far)};state.pose=j.phase;state.walkWeight=blend;state.turnHeading=j.yaw;
 
  },prepare(renderer){expressionRig.prepare(renderer);},shadowCasters(){const meshes=[];for(const group of [actor,tool])group.traverseVisible(o=>{if(o.isMesh)meshes.push(o);});return meshes;},drainFootsteps:()=>footEvents.drain(),inspectMeshPoints(){root.updateMatrixWorld(true);const points=[],point=new THREE.Vector3();for(const [group,kind]of [[actor,'body'],[tool,'weapon']])group.traverse(mesh=>{if(!mesh.isMesh||!mesh.visible)return;for(let i=0;i<mesh.geometry.attributes.position.count;i++){mesh.getVertexPosition(i,point).applyMatrix4(mesh.matrixWorld);points.push({kind,x:point.x,y:-point.z,height:point.y,radius:.012});}});return points;},stats:()=>({model:'joe-riding-pixel.glb',weapon:'grass-scythe',scythe:scythe.stats(),surfaces:finish.stats(),animated:!!action,grip:'two-bone IK',...state}),dispose(){expressionRig.dispose();finish.dispose();scythe.dispose();mixer.stopAllAction();footShadows.forEach(m=>m.material.dispose());root.traverse(o=>{o.geometry?.dispose();});root.removeFromParent();}};

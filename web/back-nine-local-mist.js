@@ -104,11 +104,13 @@ export function createBackNineLocalMist(camera){
 
     // A clear visibility floor keeps silhouettes and routes readable, even
     // when the two reservoir banks overlap in a grazing line of sight.
-    float hollowOpacity=min(.42,1.0-exp(-hollowDepth));
-    gl_FragColor.rgb=mix(gl_FragColor.rgb,hollowTint+hollowLight,hollowOpacity);
+    if(hollowDepth>0.0001){
+     float hollowOpacity=min(.42,1.0-exp(-hollowDepth));
+     gl_FragColor.rgb=mix(gl_FragColor.rgb,hollowTint+hollowLight,hollowOpacity);
+    }
    `);
   };
-  material.customProgramCacheKey=()=>key+'-back-nine-local-mist-v4';
+  material.customProgramCacheKey=()=>key+'-back-nine-local-mist-v5';
  }
  function update(run,reducedMotion=false,headlights=null){
   for(const [i,light]of [headlights?.player,headlights?.mower].entries()){

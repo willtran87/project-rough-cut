@@ -1,6 +1,6 @@
 import {createRun,step,snapshot,nearbyAction} from '../web/final-cut-sim.js';
 import {distance,PUMP,BELL,NOTE,SECTORS} from '../web/final-cut-course.js';
-import {ACCESS,POT_BUNKERS} from '../web/final-cut-arrival-layout.js';
+import {OVERLOOK_ACCESS,POT_BUNKERS} from '../web/final-cut-arrival-layout.js';
 import {FINAL_ROUTES} from '../web/final-cut-route-layout.js';
 import {basinById} from '../web/final-cut-basins.js';
 import {seesPlayer} from '../web/final-cut-ambush.js';
@@ -43,10 +43,11 @@ export function traverse({checkpoint=0,sprint=false,crouch=false,evidence=false,
   r=real;actions.length=kept[0];passes.length=kept[1];crossings.length=kept[2];observedPass=kept[3];observedCrossings=kept[4];return ok;
  };
  const attempt=(plans,label,limit=60*240)=>{
-  for(let waited=0;waited<limit;waited+=12){
+  const stride=visualLure?30:12;
+  for(let waited=0;waited<limit;waited+=stride){
    const plan=plans().find(rehearse);
    if(plan){if(plan()!==true)throw Error('Rehearsed plan diverged: '+label);return;}
-   tick({crouch},12);if(r.mode!=='playing')break;
+   tick({crouch},stride);if(r.mode!=='playing')break;
   }throw Error('No opportunity: '+label);
  };
  const waitFor=(done,fail,seconds,holdCrouch=crouch)=>{for(let n=0;n<seconds*60&&r.mode==='playing'&&!done();n++){if(fail())return false;tick({crouch:holdCrouch});}return done();};
@@ -54,10 +55,11 @@ export function traverse({checkpoint=0,sprint=false,crouch=false,evidence=false,
  const bustNearHydrant=useBunker=>()=>{
   if(r.basins.near.state==='spent')return r.mode==='playing';
   const b=basinById('near'),stage=r.stage,spot=hydrantStand(b);
-  walk(-5.5,13);walk(-4.4,17.8);walk(-2,18.3);walk(-2,20.6);walk(spot.x,spot.y);
+  if(r.player.y<17){walk(-5.5,13);walk(-4.4,17.8);}
+  walk(-2,18.3);walk(-2,20.6);walk(spot.x,spot.y);
   if(visualLure){
-   if(!waitFor(()=>seesPlayer(r)||r.rig.attack?.hydrant==='near',()=>false,8))return false;
-   tick({crouch},4);
+   if(!waitFor(()=>seesPlayer(r)||r.rig.attack?.hydrant==='near',()=>false,8,false))return false;
+   tick({crouch:false},4);
   }else{
    useAt({id:'valve-near',x:b.x,y:b.y});
   }
@@ -76,8 +78,8 @@ export function traverse({checkpoint=0,sprint=false,crouch=false,evidence=false,
   const b=basinById('far'),stage=r.stage,spot=hydrantStand(b);
   walk(-11,72);walk(spot.x,spot.y);
   if(visualLure){
-   if(!waitFor(()=>seesPlayer(r)||r.rig.attack?.hydrant==='far',()=>false,8))return false;
-   tick({crouch},4);
+   if(!waitFor(()=>seesPlayer(r)||r.rig.attack?.hydrant==='far',()=>false,8,false))return false;
+   tick({crouch:false},4);
   }else{
    useAt({id:'valve-far',x:b.x,y:b.y});
   }
@@ -89,7 +91,7 @@ export function traverse({checkpoint=0,sprint=false,crouch=false,evidence=false,
   if(!waitFor(()=>r.water>=.95,()=>false,6))return false;
   if(visualLure){
    walk(-5,74);
-   if(!waitFor(()=>r.rig.trapApproach&&r.rig.evidence==='observed player',()=>false,22))return false;
+   if(!waitFor(()=>r.rig.trapApproach&&r.rig.evidence==='observed player',()=>false,22,false))return false;
    walk(-8,84.5);
   }else{
    walk(BELL.x,BELL.y+.9);useAt(BELL);walk(-8,84.5);
@@ -98,20 +100,20 @@ export function traverse({checkpoint=0,sprint=false,crouch=false,evidence=false,
  };
 
  if(!checkpoint){
-  if(route!=='direct'){walk(-2,-15);walk(-2,-2);}
-  walk(-2,17.3);useAt(ACCESS);
-  walk(.4,18.3);walk(16,18.3);walk(16,13);walk(10,13);walk(8,13);useAt(PUMP);
+  if(route!=='direct'){walk(-2,-15);walk(-2,2.5);}
+  useAt(OVERLOOK_ACCESS);
+  let wait=0;while(r.arrival.gate<1&&wait++<6000)tick({crouch});if(r.arrival.gate<1)throw Error('Course access never opened');
+  walk(-2,18.3);walk(.4,18.3);walk(16,18.3);walk(16,13);walk(10,13);walk(8,13);useAt(PUMP);
   if(evidence){walk(11.5,13);useAt(NOTE);}
   walk(16,13);walk(16,18.3);walk(-2,18.3);
-  let wait=0;while(r.arrival.gate<1&&wait++<6000)tick({crouch});if(r.arrival.gate<1)throw Error('Course access never opened');
-  walk(-4.4,17.8);walk(-5.5,13);walk(BUNKER.x,BUNKER.y);
  }else{
   if(evidence&&!r.loadLimit){walk(11.5,13);useAt(NOTE);}
-  walk(16,13);walk(16,18.3);walk(-2,18.3);walk(-4.4,17.8);walk(-5.5,13);walk(BUNKER.x,BUNKER.y);
+  walk(16,13);walk(16,18.3);walk(-2,18.3);
  }
 
  if(r.basins.near.state!=='spent')attempt(()=>[bustNearHydrant(false),bustNearHydrant(true)],'near hydrant wing shear');
- walk(-5.5,13);walk(-4.4,17.8);walk(-2,18.3);
+ if(r.player.y<17){walk(-5.5,13);walk(-4.4,17.8);}
+ walk(-2,18.3);
  walk(-2,20.12);walk(-22.4,20.12);
  if(distract){
   tick({lookY:-r.player.pitch});let wait=0;

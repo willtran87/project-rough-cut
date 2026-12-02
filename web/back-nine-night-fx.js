@@ -26,7 +26,7 @@ export function createBackNineNightFx({scene,camera,software=false,lanterns=[],f
  // so path-lantern moths have crisp winged silhouettes at zero extra draw calls.
  const mothTexture=createBackNineMothTexture(),glowMesh=scene.getObjectByName('BackNineGlowSprites');
  const glowMoth=glowMesh?new THREE.InstancedBufferAttribute(new Float32Array(sprites.capacity*2),2):null;
- const touchedMothSlots=[];let spriteSlot=0;
+ const touchedMothSlots=[];let spriteSlot=0,hadMoths=0,mothsThisFrame=false;
  if(glowMesh&&glowMoth&&glowMesh.material?.fragmentShader?.includes('gl_FragColor=vec4(vGlowColor*falloff,1.0);')){
   glowMoth.setUsage(THREE.DynamicDrawUsage);glowMesh.geometry.setAttribute('glowMoth',glowMoth);
   glowMesh.material.uniforms.tMoth={value:mothTexture};
@@ -35,12 +35,12 @@ export function createBackNineNightFx({scene,camera,software=false,lanterns=[],f
    `if(vGlowMoth.x>0.5){float cs=cos(vGlowMoth.y),sn=sin(vGlowMoth.y);vec2 mu=vec2(vGlowUv.x*cs-vGlowUv.y*sn,vGlowUv.x*sn+vGlowUv.y*cs)*.5+.5;vec4 mp=(mu.x>=0.0&&mu.x<=1.0&&mu.y>=0.0&&mu.y<=1.0)?texture2D(tMoth,clamp(mu,.001,.999)):vec4(0.0);gl_FragColor=vec4(vGlowColor*mp.rgb*mp.a,1.0);}else gl_FragColor=vec4(vGlowColor*falloff,1.0);`);
   glowMesh.material.needsUpdate=true;
   const rawBegin=sprites.begin.bind(sprites),rawPush=sprites.push.bind(sprites),rawEnd=sprites.end.bind(sprites);
-  sprites.begin=()=>{while(touchedMothSlots.length){const k=touchedMothSlots.pop()*2;glowMoth.array[k]=glowMoth.array[k+1]=0;}spriteSlot=0;rawBegin();};
+  sprites.begin=()=>{let maxCleared=0;while(touchedMothSlots.length){const idx=touchedMothSlots.pop(),k=idx*2;if(idx+1>maxCleared)maxCleared=idx+1;glowMoth.array[k]=glowMoth.array[k+1]=0;}hadMoths=maxCleared;mothsThisFrame=false;spriteSlot=0;rawBegin();};
   sprites.push=(x,y,z,size,r,g,bl,alpha,aspect=1,lit=0,floor=0,near=0)=>{if(alpha>.002&&spriteSlot<sprites.capacity)spriteSlot++;rawPush(x,y,z,size,r,g,bl,alpha,aspect,lit,floor,near);};
-  sprites.end=sceneFog=>{if(spriteSlot)glowMoth.needsUpdate=true;rawEnd(sceneFog);};
+  sprites.end=sceneFog=>{const upCount=Math.max(mothsThisFrame?spriteSlot:0,hadMoths);if(upCount>0){glowMoth.clearUpdateRanges();glowMoth.addUpdateRange(0,upCount*2);glowMoth.needsUpdate=true;}rawEnd(sceneFog);};
  }
  function pushMoth(x,y,z,size,r,g,bl,alpha,flap=1,bank=0){
-  if(glowMoth&&alpha>.002&&spriteSlot<sprites.capacity){const idx=spriteSlot;touchedMothSlots.push(idx);glowMoth.array[idx*2]=1;glowMoth.array[idx*2+1]=bank;}
+  if(glowMoth&&alpha>.002&&spriteSlot<sprites.capacity){const idx=spriteSlot;touchedMothSlots.push(idx);mothsThisFrame=true;glowMoth.array[idx*2]=1;glowMoth.array[idx*2+1]=bank;}
   sprites.push(x,y,z,size*flap,r,g,bl,alpha,1/flap);
  }
  let halos=new Float32Array(0),mowerBody=null;

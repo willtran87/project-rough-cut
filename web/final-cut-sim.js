@@ -18,7 +18,7 @@ import {recordPlantTravel} from './final-cut-plant-contact.js?v=20261129-nowalls
 import {advanceWheelTravel,advanceWheelFilm} from './final-cut-wheel-travel.js';
 import {evidenceFields,restoreFacts,runFacts} from './final-cut-outcome.js';
 import {createArrival,arrivalSpawn,advanceArrival,arrivalSnapshot,upgradeArrivalMotion,openingSequenceActive} from './final-cut-arrival.js';
-import {ACCESS,OVERLOOK_ACCESS,OPENING_RIG} from './final-cut-arrival-layout.js';
+import {OVERLOOK_ACCESS,OPENING_RIG,groundHeight} from './final-cut-arrival-layout.js';
 import {BASINS,FAIRWAY_HYDRANTS,BASIN_TIMING,BREAKER} from './final-cut-basin-layout.js';
 import {createBasins,basinSnapshot,stageOf,swaleArmed,ruptureHydrant,advanceValveCrank,advanceBasins,basinUnder,valveActions,createBlackout,throwBreaker,breakerReady,blackedOut} from './final-cut-basins.js';
 import {ROAD_EXIT,EXIT_END,upgradeEndingMotion,createEnding,advanceEnding,restoreEnding,endingSnapshot,wreckFromSave,collapsePose} from './final-cut-ending.js';
@@ -75,7 +75,7 @@ export function nearbyAction(r){
  }
  if(r.mode!=='playing'||r.ballAim.active)return null;
  const stakes=r.arrival.open?TELEMETRY_STAKES.filter(s=>(r.telemetryCooldown?.[s.lane]||0)<=r.time):[];
- return [!r.arrival.requested&&OVERLOOK_ACCESS,!r.arrival.requested&&ACCESS,!r.pump&&PUMP,!r.loadLimit&&NOTE,BELL,...(r.arrival.open?valveActions(r):[]),r.arrival.open&&breakerReady(r)&&BREAKER,...stakes,...(r.ballCount<BALL_CAPACITY?BALL_BASKETS:[])].filter(Boolean).find(a=>{
+ return [!r.arrival.requested&&groundHeight(r.player)>=3.6&&OVERLOOK_ACCESS,!r.pump&&PUMP,!r.loadLimit&&NOTE,BELL,...(r.arrival.open?valveActions(r):[]),r.arrival.open&&breakerReady(r)&&BREAKER,...stakes,...(r.ballCount<BALL_CAPACITY?BALL_BASKETS:[])].filter(Boolean).find(a=>{
   const d=distance(r.player,a),angle=wrap(Math.atan2(a.x-r.player.x,a.y-r.player.y)-view);
   return d<=2.3&&(d<.5||Math.abs(angle)<1.05)&&lineClear(r.player,a);
  })||ballAction(r);
@@ -462,7 +462,7 @@ export function objective(r){
   return canOverride?'Reach the public road — or key the scoreboard override beside the exit gate first.':'Reach the public road';
  }
  if(!r.arrival.reached)return 'Follow the service walk up to the protected overlook.';
- if(!r.arrival.requested)return 'When ready, use a ROUND post (amber lamp) on the overlook or at the rail to start the final round.';
+ if(!r.arrival.requested)return r.player.y>6.5?'Return up the ramp to the overlook and use the ROUND post (amber lamp) to start the final round.':'When ready, use the ROUND post (amber lamp) on the overlook to start the final round.';
  if(!r.arrival.open)return 'Stay behind the rail. It opens after the first pass clears the walk.';
  if(!r.pump)return 'Cross behind the mower. Reach the pump shelter and prime the pump.';
  return hydrantObjective(r);
@@ -500,7 +500,7 @@ export function threat(r){
  if(j.phase==='disengage')return j.wingsBroken>=2?'TRACTOR BRAKING':'WINGS LIFTING · SAFE WAKE';
  if(j.phase==='align')return 'LINING UP ON APRON · WATCH HIS HEADLIGHTS';
  if(['announce','pass'].includes(j.phase))return `${j.phase==='announce'?'HEADLIGHTS LOCKED':'CUTTING'} · ${['NEAR','MIDDLE','FAR'][j.lane]} STRIP · ${side.toUpperCase()}`;
- if(j.phase==='waiting')return !r.arrival.reached?'SERVICE WALK · FOLLOW THE RAMP':r.arrival.requested?'JOE IS STARTING THE MACHINE · STAY BEHIND THE RAIL':'THE OVERLOOK IS SAFE · BEGIN WHEN READY';
+ if(j.phase==='waiting')return !r.arrival.reached?'SERVICE WALK · FOLLOW THE RAMP':r.arrival.requested?'JOE IS STARTING THE MACHINE · STAY BEHIND THE RAIL':r.player.y>6.5?'GATE LOCKED · USE THE OVERLOOK POST ABOVE':'THE OVERLOOK IS SAFE · BEGIN WHEN READY';
  if(j.phase==='reveal')return 'THE CUTTING WINGS ARE OPENING';
  return j.wingsBroken>=2?'TRACTOR WHIPPING AROUND':'SKID-TURNING ON FAIRWAY APRON';
 }

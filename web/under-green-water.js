@@ -112,30 +112,33 @@ export function createDrainWater(scene,waters,camera,{software=false,renderHeigh
     // reaches it and goes dark with that lamp. Long streaks run with the
     // surge, lace gathers against the retaining sides, and each outlet's
     // landing boils while its jet runs. The amount lingers as water recedes.
-    float foamBroad=drainFoamNoise(vec2(p.x*4.6+curl*.3,p.y*.85-drainTime*1.15));
-    float foamFine=drainFoamNoise(vec2(p.x*17.+foamBroad*3.6,p.y*3.1-drainTime*2.2));
-    float foamThread=smoothstep(.74,.95,1.-abs(2.*foamFine-1.));
-    float foamStreak=foamThread*smoothstep(.76-drainFoam*.27,.92-drainFoam*.22,foamBroad)*drainFoam;
-    float foamLace=(1.-smoothstep(.015,.15+foamBroad*.12,shoreDistance))*smoothstep(.42,.6,foamFine)*drainFoam;
-    float foamChurn=0.;
-    // Each landing boils: a bright rolling core, rings of foam that travel
-    // outward from it, and steep short ripples that scatter the lamp.
+    float foamStreak=0.,foamLace=0.,foamChurn=0.,foamWake=0.;
     vec2 drainWakeSlope=vec2(0.);
-    for(int i=0;i<DRAIN_JETS;i++){
-     vec2 spill=p-drainJets[i];float reach=length(spill)+.001,rough=reach+(foamFine-.5)*.3;
-     ${software?'foamChurn=max(foamChurn,1.-smoothstep(.04,.7,rough));':`float roll=.5+.5*sin(reach*15.-drainTime*8.5+foamBroad*6.+float(i)*2.1);
-     foamChurn=max(foamChurn,max(1.-smoothstep(.04,.34,rough),(1.-smoothstep(.2,.95,rough))*(.25+.75*roll*roll)));
-     drainWakeSlope+=spill/reach*cos(reach*13.-drainTime*9.+float(i)*1.3)*drainChurn*exp(-reach*1.5)*.3;`}
-    }
-    foamChurn*=drainChurn*(.6+.4*foamThread);
-    // Anything wading here radiates rings that bend the lamp reflections and
-    // drags a little broken foam with it: x/y is the wader in channel-local
-    // metres, z its eased disturbance. The player is first, Joe second.
-    float foamWake=0.;
-    for(int i=0;i<2;i++){
-     vec2 away=p-drainWakes[i].xy;float reach=length(away)+.001,disturbance=drainWakes[i].z;
-     drainWakeSlope+=away/reach*cos(reach*8.5-drainTime*6.5+float(i)*1.7)*disturbance*exp(-reach*.4)*smoothstep(.05,.4,reach)*.5;
-     foamWake=max(foamWake,disturbance*(1.-smoothstep(.3,1.7+foamBroad*.9,reach))*(.45+.55*foamThread));
+    if(drainFoam>1e-4||drainChurn>1e-4||drainWakes[0].z>1e-4||drainWakes[1].z>1e-4){
+     float foamBroad=drainFoamNoise(vec2(p.x*4.6+curl*.3,p.y*.85-drainTime*1.15));
+     float foamFine=drainFoamNoise(vec2(p.x*17.+foamBroad*3.6,p.y*3.1-drainTime*2.2));
+     float foamThread=smoothstep(.74,.95,1.-abs(2.*foamFine-1.));
+     if(drainFoam>1e-4){
+      foamStreak=foamThread*smoothstep(.76-drainFoam*.27,.92-drainFoam*.22,foamBroad)*drainFoam;
+      foamLace=(1.-smoothstep(.015,.15+foamBroad*.12,shoreDistance))*smoothstep(.42,.6,foamFine)*drainFoam;
+     }
+     if(drainChurn>1e-4){
+      for(int i=0;i<DRAIN_JETS;i++){
+       vec2 spill=p-drainJets[i];float reach=length(spill)+.001,rough=reach+(foamFine-.5)*.3;
+       ${software?'foamChurn=max(foamChurn,1.-smoothstep(.04,.7,rough));':`float roll=.5+.5*sin(reach*15.-drainTime*8.5+foamBroad*6.+float(i)*2.1);
+       foamChurn=max(foamChurn,max(1.-smoothstep(.04,.34,rough),(1.-smoothstep(.2,.95,rough))*(.25+.75*roll*roll)));
+       drainWakeSlope+=spill/reach*cos(reach*13.-drainTime*9.+float(i)*1.3)*drainChurn*exp(-reach*1.5)*.3;`}
+      }
+      foamChurn*=drainChurn*(.6+.4*foamThread);
+     }
+     for(int i=0;i<2;i++){
+      float disturbance=drainWakes[i].z;
+      if(disturbance>1e-4){
+       vec2 away=p-drainWakes[i].xy;float reach=length(away)+.001;
+       drainWakeSlope+=away/reach*cos(reach*8.5-drainTime*6.5+float(i)*1.7)*disturbance*exp(-reach*.4)*smoothstep(.05,.4,reach)*.5;
+       foamWake=max(foamWake,disturbance*(1.-smoothstep(.3,1.7+foamBroad*.9,reach))*(.45+.55*foamThread));
+      }
+     }
     }
     float drainFoamCover=clamp(max(max(foamStreak,foamLace*.7),max(foamChurn,foamWake)),0.,1.)*drainShoreWeight;
     diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.30,.32,.28),vec3(.66,.68,.62),foamChurn),drainFoamCover*.84);
@@ -322,6 +325,7 @@ export function createDrainWater(scene,waters,camera,{software=false,renderHeigh
      }
     }
     if(contact.kind==='joe'&&age<.7)for(let layer=0;layer<2;layer++){const veil=age/.7;composeBillboard(contact.x,currentHeight+.16+veil*(.3+layer*.42),-contact.y,contact.serial*2.399+layer*1.7,.5+veil*(1.5-layer*.6),.34+veil*(.6+layer*.5));froth.setMatrixAt(frothCount,mat4);frothPool.alphas.setX(frothCount++,Math.sin(Math.PI*veil**.6)**2*.75);}
+    let dropKind='',dropSerial=0,dropOx=0,dropOy=0,dropOh=0,dropPx=0,dropPy=0,dropPh=0,sawContactDrop=false;
     if(!reduced)for(let i=0;i<CONTACT_SPLASH_DROPS;i++){
      const sample=contactSplashSample(contact,i,r.time);if(!sample)continue;
      const surface=waterContactHeight(sample,waters,states,floodDepth);
@@ -331,8 +335,9 @@ export function createDrainWater(scene,waters,camera,{software=false,renderHeigh
      const footprint=sprayFootprint(sample.width,sample.length,depth,projectionY,pixelHeight);
      composeBillboard(sample.x,sample.height,pz,-Math.atan2(viewVelocity.x,viewVelocity.y),sample.width*footprint,sample.length*footprint);
      drops.setMatrixAt(count,mat4);dropPool.alphas.setX(count++,sample.alpha);
-     activeContactDrops++;lastContactDrop={kind:contact.kind,serial:contact.serial,origin:{x:contact.x,y:contact.y,height:contact.height},position:{x:sample.x,y:sample.y,height:sample.height}};
+     activeContactDrops++;sawContactDrop=true;dropKind=contact.kind;dropSerial=contact.serial;dropOx=contact.x;dropOy=contact.y;dropOh=contact.height;dropPx=sample.x;dropPy=sample.y;dropPh=sample.height;
     }
+    if(sawContactDrop)lastContactDrop={kind:dropKind,serial:dropSerial,origin:{x:dropOx,y:dropOy,height:dropOh},position:{x:dropPx,y:dropPy,height:dropPh}};
    }
    wakeLast[0]=r.player.x;wakeLast[1]=r.player.y;wakeLast[2]=r.joe.x;wakeLast[3]=r.joe.y;
    activeDrops=count;activeSplashes=splashes;activeRipples=ringCount;

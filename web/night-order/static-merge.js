@@ -12,7 +12,7 @@
 // group that held it, later moves, hides, changes material or is re-parented,
 // its whole cell is restored before the next frame is drawn.
 const SAFE_SHADERS=/^(onBeforeCompile\(|rough-cut-pixel-surfaces-v5-)/;
-const SAFE_PATCHES=/-course-lantern-field-v2[^ ]*$|-course-moon-rim-v1$/;
+const SAFE_PATCHES=/-course-lantern-field-v2[^ ]*$|-course-moon-rim-v\d+(?:-[^ ]+)?$/;
 
 export function createStaticMerge(THREE,root,{cell=32}={}){
  const plainCompile=THREE.Material.prototype.onBeforeCompile;
@@ -27,10 +27,10 @@ export function createStaticMerge(THREE,root,{cell=32}={}){
  const skipped={};const skip=r=>{skipped[r]=(skipped[r]||0)+1;return false;};
  const mergeable=o=>{
   if(!o.isMesh)return false;
-  if(o.isInstancedMesh||o.isSkinnedMesh)return skip('instanced');if(o.name)return skip('named');if(Array.isArray(o.material))return skip('multi');if(!safeMaterial(o.material))return skip('material');
+  if(o.isInstancedMesh||o.isSkinnedMesh)return skip('instanced');if(o.name)return skip('named');if(o.userData?.keepDynamic)return skip('dynamic');if(Array.isArray(o.material))return skip('multi');if(!safeMaterial(o.material))return skip('material');
   if(o.layers.mask!==1)return skip('layers');if(o.onBeforeRender!==plainRender)return skip('hook');if(o.morphTargetInfluences?.length)return skip('morph');
   const g=o.geometry;if(!g.attributes.position||g.attributes.tangent||g.morphAttributes?.position)return skip('attributes');if(g.drawRange.start!==0||g.drawRange.count!==Infinity)return skip('drawRange');
-  for(let q=o;q&&q!==root;q=q.parent){if(!q.visible)return skip('hidden');if(q!==o&&q.name)return skip('namedParent');}
+  for(let q=o;q&&q!==root;q=q.parent){if(!q.visible)return skip('hidden');if(q.userData?.keepDynamic)return skip('dynamicParent');if(q!==o&&q.name)return skip('namedParent');}
   return true;
  };
  const signature=g=>Object.keys(g.attributes).sort().map(n=>{const a=g.attributes[n];return n+':'+a.itemSize+':'+a.normalized+':'+a.array.constructor.name+':'+!!a.isInterleavedBufferAttribute;}).join('|')+(g.index?':i':':n');
