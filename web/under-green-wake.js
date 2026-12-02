@@ -23,9 +23,12 @@ export const drainWakeUniforms='uniform vec4 drainWakes[2];\n';
 export const drainWakeShader=(point,clock)=>`
    vec2 drainWakeSlope=vec2(0.);float drainWakeBow=0.;
    for(int i=0;i<2;i++){
-    vec2 away=${point}-drainWakes[i].xy;float reach=length(away)+.001,disturbance=drainWakes[i].z;
-    vec2 heading=vec2(cos(drainWakes[i].w),sin(drainWakes[i].w));float ahead=dot(away,heading)/reach;
-    drainWakeSlope+=away/reach*cos(reach*8.5-${clock}*6.5+float(i)*1.7)*disturbance*exp(-reach*.4)*smoothstep(.05,.4,reach)*.5;
-    float crest=disturbance*smoothstep(.35,.9,ahead)*exp(-pow((reach-2.3-.25*sin(${clock}*5.+ahead*9.))/.3,2.));
-    drainWakeBow=max(drainWakeBow,crest);drainWakeSlope+=away/reach*crest*.45;
+    float disturbance=drainWakes[i].z;
+    if(disturbance>1e-4){
+     vec2 away=${point}-drainWakes[i].xy;float reach=length(away)+.001;
+     vec2 heading=vec2(cos(drainWakes[i].w),sin(drainWakes[i].w));float ahead=dot(away,heading)/reach;
+     drainWakeSlope+=away/reach*cos(reach*8.5-${clock}*6.5+float(i)*1.7)*disturbance*exp(-reach*.4)*smoothstep(.05,.4,reach)*.5;
+     float crest=disturbance*smoothstep(.35,.9,ahead)*exp(-pow((reach-2.3-.25*sin(${clock}*5.+ahead*9.))/.3,2.));
+     drainWakeBow=max(drainWakeBow,crest);drainWakeSlope+=away/reach*crest*.45;
+    }
    }`;

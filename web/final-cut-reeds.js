@@ -3,6 +3,7 @@ import * as Art from './pixel-art.js';
 import {AMBUSH_REEDS,ambushTell} from './final-cut-ambush.js?v=20261201-review';
 import {createPlantContacts,plantContactGLSL} from './final-cut-plant-contact.js?v=20261129-nowalls1';
 import {createReedCulling} from './final-cut-reed-culling.js';
+import {optimizeShaderLightLoops} from './final-cut-light-cull.js';
 
 // Several narrow stems share each authored clump. Fixed, bent planes occupy a
 // real stand volume; neither the vegetation nor its shadows face the camera.
@@ -25,7 +26,7 @@ export function createAmbushReeds(scene,{cull=true}={}){
  let seed=0;
  for(const patch of [...AMBUSH_REEDS,...VISUAL_REED_EXTENSIONS]){
   const corridor=patch.id==='north'||patch.id==='south',spacing=patch.spacing||(corridor?.38:.48);
-  const faceCount=patch.visualOnly?2:3,rowSteps=patch.visualOnly?2:5,faceSpread=patch.visualOnly?1.57:1.71,widthBase=patch.visualOnly?.47:.40;
+  const faceCount=patch.visualOnly?2:3,rowSteps=patch.visualOnly?2:3,faceSpread=patch.visualOnly?1.57:1.71,widthBase=patch.visualOnly?.47:.40;
   const nx=Math.ceil(patch.w/spacing),ny=Math.ceil(patch.d/spacing);
   for(let y=0;y<ny;y++)for(let x=0;x<nx;x++){
    const id=seed++,px=patch.x-patch.w/2+(x+.5)*patch.w/nx+(random(id)-.5)*.19,py=patch.y-patch.d/2+(y+.5)*patch.d/ny+(random(id+1)-.5)*.19;
@@ -106,18 +107,28 @@ export function createAmbushReeds(scene,{cull=true}={}){
   shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
    float reedFrac=clamp(position.y/max(plantHeight,.001),0.0,1.0);
    float tip=reedFrac*reedFrac;
-   float nearCue=max(0.0,1.0-distance(reedRoot,reedCue.xy)/6.5)*reedCue.z;
-   float flutter=mix(sin(reedTime*19.0+reedRoot.x*2.7+reedRoot.y)*.72+sin(reedTime*7.0)*.3,.28,reedReduced);
-   transformed.x+=tip*(sin(reedRoot.y*.13+reedRoot.x*.17+reedTime*.8)*.065*(1.0-reedReduced)+nearCue*flutter);
-   transformed.z+=tip*nearCue*cos(reedTime*13.0+reedRoot.y)*.55*(1.0-reedReduced);
-   float contact=plantRecovery(reedTime-plantHit.z);
-   transformed.xz+=plantHit.xy*tip*contact*min(2.0,plantHeight*.55);
-   transformed.y-=tip*contact*plantHeight*.12;
+   if(reedReduced<.5)transformed.x+=tip*sin(reedRoot.y*.13+reedRoot.x*.17+reedTime*.8)*.065;
+   if(reedCue.z>0.0){
+    vec2 cueDelta=reedRoot-reedCue.xy;
+    float cueDist2=dot(cueDelta,cueDelta);
+    if(cueDist2<42.25){
+     float nearCue=(1.0-sqrt(cueDist2)/6.5)*reedCue.z;
+     float flutter=mix(sin(reedTime*19.0+reedRoot.x*2.7+reedRoot.y)*.72+sin(reedTime*7.0)*.3,.28,reedReduced);
+     transformed.x+=tip*nearCue*flutter;
+     transformed.z+=tip*nearCue*cos(reedTime*13.0+reedRoot.y)*.55*(1.0-reedReduced);
+    }
+   }
+   if(plantHit.z>-500.0){
+    float contact=plantRecovery(reedTime-plantHit.z);
+    transformed.xz+=plantHit.xy*tip*contact*min(2.0,plantHeight*.55);
+    transformed.y-=tip*contact*plantHeight*.12;
+   }
   `);
  };
  const material=new THREE.MeshLambertMaterial({map:atlas,vertexColors:true,alphaTest:.30,side:THREE.DoubleSide});
  material.onBeforeCompile=shader=>{
   animate(shader);
+  optimizeShaderLightLoops(shader);
   shader.vertexShader='varying float vReedTip;\n'+shader.vertexShader.replace('float tip=reedFrac*reedFrac;','vReedTip=reedFrac; float tip=reedFrac*reedFrac;');
   shader.fragmentShader='varying float vReedTip;\n'+shader.fragmentShader;
   shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
@@ -137,8 +148,8 @@ export function createAmbushReeds(scene,{cull=true}={}){
    outgoingLight=reedShade*reedShade;
    #include <opaque_fragment>`);
  };
- material.customProgramCacheKey=()=> 'final-cut-authored-reeds-v3';
- const depth=new THREE.MeshDepthMaterial({map:atlas,alphaTest:.30,depthPacking:THREE.RGBADepthPacking,side:THREE.DoubleSide});depth.onBeforeCompile=animate;depth.customProgramCacheKey=()=> 'final-cut-authored-reed-depth-v1';
+ material.customProgramCacheKey=()=> 'final-cut-authored-reeds-v4-lc';
+ const depth=new THREE.MeshDepthMaterial({map:atlas,alphaTest:.30,depthPacking:THREE.RGBADepthPacking,side:THREE.DoubleSide});depth.onBeforeCompile=animate;depth.customProgramCacheKey=()=> 'final-cut-authored-reed-depth-v2';
  const mesh=new THREE.Mesh(geometry,material);mesh.receiveShadow=true;mesh.castShadow=true;mesh.customDepthMaterial=depth;mesh.name='AmbushReedScreens';scene.add(mesh);
  const culling=cull?createReedCulling(mesh,sections,plants):null;
  let lastTell=null,lastRun=null;

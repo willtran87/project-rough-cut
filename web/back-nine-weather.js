@@ -18,31 +18,37 @@ export function finishWetSheen(material,lamps,time,amount=1){
   shader.fragmentShader='uniform float wetTime;varying vec3 vWetPoint;\n'+lampGLSL+'float wetHash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
    {
     vec3 wetEye=normalize(cameraPosition-vWetPoint);
-    vec2 wetTexel=floor(vWetPoint.xz*24.0);
-    float wetGrain=wetHash(wetTexel);
     // Broad shallow films & pooled asphalt lenses: patchy storm sheen, never uniform gloss.
     float filmNoise=.5+.3*sin(vWetPoint.x*.9+sin(vWetPoint.z*.6))+.2*sin(vWetPoint.z*1.3-vWetPoint.x*.4);
     float wetFilm=smoothstep(.30,.70,filmNoise);
     float wetPool=smoothstep(.64,.84,filmNoise);
-    vec3 wetNormal=normalize(vec3((wetGrain-.5)*mix(.22,.07,wetPool),1.0,(wetHash(wetTexel+7.3)-.5)*mix(.22,.07,wetPool)));
     float wetGrazing=pow(1.0-max(wetEye.y,0.0),4.4);
     vec3 wetLight=vec3(.038,.058,.074)*wetGrazing*(.32+.68*wetFilm)*(1.0+.45*wetPool);
-    // Pixel raindrop twinkles and expanding puddle splash rings when storm clock advances.
-    float wetTwinkle=step(.988,wetHash(wetTexel+floor(wetTime*5.0)*.61));
-    vec2 ringCell=floor(vWetPoint.xz*1.6),ringLocal=fract(vWetPoint.xz*1.6)-.5;
-    float ringSeed=wetHash(ringCell),ringPhase=fract(wetTime*.85+ringSeed);
-    float splashRing=wetPool*step(.55,ringSeed)*step(abs(length(ringLocal)-ringPhase*.38),.032)*(1.0-ringPhase)*step(.001,wetTime);
-    wetLight+=vec3(.042,.062,.075)*splashRing;
+    float splashRing=0.0;
+    if(wetPool>0.0&&wetTime>.001){
+     vec2 ringCell=floor(vWetPoint.xz*1.6),ringLocal=fract(vWetPoint.xz*1.6)-.5;
+     float ringSeed=wetHash(ringCell);
+     if(ringSeed>=.55){
+      float ringPhase=fract(wetTime*.85+ringSeed);
+      splashRing=wetPool*step(abs(length(ringLocal)-ringPhase*.38),.032)*(1.0-ringPhase);
+      wetLight+=vec3(.042,.062,.075)*splashRing;
+     }
+    }
+    vec2 wetTexel=floor(vWetPoint.xz*24.0);
+    bool hasWetNormal=false;vec3 wetNormal=vec3(0.0,1.0,0.0);
+    bool hasWetTwinkle=false;float wetTwinkle=0.0;
     for(int i=0;i<2;i++){
      vec3 toLamp;float reach=glowLampReach(i,vWetPoint,toLamp);if(reach<=0.0)continue;
+     if(!hasWetNormal){hasWetNormal=true;float wetGrain=wetHash(wetTexel);wetNormal=normalize(vec3((wetGrain-.5)*mix(.22,.07,wetPool),1.0,(wetHash(wetTexel+7.3)-.5)*mix(.22,.07,wetPool)));}
+     if(!hasWetTwinkle){hasWetTwinkle=true;wetTwinkle=step(.988,wetHash(wetTexel+floor(wetTime*5.0)*.61));}
      float streak=pow(max(dot(wetNormal,normalize(toLamp+wetEye)),0.0),mix(38.0,64.0,wetPool));
      wetLight+=glowLampColor[i]*reach*(streak*(1.55+.85*wetPool)*(.35+.65*wetFilm)+wetTwinkle*.42+splashRing*.55);
     }
-    ${practical?'wetLight+=practicalDiffuse*(.4*wetFilm+.15)+vec3(1.0,.8,.5)*dot(practicalDiffuse,vec3(.3,.6,.1))*wetTwinkle*2.0;':''}
+    ${practical?`float pracLum=dot(practicalDiffuse,vec3(.3,.6,.1));if(pracLum>0.00001){if(!hasWetTwinkle)wetTwinkle=step(.988,wetHash(wetTexel+floor(wetTime*5.0)*.61));wetLight+=practicalDiffuse*(.4*wetFilm+.15)+vec3(1.0,.8,.5)*pracLum*wetTwinkle*2.0;}`:''}
     outgoingLight+=wetLight*${amount.toFixed(2)};
    }
    #include <opaque_fragment>`);
  };
- material.customProgramCacheKey=()=>key+'-back-nine-wet-sheen-v1-'+amount.toFixed(2);material.needsUpdate=true;
+ material.customProgramCacheKey=()=>key+'-back-nine-wet-sheen-v2-'+amount.toFixed(2);material.needsUpdate=true;
  return true;
 }

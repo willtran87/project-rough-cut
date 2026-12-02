@@ -36,6 +36,7 @@ export function createIrrigationArt({scene,map,materials,put,box,cylinder,wetMas
    vec2 floodPixel=floor(vFloodPoint.xz*32.0)/32.0;
    float radial=length(vFloodLocal);
    ${floodShoreGLSL}
+   if(diffuseColor.a<.001)discard;
    float waterCover=clamp(vFloodPocket,.25,1.0)*shore;
    vec3 submerged=texture2D(map,vFloodPoint.xz/4.4).rgb;
    // Saturated blades remain readable under shallow water. The bank changes
@@ -43,49 +44,57 @@ export function createIrrigationArt({scene,map,materials,put,box,cylinder,wetMas
    diffuseColor.rgb=(submerged*2.05+vec3(.018))*mix(vec3(.23,.23,.14),vec3(.11,.20,.20),shore);
   `);
   s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`
-   vec4 jet=vFloodZone<.5?floodJet[0]:(vFloodZone<1.5?floodJet[1]:floodJet[2]);
-   // Metres from the head, snapped to the turf's texel grid.
-   vec2 pm=floor(vFloodLocal*jet.w*32.0+.5)/32.0;
-   vec2 slope=vec2(0.0);float crest=0.0;
-   // A train of rings is born along the arc the jet has just swept.
-   for(int k=0;k<FLOOD_RINGS;k++){
-    float age=fract(floodTime*.42+float(k)/float(FLOOD_RINGS));
-    float swept=jet.x-age*3.214;
-    vec2 d=pm-vec2(sin(swept),-cos(swept))*jet.y*jet.w;
-    float dist=length(d)+.001,u=(dist-.12-age*3.5)*3.0,g=exp(-u*u)*(1.0-age)*(1.0-age)*jet.z*1.4;
-    crest+=g;slope-=d/dist*(u*g*6.0);
-   }
-   // Falling mist dimples the rest of the pool; wind keeps it restless.
-   vec2 cell=floor(pm/1.6);float seed=floodHash(cell+vFloodZone*17.0),dimpleClock=floodTime*(.45+seed*.3)+seed*7.0,dimpleAge=fract(dimpleClock);
-   vec2 dd=(fract(pm/1.6)-.5-(vec2(floodHash(cell+3.1),floodHash(cell+7.7))-.5)*.4)*1.6;
-   float dimple=length(dd)+.001,du=(dimple-dimpleAge*.5)*9.0,dg=exp(-du*du)*(1.0-dimpleAge)*.5*(.35+.65*jet.z)*step(.5,fract(seed*5.3+floor(dimpleClock)*.37));
-   crest+=dg*.6;slope-=dd/dimple*(du*dg*6.3);
-   float w1=dot(pm,vec2(2.3,1.1))+floodTime*1.9,w2=dot(pm,vec2(-1.3,2.7))-floodTime*1.4;
-   slope+=(vec2(2.3,1.1)*cos(w1)+vec2(-1.3,2.7)*cos(w2))*.05;
-   if(floodWake.z>0.0){
-    vec2 wd=floodPixel-floodWake.xy;float wl=length(wd)+.001,wp=wl*4.2-floodTime*8.5,wa=floodWake.z*exp(-wl*.42)*smoothstep(.5,1.3,wl);
-    crest+=max(0.0,sin(wp))*wa*1.6;slope+=wd/wl*cos(wp)*wa*3.2;
-   }
-   vec3 rippleNormal=normalize(vec3(-slope.x*.22,1.0,-slope.y*.22)),toEye=normalize(cameraPosition-vFloodPoint);
-   float fresnel=.04+.96*pow(1.0-max(dot(rippleNormal,toEye),0.0),4.0);
-   // The mirrored storm sky brightens toward the horizon.
-   vec3 sky=mix(vec3(.040,.062,.074),vec3(.012,.021,.030),clamp(reflect(-toEye,rippleNormal).y*1.7,0.0,1.0));
-   // Ripple faces turned toward a lamp catch it; a few texels glitter.
-   float twinkle=step(.992,floodHash(floodPixel*32.0+floor(floodTime*7.0)*.37));
-   vec3 lampGlow=vec3(0.0),lampWash=vec3(0.0);
-   for(int i=0;i<2;i++){
-    vec3 toLamp;float reach=glowLampReach(i,vFloodPoint,toLamp);if(reach<=0.0)continue;
-    float facing=max(dot(rippleNormal,toLamp),0.0)-max(toLamp.y,0.0);
-    float spec=pow(max(dot(rippleNormal,normalize(toLamp+toEye)),0.0),56.0);
-    lampGlow+=glowLampColor[i]*reach*(max(facing,0.0)*.55+spec*1.6+crest*.05);lampWash+=glowLampColor[i]*reach;
-   }
    outgoingLight=max(outgoingLight,diffuseColor.rgb*vec3(.34,.40,.43));
-   outgoingLight=mix(outgoingLight,outgoingLight*.56+sky*fresnel*1.6,waterCover*.7);
-   outgoingLight+=(crest*vec3(.010,.017,.020)+lampGlow)*waterCover+lampWash*twinkle*.5*max(waterCover,dampFringe*.6);
+   float crest=0.0,fresnel=0.0;vec3 sky=vec3(0.0),lampGlow=vec3(0.0),lampWash=vec3(0.0);
+   if(waterCover>0.0001){
+    vec4 jet=vFloodZone<.5?floodJet[0]:(vFloodZone<1.5?floodJet[1]:floodJet[2]);
+    // Metres from the head, snapped to the turf's texel grid.
+    vec2 pm=floor(vFloodLocal*jet.w*32.0+.5)/32.0;
+    vec2 slope=vec2(0.0);
+    // A train of rings is born along the arc the jet has just swept.
+    if(jet.z>0.0001){
+     for(int k=0;k<FLOOD_RINGS;k++){
+      float age=fract(floodTime*.42+float(k)/float(FLOOD_RINGS));
+      float swept=jet.x-age*3.214;
+      vec2 d=pm-vec2(sin(swept),-cos(swept))*jet.y*jet.w;
+      float dist=length(d)+.001,u=(dist-.12-age*3.5)*3.0,g=exp(-u*u)*(1.0-age)*(1.0-age)*jet.z*1.4;
+      crest+=g;slope-=d/dist*(u*g*6.0);
+     }
+    }
+    // Falling mist dimples the rest of the pool; wind keeps it restless.
+    vec2 cell=floor(pm/1.6);float seed=floodHash(cell+vFloodZone*17.0),dimpleClock=floodTime*(.45+seed*.3)+seed*7.0,dimpleAge=fract(dimpleClock);
+    vec2 dd=(fract(pm/1.6)-.5-(vec2(floodHash(cell+3.1),floodHash(cell+7.7))-.5)*.4)*1.6;
+    float dimple=length(dd)+.001,du=(dimple-dimpleAge*.5)*9.0,dg=exp(-du*du)*(1.0-dimpleAge)*.5*(.35+.65*jet.z)*step(.5,fract(seed*5.3+floor(dimpleClock)*.37));
+    crest+=dg*.6;slope-=dd/dimple*(du*dg*6.3);
+    float w1=dot(pm,vec2(2.3,1.1))+floodTime*1.9,w2=dot(pm,vec2(-1.3,2.7))-floodTime*1.4;
+    slope+=(vec2(2.3,1.1)*cos(w1)+vec2(-1.3,2.7)*cos(w2))*.05;
+    if(floodWake.z>0.0){
+     vec2 wd=floodPixel-floodWake.xy;float wl=length(wd)+.001,wp=wl*4.2-floodTime*8.5,wa=floodWake.z*exp(-wl*.42)*smoothstep(.5,1.3,wl);
+     crest+=max(0.0,sin(wp))*wa*1.6;slope+=wd/wl*cos(wp)*wa*3.2;
+    }
+    vec3 rippleNormal=normalize(vec3(-slope.x*.22,1.0,-slope.y*.22)),toEye=normalize(cameraPosition-vFloodPoint);
+    fresnel=.04+.96*pow(1.0-max(dot(rippleNormal,toEye),0.0),4.0);
+    // The mirrored storm sky brightens toward the horizon.
+    sky=mix(vec3(.040,.062,.074),vec3(.012,.021,.030),clamp(reflect(-toEye,rippleNormal).y*1.7,0.0,1.0));
+    for(int i=0;i<2;i++){
+     vec3 toLamp;float reach=glowLampReach(i,vFloodPoint,toLamp);if(reach<=0.0)continue;
+     float facing=max(dot(rippleNormal,toLamp),0.0)-max(toLamp.y,0.0);
+     float spec=pow(max(dot(rippleNormal,normalize(toLamp+toEye)),0.0),56.0);
+     lampGlow+=glowLampColor[i]*reach*(max(facing,0.0)*.55+spec*1.6+crest*.05);lampWash+=glowLampColor[i]*reach;
+    }
+    outgoingLight=mix(outgoingLight,outgoingLight*.56+sky*fresnel*1.6,waterCover*.7);
+    outgoingLight+=(crest*vec3(.010,.017,.020)+lampGlow)*waterCover;
+   }else if(dampFringe>0.001){
+    for(int i=0;i<2;i++){vec3 toLamp;float reach=glowLampReach(i,vFloodPoint,toLamp);if(reach>0.0)lampWash+=glowLampColor[i]*reach;}
+   }
+   if(lampWash!=vec3(0.0)){
+    float twinkle=step(.992,floodHash(floodPixel*32.0+floor(floodTime*7.0)*.37));
+    outgoingLight+=lampWash*twinkle*.5*max(waterCover,dampFringe*.6);
+   }
    #include <opaque_fragment>
   `);
  };
- waterMaterial.customProgramCacheKey=()=> 'back-nine-submerged-turf-shore-v5-ripples'+(software?'-5':'-10');
+ waterMaterial.customProgramCacheKey=()=> 'back-nine-submerged-turf-shore-v6-ripples'+(software?'-5':'-10');
  if(turfConditionMaps)finishTurfCondition(waterMaterial,turfConditionMaps.dry,turfConditionMaps.soil,turfConditionMaps.field,'texture2D(map,vFloodPoint.xz/4.4).rgb');
  const water=[],heads=[],geometry=new THREE.BoxGeometry(.16,.065,.085);
  for(const [zone,w]of COURSE.wet.entries()){
@@ -165,10 +174,11 @@ export function createIrrigationArt({scene,map,materials,put,box,cylinder,wetMas
    }
   }
   drops.count=count;drops.visible=count>0;rings.count=splashes;rings.visible=splashes>0;
-  if(count)drops.instanceMatrix.needsUpdate=true;if(splashes)rings.instanceMatrix.needsUpdate=true;
+  if(count){drops.instanceMatrix.clearUpdateRanges();drops.instanceMatrix.addUpdateRange(0,count*16);drops.instanceMatrix.needsUpdate=true;}
+  if(splashes){rings.instanceMatrix.clearUpdateRanges();rings.instanceMatrix.addUpdateRange(0,splashes*16);rings.instanceMatrix.needsUpdate=true;}
  }
  return {update,stats:()=>({active,visible,boosted,drops:drops.count-mist,mist,mistCapacity:48,dropCapacity:96,veil,veilCapacity:72,shaderRings:software?5:10,ripples:rings.count,rippleCapacity:24,clock,waterVisible:water.map(m=>m.visible),heads:heads.map(h=>({height:h.position.y,yaw:h.rotation.y}))}),
-  warm(){water.forEach(m=>m.visible=true);drops.visible=rings.visible=true;drops.count=rings.count=1;dummy.position.set(0,-10,0);dummy.scale.setScalar(1);dummy.updateMatrix();drops.setMatrixAt(0,dummy.matrix);rings.setMatrixAt(0,dummy.matrix);},
+  warm(){water.forEach(m=>m.visible=true);drops.visible=rings.visible=true;drops.count=rings.count=1;dummy.position.set(0,-10,0);dummy.scale.setScalar(1);dummy.updateMatrix();drops.setMatrixAt(0,dummy.matrix);rings.setMatrixAt(0,dummy.matrix);drops.instanceMatrix.needsUpdate=rings.instanceMatrix.needsUpdate=true;},
   dispose(){water.forEach(m=>{scene.remove(m);m.geometry.dispose();});heads.forEach(h=>scene.remove(h));scene.remove(drops,rings);drops.dispose();rings.dispose();geometry.dispose();dropGeometry.dispose();ringGeometry.dispose();waterMaterial.dispose();dropMaterial.dispose();ringMaterial.dispose();}
  };
 }

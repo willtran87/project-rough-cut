@@ -19,7 +19,7 @@ export function finishHeadlightGround(material,optimize=false){
     float lampD2=dot(lampDelta,lampDelta),lampAxis=dot(lampDelta,spotLight.direction);
     float lampRange2=spotLight.distance*spotLight.distance;
     directLight.visible=false;directLight.color=vec3(0.0);directLight.direction=vec3(0.0);
-    if(lampD2<lampRange2 && lampAxis>0.0 && lampAxis*lampAxis>lampD2*spotLight.coneCos*spotLight.coneCos){
+    if(spotLight.color!=vec3(0.0) && lampD2<lampRange2 && lampAxis>0.0 && lampAxis*lampAxis>lampD2*spotLight.coneCos*spotLight.coneCos){
      float lampInverse=inversesqrt(max(.000001,lampD2));
      float lampCone=smoothstep(spotLight.coneCos,spotLight.penumbraCos,lampAxis*lampInverse);
      float lampEdge=1.0-lampD2*lampD2/(lampRange2*lampRange2);
@@ -39,7 +39,7 @@ export function finishHeadlightGround(material,optimize=false){
   source=source.slice(0,start)+spot+source.slice(end);
   shader.fragmentShader=source.replace('vec3 geometryPosition =','vec3 backNineHeadlightDiffuse=vec3(0.0);\nvec3 geometryPosition =').replace(floor,'outgoingLight=max(outgoingLight-backNineHeadlightDiffuse,diffuseColor.rgb*vec3(.34,.40,.43))+backNineHeadlightDiffuse;');
  };
- material.customProgramCacheKey=()=>key+'-headlight-ground-v1'+(optimize?'-finite-spots-v1':'');
+ material.customProgramCacheKey=()=>key+'-headlight-ground-v1'+(optimize?'-finite-spots-v2':'');
 }
 
 function createCartDrizzleConesGeometry(){
@@ -134,7 +134,7 @@ export function createBackNineHeadlights(scene,cover,{software=false}={}){
    const mesh=new THREE.Mesh(torchGeometry,m);mesh.position.set(x,y,z);mesh.scale.set(sx,sy,sz);torch.add(mesh);
   }
   torch.name='RunnerWorkLight';runner.attachUpperBody(torch);
- },addCaster(object){shadows.forEach(s=>s.addCaster(object));},stats:()=>({player:describe(player),mower:describe(mower),shadows:shadows.map(s=>s.stats())}),dispose(){shadows.forEach(s=>s.dispose());if(drizzleCones){drizzleCones.removeFromParent();drizzleGeometry.dispose();drizzleMaterial.dispose();}torch.removeFromParent();torchGeometry.dispose();scene.remove(player,player.target,mower,mower.target);}};
+ },addCaster(object){shadows.forEach(s=>s.addCaster(object));},warm(renderer,camera){shadows.forEach(s=>s.warm(renderer,camera));},stats:()=>({player:describe(player),mower:describe(mower),shadows:shadows.map(s=>s.stats())}),dispose(){shadows.forEach(s=>s.dispose());if(drizzleCones){drizzleCones.removeFromParent();drizzleGeometry.dispose();drizzleMaterial.dispose();}torch.removeFromParent();torchGeometry.dispose();scene.remove(player,player.target,mower,mower.target);}};
 }
 function describe(light){return {position:light.position.toArray(),target:light.target.position.toArray(),intensity:light.intensity,range:light.distance,angle:light.angle,penumbra:light.penumbra};}
 
@@ -152,11 +152,12 @@ export function createLampShadow(scene,light,cover,layer){
   if(light.intensity<=0){active=false;light.shadow.needsUpdate=false;return;}
   let moved=false;
   for(const c of moving){c.object.updateWorldMatrix(true,false);if(!c.matrix.equals(c.object.matrixWorld)){c.matrix.copy(c.object.matrixWorld);moved=true;}}
-  // Include orientation, cone/range and moving doors. No refresh merely for
-  // time/intensity changes; no temporal lag when turning the steering wheel.
+  // Include orientation, cone/range and moving doors. Sub-texel hysteresis
+  // skips 1mm idle breathing/spring residuals while same-tick poses refresh immediately.
   light.shadow.updateMatrices(light);
   const camera=light.shadow.camera;
-  if(!active||moved||time<lastTime||!lastPosition.equals(light.position)||!lastTarget.equals(light.target.position)||!previous.equals(camera.projectionMatrix)){
+  const poseMoved=time===lastTime?(!lastPosition.equals(light.position)||!lastTarget.equals(light.target.position)):(lastPosition.distanceToSquared(light.position)>4e-4||lastTarget.distanceToSquared(light.target.position)>2.5e-3);
+  if(!active||moved||time<lastTime||poseMoved||!previous.equals(camera.projectionMatrix)){
    const frustum=light.shadow.getFrustum();
    for(const p of parts)p.visible=p.bounds.distanceToPoint(light.position)<=light.distance+.05&&frustum.intersectsBox(p.bounds);
    uploaded+=compactVisibleIndices(geometry,parts,cover.indices);
@@ -164,5 +165,11 @@ export function createLampShadow(scene,light,cover,layer){
   }
   lastTime=time;
  }
- return {update,addCaster(object){object.traverse(o=>{if(o.isMesh){o.layers.enable(layer);o.castShadow=true;}});moving.push({object,matrix:new THREE.Matrix4()});},stats:()=>({updates,submittedTriangles:geometry.drawRange.count/3,indexValuesUploaded:uploaded,size:256}),dispose(){for(const c of moving)c.object.traverse(o=>o.layers.disable(layer));mesh.removeFromParent();geometry.dispose();material.dispose();light.shadow.dispose();}};
+ function warm(renderer,camera){
+  const viewport=renderer.getViewport(new THREE.Vector4()),scissor=renderer.getScissor(new THREE.Vector4()),test=renderer.getScissorTest(),saved=[],savedInt=light.intensity;
+  for(const c of moving)c.object.traverse(o=>{if(o.isMesh){saved.push([o,o.frustumCulled]);o.frustumCulled=false;}});
+  try{renderer.setViewport(0,0,1,1);renderer.setScissor(0,0,1,1);renderer.setScissorTest(true);if(light.intensity<=0)light.intensity=1;light.shadow.needsUpdate=true;renderer.render(scene,camera);}
+  finally{light.intensity=savedInt;for(const [o,culled]of saved)o.frustumCulled=culled;active=false;lastPosition.set(Infinity,0,0);renderer.setViewport(viewport);renderer.setScissor(scissor);renderer.setScissorTest(test);}
+ }
+ return {update,warm,addCaster(object){object.traverse(o=>{if(o.isMesh){o.layers.enable(layer);o.castShadow=true;}});moving.push({object,matrix:new THREE.Matrix4()});},stats:()=>({updates,submittedTriangles:geometry.drawRange.count/3,indexValuesUploaded:uploaded,size:256}),dispose(){for(const c of moving)c.object.traverse(o=>o.layers.disable(layer));mesh.removeFromParent();geometry.dispose();material.dispose();light.shadow.dispose();}};
 }

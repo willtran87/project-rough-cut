@@ -1,4 +1,5 @@
 import {pavingShader} from './final-cut-paving.js';
+import {optimizeShaderLightLoops} from './final-cut-light-cull.js';
 // Fixed metre-scale projection for the course's instanced structural pieces.
 // Coordinates stop at the instance's parent: moving furniture carries its grain.
 // Dominant-face projection uses one texture read, keeping the pixel edges crisp.
@@ -8,6 +9,7 @@ export function finishCourseSurfaces(materials){
   const material=materials[name],previous=material.onBeforeCompile,turf=['grass','stripe','rough'].includes(name);
   material.onBeforeCompile=shader=>{
    previous(shader);
+   optimizeShaderLightLoops(shader);
    const timberVaryings=name==='wood'?'varying vec3 vTimberEnd;\nvarying float vTimberSeed;\n':'';
    shader.vertexShader=timberVaryings+'varying vec2 vCourseUv;\n'+shader.vertexShader;
    if(name==='path')shader.vertexShader='varying vec3 vPavingPoint; varying float vPavingTop;\n'+shader.vertexShader;
@@ -89,7 +91,7 @@ export function finishCourseSurfaces(materials){
     diffuseColor.rgb=pow(max(diffuseColor.rgb,vec3(0.0)),vec3(${turf?'.72':'.7'}));`);
    shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>','vec3 pixelShade=floor(sqrt(max(outgoingLight,vec3(0.0)))*48.0+.5)/48.0;\noutgoingLight=pixelShade*pixelShade;\n#include <opaque_fragment>');
   };
-  material.customProgramCacheKey=()=>`final-cut-metric-${name}-${metres}-${turf?'turf':'solid'}-10`;
+  material.customProgramCacheKey=()=>`final-cut-metric-${name}-${metres}-${turf?'turf':'solid'}-11-lc`;
  }
  return {...scales};
 }

@@ -11,8 +11,7 @@ export const BAY={x:33,y:17,w:7,d:6};
 // The opening machine waits on the course-side apron. Subsequent ambushes
 // still stage beyond x±30 behind the full-height, unchanged reed screens.
 export const OPENING_RIG={x:24.6,y:26,yaw:-Math.PI/2};
-export const ACCESS={id:'course-access',x:-3.5,y:17.3,label:'Open the final round · wait behind the rail'};
-// A second physical control lets the player watch deployment from elevation.
+// The sole physical round-start control sits at the top of the overlook ramp.
 export const OVERLOOK_ACCESS={id:'course-access',x:-3.5,y:4.1,label:'Begin final round · watch from the overlook'};
 export const ACCESS_GATE={x:-2,y:19.5,w:4,d:.12,h:1.1};
 export const ACCESS_FENCE=[{x:-14.5,y:19.5,w:21,d:.12,h:1.1},{x:12.5,y:19.5,w:25,d:.12,h:1.1}];

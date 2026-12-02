@@ -180,7 +180,7 @@ function paint(){
  if($('shell').dataset.opening!==String(openingCin))$('shell').dataset.opening=String(openingCin);
  if($('shell').dataset.reduced!==String(!!preferences.reducedMotion))$('shell').dataset.reduced=String(!!preferences.reducedMotion);
  // The screen edge tightens while the working rig is close; never in reduced motion.
- {const j=run.rig,near=active&&run.mode==='playing'&&!openingCin&&!preferences.reducedMotion&&j.phase!=='waiting'?clamp(1-(distance(run.player,j)-5)/11,0,1)*(j.speed>0?1:.35):0,level=Math.round(near*(.86+.14*Math.sin(run.time*9))*40);if(level!==edgeLevel){edgeLevel=level;$('edge').style.opacity=String(level/40);}}const arrival=active&&!!run.arrival.reached&&!run.arrival.requested;if(document.body.dataset.themeArrival!==String(arrival))document.body.dataset.themeArrival=String(arrival);document.body.classList.toggle('touch',device==='touch');$('hud').hidden=!active;$('objective-card').hidden=openingCin;document.querySelector('.hud-tools').hidden=openingCin;$('touch').hidden=!active||openingCin||device!=='touch';$('panel').hidden=active;$('loading').hidden=ready&&run.mode!=='briefing';
+ {const j=run.rig,near=active&&run.mode==='playing'&&!openingCin&&!preferences.reducedMotion&&j.phase!=='waiting'?clamp(1-(distance(run.player,j)-5)/11,0,1)*(j.speed>0?1:.35):0,level=Math.round(near*(.86+.14*Math.sin(run.time*9))*40);if(level!==edgeLevel){edgeLevel=level;$('edge').style.opacity=String(level/40);}}const arrival=active&&!!run.arrival.reached&&!run.arrival.requested;if(document.body.dataset.themeArrival!==String(arrival))document.body.dataset.themeArrival=String(arrival);const isTouch=device==='touch';if(document.body.classList.contains('touch')!==isTouch)document.body.classList.toggle('touch',isTouch);$('hud').hidden=!active;$('objective-card').hidden=openingCin;let hudTools=domCache.get('.hud-tools');if(!hudTools||!hudTools.isConnected){hudTools=document.querySelector('.hud-tools');if(hudTools)domCache.set('.hud-tools',hudTools);}if(hudTools)hudTools.hidden=openingCin;$('touch').hidden=!active||openingCin||!isTouch;$('panel').hidden=active;$('loading').hidden=ready&&run.mode!=='briefing';
  text('objective',objective(run));text('checkpoint',`${run.won?'MACHINE DISABLED':run.pump?`PUMP PREPARED · ${run.stage}/2 WINGS BROKEN`:'ARRIVAL'}${run.evidence?' · RECORD SECURED':''}`);
  {const bossEl=$('boss-status');if(bossEl){
   bossEl.hidden=!active||openingCin||run.won||!run.pump;
@@ -283,7 +283,9 @@ function frame(now){
    // Presented frames feed the automatic quality step-down; menus and pauses do not.
    if(!story.active&&(live()||dirty)&&draw()!==false){dirty=false;if(active&&lastPresent)quality.frame(now-lastPresent);lastPresent=active?now:0;}
   }else if(active&&dirty&&!story.active&&!world.poll()){
-   if(draw()!==false){dirty=false;if(lastPresent)quality.frame(now-lastPresent);lastPresent=now;}
+   const catchupDt=Math.min(.05,Math.max(0,(now-last)/1000));
+   if(catchupDt>=.004){last=now;update(catchupDt*polish.timeScale,catchupDt);}
+   if(draw()!==false){dirty=false;if(nextGameplayFrame-now<8)nextGameplayFrame=now+1000/60;if(lastPresent)quality.frame(now-lastPresent);lastPresent=now;}
   }
   if(!active){last=now;nextGameplayFrame=now;world.poll();}
  }

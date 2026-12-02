@@ -2,7 +2,7 @@
 
 #panel{top:50%;bottom:auto;transform:translateY(-50%);max-height:90%}.touch-mode #hint{display:none}.touch-mode .dashboard{bottom:20%}.touch-mode #caption{bottom:32%}.touch-mode .tools button{padding:.55em}.touch-mode .objective{max-width:61%}
 
-#dread{position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,transparent 52%,rgba(32,8,3,.72) 100%);}
+#dread{position:absolute;inset:0;pointer-events:none;opacity:0;will-change:opacity;contain:strict;background:radial-gradient(ellipse at center,transparent 52%,rgba(32,8,3,.72) 100%);}
 .dashboard.impact{outline:2px solid #d6b16f;background:#34261bed;color:#fff0c5}
 
 #crew-count{font-size:clamp(10px,1vw,14px);color:#94aaa1}#field-log{white-space:pre-line;border-left:2px solid #9caa83;padding:10px 16px;background:#172b22;line-height:1.5;font-size:clamp(12px,1.3vw,19px);max-width:66ch}
@@ -47,7 +47,7 @@
 @media(max-width:540px){#message-rails{left:3%;right:3%;bottom:28%}#message-rails #caption,#sound-caption{padding:4px;font-size:11px}.touch-mode #message-rails{bottom:36%}}
 
 /* Short directional impact feedback; no blur, tearing or full-frame flash. */
-#impact-edge{position:absolute;inset:0;pointer-events:none;opacity:0;z-index:4;box-shadow:inset var(--impact-x,0px) 0 65px 4px rgba(51,10,8,.85),inset 0 0 35px rgba(16,4,3,.55)}
+#impact-edge{position:absolute;inset:0 -32px;pointer-events:none;opacity:0;z-index:4;will-change:opacity,transform;transform:translate3d(var(--impact-x,0px),0,0);box-shadow:inset 0 0 65px 4px rgba(51,10,8,.85),inset 0 0 35px rgba(16,4,3,.55)}
 
 /* Controller focus remains visible after programmatic DOM navigation. */
 #panel[data-gamepad=true] :focus{outline:3px solid #f4d38c;outline-offset:4px}

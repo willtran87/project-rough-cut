@@ -17,14 +17,19 @@ export function cameraObstacleHeight(o){
 export function runnerCameraFraction(from,to,run=null,heights=null){
  const dx=to.x-from.x,dy=to.y-from.y,length=Math.hypot(dx,dy);if(length<.001)return 1;let fraction=1;
  const pad=heights ? .3 : .18;
+ const minX=Math.min(from.x,to.x),maxX=Math.max(from.x,to.x),minY=Math.min(from.y,to.y),maxY=Math.max(from.y,to.y);
  for(const source of cameraObstacles){
   const o=featurePose(run,source);
+  const bx=(o.box?o.rx:o.r)+pad,by=(o.box?o.ry:o.r)+pad;
+  if(minX>o.x+bx||maxX<o.x-bx||minY>o.y+by||maxY<o.y-by)continue;
   if(featureBroken(run,o))continue;
   let entry=0,exit=1;
   if(o.box){
-   for(const [p,d,center,r]of [[from.x,dx,o.x,o.rx+pad],[from.y,dy,o.y,o.ry+pad]]){
-    if(Math.abs(d)<.000001){if(Math.abs(p-center)>r){exit=-1;break;}continue;}
-    const a=(center-r-p)/d,b=(center+r-p)/d;entry=Math.max(entry,Math.min(a,b));exit=Math.min(exit,Math.max(a,b));
+   if(Math.abs(dx)<.000001){if(Math.abs(from.x-o.x)>bx)continue;}
+   else{const a=(o.x-bx-from.x)/dx,b=(o.x+bx-from.x)/dx;entry=Math.max(entry,Math.min(a,b));exit=Math.min(exit,Math.max(a,b));}
+   if(entry<=exit){
+    if(Math.abs(dy)<.000001){if(Math.abs(from.y-o.y)>by)continue;}
+    else{const a=(o.y-by-from.y)/dy,b=(o.y+by-from.y)/dy;entry=Math.max(entry,Math.min(a,b));exit=Math.min(exit,Math.max(a,b));}
    }
   }else{
    const x=from.x-o.x,y=from.y-o.y,r=o.r+pad,a=dx*dx+dy*dy,b=2*(x*dx+y*dy),c=x*x+y*y-r*r,disc=b*b-4*a*c;

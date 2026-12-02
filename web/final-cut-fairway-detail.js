@@ -3,6 +3,7 @@ import {POT_BUNKERS} from './final-cut-arrival-layout.js';
 import {BASINS} from './final-cut-basin-layout.js';
 import {BREAKABLES,REFUGES,RIG,SECTORS,inside,isCut} from './final-cut-course.js';
 import {actorGroundHeight} from './final-cut-ground-layout.js';
+import {attachLightLoopOptimization} from './final-cut-light-cull.js';
 
 function hash(n){
  const s=Math.sin(n*127.1+311.7)*43758.5453123;
@@ -217,8 +218,8 @@ export function createFinalCutFairwayDetail(scene,{box,cyl,sign}){
   });
  }
 
- const stakeMat=new THREE.MeshLambertMaterial({vertexColors:true});
- const tuftMat=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide});
+ const stakeMat=attachLightLoopOptimization(new THREE.MeshLambertMaterial({vertexColors:true}),'stake-lc');
+ const tuftMat=attachLightLoopOptimization(new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide}),'tuft-lc');
  const guideStakeGeo=buildStakeGeometry('#245544','#d9c074');
  const hazardStakeGeo=buildStakeGeometry('#9c4234','#dfd8c0');
  const tuftGeo=buildLowTuftGeometry();
