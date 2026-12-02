@@ -37,10 +37,15 @@ export function createBreakFragments(scene,materials){
  }
  const dustMaterial=new THREE.MeshBasicMaterial({color:0x948470,transparent:true,opacity:.22,depthWrite:false});
  const dust=new THREE.InstancedMesh(box,dustMaterial,sources.length*6);dust.userData.rigidInstanceBounds=true;dust.name='BreakContactDust';dust.count=0;dust.frustumCulled=false;scene.add(dust);
- const dummy=new THREE.Object3D();let signature='',lastRun=null,uploads=0;
+ const dummy=new THREE.Object3D(),prevCounts={wood:0,metal:0,leaf:0};let signature='',lastRun=null,lastSerial=-1,animating=false,uploads=0;
  return {update(run,reduced=false){
-  if(run!==lastRun){signature='';lastRun=run;}
-  const key=sources.map(d=>{const s=d.prop?run.destruction?.props?.[d.id]:run.destruction?.features?.[d.id];return s?.brokenAt==null?'':(reduced?1.8:Math.min(1.8,Math.max(0,run.time-s.brokenAt))).toFixed(4);}).join(':');if(key===signature)return;signature=key;
+  if(run!==lastRun){signature='';lastRun=run;lastSerial=-1;animating=true;}
+  const curSerial=run.destruction?.serial??0;
+  if(curSerial===lastSerial&&!animating)return;
+  let stillAnimating=false;
+  const key=sources.map(d=>{const s=d.prop?run.destruction?.props?.[d.id]:run.destruction?.features?.[d.id];if(s?.brokenAt==null)return '';const age=reduced?1.8:Math.min(1.8,Math.max(0,run.time-s.brokenAt));if(age<1.8)stillAnimating=true;return age.toFixed(4);}).join(':');
+  lastSerial=curSerial;animating=stillAnimating;
+  if(key===signature)return;signature=key;
   const counts={wood:0,metal:0,leaf:0};dust.count=0;
   for(const d of sources){
    const state=d.prop?run.destruction?.props?.[d.id]:run.destruction?.features?.[d.id];if(state?.brokenAt==null)continue;
@@ -55,7 +60,8 @@ export function createBreakFragments(scene,materials){
     dummy.position.set(source.x+Math.cos(a)*r,terrainHeight(source.x,source.y)+.25+age*.3,-source.y+Math.sin(a)*r);dummy.rotation.set(a,0,a);dummy.scale.setScalar(size);dummy.updateMatrix();dust.setMatrixAt(dust.count++,dummy.matrix);
    }
   }
-  for(const [name,m]of Object.entries(meshes)){m.count=counts[name];m.instanceMatrix.needsUpdate=true;}if(dust.count)dust.instanceMatrix.needsUpdate=true;uploads++;
+  for(const [name,m]of Object.entries(meshes)){const n=counts[name];m.count=n;if(n>0||prevCounts[name]>0){m.instanceMatrix.clearUpdateRanges();if(n>0)m.instanceMatrix.addUpdateRange(0,n*16);m.instanceMatrix.needsUpdate=true;}prevCounts[name]=n;}
+  if(dust.count){dust.instanceMatrix.clearUpdateRanges();dust.instanceMatrix.addUpdateRange(0,dust.count*16);dust.instanceMatrix.needsUpdate=true;}uploads++;
  },stats:()=>({wood:meshes.wood.count,metal:meshes.metal.count,leaves:meshes.leaf.count,dust:dust.count,capacity,uploads}),
  dispose(){for(const m of Object.values(meshes)){m.dispose();m.removeFromParent();m.geometry.dispose();}dust.dispose();dust.removeFromParent();box.dispose();dustMaterial.dispose();}};
 }

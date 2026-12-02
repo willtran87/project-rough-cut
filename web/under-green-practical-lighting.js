@@ -83,7 +83,23 @@ export function createDrainPracticalLighting({scene,renderer,lamps,staticMeshes=
    }
    for(const {source,local}of beams){shader.uniforms['drainBeamDirection'+local]={value:source.beam.view};shader.uniforms['drainBeamProfile'+local]={value:new THREE.Vector3(source.beam.outer,source.beam.inner,source.beam.spill)};}
    shader.fragmentShader=shader.fragmentShader.replace('#include <lights_pars_begin>',`#include <lights_pars_begin>\nuniform vec3 drainLightPosition[${slotCount}];\nuniform vec3 drainLightColor[${slotCount}];\nuniform vec2 drainLightRange[${slotCount}];\nuniform int drainLightIndex[${slots.length}];\n${declarations}`);
-   shader.fragmentShader=shader.fragmentShader.replace('#include <lights_fragment_begin>',`#include <lights_fragment_begin>
+   shader.fragmentShader=shader.fragmentShader.replace('#include <lights_fragment_begin>',`${THREE.ShaderChunk.lights_fragment_begin.replace(
+`getPointLightInfo( pointLight, geometryPosition, directLight );
+\t\t#if defined( USE_SHADOWMAP ) && ( UNROLLED_LOOP_INDEX < NUM_POINT_LIGHT_SHADOWS ) && ( defined( SHADOWMAP_TYPE_PCF ) || defined( SHADOWMAP_TYPE_BASIC ) )
+\t\tpointLightShadow = pointLightShadows[ i ];
+\t\tdirectLight.color *= ( directLight.visible && receiveShadow ) ? getPointShadow( pointShadowMap[ i ], pointLightShadow.shadowMapSize, pointLightShadow.shadowIntensity, pointLightShadow.shadowBias, pointLightShadow.shadowRadius, vPointShadowCoord[ i ], pointLightShadow.shadowCameraNear, pointLightShadow.shadowCameraFar ) : 1.0;
+\t\t#endif
+\t\tRE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );`,
+`getPointLightInfo( pointLight, geometryPosition, directLight );
+\t\tif ( directLight.visible ) {
+\t\t\t#if defined( USE_SHADOWMAP ) && ( UNROLLED_LOOP_INDEX < NUM_POINT_LIGHT_SHADOWS ) && ( defined( SHADOWMAP_TYPE_PCF ) || defined( SHADOWMAP_TYPE_BASIC ) )
+\t\t\tif ( receiveShadow ) {
+\t\t\t\tpointLightShadow = pointLightShadows[ i ];
+\t\t\t\tdirectLight.color *= getPointShadow( pointShadowMap[ i ], pointLightShadow.shadowMapSize, pointLightShadow.shadowIntensity, pointLightShadow.shadowBias, pointLightShadow.shadowRadius, vPointShadowCoord[ i ], pointLightShadow.shadowCameraNear, pointLightShadow.shadowCameraFar );
+\t\t\t}
+\t\t\t#endif
+\t\t\tRE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
+\t\t}`)}
     #if defined( RE_Direct )
      #pragma unroll_loop_start
      for ( int i = 0; i < ${slots.length}; i ++ ) {
@@ -95,16 +111,18 @@ export function createDrainPracticalLighting({scene,renderer,lamps,staticMeshes=
       drainLight.distance = drainLightRange[ drainSource ].x;
       drainLight.decay = drainLightRange[ drainSource ].y;
       getPointLightInfo( drainLight, geometryPosition, directLight );
-      ${distribution}
-      ${shadows?'directLight.color *= drainStaticShadow(vDrainShadowWorld,drainShadowOrigins[ drainSource ],drainLight.distance);':''}
-      RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
+      if ( directLight.visible ) {
+       ${distribution}
+       ${shadows?'directLight.color *= drainStaticShadow(vDrainShadowWorld,drainShadowOrigins[ drainSource ],drainLight.distance);':''}
+       RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
+      }
       }
      }
      #pragma unroll_loop_end
     #endif
    `);
   };
-  material.customProgramCacheKey=()=>key+'-drain-practical-count-'+slots.length+'-beams-'+beams.map(b=>b.local).join(',')+'-static-shadow-'+Boolean(shadows)+'-indexed-sources-'+slotCount;
+  material.customProgramCacheKey=()=>key+'-drain-practical-count-'+slots.length+'-beams-'+beams.map(b=>b.local).join(',')+'-static-shadow-'+Boolean(shadows)+'-indexed-sources-v2-'+slotCount;
   material.needsUpdate=true;
  }
  scene.updateMatrixWorld(true);

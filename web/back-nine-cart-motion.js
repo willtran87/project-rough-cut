@@ -11,6 +11,7 @@ export function createCartMotionState(){return {run:null,speed:0,yaw:0,pitch:0,p
 // overshoot and rest inside half a second. Stepped at a bounded dt.
 function spring(value,velocity,target,dt){
  for(let left=dt;left>1e-5;){const h=Math.min(left,1/120);left-=h;velocity+=((target-value)*110-velocity*8.5)*h;value+=velocity*h;}
+ if(Math.abs(value-target)<1e-5&&Math.abs(velocity)<1e-4)return [target,0];
  return [value,velocity];
 }
 export function stepCartMotion(s,run,dt,{reducedMotion=false,rough=0}={}){

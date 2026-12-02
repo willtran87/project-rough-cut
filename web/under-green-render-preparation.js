@@ -12,6 +12,7 @@ export async function prepareDrainRendering(renderer,scene,camera,{extraMaterial
  if(extraMaterials.length){
   extraGroup=new THREE.Group();extraGeo=new THREE.BufferGeometry();
   extraGeo.setAttribute('position',new THREE.BufferAttribute(new Float32Array([0,0,-2,.01,0,-2,0,.01,-2]),3));
+  extraGeo.setAttribute('uv',new THREE.BufferAttribute(new Float32Array([0,0,1,0,0,1]),2));
   for(const m of extraMaterials){const proxy=new THREE.Mesh(extraGeo,m);proxy.frustumCulled=false;extraGroup.add(proxy);}
   scene.add(extraGroup);
  }

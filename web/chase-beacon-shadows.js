@@ -103,8 +103,9 @@ export function createChaseBeaconShadows(scene){
   lastTime=time;
  }
  function warm(renderer,camera){
-  const viewport=renderer.getViewport(new THREE.Vector4()),scissor=renderer.getScissor(new THREE.Vector4()),test=renderer.getScissorTest();
-  try{renderer.setViewport(0,0,1,1);renderer.setScissor(0,0,1,1);renderer.setScissorTest(true);light.shadow.needsUpdate=true;renderer.render(scene,camera);}finally{renderer.setViewport(viewport);renderer.setScissor(scissor);renderer.setScissorTest(test);}
+  const viewport=renderer.getViewport(new THREE.Vector4()),scissor=renderer.getScissor(new THREE.Vector4()),test=renderer.getScissorTest(),saved=[];
+  for(const c of moving)c.object.traverse(o=>{if(o.isMesh){saved.push([o,o.frustumCulled]);o.frustumCulled=false;}});
+  try{renderer.setViewport(0,0,1,1);renderer.setScissor(0,0,1,1);renderer.setScissorTest(true);light.shadow.needsUpdate=true;renderer.render(scene,camera);}finally{for(const [o,culled]of saved)o.frustumCulled=culled;lastX=Infinity;renderer.setViewport(viewport);renderer.setScissor(scissor);renderer.setScissorTest(test);}
  }
  function addCaster(object){object.traverse(o=>{if(o.isMesh){o.layers.enable(LAYER);o.castShadow=true;o.customDistanceMaterial=depthMaterial;}});moving.push({object,matrix:new THREE.Matrix4()});}
  // Immutable positions and original index runs can also feed a narrow lamp

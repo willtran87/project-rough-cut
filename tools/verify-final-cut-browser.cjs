@@ -12,7 +12,7 @@ const fs=require('node:fs'),assert=require('node:assert/strict');
   await shot('briefing-2560');await page.click('#primary');await shot('arrival-2560');
   const arrival=(await read()).player;await page.keyboard.down('w');await tick(1600);await page.keyboard.up('w');const moved=(await read()).player;assert(Math.hypot(moved.x-arrival.x,moved.y-arrival.y)>6);checks.push('Actual keyboard movement in the authored arrival heading');
   await page.keyboard.press('Escape');const time=(await read()).seconds;await tick(1000);assert.equal((await read()).seconds,time);await shot('pause-2560');await page.click('#primary');checks.push('Pause freezes the encounter');
-  await page.evaluate(()=>Object.assign(__finalCut.run.player,{x:-2,y:17.3,yaw:-Math.PI/2}));await tick(12000);await page.keyboard.press('e');await tick(17);assert((await read()).arrival.requested);await tick(16000);await shot('opening-pass-2560');
+  await page.evaluate(()=>Object.assign(__finalCut.run.player,{x:-2,y:4.1,yaw:-Math.PI/2}));await tick(12000);await page.keyboard.press('e');await tick(17);assert((await read()).arrival.requested);await tick(16000);await shot('opening-pass-2560');
   await page.evaluate(()=>{const r=__finalCut.run;r.player.x=15.3;r.player.y=13.3;r.player.yaw=-Math.PI/2;});await tick(0);await shot('pump-entry-2560');
   await page.keyboard.down('w');await tick(1500);await page.keyboard.up('w');await tick(0);
   assert.equal((await read()).action?.id,'pump');await page.keyboard.press('e');await tick(17);assert((await read()).pump);assert.equal((await read()).checkpoint,1);await shot('pump-2560');checks.push('Physical pump approach and actual interaction');

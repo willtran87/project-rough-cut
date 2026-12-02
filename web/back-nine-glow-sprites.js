@@ -59,6 +59,7 @@ export function createGlowSprites(scene,lamps,capacity=256){
     }
     // Distance fog, and a near fade so a puff never floods the lens.
     float visible=(1.0-smoothstep(glowFog.x,glowFog.y,centreDepth))*(glowShape.w>0.0?smoothstep(glowShape.w*.3,glowShape.w,centreDepth):1.0);
+    if(visible<=0.0005){vGlowColor=vec3(0.0);vGlowUv=vec2(0.0);vGlowFloor=0.0;gl_Position=vec4(2.0,2.0,2.0,1.0);return;}
     vGlowColor=(glowTint.rgb+scatter*glowShape.y)*glowTint.a*visible;vGlowUv=position.xy;vGlowFloor=glowShape.z;
     gl_Position=projectionMatrix*mv;
    }`,
@@ -83,7 +84,7 @@ export function createGlowSprites(scene,lamps,capacity=256){
   end(sceneFog){
    if(sceneFog)fog.value.set(sceneFog.near,sceneFog.far);
    geometry.instanceCount=count;mesh.visible=count>0;peak=Math.max(peak,count);
-   if(count)a.needsUpdate=b.needsUpdate=c.needsUpdate=true;
+   if(count){for(const attr of [a,b,c]){attr.clearUpdateRanges();attr.addUpdateRange(0,count*4);attr.needsUpdate=true;}}
   },
   warm(){geometry.instanceCount=1;mesh.visible=true;pa[0]=0;pa[1]=-20;pa[2]=0;pa[3]=.01;pb[3]=0;a.needsUpdate=b.needsUpdate=c.needsUpdate=true;},
   stats:()=>({active:count,capacity,dropped,peak,draws:1,blend:'additive'}),

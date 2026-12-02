@@ -103,29 +103,34 @@ export function createDrainWetGround(scene,waters){
  const leafMap=leafTexture(),leafMaterial=new THREE.MeshPhongMaterial({map:leafMap,color:0xffffff,specular:0x3b4330,shininess:12,side:THREE.DoubleSide});
  const leafMesh=new THREE.InstancedMesh(leafGeometry,leafMaterial,leaves.length);leafMesh.name='Drainage leaf clumps';leafMesh.frustumCulled=false;leafMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);leaves.forEach((l,i)=>leafMesh.setColorAt(i,l.color));scene.add(leafMesh);
  const silt=siltMask(),plumes=fadingWaterInstances(scene,waters.length*2,silt,{color:0x796e46,opacity:.22,shininess:1});plumes.mesh.name='Outlet suspended silt';plumes.mesh.material.specular.setHex(0);plumes.mesh.renderOrder=1;
- let owner=null,lastTime=null,phases=clumps.map(()=>0),state={};
+ let owner=null,lastTime=null,phases=clumps.map(()=>0),lastFlood=NaN,lastReduced=false,lastSiltCount=0;
+ const clumpPos=clumps.map((_,i)=>({id:i,channel:clumps[i].channel,x:0,y:0,height:0,phase:0,energy:0}));
  function update(r,states,reduced){
   const reset=owner!==r||lastTime===null||r.time<lastTime||r.time-lastTime>.5,dt=reset?0:Math.max(0,r.time-lastTime);
   if(reset)phases.fill(0);owner=r;lastTime=r.time;
   const flood=floodState(r.elapsed).depth;time.value=reduced?0:r.time;updateDrainWakes(r);
-  const positions=clumps.map((c,i)=>{
-   const flow=c.channel<0?null:states[c.channel],energy=flow?.level||0;
+  for(let i=0;i<clumps.length;i++){
+   const c=clumps[i],flow=c.channel<0?null:states[c.channel],energy=flow?.level||0;
    if(!reduced)phases[i]+=dt*c.direction*(flow?.danger ? .34 : .065+energy*.06);
    const phase=phases[i]+i*2.39,lift=THREE.MathUtils.smoothstep(flood,SHALLOW_WATER_HEIGHT,.12),radius=c.channel<0?.035+lift*.035:.11;
    const height=c.channel<0?Math.max(SHALLOW_WATER_HEIGHT,flood):Math.max(.025+energy*.08,flood);
-   return {x:c.x+Math.sin(phase)*radius,y:c.y+Math.cos(phase*.83)*radius,height:height+.003,phase,energy};
-  });
-  leaves.forEach((leaf,i)=>{
-   const p=positions[leaf.clump],a=leaf.angle+p.phase*.13;
-   dummy.position.set(p.x+Math.cos(a)*leaf.radius,p.height,-p.y-Math.sin(a)*leaf.radius);dummy.rotation.set(0,leaf.turn+p.phase*.22,0);dummy.scale.setScalar(leaf.length);dummy.updateMatrix();leafMesh.setMatrixAt(i,dummy.matrix);
-  });leafMesh.instanceMatrix.needsUpdate=true;
+   const p=clumpPos[i];p.x=c.x+Math.sin(phase)*radius;p.y=c.y+Math.cos(phase*.83)*radius;p.height=height+.003;p.phase=phase;p.energy=energy;
+  }
+  if(!reduced||reset||flood!==lastFlood||!lastReduced){
+   for(let i=0;i<leaves.length;i++){
+    const leaf=leaves[i],p=clumpPos[leaf.clump],a=leaf.angle+p.phase*.13;
+    dummy.position.set(p.x+Math.cos(a)*leaf.radius,p.height,-p.y-Math.sin(a)*leaf.radius);dummy.rotation.set(0,leaf.turn+p.phase*.22,0);dummy.scale.setScalar(leaf.length);dummy.updateMatrix();leafMesh.setMatrixAt(i,dummy.matrix);
+   }
+   leafMesh.instanceMatrix.needsUpdate=true;
+  }
+  lastFlood=flood;lastReduced=!!reduced;
   let count=0;
   for(let i=0;i<clumps.length;i++)if(clumps[i].channel>=0){
-   const p=positions[i],angle=p.phase*.2;dummy.position.set(p.x,p.height-.001,-p.y);dummy.rotation.set(-Math.PI/2,0,angle);dummy.scale.set(.44+p.energy*.14,.67+p.energy*.21,1);dummy.updateMatrix();plumes.mesh.setMatrixAt(count,dummy.matrix);plumes.alphas.setX(count,.3+p.energy*.7);count++;
+   const p=clumpPos[i],angle=p.phase*.2;dummy.position.set(p.x,p.height-.001,-p.y);dummy.rotation.set(-Math.PI/2,0,angle);dummy.scale.set(.44+p.energy*.14,.67+p.energy*.21,1);dummy.updateMatrix();plumes.mesh.setMatrixAt(count,dummy.matrix);plumes.alphas.setX(count,.3+p.energy*.7);count++;
   }plumes.finish(count);
-  state={puddles:DRAIN_PUDDLES.length,runnels:DRAIN_RUNNELS.length,shallowHeight:SHALLOW_WATER_HEIGHT,bootTraces:DRAIN_BOOT_TRACES.length,scytheScores:DRAIN_SCYTHE_SCORES.length,clumps:clumps.length,leaves:leaves.length,siltPlumes:count,capacity:{leaves:leaves.length,silt:waters.length*2},floodDepth:flood,animationTime:time.value,positions:positions.map((p,i)=>({id:i,channel:clumps[i].channel,...p})),cosmeticOnly:true,addedColliders:0};
+  lastSiltCount=count;
  }
- return {update,stats:()=>state,dispose(){
+ return {update,stats:()=>({puddles:DRAIN_PUDDLES.length,runnels:DRAIN_RUNNELS.length,shallowHeight:SHALLOW_WATER_HEIGHT,bootTraces:DRAIN_BOOT_TRACES.length,scytheScores:DRAIN_SCYTHE_SCORES.length,clumps:clumps.length,leaves:leaves.length,siltPlumes:lastSiltCount,capacity:{leaves:leaves.length,silt:waters.length*2},floodDepth:Number.isFinite(lastFlood)?lastFlood:0,animationTime:time.value,positions:clumpPos.map(p=>({...p})),cosmeticOnly:true,addedColliders:0}),dispose(){
   puddles.dispose();material.dispose();for(const mesh of [...scores,leafMesh]){mesh.geometry.dispose();mesh.material.dispose();mesh.removeFromParent();}
   footprints.dispose();plumes.dispose();boot.dispose();leafMap.dispose();silt.dispose();
  }};

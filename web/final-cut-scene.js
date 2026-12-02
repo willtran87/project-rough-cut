@@ -20,7 +20,7 @@ import {createMachineFinishMaterial} from './final-cut-machine-finish.js';
 import {collapsePose} from './final-cut-ending.js';
 import {createFinalCutJoe} from './final-cut-joe.js?v=20261129-nowalls1';
 import {finishFinalCutJoe,preloadFinalCutJoeFinish} from './final-cut-joe-finish.js';
-import {ARRIVAL_WALLS,OVERLOOK,OVERLOOK_RAMPS,BAY,ACCESS,OVERLOOK_ACCESS,ACCESS_GATE,ACCESS_FENCE,groundHeight} from './final-cut-arrival-layout.js';
+import {ARRIVAL_WALLS,OVERLOOK,OVERLOOK_RAMPS,BAY,OVERLOOK_ACCESS,ACCESS_GATE,ACCESS_FENCE,groundHeight} from './final-cut-arrival-layout.js';
 import {WALLS,REFUGES,SECTORS,BREAKABLES,PUMP,BELL,NOTE,TELEMETRY_STAKES,PAVILION_OVERRIDE,DISPATCH_FILE,DISPATCH_KEEP,BALL_BASKETS,SWALE,LANES,MOVEMENT,clamp,isCut,inside,distance,lineClear} from './final-cut-course.js';
 import {onFootCameraMotion} from './on-foot-camera-motion.js';
 // Reused each frame for the shared walking motion; the rig is the pursuer.
@@ -150,7 +150,7 @@ export async function createFinalCutScene(canvas,onProgress=()=>{},{initialQuali
  for(const x of [-52,52])box('grass',x,-.2,-46,56,.4,146);
  box('grass',0,-.2,11.5,48,.4,31);box('grass',0,-.2,-109.5,48,.4,19);
  for(const slab of GROUND_SLABS){mesh(slab.material,unit,slab.x,slab.top-slab.h/2,-slab.y,slab.w,slab.h,slab.d,null,0,-(slab.yaw||0));staticParts.get(slab.material+':'+unit.uuid).items.at(-1).walkingSurface=slab.id;}
- const courseContour=createFinalCutCourseContour(scene,materials.grass);courseContour.mesh.renderOrder=-1;
+ const courseContour=createFinalCutCourseContour(scene,materials.grass);courseContour.mesh.renderOrder=1;
  // Pale service paths flank the hole; their markings remain readable when cut.
  for(const x of [-23,23]){for(let y=5;y<96;y+=4)box('cream',x,.04,-y,.2,.015,.55);}
  const refugeLights=[];
@@ -244,8 +244,8 @@ export async function createFinalCutScene(canvas,onProgress=()=>{},{initialQuali
  for(const fence of ACCESS_FENCE){box('metal',fence.x,.95,-fence.y,fence.w,.1,fence.d);box('metal',fence.x,.5,-fence.y,fence.w,.06,fence.d);for(let x=fence.x-fence.w/2;x<=fence.x+fence.w/2;x+=2)box('metal',x,.55,-fence.y,.08,1.1,.08);}
  const accessGate=new THREE.Group();accessGate.position.set(ACCESS_GATE.x,0,-ACCESS_GATE.y);scene.add(accessGate);for(const h of [.5,.95])box('metal',0,h,0,4,.09,.12,accessGate);for(const x of [-2,-1,0,1,2])box('metal',x,.55,0,.08,1.1,.1,accessGate);
  const gameplayProps=new THREE.Group();gameplayProps.name='FinalCutGameplayProps';scene.add(gameplayProps);
- const accessLamps=[ACCESS,OVERLOOK_ACCESS].flatMap(control=>{
-  const h=groundHeight(control),upper=control===OVERLOOK_ACCESS,top=upper?1.52:1.60,headH=.48,colTop=top-headH,colH=colTop-.20,colMid=h+.20+colH/2;
+ const accessLamps=[OVERLOOK_ACCESS].flatMap(control=>{
+  const h=groundHeight(control),top=1.52,headH=.48,colTop=top-headH,colH=colTop-.20,colMid=h+.20+colH/2;
   // Grounded stone plinth, cast-iron shoe, brass collar, trimmed pedestal shaft & chest-height control head.
   box('stone',control.x,h+.055,-control.y,.50,.11,.50,gameplayProps);
   box('dark',control.x,h+.14,-control.y,.40,.06,.40,gameplayProps);
@@ -637,6 +637,7 @@ export async function createFinalCutScene(canvas,onProgress=()=>{},{initialQuali
   for(const p of sourceItems){const key=spatial?Math.floor(p.x/16)+','+Math.floor(p.z/16):'all';if(!bins.has(key))bins.set(key,[]);bins.get(key).push(p);}
   for(const [cell,items]of bins){
    const m=new THREE.InstancedMesh(geo,materials[mat],items.length);m.name='FinalCutStatic-'+mat+'-'+cell;
+   if(mat==='grass'||mat==='stripe')m.renderOrder=2;
    m.castShadow=['stone','ashlar','ashlarWarm','ashlarDark','ashlarMoss','coping','mortar','green','wood','metal','roof','slate','path'].includes(mat);items.forEach((p,i)=>{dummy.position.set(p.x,p.y,p.z);dummy.scale.set(p.sx,p.sy,p.sz);dummy.rotation.set(p.rx,p.ry,p.rz);dummy.updateMatrix();m.setMatrixAt(i,dummy.matrix);if(p.walkingSurface)walkingSurfaces.push({mesh:m,index:i,id:p.walkingSurface});});m.computeBoundingSphere();scene.add(m);staticMeshes.push(m);
    if(masonry){masonryBatching.batches++;masonryBatching.instances+=items.length;}
    staticBatching.batches++;staticBatching.instances+=items.length;
@@ -778,11 +779,14 @@ export async function createFinalCutScene(canvas,onProgress=()=>{},{initialQuali
  if(shadowProxies){for(const m of staticMeshes)shadowProxies.instanced(m);const reeds=scene.getObjectByName('AmbushReedScreens');if(reeds&&reeds.onBeforeShadow===THREE.Mesh.prototype.onBeforeShadow)shadowProxies.indexed(reeds,{pivot:'reedRoot',view:true,margin:box=>new THREE.Vector3(3.1,box.max.y*.12+.01,2.56)});shadowProxies.finish();}
  await Promise.resolve();
  onProgress('Preparing lamps, water and shadows…',.8);
- const riderSkip=new Set(),riderHidden=[];
+ const riderSkip=new Set(),riderHidden=[],proxySkip=new Set();
+ const shadowProxyRoot=scene.getObjectByName('FinalCutShadowProxies');if(shadowProxyRoot)shadowProxyRoot.traverse(o=>proxySkip.add(o));
  rider.traverse(o=>{riderSkip.add(o);if(!o.isLight&&!o.visible)riderHidden.push([o,o.visible,o.frustumCulled]);});
- const warmHidden=[],warmDescendants=[];scene.traverse(o=>{if(!riderSkip.has(o)&&!o.isLight&&!o.visible){warmHidden.push(o);o.traverse(c=>{if(c!==o&&c.isMesh)warmDescendants.push([c,c.frustumCulled]);});}});
+ const warmHidden=[],warmDescendants=[];scene.traverse(o=>{if(!riderSkip.has(o)&&!proxySkip.has(o)&&!o.isLight&&!o.visible){warmHidden.push(o);o.traverse(c=>{if(c!==o&&c.isMesh)warmDescendants.push([c,c.frustumCulled]);});}});
  const savedVis=warmHidden.map(o=>o.visible),savedCull=warmHidden.map(o=>o.frustumCulled),savedCnt=warmHidden.map(o=>o.isInstancedMesh?o.count:0);
+ const savedFxCount=effects.mesh.geometry.instanceCount,savedClubVis=effects.club.visible,savedReachVis=effects.reach.visible;
  warmHidden.forEach(o=>{o.visible=true;if(o.isMesh)o.frustumCulled=false;if(o.isInstancedMesh)o.count=Math.max(1,o.instanceMatrix?.count||1);});
+ effects.mesh.geometry.instanceCount=Math.max(1,savedFxCount);effects.club.visible=true;effects.reach.visible=true;
  for(const [c]of warmDescendants)c.frustumCulled=false;
  for(const [o]of riderHidden){o.visible=true;if(o.isMesh)o.frustumCulled=false;}
  try{
@@ -808,15 +812,25 @@ export async function createFinalCutScene(canvas,onProgress=()=>{},{initialQuali
   joeActor.update({...warmBase,arrival:{age:9.5,joe:{phase:'board',x:25.05,y:23.92,yaw:-Math.PI/2,walk:10,speed:0,climb:.35,feet:warmFeet}}},false);
   actorCulling.update();
   // Pre-compile every orthographic AND perspective shadow-casting MeshDepthMaterial
-  // along the Overlook ramp, Equipment Bay, refuges, and fairway during loading.
+  // and upload every spatial shadow/view proxy VBO during loading so entering a
+  // new fairway cell never triggers mid-frame gl.bufferData / VAO creation stalls.
   if(!software){
-   for(const [wx,wz]of [[0,-18],[12,-45],[0,-84]]){
-    moonlight.target.position.set(wx,0,wz);moonlight.position.set(wx-28,28,wz-72);
-    moonlight.updateMatrixWorld();moonlight.target.updateMatrixWorld();
-    moonlight.shadow.needsUpdate=true;for(const light of shadowLights)light.shadow.needsUpdate=true;
-    camera.position.set(wx,4,wz+12);camera.lookAt(wx,1.5,wz-20);camera.updateMatrixWorld();
-    renderer.render(scene,camera);
-    await waitForGPU(renderer);await yieldPreparation();
+   const viewProxyRoot=scene.getObjectByName('FinalCutViewProxies'),proxyCullSaved=[];
+   for(const root of [shadowProxyRoot,viewProxyRoot])if(root)root.traverse(o=>{if(o.isMesh){proxyCullSaved.push([o,o.frustumCulled]);o.frustumCulled=false;}});
+   try{
+    for(const [wi,[wx,wz]]of [[0,-18],[12,-45],[0,-84]].entries()){
+     moonlight.target.position.set(wx,0,wz);moonlight.position.set(wx-28,28,wz-72);
+     moonlight.updateMatrixWorld();moonlight.target.updateMatrixWorld();
+     moonlight.shadow.needsUpdate=true;
+     if(wi===0){if(shadowLights[0])shadowLights[0].shadow.needsUpdate=true;}
+     else if(wi===1){for(const light of shadowLights)light.shadow.needsUpdate=true;}
+     camera.position.set(wx,4,wz+12);camera.lookAt(wx,1.5,wz-20);camera.updateMatrixWorld();
+     renderer.render(scene,camera);
+     if(wi===0){for(const [o,culled]of proxyCullSaved)o.frustumCulled=culled;proxyCullSaved.length=0;}
+     await waitForGPU(renderer);await yieldPreparation();
+    }
+   }finally{
+    for(const [o,culled]of proxyCullSaved)o.frustumCulled=culled;
    }
    moonlight.target.position.set(0,0,0);moonlight.position.set(-28,28,-72);
    moonlight.updateMatrixWorld();moonlight.target.updateMatrixWorld();
@@ -829,14 +843,18 @@ export async function createFinalCutScene(canvas,onProgress=()=>{},{initialQuali
   if(!software){maintenanceLight.light.shadow.needsUpdate=true;cabLighting.lights[0].shadow.needsUpdate=true;for(const l of headlights.lights)l.shadow.needsUpdate=true;}
   for(let a=0;a<8;a++){
    const ang=a*Math.PI/4;
+   if(a===1){aimDots.material=materials.amber;aimTarget.material=aimMaterials.blocked;}
+   else if(a===2){aimDots.material=materials.mint;aimTarget.material=aimMaterials.clear;}
    camera.lookAt(-2+Math.sin(ang)*40,4.5,-Math.cos(ang)*40);camera.updateMatrixWorld();
    backdrop.update(camera,0,false,false);renderer.render(backdrop.scene,backdrop.camera);renderer.render(scene,camera);
    if(a===3||a===7){await waitForGPU(renderer);await yieldPreparation();}
   }
  }finally{
+  aimDots.material=materials.mint;aimTarget.material=aimMaterials.clear;
   renderer.setViewport(warmVp);renderer.setScissor(warmScissor);renderer.setScissorTest(warmScissorTest);
   for(const [c,culled]of warmDescendants)c.frustumCulled=culled;
   warmHidden.forEach((o,i)=>{o.visible=savedVis[i];o.frustumCulled=savedCull[i];if(o.isInstancedMesh)o.count=savedCnt[i];});
+  effects.mesh.geometry.instanceCount=savedFxCount;effects.club.visible=savedClubVis;effects.reach.visible=savedReachVis;
   rig.position.set(0,0,0);rig.rotation.y=0;rig.updateMatrixWorld(true);
   camera.position.set(0,0,0);camera.rotation.set(0,0,0,'YXZ');camera.updateMatrixWorld();
  }
@@ -912,8 +930,8 @@ export async function createFinalCutScene(canvas,onProgress=()=>{},{initialQuali
   const joeMovable=wash>.05&&joeChanged&&inMoon(activeJoe);
   const rigInMoon=(wash>.05&&rigMoved&&(nowInMoon||moonAt.wasInMoon))||joeMovable||gateMoving;moonAt.wasInMoon=nowInMoon;
   if(moonMoved){moonAt.x=mx;moonAt.z=mz;moonlight.target.position.set(mx,0,mz);moonlight.position.set(mx-28,28,mz-72);}
-  const reedsInMoon=wash>.05&&!prefs.reduced&&Math.abs(mx)>=6,rigStride=j.speed>0||gateMoving?3:6;
-  if(!software&&quality.shadows&&(prefs.manual||moonMoved||lastRun!==r||(rigInMoon&&(moonAt.frame++%rigStride===0))||(reedsInMoon&&moonAt.frame++%10===0))){moonlight.shadow.needsUpdate=true;moonAt.redraws++;}
+  const reedsInMoon=wash>.05&&!prefs.reduced&&Math.abs(mx)>=6,rigStride=j.speed>0||gateMoving?4:8,mFrame=rigInMoon||reedsInMoon?moonAt.frame++:moonAt.frame;
+  if(!software&&quality.shadows&&(prefs.manual||moonMoved||lastRun!==r||(rigInMoon&&(mFrame%rigStride===0))||(reedsInMoon&&mFrame%24===0))){moonlight.shadow.needsUpdate=true;moonAt.redraws++;}
   scene.fog.color.copy(nightFog).multiplyScalar(1-.35*darkCover).lerp(litFog,wash*finale.dim).lerp(dawnFog,finale.dawn*.5);
   floodBanks.forEach((name,i)=>materials[name].color.copy(lampDark).lerp(lampWarm,(j.phase==='reveal'?openBanks[i]:wash)*bankNow[i]));
   shadowFrustum.setFromProjectionMatrix(shadowProjection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
@@ -1016,9 +1034,12 @@ export async function createFinalCutScene(canvas,onProgress=()=>{},{initialQuali
   if(aimDots.visible){const plan=aim.plan,dotCount=Math.min(80,plan.points.length);aimDots.material=materials[plan.blocked?'amber':'mint'];aimTarget.material=aimMaterials[plan.blocked?'blocked':'clear'];aimDots.count=dotCount;
    for(let i=0;i<dotCount;i++){const p=plan.points[i];dummy.position.set(p.x,p.z,-p.y);dummy.rotation.set(0,0,0);dummy.scale.setScalar(.035);dummy.updateMatrix();aimDots.setMatrixAt(i,dummy.matrix);}aimDots.instanceMatrix.needsUpdate=true;aimTarget.position.set(plan.target.x,plan.target.z+.12,-plan.target.y);aimTarget.quaternion.copy(camera.quaternion);aimTarget.scale.setScalar(clamp(distance(r.player,plan.target)/16,.3,2));
   }
-  const maxSpotUpdates=software?1:2;
-  let spotUpdates=(!prefs.manual&&software&&moonlight.shadow.needsUpdate)?1:0;
-  for(const light of shadowLights){
+  const moonBusy=!prefs.manual&&moonlight.shadow.needsUpdate;
+  const maxSpotUpdates=moonBusy?0:1;
+  let spotUpdates=0;
+  const nLights=shadowLights.length,startIdx=moonAt.spotCursor=(moonAt.spotCursor||0)%Math.max(1,nLights);
+  for(let li=0;li<nLights;li++){
+   const light=shadowLights[(startIdx+li)%nLights];
    light.getWorldPosition(shadowBounds.center);shadowBounds.radius=light.distance;
    if(!light.visible||light.intensity===0||!shadowFrustum.intersectsSphere(shadowBounds)){
     if(light.shadow.needsUpdate){light.shadow.needsUpdate=false;offscreenShadows.add(light);}
@@ -1026,7 +1047,7 @@ export async function createFinalCutScene(canvas,onProgress=()=>{},{initialQuali
     const want=light.shadow.needsUpdate||offscreenShadows.has(light);
     if(want){
      if(!prefs.manual&&spotUpdates>=maxSpotUpdates){light.shadow.needsUpdate=false;offscreenShadows.add(light);}
-     else{offscreenShadows.delete(light);light.shadow.needsUpdate=true;spotUpdates++;}
+     else{offscreenShadows.delete(light);light.shadow.needsUpdate=true;spotUpdates++;moonAt.spotCursor=(startIdx+li+1)%nLights;}
     }
    }
   }

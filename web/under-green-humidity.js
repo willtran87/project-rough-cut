@@ -57,6 +57,7 @@ export function createDrainHumidity({scene,camera,lamps,software=false}){
  return {
   setEnabled(value){enabled=!!value;mesh.visible=enabled&&mesh.count>0;},
   update(run,reduced){
+   if(!enabled){shown=[];lampHaze=0;mesh.count=0;mesh.visible=false;return;}
    camera.updateMatrixWorld();
    shown=humiditySamples(run,reduced).map(p=>({...p,distance:Math.hypot(p.x-camera.position.x,p.height-camera.position.y,-p.y-camera.position.z)})).filter(p=>p.distance<32).sort((a,b)=>b.distance-a.distance);
    let count=0;
@@ -84,7 +85,7 @@ export function createDrainHumidity({scene,camera,lamps,software=false}){
      alpha.setX(count,.34*level*reach*Math.sin(Math.PI*along)**2*Math.min(1,Math.max(0,(near-.5)/1.1)));color.copy(base).multiplyScalar(.5);color.r+=lampColor.r*.62*level;color.g+=lampColor.g*.62*level;color.b+=lampColor.b*.62*level;mesh.setColorAt(count++,color);lampHaze++;
     }
    }
-   mesh.count=count;mesh.visible=enabled&&count>0;if(count){mesh.instanceMatrix.needsUpdate=true;mesh.instanceColor.needsUpdate=true;alpha.needsUpdate=true;}
+   mesh.count=count;mesh.visible=enabled&&count>0;if(count){mesh.instanceMatrix.clearUpdateRanges();mesh.instanceMatrix.addUpdateRange(0,count*16);mesh.instanceMatrix.needsUpdate=true;mesh.instanceColor.clearUpdateRanges();mesh.instanceColor.addUpdateRange(0,count*3);mesh.instanceColor.needsUpdate=true;alpha.clearUpdateRanges();alpha.addUpdateRange(0,count);alpha.needsUpdate=true;}
   },
   stats:()=>({kind:'localized-damp-air',capacity,pocketCapacity,lampHaze,active:mesh.count,draws:mesh.visible?1:0,texture:[128,128],enabled,pockets:HUMIDITY_POCKETS.map(p=>p.id),samples:shown.map(p=>({id:p.id,index:p.index,x:p.x,y:p.y,height:p.height,surface:p.surface,alpha:p.alpha}))}),
   dispose(){mesh.removeFromParent();geometry.dispose();material.dispose();texture.dispose();},

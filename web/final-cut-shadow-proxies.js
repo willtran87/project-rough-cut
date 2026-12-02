@@ -15,18 +15,17 @@
 // so no light draws more calls than it gains in triangles. The copies live on
 // their own layers: never hit by raycasts, and only the reed view cells are
 // drawn by the camera.
-const LAYERS={fine:2,coarse:3,whole:4},VIEW_LAYER=5;
+const LAYERS={fine:2,coarse:3},VIEW_LAYER=5;
 
 export function createShadowProxies(THREE,{scene,renderer,camera,moonlight,fineCell=16,coarseCell=32,viewCell=16,minTriangles=1200,setFor}){
  const proxies=[],originals=[],ownedInstanced=[],ownedGeometries=[],matrix=new THREE.Matrix4(),at=new THREE.Vector3();let shadowPass=false;
  const shadowGroup=new THREE.Group(),viewGroup=new THREE.Group();
  shadowGroup.name='FinalCutShadowProxies';shadowGroup.matrixAutoUpdate=false;shadowGroup.visible=false;scene.add(shadowGroup);
  viewGroup.name='FinalCutViewProxies';viewGroup.matrixAutoUpdate=false;scene.add(viewGroup);
- const SIZES={fine:fineCell,coarse:coarseCell,whole:Infinity};
+ const SIZES={fine:fineCell,coarse:coarseCell};
  const keyOf=(x,z,size)=>size===Infinity?'all':Math.floor(x/size)+','+Math.floor(z/size);
- // Default: directional lights without distance other than moon -> whole batch,
- // finite spotlights (refuge, apron, headlamps) -> fine (16 m), moon -> coarse (32 m).
- const choose=setFor||(light=>!light.distance&&light!==moonlight?'whole':light.distance>0?'fine':'coarse');
+ // Finite spotlights (refuge, apron, headlamps) -> fine (16 m), moon -> coarse (32 m).
+ const choose=setFor||(light=>light.distance>0?'fine':'coarse');
  function place(original,proxy,layer,name,shadow){
   proxy.name=original.name+name;proxy.castShadow=shadow;proxy.receiveShadow=!shadow&&original.receiveShadow;proxy.customDepthMaterial=original.customDepthMaterial;proxy.customDistanceMaterial=original.customDistanceMaterial;
   proxy.layers.set(layer);proxy.matrixAutoUpdate=false;proxy.matrix.copy(original.matrixWorld);proxy.matrixWorld.copy(original.matrixWorld);proxy.matrixWorldAutoUpdate=false;

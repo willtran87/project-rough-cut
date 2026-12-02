@@ -55,7 +55,7 @@ export function createLandscape({root,mesh,cylinder,groundDetailClearance=()=>tr
         const tint=new THREE.Color().setHSL(.25+noise(seed+9)*.06,.10+noise(seed+3)*.12,.82+noise(seed+4)*.12);
         for(let i=0;i<p.count;i++){const t=p.getY(i)/height+.5;p.setZ(i,Math.sin(t*Math.PI*.7)*h*.12);colors.push(tint.r,tint.g,tint.b);}
         g.computeVertexNormals();g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));g.setAttribute('surfacePosition',p.clone());g.setAttribute('surfaceNormal',g.attributes.normal.clone());
-        const m=new THREE.Mesh(g,plantMats[type]);m.position.set(x,y+height/2,z);m.rotation.y=noise(seed)*Math.PI+turn;r.add(m);
+        const m=new THREE.Mesh(g,plantMats[type]);m.castShadow=false;m.position.set(x,y+height/2,z);m.rotation.y=noise(seed)*Math.PI+turn;r.add(m);
       }
     }
     for(const side of [-1,1])for(let i=0;i<42;i++){

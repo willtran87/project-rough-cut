@@ -146,16 +146,17 @@ float groundHash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);
     joint=max(joint,step(.91,cellSeed)*(1.-smoothstep(.012,.026,abs(repairEdge))));
     // Two unequal split edges cross occasional large flags. A restrained
     // mineral rim sits beside the clay-filled break; pigment is not relief.
-    float splitX=cellSeed>.845?slabSize.x-slabLocal.x:slabLocal.x;
-    float splitBend=slabSize.y*(.35+fract(cellSeed*11.)*.35);
-    float splitPath=slabSize.x*(.25+fract(cellSeed*19.)*.20)
+    float splitRim=0.;
+    if(galleryFlags&&cellSeed>=.78&&cellSeed<.91){
+     float splitX=cellSeed>.845?slabSize.x-slabLocal.x:slabLocal.x;
+     float splitBend=slabSize.y*(.35+fract(cellSeed*11.)*.35);
+     float splitPath=slabSize.x*(.25+fract(cellSeed*19.)*.20)
       +slabLocal.y*(.18+fract(cellSeed*13.)*.22)
       +max(0.,slabLocal.y-splitBend)*(fract(cellSeed*7.)*.60-.30);
-    float splitDistance=abs(splitX-splitPath);
-    float splitFlag=galleryFlags?step(.78,cellSeed)*(1.-step(.91,cellSeed)):0.;
-    float splitJoint=splitFlag*(1.-smoothstep(.007,.022,splitDistance));
-    float splitRim=splitFlag*smoothstep(.016,.026,splitDistance)*(1.-smoothstep(.026,.043,splitDistance));
-    joint=max(joint,splitJoint);
+     float splitDistance=abs(splitX-splitPath);
+     joint=max(joint,1.-smoothstep(.007,.022,splitDistance));
+     splitRim=smoothstep(.016,.026,splitDistance)*(1.-smoothstep(.026,.043,splitDistance));
+    }
     vec2 slabUV=groundPoint*drainPavingUVScale;
     if(cellSeed>.5)slabUV=vec2(-slabUV.y,slabUV.x);
     slabUV+=vec2(cellSeed,groundHash(slabCell+17.));

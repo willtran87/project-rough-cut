@@ -161,14 +161,14 @@ export function createFinalCutAtmosphere(scene,body,{clippingGeometry,clippingMa
  const puffs=pool8(PUFFS),dust=pool8(DUST),spray=pool8(SPRAY),dummy=new THREE.Object3D();
  const cuttings=new THREE.InstancedMesh(clippingGeometry,clippingMaterial,SPRAY);cuttings.name='FinalCutThrownCuttings';cuttings.frustumCulled=false;scene.add(cuttings);
  dummy.scale.setScalar(0);dummy.updateMatrix();for(let i=0;i<SPRAY;i++)cuttings.setMatrixAt(i,dummy.matrix);
- let owner=null,last=0,rand=1,puffDebt=0,dustDebt=0,sprayDebt=0,cutting=false,alive=0;
+ let owner=null,last=0,rand=1,puffDebt=0,dustDebt=0,sprayDebt=0,cutting=false,alive=0,hadAlive=true;
  const random=()=>{rand=(rand*16807)%2147483647;return rand/2147483647;};
  const reset=p=>{p.age.fill(1);p.life.fill(1);p.next=0;};
  function emit(p,x,y,z,vx,vy,vz,life){const i=p.next;p.next=(i+1)%p.n;p.px[i]=x;p.py[i]=y;p.pz[i]=z;p.vx[i]=vx;p.vy[i]=vy;p.vz[i]=vz;p.age[i]=0;p.life[i]=life;p.seed[i]=random();}
  const probe={x:0,y:0};
  return {update(r,camera,{reduced=false,courseWash=0,lampBeam=0,engine=0,drift=0,bankLevels=null,firstLight=0}={}){
   const j=r.rig,sn=Math.sin(j.yaw),cs=Math.cos(j.yaw),clock=r.time+drift;let dt=clock-last;
-  if(owner!==r||dt<0||dt>.5){owner=r;dt=0;reset(puffs);reset(dust);reset(spray);puffDebt=dustDebt=sprayDebt=0;rand=1;}
+  if(owner!==r||dt<0||dt>.5){owner=r;dt=0;reset(puffs);reset(dust);reset(spray);puffDebt=dustDebt=sprayDebt=0;rand=1;hadAlive=true;}
   last=clock;time.value=clock;wash.value=courseWash;beam.value=lampBeam;calm.value=lite?0:reduced?.25:1;dawn.value=firstLight;
   if(bankLevels)banks.value.fromArray(bankLevels);else banks.value.set(1,1,1,1);haze.value=courseWash*(banks.value.x+banks.value.y+banks.value.z+banks.value.w)/4;
   sky.position.set(camera.position.x,camera.position.y+20,camera.position.z);
@@ -183,24 +183,28 @@ export function createFinalCutAtmosphere(scene,body,{clippingGeometry,clippingMa
   while(puffDebt>=1){puffDebt--;const e=EXHAUSTS[puffs.next%2],lift=bogged?2.4:1.5;emit(puffs,j.x+e[0]*cs-e[2]*sn,e[1]+sink,-j.y+e[0]*sn+e[2]*cs,.5+random()*.5,lift+random()*.7,.25*(random()-.5),bogged?3.2:2.3+random()*.6);}
   // Cuttings leave the reels only where standing rough is actually being cut.
   const working=j.speed>0&&j.deployment>.6&&!r.won;cutting=false;
+  let spawnedSpray=false;
   if(working&&dt>0){
    sprayDebt=Math.min(12,sprayDebt+110*dt);dustDebt=Math.min(3,dustDebt+9*dt);
    const minAcross=(j.wingsBroken||0)>=1?-1.75:-(CUT_HALF_WIDTH-.2),maxAcross=(j.wingsBroken||0)>=2?1.75:(CUT_HALF_WIDTH-.2);
    while(sprayDebt>=1){sprayDebt--;const across=minAcross+random()*(maxAcross-minAcross),forward=RIG_BANK.reelForward;probe.x=j.x+sn*(forward+.7)+cs*across;probe.y=j.y+cs*(forward+.7)-sn*across;
-    if(!SECTORS.some(s=>inside(probe,s))||isCut(r,probe))continue;cutting=true;
+    if(!SECTORS.some(s=>inside(probe,s))||isCut(r,probe))continue;cutting=true;spawnedSpray=true;
     const back=1.5+random()*3.5,side=(random()-.5)*3.2,up=2.6+random()*3.4;
     emit(spray,j.x+sn*forward+cs*across,.25+random()*.3,-(j.y+cs*forward-sn*across),-sn*back+cs*side+sn*j.speed*.35,up,cs*back+sn*side-cs*j.speed*.35,1.5);
     if(dustDebt>=1){dustDebt--;emit(dust,j.x+sn*(forward-.6)+cs*across,.5,-(j.y+cs*(forward-.6)-sn*across),-sn*1.2+(random()-.5),.7+random()*.5,cs*1.2+(random()-.5),1.3+random()*.5);}
    }
   }
   alive=0;
-  for(let i=0;i<SPRAY;i++){
-   if(spray.age[i]>=spray.life[i])continue;
-   spray.age[i]+=dt;spray.vy[i]-=8.5*dt;spray.vx[i]*=1-.9*dt;spray.vz[i]*=1-.9*dt;spray.px[i]+=spray.vx[i]*dt;spray.py[i]+=spray.vy[i]*dt;spray.pz[i]+=spray.vz[i]*dt;
-   const done=spray.py[i]<.04||spray.age[i]>=spray.life[i];if(done)spray.age[i]=spray.life[i];else alive++;
-   const turn=spray.age[i]*(5+spray.seed[i]*9);dummy.position.set(spray.px[i],spray.py[i],spray.pz[i]);dummy.rotation.set(turn,spray.seed[i]*6.3,turn*.7);dummy.scale.setScalar(done?0:.36+spray.seed[i]*.34);dummy.updateMatrix();cuttings.setMatrixAt(i,dummy.matrix);
+  if(hadAlive||spawnedSpray||owner!==cuttings.userData.owner){
+   for(let i=0;i<SPRAY;i++){
+    if(spray.age[i]>=spray.life[i]){if(owner!==cuttings.userData.owner){dummy.scale.setScalar(0);dummy.updateMatrix();cuttings.setMatrixAt(i,dummy.matrix);}continue;}
+    spray.age[i]+=dt;spray.vy[i]-=8.5*dt;spray.vx[i]*=1-.9*dt;spray.vz[i]*=1-.9*dt;spray.px[i]+=spray.vx[i]*dt;spray.py[i]+=spray.vy[i]*dt;spray.pz[i]+=spray.vz[i]*dt;
+    const done=spray.py[i]<.04||spray.age[i]>=spray.life[i];if(done)spray.age[i]=spray.life[i];else alive++;
+    const turn=spray.age[i]*(5+spray.seed[i]*9);dummy.position.set(spray.px[i],spray.py[i],spray.pz[i]);dummy.rotation.set(turn,spray.seed[i]*6.3,turn*.7);dummy.scale.setScalar(done?0:.36+spray.seed[i]*.34);dummy.updateMatrix();cuttings.setMatrixAt(i,dummy.matrix);
+   }
+   cuttings.instanceMatrix.needsUpdate=true;cuttings.userData.owner=owner;
   }
-  if(dt>0||owner!==cuttings.userData.owner){cuttings.instanceMatrix.needsUpdate=true;cuttings.userData.owner=owner;}
+  hadAlive=alive>0;cuttings.visible=hadAlive;
   const shade=.2+.8*courseWash;
   for(let i=0;i<PUFFS;i++){
    const k=(fixed+i)*4,t=Math.min(1,puffs.age[i]/puffs.life[i]);

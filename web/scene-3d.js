@@ -235,18 +235,23 @@ function lanternGlow(parent,x,y,z,size=.6){
   const glow=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTexture,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));glow.position.set(x,y,z);glow.scale.set(size,size,1);parent.add(glow);
   const pool=new THREE.Mesh(new THREE.PlaneGeometry(size*3,size*3),new THREE.MeshBasicMaterial({map:glowTexture,transparent:true,opacity:.22,depthWrite:false,blending:THREE.AdditiveBlending}));pool.rotation.x=-Math.PI/2;pool.position.set(x,.026,z);parent.add(pool);
 }
+function nearestLanternSite(x,z){
+  let best=-1,bestD2=.36;
+  for(let i=0;i<lanternSites.length;i++){const dx=lanternSites[i].x-x,dz=lanternSites[i].z-z,d2=dx*dx+dz*dz;if(d2<bestD2){bestD2=d2;best=i;}}
+  return best;
+}
 function batchGlows(){
   if(!glowTexture)return;
   world.updateMatrixWorld(true);const sprites=[],pools=[];
   world.traverse(o=>{if(o.material?.map===glowTexture)(o.isSprite?sprites:pools).push(o);});
-  glowAnchors=sprites.map(o=>{const position=o.getWorldPosition(new THREE.Vector3());return {position,scale:o.getWorldScale(new THREE.Vector3()),phase:lanternPhase(position.x,position.z),intensity:1};});
+  glowAnchors=sprites.map(o=>{const position=o.getWorldPosition(new THREE.Vector3());return {position,scale:o.getWorldScale(new THREE.Vector3()),phase:lanternPhase(position.x,position.z),siteIndex:nearestLanternSite(position.x,position.z),intensity:1};});
   function instances(count,opacity){const m=new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({map:glowTexture,transparent:true,opacity,depthWrite:false,blending:THREE.AdditiveBlending}),count);m.frustumCulled=false;world.add(m);return m;}
   glowBillboards=sprites.length?instances(sprites.length,1):null;
   if(glowBillboards){glowBillboards.instanceMatrix.setUsage(THREE.DynamicDrawUsage);for(let i=0;i<sprites.length;i++)glowBillboards.setColorAt(i,particleColor.setRGB(1,1,1));glowBillboards.instanceColor.setUsage(THREE.DynamicDrawUsage);}
   if(pools.length){const floor=glowFloor=instances(pools.length,.22);glowFloorPhases=[];pools.forEach((o,i)=>{
     // The source plane carries its dimensions in geometry, not Object3D.scale.
     matrix.copy(o.matrixWorld).scale(new THREE.Vector3(o.geometry.parameters.width,o.geometry.parameters.height,1));floor.setMatrixAt(i,matrix);
-    const p=o.getWorldPosition(new THREE.Vector3());glowFloorPhases.push(lanternPhase(p.x,p.z));glowFloorSites.push({x:p.x,z:p.z});floor.setColorAt(i,particleColor.setRGB(1,1,1));
+    const p=o.getWorldPosition(new THREE.Vector3());glowFloorPhases.push(lanternPhase(p.x,p.z));glowFloorSites.push({x:p.x,z:p.z,siteIndex:nearestLanternSite(p.x,p.z)});floor.setColorAt(i,particleColor.setRGB(1,1,1));
   });floor.instanceMatrix.needsUpdate=true;floor.instanceColor.setUsage(THREE.DynamicDrawUsage);}
   for(const o of [...sprites,...pools]){o.removeFromParent();if(!o.isSprite)o.geometry.dispose();o.material.dispose();}
   stats.glows={sources:sprites.length+pools.length,batches:Number(!!sprites.length)+Number(!!pools.length)};
@@ -255,10 +260,10 @@ function updateGlows(frame){
   if(!glowBillboards)return;
   const time=frame?.time||0,steady=!frame||frame.reducedMotion;
   const out=lanternSites.length&&frame?.fx?.lanternsOut?lanternBlackout(lanternSites,frame.fx.lanternsOut,time,steady):null;
-  pixelWorld?.updateLanterns(time,steady,out&&lanternSites.map((s,i)=>({x:s.x,z:s.z,level:out[i]})));
-  glowAnchors.forEach((a,i)=>{a.intensity=lanternFlicker(time,a.phase,steady)*(out?siteBrightness(lanternSites,out,a.position.x,a.position.z):1);const shimmer=.97+.03*a.intensity;matrix.compose(a.position,camera.quaternion,particleScale.copy(a.scale).multiplyScalar(shimmer));glowBillboards.setMatrixAt(i,matrix);glowBillboards.setColorAt(i,particleColor.setRGB(a.intensity,a.intensity,a.intensity));});
+  pixelWorld?.updateLanterns(time,steady,lanternSites,out);
+  for(let i=0;i<glowAnchors.length;i++){const a=glowAnchors[i];a.intensity=lanternFlicker(time,a.phase,steady)*(out&&a.siteIndex>=0?out[a.siteIndex]:1);const shimmer=.97+.03*a.intensity;matrix.compose(a.position,camera.quaternion,particleScale.copy(a.scale).multiplyScalar(shimmer));glowBillboards.setMatrixAt(i,matrix);glowBillboards.setColorAt(i,particleColor.setRGB(a.intensity,a.intensity,a.intensity));}
   glowBillboards.instanceMatrix.needsUpdate=true;glowBillboards.instanceColor.needsUpdate=true;
-  if(glowFloor){glowFloorPhases.forEach((phase,i)=>{const value=lanternFlicker(time,phase,steady)*(out?siteBrightness(lanternSites,out,glowFloorSites[i].x,glowFloorSites[i].z):1);glowFloor.setColorAt(i,particleColor.setRGB(value,value,value));});glowFloor.instanceColor.needsUpdate=true;}
+  if(glowFloor){for(let i=0;i<glowFloorPhases.length;i++){const siteIdx=glowFloorSites[i].siteIndex,value=lanternFlicker(time,glowFloorPhases[i],steady)*(out&&siteIdx>=0?out[siteIdx]:1);glowFloor.setColorAt(i,particleColor.setRGB(value,value,value));}glowFloor.instanceColor.needsUpdate=true;}
 }
 function buildUnderstory(data){
   if(!pixelStyle)return;
@@ -602,7 +607,7 @@ function build(data){
   if(pixelStyle){sky.visible=false;world.background=null;parallax=createParallax({courseSky:pixelVolume});}
   world.add(new THREE.HemisphereLight(0xc1d8df,0x657459,pixelVolume?.48:pixelStyle?.12:.18));world.add(new THREE.AmbientLight(0x9ba995,pixelVolume?.28:pixelStyle?.025:.035));const moon=new THREE.DirectionalLight(0xa9c7d9,pixelVolume?.30:pixelStyle?.18:.27);moon.position.fromArray(pixelVolume?COURSE_MOON_OFFSET:[-20,40,10]);world.add(moon);
   moonRim=pixelVolume&&!softwareRenderer?createCourseMoonRim(moon):null;
-  moonShadow=null;nearLamp=null;if(pixelVolume){moonShadow=moon;moon.castShadow=!softwareRenderer;moon.shadow.mapSize.set(2048,2048);Object.assign(moon.shadow.camera,{left:-22,right:22,top:22,bottom:-22,near:.1,far:100});moon.shadow.bias=-.00025;moon.shadow.normalBias=.025;world.add(moon.target);}
+  moonShadow=null;nearLamp=null;if(pixelVolume){moonShadow=moon;moon.castShadow=!softwareRenderer;moon.shadow.mapSize.set(2048,2048);Object.assign(moon.shadow.camera,{left:-22,right:22,top:22,bottom:-22,near:.1,far:100});moon.shadow.bias=-.00025;moon.shadow.normalBias=.025;moon.shadow.autoUpdate=false;moon.shadow.needsUpdate=true;world.add(moon.target);}
   lastShadowTime=-Infinity;lastShadowX=lastShadowZ=Infinity;lastShadowMechanisms="";
   if(!data.calibration)pixelEffects=createPixelEffects(world,{software:softwareRenderer,scale:SCALE,xScale:X_SCALE,moon,drain:data.drain?{x:data.drain.x*X_SCALE,z:-data.drain.y*SCALE}:null,blockers:data.obstacles.filter(o=>o.blocks&&!o.id.includes('pond')&&!o.lightRadius).map(o=>({id:o.id,x:o.x*X_SCALE,z:-o.y*SCALE,rx:(o.radiusX||o.radius)*SCALE,rz:(o.radiusY||o.radius)*SCALE})),ponds:data.obstacles.filter(o=>o.id.includes('pond')).map(o=>({id:o.id,x:o.x*X_SCALE,z:-o.y*SCALE,rx:(o.radiusX||o.radius)*SCALE,rz:(o.radiusY||o.radius)*SCALE}))});
   stats.ready=false;stats.preparing=true;loadProgress(0);currentKey=data.keyId;
@@ -828,7 +833,6 @@ function render(ctx,data,frame){polishFrame=frame;
   if(stats.preparing){const loading=document.getElementById('course-loading');if(loading)loading.hidden=frame.paused;skipPresentation=!frame.paused;if(!skipPresentation){renderer.setRenderTarget(direct?sceneTarget:null);renderer.setClearColor(0x081318);renderer.clear();}worldDrawn=true;return true;}
   const pitch=frame.pitch||0;camera.rotation.set(pitch,-yaw,frame.roll||0,'YXZ');camera.updateMatrixWorld();courseWind?.update(frame);stats.wind=courseWind?.stats();vegetationContact?.update(frame);understoryCulling?.update(camera);pixelWorld?.updateCulling(camera);pixelWorld?.updateReeds(frame);updateGlows(frame);for(const water of waterSurfaces)water.update(frame,camera);sky.position.copy(camera.position);parallax?.update(camera,frame.time,frame.reducedMotion,frame.paused,frame.fx?.nightfall);illustrated?.update(camera);
   const moonX=Math.round(p.x/MOON_SHADOW_STEP)*MOON_SHADOW_STEP,moonZ=Math.round(p.z/MOON_SHADOW_STEP)*MOON_SHADOW_STEP;
-  if(moonShadow){moonShadow.target.position.set(moonX,0,moonZ);moonShadow.position.set(moonX+COURSE_MOON_OFFSET[0],COURSE_MOON_OFFSET[1],moonZ+COURSE_MOON_OFFSET[2]);}
   // Pose the door before the warning lamp checks moving shadow casters.
   // Sealing advances independently of the stopped course clock.
   const exitPose=courseExitRelease(frame);
@@ -836,12 +840,19 @@ function render(ctx,data,frame){polishFrame=frame;
   if(exitMechanisms)exitMechanisms.update(frame);else if(drainGate)drainGate.position.y=exitPose.drainLift;
   for(const l of lights)updateFloodlight(l,frame.lightPower(l.o));
   pixelWorld?.localLighting?.update(coursePointLights);
-  if(moonShadow&&!softwareRenderer&&moonShadow.castShadow!==picture.preset.shadows){moonShadow.castShadow=picture.preset.shadows;renderer.shadowMap.needsUpdate=true;}
+  if(moonShadow&&!softwareRenderer&&moonShadow.castShadow!==picture.preset.shadows){moonShadow.castShadow=picture.preset.shadows;moonShadow.shadow.needsUpdate=true;renderer.shadowMap.needsUpdate=true;}
   if(renderer.shadowMap.enabled){
-    // Repeated renders and paused views reuse the shadow map. Movement refreshes
-    // immediately; stationary actor animation needs at most 30 shadow samples/s.
+    // Repeated renders and paused views reuse the shadow map. Teleports and
+    // mechanism changes refresh immediately; walking and actor animation sample at 30 Hz.
     const mechanisms=[frame.sealing,frame.exitProgress,frame.valveOpen,frame.quietProgress,frame.hasKey,frame.completed.join(','),frame.reviews.join(',')].join(':');
-    if(moonX!==lastShadowX||moonZ!==lastShadowZ||mechanisms!==lastShadowMechanisms||frame.time<lastShadowTime||frame.time-lastShadowTime>=1/30){renderer.shadowMap.needsUpdate=true;lastShadowTime=frame.time;lastShadowX=moonX;lastShadowZ=moonZ;lastShadowMechanisms=mechanisms;}
+    const teleported=!Number.isFinite(lastShadowX)||Math.abs(moonX-lastShadowX)>.75||Math.abs(moonZ-lastShadowZ)>.75;
+    const cadenceDue=frame.time<lastShadowTime||frame.time-lastShadowTime>=1/30;
+    const jp=frame.joe?point(frame.joe):null,joeNear=jp&&Math.hypot(jp.x-moonX,jp.z-moonZ)<26;
+    const movedOrActive=moonX!==lastShadowX||moonZ!==lastShadowZ||!frame.reducedMotion||joeNear;
+    if(teleported||mechanisms!==lastShadowMechanisms||(cadenceDue&&movedOrActive)){
+      if(moonShadow){moonShadow.target.position.set(moonX,0,moonZ);moonShadow.position.set(moonX+COURSE_MOON_OFFSET[0],COURSE_MOON_OFFSET[1],moonZ+COURSE_MOON_OFFSET[2]);moonShadow.shadow.needsUpdate=true;}
+      renderer.shadowMap.needsUpdate=true;lastShadowTime=frame.time;lastShadowX=moonX;lastShadowZ=moonZ;lastShadowMechanisms=mechanisms;
+    }
   }
   staticMerge?.validate();
   if(renderer.shadowMap.needsUpdate)shadowCasters?.validate();

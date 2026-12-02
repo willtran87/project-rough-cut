@@ -4,6 +4,7 @@ import {GROUND_SLABS} from './final-cut-ground-layout.js';
 import {REFUGES} from './final-cut-course.js';
 import {foundationBedWeight} from './final-cut-foundation-layout.js';
 import {TURF_RANGE,TURF_CONDITION_PATCHES,turfConditionAt} from './final-cut-turf-layout.js';
+import {optimizeShaderLightLoops} from './final-cut-light-cull.js';
 
 const clamp=v=>Math.max(0,Math.min(1,v));
 const fade=(distance,width)=>{const t=clamp(1-distance/width);return t*t*(3-2*t);};
@@ -103,34 +104,49 @@ export function finishFinalCutGround(materials){
       float ax=abs(groundXY.x);
       float fairwayMask=1.0-smoothstep(18.0,19.2,ax);
       float collarMask=smoothstep(18.0,19.1,ax)*(1.0-smoothstep(21.45,22.15,ax));
-      float longBand=smoothstep(-.18,.18,sin(groundXY.x*.9817477));
-      float crossBand=smoothstep(-.20,.20,sin((groundXY.y*.92+groundXY.x*.21)*.785398));
-      float mowMix=(longBand-.5)*.145+(crossBand-.5)*.075;
-      diffuseColor.rgb*=mix(vec3(1.0),vec3(1.0+mowMix*1.16,1.0+mowMix*.96,1.0+mowMix*.54),fairwayMask);
-      float turfGrain=fract(sin(dot(floor(groundXY*24.0),vec2(127.1,311.7)))*43758.5453);
-      diffuseColor.rgb*=mix(vec3(1.0),vec3(.78,.84,.74)*(.93+.14*turfGrain),collarMask);
+      if(fairwayMask>.001){
+       float longBand=smoothstep(-.18,.18,sin(groundXY.x*.9817477));
+       float crossBand=smoothstep(-.20,.20,sin((groundXY.y*.92+groundXY.x*.21)*.785398));
+       float mowMix=(longBand-.5)*.145+(crossBand-.5)*.075;
+       diffuseColor.rgb*=mix(vec3(1.0),vec3(1.0+mowMix*1.16,1.0+mowMix*.96,1.0+mowMix*.54),fairwayMask);
+      }
+      float turfGrain=-1.0;
+      if(collarMask>.001){
+       turfGrain=fract(sin(dot(floor(groundXY*24.0),vec2(127.1,311.7)))*43758.5453);
+       diffuseColor.rgb*=mix(vec3(1.0),vec3(.78,.84,.74)*(.93+.14*turfGrain),collarMask);
+      }
       float clearPlay=smoothstep(20.2,21.6,groundXY.y)*(1.0-smoothstep(90.5,92.8,groundXY.y));
-      if(groundXY.x>-8.2&&groundXY.x<12.5&&groundXY.y>32.0&&groundXY.y<61.7){
-       float bMin=min(length((groundXY-vec2(-4.2,35.5))/vec2(3.35,2.85)),min(length((groundXY-vec2(8.5,41.8))/vec2(3.35,2.85)),length((groundXY-vec2(1.5,58.2))/vec2(3.35,2.85))));
-       clearPlay*=smoothstep(.96,1.16,bMin);
+      if(clearPlay>.001){
+       if(groundXY.x>-8.2&&groundXY.x<12.5&&groundXY.y>32.0&&groundXY.y<61.7){
+        float bMin=min(length((groundXY-vec2(-4.2,35.5))/vec2(3.35,2.85)),min(length((groundXY-vec2(8.5,41.8))/vec2(3.35,2.85)),length((groundXY-vec2(1.5,58.2))/vec2(3.35,2.85))));
+        clearPlay*=smoothstep(.96,1.16,bMin);
+       }
+       if(fairwayMask>.001){
+        float laneDist=min(min(abs(groundXY.y-26.0),abs(groundXY.y-50.0)),min(abs(groundXY.y-66.0),min(abs(groundXY.y-38.0),abs(groundXY.y-78.0))));
+        float rutArg=(abs(laneDist-1.15))/.24;
+        float wheelRut=exp(-rutArg*rutArg)*clearPlay*fairwayMask;
+        diffuseColor.rgb*=1.0-.085*wheelRut;
+        if(fairwayMask>.5&&clearPlay>.5&&groundXY.y<76.0){
+         vec2 dCell=floor(groundXY*1.35);
+         float dSeed=fract(sin(dot(dCell,vec2(93.7,157.3)))*31749.3);
+         if(dSeed>.93){
+          if(turfGrain<0.0)turfGrain=fract(sin(dot(floor(groundXY*24.0),vec2(127.1,311.7)))*43758.5453);
+          vec2 dLocal=fract(groundXY*1.35)-vec2(.28+.44*fract(dSeed*17.3),.28+.44*fract(dSeed*43.7));
+          float divot=1.0-smoothstep(.055,.115,length(dLocal*vec2(1.65,.82)));
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.56,.54,.41)*(.9+.2*turfGrain),divot*.72);
+         }
+        }
+       }
+       float sideChalk=(1.0-smoothstep(.038,.085,abs(ax-21.15)))*step(.28,fract(groundXY.y*.5))*clearPlay;
+       float yMark=min(abs(groundXY.y-30.0),min(abs(groundXY.y-54.0),abs(groundXY.y-78.0)));
+       float hashSpan=step(15.6,ax)*(1.0-step(17.9,ax))+step(4.6,ax)*(1.0-step(5.9,ax));
+       float yardChalk=(1.0-smoothstep(.04,.09,yMark))*hashSpan*clearPlay;
+       float chalkBase=clamp(sideChalk*.68+yardChalk*.84,0.0,1.0);
+       if(chalkBase>.001){
+        if(turfGrain<0.0)turfGrain=fract(sin(dot(floor(groundXY*24.0),vec2(127.1,311.7)))*43758.5453);
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.82,.85,.77),chalkBase*(.62+.38*turfGrain)*.60);
+       }
       }
-      float laneDist=min(min(abs(groundXY.y-26.0),abs(groundXY.y-50.0)),min(abs(groundXY.y-66.0),min(abs(groundXY.y-38.0),abs(groundXY.y-78.0))));
-      float rutArg=(abs(laneDist-1.15))/.24;
-      float wheelRut=exp(-rutArg*rutArg)*clearPlay*fairwayMask;
-      diffuseColor.rgb*=1.0-.085*wheelRut;
-      vec2 dCell=floor(groundXY*1.35);
-      float dSeed=fract(sin(dot(dCell,vec2(93.7,157.3)))*31749.3);
-      if(dSeed>.93&&fairwayMask>.5&&clearPlay>.5&&groundXY.y<76.0){
-       vec2 dLocal=fract(groundXY*1.35)-vec2(.28+.44*fract(dSeed*17.3),.28+.44*fract(dSeed*43.7));
-       float divot=1.0-smoothstep(.055,.115,length(dLocal*vec2(1.65,.82)));
-       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.56,.54,.41)*(.9+.2*turfGrain),divot*.72);
-      }
-      float sideChalk=(1.0-smoothstep(.038,.085,abs(ax-21.15)))*step(.28,fract(groundXY.y*.5))*clearPlay;
-      float yMark=min(abs(groundXY.y-30.0),min(abs(groundXY.y-54.0),abs(groundXY.y-78.0)));
-      float hashSpan=step(15.6,ax)*(1.0-step(17.9,ax))+step(4.6,ax)*(1.0-step(5.9,ax));
-      float yardChalk=(1.0-smoothstep(.04,.09,yMark))*hashSpan*clearPlay;
-      float chalk=clamp(sideChalk*.68+yardChalk*.84,0.0,1.0)*(.62+.38*turfGrain);
-      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.82,.85,.77),chalk*.60);
       if(condition.a>.004){
        vec3 wornEarth=pow(max(texture2D(finalGroundSoil,vFinalGround.xz/1.35).rgb*vec3(.80,.83,.78),vec3(0.0)),vec3(.7));
        diffuseColor.rgb=mix(diffuseColor.rgb,wornEarth,condition.a);
@@ -159,13 +175,14 @@ export function finishFinalCutGround(materials){
     }
     #include <alphamap_fragment>`);
   };
-  material.customProgramCacheKey=()=>key+'-ground-margins-turf-7';
+  material.customProgramCacheKey=()=>key+'-ground-margins-turf-8-lc';
  }
  // Wet aggregate macadam & warm gate-lantern puddle reflections on the Public Road (y = 94..111).
  if(materials.road){
   const rm=materials.road,rPrior=rm.onBeforeCompile,rKey=rm.customProgramCacheKey();
   rm.onBeforeCompile=shader=>{
    if(rPrior)rPrior(shader);
+   optimizeShaderLightLoops(shader);
    shader.uniforms.finalRoadLitter={value:litter};
    shader.vertexShader='varying vec3 vRoadWorld;\n'+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
     vec4 roadPt=vec4(position,1.0);
@@ -206,7 +223,7 @@ export function finishFinalCutGround(materials){
     }
    }\n#include <opaque_fragment>`);
   };
-  rm.customProgramCacheKey=()=>rKey+'-wet-public-road-v2';
+  rm.customProgramCacheKey=()=>rKey+'-wet-public-road-v3-lc';
  }
  return {stats:()=>({mask:[width,height],maskBytes:data.byteLength,paths:paths.length,refuges:REFUGES.length,coveredTexels:covered,turfMask:[turfWidth,turfHeight],turfMaskBytes:turfData.byteLength,turfPatches:TURF_CONDITION_PATCHES.length,turfConditionedTexels:conditioned,soilSource:'ground-earth',physicalHeightChange:0,liveTireMarks:false}),dispose(){mask.dispose();turfMask.dispose();}};
 }

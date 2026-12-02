@@ -5,7 +5,7 @@ import {OLD_FINISH,oldFinishPose} from './dead-green.js';
 // wings; the walking opening is unchanged and nothing creates a new collider.
 export function createDeadGreenScene(parent,{scale,xScale}){
  const root=new THREE.Group();root.name='old-finish';root.position.set(OLD_FINISH.x*xScale,0,-OLD_FINISH.y*scale+1.16);parent.add(root);
- const wood=new THREE.MeshStandardMaterial({color:0x554b35,roughness:1});
+ const wood=new THREE.MeshLambertMaterial({color:0x554b35});
  const geometry=new THREE.BoxGeometry(1,1,1);
  const box=(x,y,z,w,h,d)=>{const m=new THREE.Mesh(geometry,wood);m.position.set(x,y,z);m.scale.set(w,h,d);root.add(m);return m;};
  for(const x of [-1.72,1.72])box(x,2.22,-.12,.12,1.34,.16);
