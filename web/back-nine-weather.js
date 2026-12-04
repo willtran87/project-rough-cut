@@ -5,7 +5,7 @@ import {bindLampUniforms,lampGLSL} from './back-nine-glow-sprites.js';
 // or anything Joe senses. Flooded turf keeps its own, far stronger water.
 // Applied after every other ground finish, so it may read the practical
 // lamps' own contribution and gloss the ground around each lantern.
-export function finishWetSheen(material,lamps,time,amount=1){
+export function finishWetSheen(material,lamps,time,amount=1,pools=true){
  if(!material?.isMeshLambertMaterial||material.userData.wetSheen)return false;
  material.userData.wetSheen=true;
  const compile=material.onBeforeCompile,key=material.customProgramCacheKey();
@@ -21,9 +21,14 @@ export function finishWetSheen(material,lamps,time,amount=1){
     // Broad shallow films & pooled asphalt lenses: patchy storm sheen, never uniform gloss.
     float filmNoise=.5+.3*sin(vWetPoint.x*.9+sin(vWetPoint.z*.6))+.2*sin(vWetPoint.z*1.3-vWetPoint.x*.4);
     float wetFilm=smoothstep(.30,.70,filmNoise);
-    float wetPool=smoothstep(.64,.84,filmNoise);
-    float wetGrazing=pow(1.0-max(wetEye.y,0.0),4.4);
-    vec3 wetLight=vec3(.038,.058,.074)*wetGrazing*(.32+.68*wetFilm)*(1.0+.45*wetPool);
+    // Puddles have a firm, irregular margin: a dark lens with a bright lip.
+    float poolEdge=filmNoise+.07*sin(vWetPoint.x*3.7+vWetPoint.z*2.3)*sin(vWetPoint.z*4.1-vWetPoint.x*1.9);
+    float wetPool=${pools?'smoothstep(.81,.84,poolEdge)':'0.0'};
+    float poolLip=smoothstep(.79,.815,poolEdge)*(1.0-smoothstep(.815,.845,poolEdge));
+    float wf=1.0-max(wetEye.y,0.0),wf2=wf*wf,wetGrazing=wf2*wf2*sqrt(wf);
+    vec3 wetLight=vec3(.050,.076,.098)*wetGrazing*(.32+.68*wetFilm)*(1.0-.55*wetPool);
+    // Standing water darkens its bed and returns a little of the storm sky.
+    outgoingLight=mix(outgoingLight,outgoingLight*.34+vec3(.006,.011,.019),wetPool);wetLight+=vec3(.026,.042,.062)*wetPool*wf2*wf+vec3(.014,.022,.030)*poolLip*wf;
     float splashRing=0.0;
     if(wetPool>0.0&&wetTime>.001){
      vec2 ringCell=floor(vWetPoint.xz*1.6),ringLocal=fract(vWetPoint.xz*1.6)-.5;
@@ -49,6 +54,6 @@ export function finishWetSheen(material,lamps,time,amount=1){
    }
    #include <opaque_fragment>`);
  };
- material.customProgramCacheKey=()=>key+'-back-nine-wet-sheen-v2-'+amount.toFixed(2);material.needsUpdate=true;
+ material.customProgramCacheKey=()=>key+'-back-nine-wet-sheen-v8-'+amount.toFixed(2)+(pools?'':'-film');material.needsUpdate=true;
  return true;
 }

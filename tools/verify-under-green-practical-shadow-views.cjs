@@ -19,9 +19,9 @@ try{
  for(const [width,height]of [[1280,720],[390,844],[844,390]]){for(const p of pages)await p.setViewportSize({width,height});await place(fixtures[2]);await compare('pump-'+width);}
  for(const p of pages)await p.setViewportSize({width:2560,height:1600});
  await place(fixtures[2]);for(const p of pages)await p.keyboard.down('e');
- for(const ms of [80,150,250,700,2000]){for(const p of pages)await p.evaluate(async ms=>{advanceTime(ms);await __underGreen.whenPresented();},ms);await compare('pump-motion-'+ms);}
+ for(const ms of [80,150,250,700,3200]){for(const p of pages)await p.evaluate(async ms=>{advanceTime(ms);await __underGreen.whenPresented();},ms);await compare('pump-motion-'+ms);}
  for(const p of pages){await p.keyboard.up('e');assert(await p.evaluate(()=>__underGreen.run.bypass),'E failed');}
- await place(fixtures[5]);for(const p of pages){await p.evaluate(()=>{__underGreen.run.bypass=true;__underGreen.run.bypassAt=20;__underGreen.run.lessonCrossed=true;advanceTime(0)});await p.keyboard.press('e');}
+ await place(fixtures[5]);for(const p of pages){await p.evaluate(()=>{__underGreen.run.headgate=true;__underGreen.run.headgateAt=15;__underGreen.run.bypass=true;__underGreen.run.bypassAt=20;__underGreen.run.lessonCrossed=true;advanceTime(0)});await p.keyboard.press('e');}
  for(const ms of [80,250,500,800]){for(const p of pages)await p.evaluate(async ms=>{advanceTime(ms);await __underGreen.whenPresented();},ms);await compare('release-motion-'+ms);}
  for(const key of ['q','c']){await place(fixtures[2]);for(const p of pages){await p.keyboard.down(key);await p.evaluate(async()=>{advanceTime(250);await __underGreen.whenPresented()});}await compare('input-'+key);for(const p of pages)await p.keyboard.up(key);}
  await place(fixtures[1]);for(const p of pages){await p.keyboard.press('Escape');const time=await p.evaluate(()=>__underGreen.run.time);await p.evaluate(()=>advanceTime(1000));assert.equal(await p.evaluate(()=>__underGreen.run.time),time);await p.locator('#comfort').evaluate(e=>e.open=true);await p.locator('#comfort .rc-settings-tabs button',{hasText:'Camera'}).click();await p.locator('#reduced').check();await p.locator('#comfort').evaluate(e=>e.open=false);await p.click('#primary');}await place(fixtures[1]);await compare('reduced');

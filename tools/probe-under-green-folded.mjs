@@ -1,8 +1,9 @@
 import fs from 'node:fs';
 import {createRun,step,nearbyAction,MOVEMENT} from '../web/under-green-sim.js';
 import {MAIN_ROUTE,rangeY} from '../web/under-green-layout.js';
-import {LEVER,SLUICE,NOTE,WATERS,pathTo,distance,solid,lineClear,waterPoint,waterLocal,waterState,inWater} from '../web/under-green-course.js';
+import {HEADGATE,LEVER,SLUICE,NOTE,WATERS,pathTo,distance,solid,lineClear,waterPoint,waterLocal,waterState,inWater} from '../web/under-green-course.js';
 import {crossingAdvice,runningCrossingOption} from '../web/under-green-guidance.js';
+import {floodCrossingScaleFor} from '../web/under-green-flood.js';
 import {createLocalTelemetry,telemetrySnapshot} from '../web/local-telemetry.js';
 import {observeJoe} from '../web/under-green-senses.js';
 import {keeperInside} from '../web/under-green-course.js';
@@ -14,7 +15,7 @@ export function traverse({cp=0,pressure='standard',sprint=false,crouch=false,sho
  const advance=input=>{input={crouch:activeCrouch,rear:rearChecks&&r.elapsed<lookUntil,...input,...(view?{view}: {})};inputTape?.push({yaw:r.player.yaw,input:{...input}});step(r,input);};
  let targets=MAIN_ROUTE.slice();
  const crossing=id=>{const w=WATERS.find(w=>w.id===id),sign=w.forward||1;return [waterPoint(w,0,-sign*(w.depth/2+.65)),{...waterPoint(w,0,sign*(w.depth/2+.9)),crossing:id}];};
- if(wet)targets=[{x:0,y:55},...crossing('spillway'),{x:0,y:73},{x:-20,y:73},...crossing('bunker'),{x:-20,y:54},LEVER,{x:-16,y:40},{x:0,y:40},{x:12,y:38},...crossing('range-a'),{x:12,y:rangeY(23.5)},...crossing('range-b'),{x:12,y:rangeY(13)},SLUICE];
+ if(wet)targets=[{x:0,y:55},...crossing('spillway'),{x:0,y:73},{x:-6,y:75},{x:-6,y:80},HEADGATE,{x:-14,y:80},{x:-14,y:75},{x:-20,y:73},...crossing('bunker'),{x:-20,y:54},LEVER,{x:-16,y:40},{x:0,y:40},{x:12,y:38},...crossing('range-a'),{x:12,y:rangeY(23.5)},...crossing('range-b'),{x:12,y:rangeY(13)},SLUICE];
  if(rangeRoute==='reactive'){
   const start=targets.findIndex(p=>p.x===12&&p.y===38);
   targets.splice(start+1,targets.length,{x:12,y:38,decision:'range-a'},{x:12,y:rangeY(23.5),decision:'range-b'},{x:12,y:rangeY(13)},SLUICE);
@@ -26,8 +27,8 @@ export function traverse({cp=0,pressure='standard',sprint=false,crouch=false,sho
   const start=targets.findIndex(p=>p.x===12&&p.y===38);
   targets.splice(start+1,targets.length,...first,middle,...second,lower,SLUICE);
  }
- if(cp===1)targets=targets.slice(targets.findIndex(p=>p.x===-20&&p.y===73));
- if(cp===2||shortcut)targets=[...(cp===2?[]:[LEVER]),...targets.slice(targets.indexOf(LEVER)+1)];
+ if(cp===1)targets=targets.slice(targets.findIndex(p=>p.x===-6&&p.y===75));
+ if(cp===2||shortcut)targets=[...(cp===2?[]:[{x:-6,y:75},{x:-6,y:80},HEADGATE,{x:-14,y:80},{x:-14,y:75},LEVER]),...targets.slice(targets.indexOf(LEVER)+1)];
  if(cp===3)targets=wet||rangeRoute?targets.slice(targets.findIndex(p=>p.x===12&&p.y===rangeY(23.5))+(rangeRoute==='reactive'?0:1)):[{x:21,y:rangeY(23.5)},{x:21,y:rangeY(13)},{x:12,y:rangeY(13)},SLUICE];
  if(optional&&cp<2){const index=targets.indexOf(LEVER);targets.splice(index,0,NOTE);}
  // The legacy path pilot sees current water occupancy, not future closure.
@@ -49,7 +50,8 @@ export function traverse({cp=0,pressure='standard',sprint=false,crouch=false,sho
    if(rearChecks&&(r.player.rearAmount||0)>.025){lookUntil=0;advance({});inspect?.(r);continue;}
    const water=WATERS.find(w=>w.id===goal.decision),state=waterState(water,r.time,r.bypass,r.bypassAt);
    r.player.yaw=Math.atan2(water.x-r.player.x,water.y-r.player.y);
-   const speed=crouch&&!adaptiveStance?MOVEMENT.crouch:sprint?MOVEMENT.sprint:MOVEMENT.walk;
+   // Like the bank display (under-green.js), advice uses the flood-adjusted pace.
+   const speed=(crouch&&!adaptiveStance?MOVEMENT.crouch:sprint?MOVEMENT.sprint:MOVEMENT.walk)*floodCrossingScaleFor(r);
    const advice=crossingAdvice(r.player,water,state,speed),takeWet=advice.action!=='wait';
    const exitY=rangeY(goal.decision==='range-a'?23.5:13);
    const branch=takeWet?crossing(goal.decision).map(p=>({...p,stand:adaptiveStance&&crouch})):[{x:21,y:goal.y},{x:21,y:exitY}];
@@ -89,17 +91,28 @@ export function traverse({cp=0,pressure='standard',sprint=false,crouch=false,sho
     if(evade.length){const target=evade[0],d=distance(r.player,target),dx=(target.x-r.player.x)/d,dy=(target.y-r.player.y)/d;advance({forward:dx*Math.sin(r.player.yaw)+dy*Math.cos(r.player.yaw),strafe:dx*Math.cos(r.player.yaw)-dy*Math.sin(r.player.yaw),sprint:sprint||escapeRun});inspect?.(r);continue;}
    // A successful pass can go beyond an ordinary waypoint. Returning to that
    // old point would walk back into Joe; mechanisms/crossings still require use.
-   if(evasionResume?.goal===goal&&![LEVER,NOTE,SLUICE].includes(goal)&&!goal.crossing&&!goal.decision&&(goal.x-r.player.x)*evasionResume.dx+(goal.y-r.player.y)*evasionResume.dy<0){
+   if(evasionResume?.goal===goal&&![HEADGATE,LEVER,NOTE,SLUICE].includes(goal)&&!goal.crossing&&!goal.decision&&(goal.x-r.player.x)*evasionResume.dx+(goal.y-r.player.y)*evasionResume.dy<0){
     reached.push({index,goal,seconds:r.elapsed,gap:distance(r.player,r.joe),reason:'passed-during-evasion'});index++;
    }
    evasionResume=null;route=[];repath=0;
   }
-  const action=nearbyAction(r),use=(goal===LEVER&&action?.id==='bypass')||(goal===NOTE&&action?.id==='note')||(goal===SLUICE&&action?.id==='gate');
+  const action=nearbyAction(r);
+  const noteOrGateUse=(goal===NOTE&&action?.id==='note')||(goal===SLUICE&&action?.id==='gate');
+  const mechanismDone=goal===HEADGATE?Boolean(r.headgate):goal===LEVER?Boolean(r.bypass):true;
+  const mechanismReady=(goal===HEADGATE&&action?.id==='headgate')||(goal===LEVER&&action?.id==='bypass');
   // A general waypoint radius can declare a crossing done while the player's
   // body is still in the discharge fringe. New reactive pilots finish the
   // authored landing before turning; legacy comparison policies stay intact.
   const arrivalRadius=(rangeRoute==='reactive'&&goal.crossing) ? .3 : .7;
-  if(distance(r.player,goal)<arrivalRadius||use){if(use)advance({use:true});if(index<targets.length)reached.push({index,goal,seconds:r.elapsed,gap:distance(r.player,r.joe),joe:{x:r.joe.x,y:r.joe.y,phase:r.joe.phase}});index++;route=[];repath=0;if(goal===LEVER||goal===MAIN_ROUTE[0]||goal===MAIN_ROUTE[11])pause=decisionPause;}
+  if((mechanismDone&&distance(r.player,goal)<arrivalRadius)||noteOrGateUse||([HEADGATE,LEVER].includes(goal)&&mechanismDone)){
+   if(noteOrGateUse)advance({use:true});
+   if(index<targets.length)reached.push({index,goal,seconds:r.elapsed,gap:distance(r.player,r.joe),joe:{x:r.joe.x,y:r.joe.y,phase:r.joe.phase}});
+   index++;route=[];repath=0;if(goal===HEADGATE||goal===LEVER||goal===MAIN_ROUTE[0]||(goal.x===12&&goal.y===38))pause=decisionPause;
+   if(goal===NOTE&&noteOrGateUse){inspect?.(r);continue;}
+  }
+  if(mechanismReady&&!mechanismDone){
+   advance({use:!r.work,useHeld:true});inspect?.(r);continue;
+  }
   if(pause>0){pause-=1/60;advance({});continue;}
   if(--repath<=0||!route.length){route=pathTo(r.player,targets[index]||SLUICE,r.time,r.bypass,false,r.bypassAt);repath=24;}
   while(route.length&&distance(r.player,route[0])<.3)route.shift();let next=route[0];const cross=targets[index]?.crossing;
@@ -123,17 +136,18 @@ export function traverse({cp=0,pressure='standard',sprint=false,crouch=false,sho
    // finish the landing. Generic advice at that position concerns crossing
    // BACK; obeying it here can invent a full-cycle wait after a safe crossing.
    const farBank=waterLocal(r.player,water).y*(water.forward||1)>water.depth/2+.3;
-   if(!farBank&&adaptiveStance&&activeCrouch&&!crossingStand&&!inWater(r.player,water,.3)&&crossingAdvice(r.player,water,state,MOVEMENT.crouch).action==='wait'&&crossingAdvice(r.player,water,state,MOVEMENT.walk).action==='cross'){
+   const floodScale=floodCrossingScaleFor(r);
+   if(!farBank&&adaptiveStance&&activeCrouch&&!crossingStand&&!inWater(r.player,water,.3)&&crossingAdvice(r.player,water,state,MOVEMENT.crouch*floodScale).action==='wait'&&crossingAdvice(r.player,water,state,MOVEMENT.walk*floodScale).action==='cross'){
     crossingStand=cross;stanceChoices.push({reason:'walking-window',channel:cross,time:r.time,position:{x:r.player.x,y:r.player.y}});
    }
    if(crossingStand)activeCrouch=false;
-   const speed=activeCrouch?MOVEMENT.crouch:sprint||escapeRun?MOVEMENT.sprint:MOVEMENT.walk;
+   const speed=(activeCrouch?MOVEMENT.crouch:sprint||escapeRun?MOVEMENT.sprint:MOVEMENT.walk)*floodScale;
    // Optional QA policy: take only a run window the ordinary bank UI offers,
    // then keep that chosen pace until the far bank. Existing pilots unchanged.
-   if(!farBank&&adaptiveRun&&!crossingRun&&runningCrossingOption(r.player,water,state,speed,MOVEMENT.sprint)){
+   if(!farBank&&adaptiveRun&&!crossingRun&&runningCrossingOption(r.player,water,state,speed,MOVEMENT.sprint*floodScale)){
     crossingRun=cross;runChoices.push({channel:cross,time:r.time,position:{x:r.player.x,y:r.player.y},safeFor:state.safeFor});
    }
-   const advice=crossingAdvice(r.player,water,state,crossingRun?MOVEMENT.sprint:speed);next=farBank||inWater(r.player,water,.3)||advice.action!=='wait'?targets[index]:null;
+   const advice=crossingAdvice(r.player,water,state,crossingRun?MOVEMENT.sprint*floodScale:speed);next=farBank||inWater(r.player,water,.3)||advice.action!=='wait'?targets[index]:null;
    // watchWaiting: an evasion can leave the pilot far from this crossing's bank; a 'wait' then means walk back to the bank and wait there, not stand wherever it is.
    if(watchWaiting&&!next&&!farBank){const sign=water.forward||1,bank=waterPoint(water,0,-sign*(water.depth/2+.65));if(distance(r.player,bank)>1.2){const way=pathTo(r.player,bank,r.time,r.bypass,false,r.bypassAt);next=way[0]||(lineClear(r.player,bank,.3)?bank:null);}}
   }

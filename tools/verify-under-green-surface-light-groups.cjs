@@ -47,9 +47,9 @@ const fixtures=[['gallery',0,8,0,.1],['crossing',0,19,0,-.05],['pump',-25.7,40,M
   for(const elapsed of [42,49,60]){for(const p of pages)await place(p,fixtures[1],26.3,elapsed);await compare('flood-'+elapsed);}
   for(const [width,height]of [[1280,720],[390,844],[844,390]]){for(const p of pages){await p.setViewportSize({width,height});await place(p,fixtures[2]);}await compare('pump-'+width);}
   for(const p of pages){await p.setViewportSize({width:2560,height:1600});await place(p,fixtures[2]);await p.keyboard.down('e');}
-  for(const ms of [80,150,250,700,2000]){for(const p of pages)await p.evaluate(async ms=>{advanceTime(ms);await __underGreen.whenPresented();},ms);await compare('pump-motion-'+ms);}
+  for(const ms of [80,150,250,700,3200]){for(const p of pages)await p.evaluate(async ms=>{advanceTime(ms);await __underGreen.whenPresented();},ms);await compare('pump-motion-'+ms);}
   for(const p of pages){await p.keyboard.up('e');assert(await p.evaluate(()=>__underGreen.run.bypass),'E failed to open bypass');}
-  for(const p of pages){await place(p,fixtures[5]);await p.evaluate(()=>{__underGreen.run.bypass=true;__underGreen.run.bypassAt=20;__underGreen.run.lessonCrossed=true;advanceTime(0)});await p.keyboard.press('e');}
+  for(const p of pages){await place(p,fixtures[5]);await p.evaluate(()=>{__underGreen.run.headgate=true;__underGreen.run.headgateAt=15;__underGreen.run.bypass=true;__underGreen.run.bypassAt=20;__underGreen.run.lessonCrossed=true;advanceTime(0)});await p.keyboard.press('e');}
   for(const ms of [80,250,500,800]){for(const p of pages)await p.evaluate(async ms=>{advanceTime(ms);await __underGreen.whenPresented();},ms);await compare('release-motion-'+ms);}
   for(const key of ['q','c']){for(const p of pages){await place(p,fixtures[2]);await p.keyboard.down(key);await p.evaluate(async()=>{advanceTime(250);await __underGreen.whenPresented()})}await compare('input-'+key);for(const p of pages)await p.keyboard.up(key);}
   for(const p of pages){await place(p,fixtures[1]);await p.keyboard.press('Escape');await p.locator('#comfort').evaluate(e=>e.open=true);await p.locator('#comfort .rc-settings-tabs button',{hasText:'Camera'}).click();await p.locator('#reduced').check();await p.click('#primary');await place(p,fixtures[1]);}await compare('reduced');

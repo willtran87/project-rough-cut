@@ -61,7 +61,7 @@ export function createSoftSprites(parent,{name='SoftSprites',capacity=128,blend=
   shader.vertexShader='attribute vec2 softData;\nvarying float vSoftAlpha;\n'+shader.vertexShader;
   shader.vertexShader=shader.vertexShader.replace('#include <uv_vertex>',`#include <uv_vertex>\nvAlphaMapUv=vec2((uv.x+softData.y)*${(1/CELLS).toFixed(4)},uv.y);vSoftAlpha=softData.x;`);
   shader.fragmentShader='varying float vSoftAlpha;\n'+shader.fragmentShader;
-  shader.fragmentShader=shader.fragmentShader.replace('#include <alphamap_fragment>','#include <alphamap_fragment>\ndiffuseColor.a*=vSoftAlpha;'+(dither>0?`\nif(diffuseColor.a>0.0)diffuseColor.a=max(0.0,diffuseColor.a+(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5)*${dither.toFixed(4)});`:''));
+  shader.fragmentShader=shader.fragmentShader.replace('#include <alphamap_fragment>','#include <alphamap_fragment>\ndiffuseColor.a*=vSoftAlpha;\nif(diffuseColor.a<.002)discard;'+(dither>0?`\nif(diffuseColor.a>0.0)diffuseColor.a=max(0.0,diffuseColor.a+(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5)*${dither.toFixed(4)});\nif(diffuseColor.a<=0.0)discard;`:''));
  };
  // The scene target holds linear 8-bit colour, where a broad dark gradient
  // falls into visible contour steps. A fixed screen-space grain breaks them.

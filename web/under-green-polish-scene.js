@@ -5,7 +5,7 @@
 // shows the same motion. Cost: at most two draw calls (moths, trail).
 import * as THREE from './vendor/three/three.module.js';
 import {mergeGeometries} from './vendor/three/addons/utils/BufferGeometryUtils.js';
-import {createScreenFinish,LOOKS} from './screen-finish.js?v=20261129-polish';
+import {createScreenFinish,LOOKS} from './screen-finish.js?v=20261204-transitions';
 import {TRIMMER,trimmerSegment} from './under-green-trimmer.js';
 import {dampLampLevel} from './under-green-atmosphere.js';
 import {pumpProgress} from './under-green-pump.js';
@@ -99,14 +99,18 @@ export function createDrainPolish({scene,camera,renderer,lamps,software=false,re
    if(owner!==r||r.time<lastTime){owner=r;sprint=0;lastHits=r.waterHits;hitAt=sealAt=missAt=-9;sealed=r.finished;}
    const dt=clamp(r.time-lastTime,0,.1);lastTime=r.time;
    updateMoths(r,calm);updateTrail(r);
-   finish.setReduced(calm);finish.setTension(photo?0:feel.tension||0);finish.setPulse(photo?0:feel.pulse||0);finish.setFlash(photo?0:feel.flash||0,0xd8e6dc);
-   state.tension=feel.tension||0;
+   finish.setReduced(calm);
+   const breach=feel.breach;
+   const breachTension=breach?.active?Math.max(feel.tension||0,breach.age<breach.burstAt?.45+.35*(breach.age/breach.burstAt):.85):feel.tension||0;
+   const breachFlash=breach?.active?Math.max(feel.flash||0,breach.flash||0):feel.flash||0;
+   finish.setTension(photo?0:breachTension);finish.setPulse(photo?0:feel.pulse||0);finish.setFlash(photo?0:breachFlash,0xd8e6dc);
+   state.tension=breachTension;
    if(r.waterHits>lastHits)hitAt=r.time;lastHits=r.waterHits;
    if(r.finished&&!sealed)sealAt=r.time;sealed=r.finished;
    if(Number.isFinite(feel.missAt))missAt=feel.missAt;
-   // The lamps dip as the service door is thrown open.
-   const j=r.joe,dip=!calm&&!photo&&j.phase==='enter'&&j.age<.42?(Math.sin(j.age*47)>.1?.74:.93):1;finish.setFade(dip);
-   if(photo||calm){sprint=0;state.fovKick=state.shake=0;reachHand.visible=false;return;}
+   // The lamps dip as the service door is thrown open (or follow the staged breach sputter).
+   const j=r.joe,dip=photo||calm?1:breach?.active?(.78+.22*Math.min(1,breach.lampScale??1)):j.phase==='enter'&&j.age<.42?(Math.sin(j.age*47)>.1?.74:.93):1;finish.setFade(dip);
+   if(photo||calm||breach?.active){sprint=0;state.fovKick=state.shake=0;reachHand.visible=false;return;}
    // Running opens the view a little; impacts shake it briefly.
    sprint+=((p.sprinting&&p.speed>4?1:0)-sprint)*(1-Math.exp(-dt*6));
    const amount=clamp((prefs.cameraBob??.25)/.25),kick=sprint*2.6*amount;
@@ -114,13 +118,15 @@ export function createDrainPolish({scene,camera,renderer,lamps,software=false,re
    const shake=(pulse(hitAt,.45,.022)+pulse(sealAt,.5,.012)+pulse(missAt,.3,.014))*amount;
    state.fovKick=kick;state.shake=shake;
    // Each Use action leans the view into the control and extends the gloved operator hand.
-   const useAge=r.time-(feel.useAt??-9),leverP=pumpProgress(r),leverActive=leverP>0&&leverP<1;
-   if((useAge>=0&&useAge<.46)||leverActive){
-    const u=leverActive?leverP:clamp(useAge/.46);
-    const reach=leverActive?Math.min(1,u*5)*Math.min(1,(1-u)*5+.2):Math.sin(Math.PI*u);
+   const useAge=r.time-(feel.useAt??-9),work=r.work&&Math.abs(p.rearAngle||0)<.45?r.work:null,workP=work&&work.duration>0?clamp(work.progress/work.duration):0;
+   if((useAge>=0&&useAge<.46)||work){
+    const u=work?workP:clamp(useAge/.46);
+    const reach=work?Math.min(1,(r.work.progress+.12)*5):Math.sin(Math.PI*u);
     const lean=reach*reach*amount;
-    camera.rotation.x-=.035*lean;camera.position.y-=.025*lean;state.useLean=lean;
-    const pull=leverActive?u*.11:Math.sin(Math.min(1,u*1.8)*Math.PI)*.05;
+    camera.rotation.x-=.032*lean;camera.position.y-=.022*lean;state.useLean=lean;
+    const isWheel=work?.id==='headgate',wheelA=u*Math.PI*5;
+    const pull=work?(isWheel?.04+.03*Math.sin(wheelA):u*.11):Math.sin(Math.min(1,u*1.8)*Math.PI)*.05;
+    const crankX=isWheel?.045*Math.cos(wheelA):0,crankY=isWheel?.045*Math.sin(wheelA):0;
     let localLamp=0;
     for(let l=0;l<lamps.length;l++){
      const d=Math.hypot(lamps[l].x-p.x,lamps[l].y-p.y);
@@ -129,13 +135,13 @@ export function createDrainPolish({scene,camera,renderer,lamps,software=false,re
     const shade=clamp(.34+.56*localLamp,0.28,0.92);
     handMaterial.color.setRGB(shade,shade*.98,shade*.94);
     const hx=camera.aspect<1?.11:.19,vmScale=.55;
-    const gripCurl=leverActive?-.62*Math.min(1,u*4):-.50*Math.sin(Math.min(1,u*1.6)*Math.PI);
-    const wristFlex=leverActive?-.22*u+.08*reach:-.16*Math.sin(Math.PI*u);
+    const gripCurl=work?-.64*Math.min(1,reach*1.4):-.50*Math.sin(Math.min(1,u*1.6)*Math.PI);
+    const wristFlex=work?-.18*u+.08*reach+(isWheel?.09*Math.sin(wheelA):0):-.16*Math.sin(Math.PI*u);
     handCurl.value.set(wristFlex,gripCurl);
     reachHand.visible=true;
     reachHand.scale.setScalar(vmScale);
-    reachHand.position.set((hx-.02*pull)*vmScale,(-.36+.13*reach-.05*pull)*vmScale,(-.44-.08*reach+.04*pull)*vmScale).applyQuaternion(camera.quaternion).add(camera.position);
-    reachHand.quaternion.copy(camera.quaternion);reachHand.rotateY(.10*reach);reachHand.rotateX(.18*reach-.28*pull);reachHand.rotateZ(-.12+.06*reach);
+    reachHand.position.set((hx-.02*pull+crankX)*vmScale,(-.36+.13*reach-.05*pull+crankY)*vmScale,(-.44-.08*reach+.04*pull)*vmScale).applyQuaternion(camera.quaternion).add(camera.position);
+    reachHand.quaternion.copy(camera.quaternion);reachHand.rotateY(.10*reach);reachHand.rotateX(.18*reach-.28*pull);reachHand.rotateZ(-.12+.06*reach+(isWheel?.14*Math.cos(wheelA):0));
    }else{state.useLean=0;reachHand.visible=false;}
    if(kick>.01){camera.fov+=kick;camera.updateProjectionMatrix();}
    if(shake>0){camera.rotation.z+=Math.sin(r.time*83)*shake;camera.rotation.x+=Math.sin(r.time*67+1)*shake*.6;camera.position.y+=Math.sin(r.time*71)*shake*.5;}

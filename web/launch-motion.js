@@ -9,7 +9,12 @@
  const root=document.documentElement;
  function sync(){
   let reduced=false;
-  try{reduced=JSON.parse(localStorage.getItem('rough-cut.settings.v1'))?.reducedMotion===true;}catch{/* Storage failure leaves the system preference in charge. */}
+  try{
+   const shared=JSON.parse(localStorage.getItem('rough-cut.settings.v1'))?.reducedMotion;
+   reduced=shared===true;
+   // The Under the Green kept its own comfort flag before the campaign setting existed.
+   if(typeof shared!=='boolean'&&/under-green/.test(location.pathname))reduced=JSON.parse(localStorage.getItem('rough-cut.under-green-comfort.v1'))?.reduced===true;
+  }catch{/* Storage failure leaves the system preference in charge. */}
   const value=reduced?'reduced':'full';
   if(root.dataset.rcMotion!==value)root.dataset.rcMotion=value;
  }

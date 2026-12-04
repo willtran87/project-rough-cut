@@ -46,6 +46,10 @@ RE_Direct(courseLampLight,geometryPosition,geometryNormal,geometryViewDir,geomet
   }
   body+='}';
   const owner={},patch={uniforms,body,count:Math.max(1,anchors.length),key:'-course-lantern-field-v2-bounded-spots-'+[minX,minZ,width,height,layers,maxPerCell,anchors.length].join(':')};
+  // Thin leaves pass lamp light: grass, ferns and reeds beside a lantern are lit
+  // from whichever side it stands, instead of only where their up-turned
+  // shading normals happen to face it. Same sources, range and falloff.
+  const leafPatch={...patch,body:body.replace(/RE_Direct\(courseLampLight,geometryPosition,geometryNormal,/g,'RE_Direct(courseLampLight,geometryPosition,normalize(geometryNormal+courseLampLight.direction*1.5),'),key:patch.key+'-leaf-wrap'};
   function apply(material){
     if(!material||materials.has(material)||(!material.isMeshLambertMaterial&&!material.isMeshPhongMaterial))return;
     // Materials survive rebuilds and other patches may wrap them too, so the
@@ -57,7 +61,7 @@ RE_Direct(courseLampLight,geometryPosition,geometryNormal,geometryViewDir,geomet
       material.onBeforeCompile=function(shader,renderer){compile.call(this,shader,renderer);const p=slot.patch;if(!p)return;Object.assign(shader.uniforms,p.uniforms);shader.fragmentShader='uniform sampler2D courseLampCells;\nuniform vec4 courseLampSources['+p.count+'];\n'+shader.fragmentShader;shader.fragmentShader=shader.fragmentShader.replace('#include <lights_fragment_end>',p.body+'\n#include <lights_fragment_end>');boundCourseSpotlights(shader);};
       material.customProgramCacheKey=()=>key+(slot.patch?slot.patch.key:'');
     }
-    slot.patch=patch;slot.owner=owner;material.needsUpdate=true;materials.set(material,slot);
+    slot.patch=material.userData?.courseVergeTuft||material.userData?.courseHabitat==='verge'||material.userData?.courseLampWrap?leafPatch:patch;slot.owner=owner;material.needsUpdate=true;materials.set(material,slot);
   }
   function update(){
     if(disposed)return;

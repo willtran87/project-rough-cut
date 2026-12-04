@@ -4,8 +4,8 @@ export {waterState} from './under-green-water-state.js';
 export const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 export const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 export const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
-import {FLOORS,OBSTACLES,WATERS,LEVER,NOTE,EXIT,SLUICE,GATE,BOUNDS,roofAt,districtAt,rangeY} from './under-green-layout.js';
-export {FLOORS,OBSTACLES,WATERS,LEVER,NOTE,EXIT,SLUICE,GATE,BOUNDS};
+import {FLOORS,OBSTACLES,WATERS,HEADGATE,LEVER,NOTE,EXIT,SLUICE,GATE,BOUNDS,roofAt,districtAt,rangeY} from './under-green-layout.js';
+export {FLOORS,OBSTACLES,WATERS,HEADGATE,LEVER,NOTE,EXIT,SLUICE,GATE,BOUNDS};
 export const SAVE_KEY='rough-cut.under-green.v1';
 // Gate geometry descends from 3.3m. Collision uses each actor's body height.
 export const gateClearance=fraction=>3.3*(1-clamp(fraction,0,1));

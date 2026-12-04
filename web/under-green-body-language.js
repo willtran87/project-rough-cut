@@ -19,33 +19,36 @@ export function bodyLanguageTarget(joe,{seen=false,since=9,lost=false,time=0,red
  if(phase==='sweep'||phase==='recover'){t.intent=phase;return t;}
  if(phase==='guard'){
   // Weight shifting from foot to foot, head cocked, watching the gap.
-  t.chestPitch=.05;t.chestRoll=.045*Math.sin(time*1.7)*wave;t.headYaw=.07*Math.sin(time*1.7+.6)*wave;t.headPitch=-.05;t.intent='guard';return t;
+  t.chestPitch=.045;t.chestRoll=.048*Math.sin(time*1.65)*wave;t.headYaw=.08*Math.sin(time*1.65+.55)*wave;t.headPitch=-.045;t.intent='guard';return t;
  }
  if(seen){
-  // Spot: a start upright, head up. Commit: shoulders down, leaning in with stride cadence.
-  const spot=1-smooth(since/.55),commit=smooth((since-.3)/.6),stride=clamp((joe.speed||0)/2.6)*wave;
-  const stepPhase=((joe.walk||0)/1.1)*Math.PI*2;
-  t.chestPitch=-.14*spot+.118*commit;t.headPitch=.13*spot-.085*commit;
-  t.chestRoll=(.014*Math.sin(time*4.1)+.018*Math.sin(stepPhase)*stride)*commit*wave;
-  t.chestYaw=.028*Math.cos(stepPhase)*stride*commit*wave;
+  // Spot: sharp upright startle, chin rises. Commit: predator forward drive with fluid shoulder/head counter-rotation.
+  const spot=1-smooth(since/.52),commit=smooth((since-.26)/.58),stride=clamp((joe.speed||0)/2.5)*wave;
+  const stepPhase=((joe.walk||0)/1.16)*Math.PI*2;
+  t.chestPitch=-.14*spot+.115*commit+.016*Math.sin(time*3.3)*wave*commit;
+  t.headPitch=.13*spot-.085*commit;
+  t.chestRoll=(.014*Math.sin(time*3.7)+.032*Math.sin(stepPhase)*stride)*commit*wave;
+  t.chestYaw=.048*Math.cos(stepPhase)*stride*commit*wave;
+  t.headYaw=-.032*Math.cos(stepPhase)*stride*commit*wave;
   t.intent=spot>.4?'spot':'commit';return t;
  }
  if(lost&&since<2.4){
-  // Lose: pulls up short, shoulders sag, quick looks left and right.
-  const fade=1-smooth((since-1.7)/.7);
-  t.chestPitch=.085*fade;t.headYaw=.6*Math.sin(since*4.4)*fade*wave;t.chestYaw=.15*Math.sin(since*4.4-.5)*fade*wave;t.chestRoll=.024*Math.cos(since*4.4)*fade*wave;t.headPitch=-.03*fade;t.intent='lose';return t;
+  // Lose: pulls up short, shoulders settle, natural two-beat scan left and right with head leading chest.
+  const fade=1-smooth((since-1.65)/.75);
+  const scan=Math.sin(since*4.1),heldScan=Math.sign(scan)*smooth(Math.abs(scan)*1.35);
+  t.chestPitch=.075*fade;t.headYaw=.56*heldScan*fade*wave;t.chestYaw=.16*heldScan*fade*wave;t.chestRoll=.026*Math.cos(since*4.1)*fade*wave;t.headPitch=-.03*fade;t.intent='lose';return t;
  }
  if(phase==='search'||phase==='water-wait'){
-  // Search: stooped, sweeping the passage with head and shoulders, with a
-  // hold at each end of the sweep rather than a metronome.
-  const s=Math.sin(joe.age*1.25),held=Math.sign(s)*smooth(Math.abs(s)*1.6);
-  t.chestPitch=.1;t.headYaw=.44*held*wave;t.chestYaw=.17*held*wave;t.chestRoll=.022*held*wave;t.headPitch=-.04;t.intent='search';return t;
+  // Search: deliberate sweeping gaze across the passage with natural fixation holds at each extreme.
+  const s=Math.sin(joe.age*1.22),held=Math.sign(s)*smooth(Math.abs(s)*1.55);
+  t.chestPitch=.082+.014*Math.sin(time*1.85)*wave;t.headYaw=.46*held*wave;t.chestYaw=.18*held*wave;t.chestRoll=.028*held*wave;t.headPitch=-.035+.018*Math.cos(joe.age*2.44)*wave;t.intent='search';return t;
  }
- // Normal patrolling stride: calm breathing and subtle shoulder/chest cadence.
- const patrolStride=clamp((joe.speed||0)/2.0)*wave,step=((joe.walk||0)/1.1)*Math.PI*2;
- t.chestPitch=.022*patrolStride+.008*Math.sin(time*1.6)*wave*(1-patrolStride);
- t.chestYaw=.024*Math.cos(step)*patrolStride;
- t.chestRoll=.015*Math.sin(step)*patrolStride;
+ // Normal patrolling stride: calm breathing and natural contrapposto shoulder/chest cadence.
+ const patrolStride=clamp((joe.speed||0)/2.0)*wave,step=((joe.walk||0)/1.16)*Math.PI*2;
+ t.chestPitch=.026*patrolStride+.013*Math.sin(time*1.65)*wave*(1-.5*patrolStride);
+ t.chestYaw=.042*Math.cos(step)*patrolStride;
+ t.chestRoll=.028*Math.sin(step)*patrolStride;
+ t.headYaw=-.026*Math.cos(step)*patrolStride;
  return t;
 }
 export function createBodyLanguage(){
@@ -56,7 +59,7 @@ export function createBodyLanguage(){
    const seen=joe.seen===true&&!['absent','enter','blocked'].includes(joe.phase);
    if(fresh){wasSeen=seen;changedAt=-9;lost=false;}
    if(seen!==wasSeen){wasSeen=seen;changedAt=time;lost=!seen;}
-   const target=bodyLanguageTarget(joe,{seen,since:time-changedAt,lost,time,reduced}),ease=fresh?1:1-Math.exp(-dt*(target.intent==='spot'?16:7));fresh=false;
+   const target=bodyLanguageTarget(joe,{seen,since:time-changedAt,lost,time,reduced}),ease=fresh?1:1-Math.exp(-dt*(target.intent==='spot'?16:7.5));fresh=false;
    for(const k of KEYS)now[k]+=(target[k]-now[k])*ease;
    now.intent=target.intent;now.active=KEYS.some(k=>Math.abs(now[k])>.0005);
    return now;

@@ -1,5 +1,5 @@
 import {waterLocal,onFloor,solid} from './under-green-course.js';
-import {floodState} from './under-green-flood.js';
+import {floodFor} from './under-green-flood.js';
 import {shallowWaterHeight} from './under-green-wet-ground.js';
 import {channelSurfaceHeight,channelHasSurface} from './under-green-channel-shore.js';
 import {GALLERY_RUNOFF_DRIPS} from './under-green-gallery-runoff.js';
@@ -46,7 +46,7 @@ export function createDrainWaterContacts(waters,{capacity=40}={}){
    const playerVx=travel(playerX,r.player.x),playerVy=travel(playerY,r.player.y),joeVx=travel(joeX,r.joe.x),joeVy=travel(joeY,r.joe.y);
    playerX=r.player.x;playerY=r.player.y;joeX=r.joe.x;joeY=r.joe.y;
    if(!['playing','aftermath'].includes(r.mode))return events;
-   const flood=floodState(r.elapsed).depth,heightAt=p=>waterContactHeight(p,waters,states,flood);
+   const flood=floodFor(r).depth,heightAt=p=>waterContactHeight(p,waters,states,flood);
    for(const drip of DRAIN_DRIPS){
     const height=heightAt(drip);if(height===null)continue;
     const current=drainDripSample(drip,r.time,height),previous=drainDripSample(drip,previousTime,height);

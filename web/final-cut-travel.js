@@ -1,7 +1,7 @@
 import {WALLS,FIXTURES,ROAD_FENCE,clamp,wrap} from './final-cut-course.js';
 import {ACCESS_FENCE,BAY} from './final-cut-arrival-layout.js';
-import {rigWallHit} from './final-cut-rig.js?v=20261201-review';
-import {TRAVEL_ROUTES} from './final-cut-travel-routes.js?v=20261129-nowalls1';
+import {rigWallHit} from './final-cut-rig.js?v=20261204-transitions';
+import {TRAVEL_ROUTES} from './final-cut-travel-routes.js?v=20261204-transitions';
 
 export const TRAVEL={speed:28,acceleration:26,lateralAcceleration:24,spacing:.18};
 const ROAD_NODES=[...[-39,39].flatMap(x=>[25,40,70,91,105].flatMap(y=>[0,Math.PI].map(yaw=>({x,y,yaw})))),...[-50,50].flatMap(x=>[25,80,105].flatMap(y=>[-Math.PI/2,Math.PI/2].map(yaw=>({x,y,yaw})))),...[-Math.PI/2,Math.PI/2].map(yaw=>({x:0,y:105,yaw}))];

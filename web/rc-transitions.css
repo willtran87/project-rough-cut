@@ -1,0 +1,85 @@
+/* Shared screen transitions for every chapter page.
+   One curtain (#rc-curtain, driven by rc-transitions.js), one set of timings,
+   and one switch that turns it all off:
+     html[data-rc-transitions=off]   automated checks: every change is a cut
+     html[data-rc-motion=reduced]    comfort setting: short plain fades, no movement
+   Screens in this game switch by flipping the `hidden` attribute. The rules
+   below fade those flips in (a keyframe restarts whenever a box is shown) and,
+   where the browser can transition `display`, fade them out as well. */
+:root{
+ --rc-t-quick:.16s;--rc-t-std:.32s;--rc-t-slow:.6s;
+ --rc-ease:cubic-bezier(.22,.61,.36,1);--rc-ease-in:cubic-bezier(.5,0,.75,.3);
+ --rc-rise:10px;--rc-curtain-colour:#030b08;
+}
+html[data-rc-motion=reduced]{--rc-t-quick:.1s;--rc-t-std:.12s;--rc-t-slow:.12s;--rc-rise:0px;}
+@media (prefers-reduced-motion:reduce){:root{--rc-t-quick:.1s;--rc-t-std:.12s;--rc-t-slow:.12s;--rc-rise:0px;}}
+html[data-rc-transitions=off]{--rc-t-quick:0s;--rc-t-std:0s;--rc-t-slow:0s;--rc-rise:0px;}
+
+/* ---- The curtain ------------------------------------------------------- */
+#rc-curtain{
+ position:fixed;inset:0;z-index:2147483000;box-sizing:border-box;width:100%;height:100%;max-width:none;max-height:none;
+ margin:0;padding:0 6vw;border:0;overflow:hidden;display:grid;place-items:center;
+ background:var(--rc-curtain-colour);color:#e9dfc2;opacity:0;pointer-events:none;
+ transition:opacity var(--rc-curtain-t,var(--rc-t-std)) var(--rc-ease);
+}
+#rc-curtain[data-state=down]{opacity:1;}
+#rc-curtain b{
+ font:600 clamp(13px,1.5vw,19px)/1.4 Georgia,'Times New Roman',serif;letter-spacing:.34em;text-indent:.34em;text-transform:uppercase;text-align:center;
+ text-shadow:0 1px 8px #000c;opacity:0;translate:0 var(--rc-rise);
+ transition:opacity var(--rc-t-std) var(--rc-ease),translate var(--rc-t-slow) var(--rc-ease);
+}
+#rc-curtain[data-state=down] b:not(:empty){opacity:.9;translate:0 0;}
+/* A page that never reports ready (a script failed) must not stay black. */
+#rc-curtain[data-arrival]{animation:rc-curtain-failsafe .6s 9s both;}
+@keyframes rc-curtain-failsafe{to{opacity:0;}}
+html[data-rc-transitions=off] #rc-curtain{display:none;}
+
+/* ---- Shared entrances --------------------------------------------------- */
+@keyframes rc-fade-in{from{opacity:0;}}
+@keyframes rc-rise-in{from{opacity:0;translate:0 var(--rc-rise);}}
+@keyframes rc-drop-in{from{opacity:0;translate:0 calc(var(--rc-rise)*-1);}}
+
+/* A screen that is on its way out must not take a click meant for the next one. */
+[hidden]{pointer-events:none!important;}
+/* Scripted exit used by RCTransitions.conceal(). */
+[data-rc-leaving]{opacity:0!important;pointer-events:none!important;transition:opacity var(--rc-leave-t,var(--rc-t-std)) var(--rc-ease-in)!important;}
+
+/* Everything below is switched off for automated checks, which read the page frame by frame. */
+html:not([data-rc-transitions=off]){
+ /* Dialogs and drawers: one short fade-and-rise in, a quick fade out. */
+ & dialog[open]{animation:rc-rise-in var(--rc-t-std) var(--rc-ease) backwards;}
+ & dialog[open]::backdrop{animation:rc-fade-in var(--rc-t-std) var(--rc-ease) backwards;}
+ & dialog{transition:opacity var(--rc-t-quick) var(--rc-ease-in),overlay var(--rc-t-quick) allow-discrete,display var(--rc-t-quick) allow-discrete;}
+ & dialog:not([open]){opacity:0;}
+ & dialog::backdrop{transition:opacity var(--rc-t-quick) var(--rc-ease-in),overlay var(--rc-t-quick) allow-discrete,display var(--rc-t-quick) allow-discrete;}
+ & dialog:not([open])::backdrop{opacity:0;}
+ /* The story fills the screen, so it fades without the rise (a rise would show an edge) and takes a little longer. */
+ & :is(#opening-story,#final-cut-story)[open]{animation:rc-fade-in var(--rc-t-slow) var(--rc-ease) backwards;}
+ & :is(#opening-story,#final-cut-story)[open]::backdrop{animation-duration:var(--rc-t-slow);}
+ & :is(#opening-story,#final-cut-story),& :is(#opening-story,#final-cut-story)::backdrop{transition-duration:var(--rc-t-std);}
+ & details[open]>:not(summary){animation:rc-rise-in var(--rc-t-quick) var(--rc-ease) backwards;}
+
+ /* Chapter pages: the HUD settles in from above and fades out; cards fade in. */
+ & #hud:not([hidden]){animation:rc-drop-in .26s var(--rc-ease) backwards;}
+ & #hud{transition:opacity var(--rc-t-quick) var(--rc-ease-in),display var(--rc-t-quick) allow-discrete;}
+ & #hud[hidden]{opacity:0;}
+ & #panel:not([hidden]){animation:rc-fade-in var(--rc-t-std) var(--rc-ease) backwards;}
+ /* Defeat sheets and summaries rise into place. */
+ & #panel:is([data-defeat=true],[data-complete=true],.caught,.completed):not([hidden]){animation-name:rc-rise-in;animation-duration:var(--rc-t-slow);}
+ /* The briefing art behind the card arrives and leaves with it. */
+ & .rc-launch-backdrop{animation:rc-fade-in var(--rc-t-std) var(--rc-ease) backwards;}
+ & .rc-launch-backdrop:has(+ #panel[data-rc-leaving]){opacity:0;transition:opacity var(--rc-leave-t,var(--rc-t-std)) var(--rc-ease-in);}
+ /* Night Order: its cards and HUD are built by script but switch the same way. */
+ & :is(#course-pause,#night-order,#course-map):not([hidden]){animation:rc-fade-in var(--rc-t-std) var(--rc-ease) backwards;}
+ & #quality-hud:not([hidden]){animation:rc-drop-in .26s var(--rc-ease) backwards;}
+ & :is(#course-pause,#night-order,#course-map,#course-menu,#quality-hud,#course-loading){transition:opacity var(--rc-t-std) var(--rc-ease-in),display var(--rc-t-std) allow-discrete;}
+ & :is(#course-pause,#course-map,#quality-hud){transition-duration:var(--rc-t-quick);}
+ & :is(#course-pause,#night-order,#course-map,#course-menu,#quality-hud,#course-loading)[hidden]{opacity:0;}
+ & :is(.rc-loss-stage,.rc-win-stage):not([hidden]){animation:rc-fade-in var(--rc-t-slow) var(--rc-ease) backwards;}
+ & :is(#completion-details,#final-credits,#post-credits,#run-summary,#defeat-dialogue,#ending-art,#record-choice):not([hidden]){animation:rc-fade-in var(--rc-t-slow) var(--rc-ease) backwards;}
+}
+
+/* Under the Green: the cutaway's letterbox shading eases in and out instead of snapping. */
+html:not([data-rc-transitions=off]) #vignette::before{content:'';position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity var(--rc-t-std) var(--rc-ease);
+ background:linear-gradient(180deg,rgba(3,8,7,.82) 0,rgba(3,8,7,.52) 6.5%,transparent 11%,transparent 89%,rgba(3,8,7,.52) 93.5%,rgba(3,8,7,.82) 100%);}
+html:not([data-rc-transitions=off]) body.breach-cutscene #vignette::before{opacity:1;}

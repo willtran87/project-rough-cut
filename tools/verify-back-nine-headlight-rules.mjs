@@ -24,7 +24,7 @@ for(const y of [0,62,122]){run.cart.y=y;cart.body.position.z=-y;run.time++;lamps
 run.cart.y=0;cart.body.position.z=0;lamps.update(run,cart,joe,runner);let before=lamps.stats().shadows.map(s=>s.updates);
 for(let i=0;i<60;i++){run.time+=1/60;lamps.update(run,cart,joe,runner);}assert.deepEqual(lamps.stats().shadows.map(s=>s.updates),before,'Idle time must not rebuild the shadow maps');
 const door=new T.Mesh(new T.BoxGeometry(2,2,.2),material);door.position.set(0,1,-5);scene.add(door);lamps.addCaster(door);lamps.update(run,cart,joe,runner);before=lamps.stats().shadows.map(s=>s.updates);door.position.y+=3;lamps.update(run,cart,joe,runner);assert(lamps.stats().shadows.every((s,i)=>s.updates>before[i]));
-run.foot={x:0,y:0};runner.root.rotation.y=-Math.PI/2;lamps.update(run,cart,joe,runner);assert(lamps.player.target.position.x>lamps.player.position.x+10);assert.equal(lamps.player.distance,19);
+run.foot={x:0,y:0};runner.root.rotation.y=-Math.PI/2;lamps.update(run,cart,joe,runner);assert(lamps.player.target.position.x>lamps.player.position.x+10);assert.equal(lamps.player.distance,22);
 before=lamps.stats().shadows.map(s=>s.updates);run.time=0;lamps.update(run,cart,joe,runner);assert(lamps.stats().shadows.every((s,i)=>s.updates>before[i]),'Retry invalidates shadow caches');
 delete run.foot;cart.body.rotation.set(.13,-.6,.08);cart.body.position.set(3,.7,-12);lamps.update(run,cart,joe,runner);const expected=new T.Vector3(0,.83,-1.49).applyMatrix4(cart.body.matrixWorld);assert(lamps.player.position.distanceTo(expected)<1e-9,'Lamp follows authored lens and body slope');
 const pos=lamps.player.position.clone(),direction=lamps.player.target.position.clone().sub(pos).normalize();assert(direction.y!==0);

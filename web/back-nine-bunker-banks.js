@@ -8,7 +8,7 @@ export const BUNKER_BANK_SEGMENTS=96;
 export function bunkerBankRadius(angle,seed){return 1+.025*Math.sin(angle*3+seed)+.014*Math.sin(angle*5-seed)+.006*Math.sin(angle*13+seed*.3)+.004*Math.sin(angle*19-seed*.7);}
 export function bunkerBankHeight(radius,clearance,angle=0){
  const rise=smooth(.90,1.025,radius)*(1-smooth(1.025,1.14,radius));
- return rise*(.13+.018*Math.sin(angle*7)**2)*smooth(3.35,4.25,clearance);
+ return rise*(.20+.025*Math.sin(angle*7)**2)*smooth(3.35,4.25,clearance);
 }
 
 // Narrow, world-attached material bands replace the opaque green ring and
@@ -20,7 +20,7 @@ export function buildBunkerBanks(s,paths){
   const positions=[],uv=[],colors=[],indices=[];
   for(const [radius,alpha]of rings)for(let i=0;i<=n;i++){
    const angle=i/n*Math.PI*2,p=point(radius,angle),damp=.5+.5*Math.sin(angle*3+s.y*.07),sand=type==='sand'||type==='sandMargin';
-   const shade=sand?1-.23*smooth(.68,1.04,radius)*(.6+.4*damp):1;
+   const shade=sand?1.06-.30*smooth(.58,.93,radius)*(.6+.4*damp)-.36*smooth(.93,1.0,radius)*(.5+.5*Math.sin(angle*17+s.x)**2):1;
    const color=sand?[shade,shade*.99,shade*.94]:type==='turfMargin'?grass:soil;
    positions.push(p.x,p.height+(type==='soilMargin'?.001:type==='sandMargin'?.002:0),-p.y);uv.push(p.x/4.4,-p.y/4.4);colors.push(...color);
    if(rgba){const irregular=type==='soilMargin'?.62+.38*Math.sin(angle*11+s.y)**2:1;colors.push(alpha*irregular*(sand?1:smooth(3.35,4.05,p.clearance)));}

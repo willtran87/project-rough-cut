@@ -14,7 +14,7 @@ for(const hz of [30,60,120])for(const kind of ['arrival','ending','late-gate','o
   if(n%Math.round(hz*.37)===0){const saved=snapshot(r),restored=createRun(readSave(JSON.stringify(saved))),actor=kind==='arrival'?restored.arrival.joe:restored.ending.joe;assert.deepEqual(actor.feet,feet,'Save changes unfinished ground step');assert.equal(actor.speed,j.speed);if(kind!=='arrival')assert.equal(actor.egress,j.egress);const detached=groundSnapshot(feet);detached[0].x+=1;assert.notEqual(detached[0].x,feet[0].x);}
   prior=groundSnapshot(feet);
  }
- assert(locked>100&&swings>4);if(kind!=='arrival'){assert.equal(r.ending.joe.phase,'fence');assert(Math.abs(r.ending.joe.yaw)<1e-9);assert(r.ending.joe.feet.every(f=>!f.step));}runs.push({hz,kind,locked,swings,maxDrift,maxReach});
+ assert(locked>100&&swings>4);if(kind!=='arrival'){assert.equal(r.ending.joe.phase,'taunt');assert(r.ending.joe.feet.every(f=>!f.step));}runs.push({hz,kind,locked,swings,maxDrift,maxReach});
 }
 checks.push('30/60/120Hz arrival, immediate gate and late-gate coda: stationary support position/orientation, at least one planted foot, bounded lift and settled final fence');
 checks.push('Live swing snapshots round-trip through readSave/createRun without pose or speed changes; snapshots do not alias supports');

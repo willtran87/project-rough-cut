@@ -39,7 +39,7 @@ const elements=new Map(),$=id=>elements.get(id)||(elements.set(id,document.getEl
 const finalCutLink=mountFinalCutLink(document.querySelector('#panel-footer .actions'),'garage');
 // Joe's recorded voice follows his captions; it is spoken even when subtitles
 // are off, and never while muted or while the tab is hidden.
-const joeVoice=createJoeVoice({muted:()=>settings.muted||document.hidden});let voicedCaption='';
+const joeVoice=createJoeVoice({muted:()=>settings.muted||document.hidden});let voicedCaption='';const voicePlacement={};
 const joeReactions=createJoeReactions(),chatter=createChatterGate({duration:text=>Math.max(3.5,Math.min(6,text.length/24))}),pickDefeat=createDefeatPicker();
 // Avoid replacing unchanged text nodes (and invalidating layout) every RAF.
 function setText(id,value){const element=$(id);if(element.textContent!==value)element.textContent=value;}
@@ -126,13 +126,22 @@ function input(){
 // relay's crew log and charger as they were left, Joe close behind) and
 // `fromShed` restarts the whole run. Nothing
 // about a retry point is stored: a reload still begins at the shed.
-function retry(fromShed=false){if(openingActive||!ready||run.mode!=='caught')return;const relay=!fromShed&&relayRetry();
+// Screen changes go through the shared curtain; under automation (mode 'off') they stay immediate.
+const screens=()=>window.RCTransitions&&RCTransitions.mode()!=='off'?RCTransitions:null;let screenBusy=false;
+function retry(fromShed=false){if(openingActive||!ready||run.mode!=='caught'||screenBusy)return;const T=screens();
+ if(T){screenBusy=true;T.dip(()=>{screenBusy=false;retryNow(fromShed);world.arrive?.();},{caption:!fromShed&&relayRetry()?'Back at the relay':'Back at the first tee'}).finally(()=>{screenBusy=false;});return;}
+ retryNow(fromShed);}
+function retryNow(fromShed=false){if(openingActive||!ready||run.mode!=='caught')return;const relay=!fromShed&&relayRetry();
  if(relay){carried.carriedSeconds+=run.time;carried.carriedCalls+=run.experience?.nearMiss?.serial||0;carried.retries++;}else Object.assign(carried,{carriedSeconds:0,carriedCalls:0,retries:0});
- run=relay?createRun(run.checkpoint,run.story.collected,nextVariationSeed(run.variation.seed),run.utility?.choices):createRun(0,0,nextVariationSeed(run.variation.seed));events=0;summary=null;world.resetCamera();primary();}
-function primary(){if(openingActive||!ready||run.mode==='sealing'||run.mode==='dying')return;if(!document.hidden)foreground=true;audio.start();if(run.mode==='caught'){retry();return;}if(run.mode==='complete'){location.assign(finalCutLink.link.href);return;}if(run.mode==='briefing')applyDifficulty(run,settings.difficulty);run.mode=run.mode==='paused'?pausedMode:'driving';keys.clear();touch.clear();pendingVehicleToggle=false;chaseControls.reset();save();uiMode='';$('game').focus();paintUI();}
-function togglePause(){if(!ready||run.mode==='dying')return;if(['driving','sealing'].includes(run.mode)){pausedMode=run.mode;run.mode='paused';keys.clear();touch.clear();pendingVehicleToggle=false;chaseControls.reset();}else if(run.mode==='paused')run.mode=pausedMode;audio.update(run,run.mode==='driving'||run.mode==='sealing'||run.mode==='dying'||run.mode==='complete'&&run.finale.tail>0);uiMode='';paintUI();}
+ run=relay?createRun(run.checkpoint,run.story.collected,nextVariationSeed(run.variation.seed),run.utility?.choices):createRun(0,0,nextVariationSeed(run.variation.seed));events=0;summary=null;world.resetCamera();enterPlay();}
+function primary(){if(openingActive||!ready||run.mode==='sealing'||run.mode==='dying'||screenBusy)return;if(!document.hidden)foreground=true;audio.start();if(run.mode==='caught'){retry();return;}if(run.mode==='complete'){(window.RCTransitions?.leave||(u=>location.assign(u)))(finalCutLink.link.href);return;}
+ // The briefing or pause card fades away before play takes over.
+ const T=screens();if(T){const starting=run.mode==='briefing';screenBusy=true;T.conceal($('panel'),starting?undefined:150).then(()=>{screenBusy=false;if(starting)world.arrive?.();enterPlay();});return;}
+ enterPlay();}
+function enterPlay(){if(run.mode==='briefing')applyDifficulty(run,settings.difficulty);run.mode=run.mode==='paused'?pausedMode:'driving';keys.clear();touch.clear();pendingVehicleToggle=false;chaseControls.reset();save();uiMode='';$('game').focus();paintUI();}
+function togglePause(){if(!ready||run.mode==='dying'||screenBusy)return;if(run.mode==='paused'&&screens()){primary();return;}if(['driving','sealing'].includes(run.mode)){pausedMode=run.mode;run.mode='paused';keys.clear();touch.clear();pendingVehicleToggle=false;chaseControls.reset();}else if(run.mode==='paused')run.mode=pausedMode;audio.update(run,run.mode==='driving'||run.mode==='sealing'||run.mode==='dying'||run.mode==='complete'&&run.finale.tail>0);uiMode='';paintUI();}
 const gamepadMenu=createDOMGamepadMenu({root:$('panel'),onStart:()=>{if(!openingActive&&run.mode!=='dying')togglePause();},onBack:()=>{if(run.mode==='paused')togglePause();},onDisconnect:()=>{if(inputMethod==='gamepad'&&['driving','sealing'].includes(run.mode))togglePause();}});
-$('primary').addEventListener('click',primary);$('pause').addEventListener('click',togglePause);$('restart').addEventListener('click',()=>{if(run.mode==='caught')retry(true);else freshRound();});$('photo-mode').addEventListener('click',()=>{if(ready&&run.mode==='paused')photo.toggle();});$('replay-story').addEventListener('click',showOpening);
+$('primary').addEventListener('click',primary);$('pause').addEventListener('click',togglePause);$('restart').addEventListener('click',()=>{if(screenBusy)return;if(run.mode==='caught')retry(true);else{const T=screens();if(T)T.dip(freshRound,{caption:'Back at the first tee'});else freshRound();}});$('photo-mode').addEventListener('click',()=>{if(ready&&run.mode==='paused')photo.toggle();});$('replay-story').addEventListener('click',showOpening);
 $('playtest-feedback').addEventListener('click',()=>{if(!playtestMode||run.mode==='dying')return;if(['driving','sealing'].includes(run.mode))togglePause();const stored=writeRecord('rough-cut.back-nine.playtest-snapshot.v1',{capturedAt:new Date().toISOString(),build:'20261112-experience',run:JSON.parse(window.render_game_to_text())});window.open('./back-nine-playtest.html'+(stored?'':'?snapshot=none'),'_blank','noopener');});
 $('review-guide').addEventListener('click',()=>{guideReview=!guideReview;paintUI();$('panel-content').scrollTop=0;});
 $('panel').addEventListener('keydown',event=>{if(event.key!=='Tab'||openingActive)return;const items=[...$('panel').querySelectorAll('button:not(:disabled),a,input,summary')].filter(e=>e.getClientRects().length);if(!items.length)return;const first=items[0],last=items.at(-1);if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}});
@@ -194,7 +203,26 @@ function paintUI(){
  const vehicleButton=driveButtons.get('vehicle');
  if(vehicleButton){const swap=swapCartCandidate(run),hideVehicle=run.cart.health<=0&&!canEnterCart(run);if(vehicleButton.hidden!==hideVehicle)vehicleButton.hidden=hideVehicle;if(!hideVehicle){const vLabel=run.foot?'Board':swap?'Swap':'Exit';if(vehicleButton.textContent!==vLabel)vehicleButton.textContent=vLabel;setData(vehicleButton,'ready',!run.foot||canEnterCart(run));}}
 
- setText('district',district(chaseActor(run).y));{const cm=run.story.collected|0,cc=((cm&1)+(cm>>1&1));setText('crew-count',`Crew logs ${cc}/2 · optional`);}
+ setText('district',district(chaseActor(run).y));{const cm=run.story.collected|0,cc=((cm&1)+(cm>>1&1));setText('crew-count',`Crew logs ${cc}/2 · optional`);
+  if(run.mode==='paused'){
+   const done=(run.checkpoint>=1?1:0)+(run.checkpoint>=2?1:0)+(run.mode==='sealing'||run.mode==='complete'?1:0);
+   const healthPct=Math.ceil(run.cart.health);
+   const areaName=district(player.y);
+   const joeDist=Math.max(1,Math.round(distance(player,run.joe)));
+   window.RCGameTheme?.pauseDossier?.({
+    checks:[
+     {done:run.checkpoint>=1,active:run.checkpoint===0,stamp:'ONLINE'},
+     {done:run.checkpoint>=2,active:run.checkpoint===1,stamp:'ONLINE'},
+     {done:run.mode==='sealing'||run.mode==='complete',active:run.checkpoint>=2,badge:run.exitRelease?.released?'UNJAMMED':'',stamp:'SEALED'}
+    ],
+    cardRight:{active:Boolean(run.foot),stamp:run.cart.health<=0?'CART WRECKED':run.foot?'ON FOOT':''},
+    propTag:{text:run.cart.health<=0?'0% · WRECKED':`CART ${healthPct}%`,warn:run.cart.health<=30||Boolean(run.foot)},
+    objective:backNineInstruction(objective(run),inputMethod,bindings),
+    status:`${done}/3 objectives · ${run.checkpoint}/2 relays online · ${run.cart.health<=0?'Cart wrecked':`Cart ${healthPct}%`} · Crew logs ${cc}/2`,
+    threat:`Joe pursuing · ${joeDist}m · ${areaName}`
+   });
+  }
+ }
  const effect=run.impact,edge=$('impact-edge'),edgeStrength=(driving||run.mode==='dying')&&effect.age<.62&&!settings.reducedMotion?Math.sin(Math.min(1,effect.age/.045)*Math.PI/2)*Math.exp(-effect.age*6)*effect.strength*chaseControls.prefs.flash*.7:0;const opacity=String(Math.round(edgeStrength*1000)/1000);if(edge.style.opacity!==opacity)edge.style.opacity=opacity;if(edgeStrength>0){const impactX=`${Math.round(-(effect.side||0)*28)}px`;if(edge.style.getPropertyValue('--impact-x')!==impactX)edge.style.setProperty('--impact-x',impactX);}
  const struck=driving&&run.impact.age<1.1;setClass($('integrity').parentElement,'impact',struck);
  if(struck&&announcedImpact!==run.impact){announcedImpact=run.impact;setText('status',run.impact.damaged?`Cart hit. ${Math.ceil(run.cart.health)} percent health remaining.`:'Vehicle impact.');}
@@ -205,7 +233,7 @@ function paintUI(){
  const hidingSlot=joeReactions.hidingLine(run)&&['cruise','search'].includes(run.encounter?.owner)&&!['opening','gather'].includes(run.pressure?.phase);
  const reactionBlocked=!!world?.staffSightingActive?.()||!(encounterAllows(run,'dialogue')||hidingSlot)||!!messages.banner||messages.soundUrgent||struck||joeDistance<18||joeDistance>85||run.grace>0||run.story.near>=0||run.joe.ram.phase!=='none'||['windup','surge'].includes(t.phase);
  const spoken=chatter(run,()=>joeReactions.caption(run)||(encounterAllows(run,'dialogue-start')?variedJoeCaption(run,messages.dialogue):''),{blocked:reactionBlocked,enabled:true,canStart:(encounterAllows(run,'dialogue-start')||hidingSlot)&&dialogueApproachClear(run)}),dialogue=settings.subtitles?spoken:'';
- if(run.mode==='driving'||run.mode==='sealing'){if(spoken!==voicedCaption){voicedCaption=spoken;if(/^JOE:/.test(spoken))joeVoice.say(spoken);else joeVoice.stop();}}
+ if(run.mode==='driving'||run.mode==='sealing'){if(spoken!==voicedCaption){voicedCaption=spoken;if(/^JOE:/.test(spoken))joeVoice.say(spoken,mowerSoundPlacement(run,voicePlacement));else joeVoice.stop();}else if(spoken)joeVoice.updateSpatial(mowerSoundPlacement(run,voicePlacement));}
  else if(voicedCaption){voicedCaption='';joeVoice.stop();}
  setText('caption',messages.banner||dialogue);setText('sound-caption',messages.sound);
  setData($('game-shell'),'message',!!messages.banner||!!dialogue);
@@ -268,6 +296,7 @@ import {createMenuFrameGate} from './menu-frame-gate.js';
 import {prefetchBackNineCourse} from './back-nine-prefetch.js';
 import {keyLabel} from './control-profiles.js';
 import {createJoeVoice} from './joe-voice.js';
+import {mowerSoundPlacement} from './chase-machine-sound.js';
 const menuFrameDue=createMenuFrameGate();let idleUIKey='';
 function frame(now){
  requestAnimationFrame(frame);

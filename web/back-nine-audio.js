@@ -17,8 +17,7 @@ import {COURSE} from './back-nine-course.js';
 import {ramWindup} from './ram-windup.js';
 import {cartRumble} from './cart-rumble.js';
 import {panicPose} from './chase-panic.js';
-import {createBackNineAirAudio} from './back-nine-air-audio.js';
-const clampSpeed=speed=>Math.min(1,Math.abs(speed)/9);
+import {createBackNineAirAudio} from './back-nine-air-audio.js';const clampSpeed=speed=>Math.min(1,Math.abs(speed)/9);
 // Fourteen persistent voices, including the five-voice chase score and a short body thump and metal/noise strike.
 // Impact envelopes reuse the same nodes; sustained contact cannot grow a pool.
 export function createChaseAudio(volume=.72,settings={}){
@@ -34,6 +33,31 @@ export function createChaseAudio(volume=.72,settings={}){
  // See chase-audio-glide.js: exact (1e-6) repeats of a target are skipped.
  const mixerTarget=glide;
  function mix(preferences=settings){for(const [name,[key,fallback]]of channels)mixerTarget(buses[name].gain,preferences[key]??fallback,ctx.currentTime,.03);}
+ // Getting in and out of a cart: boots and seat, then the key. Played on the
+ // existing impact pair (low body + resonated noise), so nothing is allocated
+ // during play; the motor taking up is the cart voice's own fade.
+ let foleyRun=null,foleyIndex=0,foleyPlays=0;
+ function foleyHit(at,{hz,to,body,noiseHz,q,noise,dur}){
+  if(body){thump.osc.frequency.setValueAtTime(hz,at);thump.osc.frequency.exponentialRampToValueAtTime(to,at+dur);thump.level.gain.setValueAtTime(body,at);thump.level.gain.exponentialRampToValueAtTime(.0001,at+dur);thump.level.gain.setValueAtTime(0,at+dur+.01);}
+  crash.filter.frequency.setValueAtTime(noiseHz,at);crash.filter.Q.setValueAtTime(q,at);crash.level.gain.setValueAtTime(noise,at);crash.level.gain.exponentialRampToValueAtTime(.0001,at+dur);crash.level.gain.setValueAtTime(0,at+dur+.01);
+ }
+ const cartOut=(at,g)=>foleyHit(at,{hz:96,to:50,body:.5*g,noiseHz:520,q:.8,noise:.3*g,dur:.13});
+ const cartIn=(at,g)=>{
+  foleyHit(at,{hz:112,to:60,body:.52*g,noiseHz:760,q:.8,noise:.32*g,dur:.12});
+  foleyHit(at+.2,{noiseHz:3100,q:2.4,noise:.3*g,dur:.03}); // key turns
+ };
+ function cartFoleyEvents(run,free){
+  if(foleyRun!==run||foleyIndex>run.events.length){foleyRun=run;foleyIndex=run.events.length;}
+  for(;foleyIndex<run.events.length;foleyIndex++){
+   const type=run.events[foleyIndex].type;if(!free||run.mode!=='driving'||!['leave-cart','abandon-cart','board-cart','swap-cart'].includes(type))continue;
+   const at=ctx.currentTime;thump.osc.frequency.cancelScheduledValues(at);thump.level.gain.cancelScheduledValues(at);crash.level.gain.cancelScheduledValues(at);impactPan.pan.setValueAtTime(0,at);
+   if(type==='leave-cart')cartOut(at,1);
+   else if(type==='abandon-cart')cartOut(at,1.2);
+   else if(type==='board-cart')cartIn(at,1);
+   else{cartOut(at,1);cartIn(at+.18,1);}
+   foleyPlays++;
+  }
+ }
  let introIndex=-1,introPlaying=false,spatial={pan:0,distance:0,engineHz:31,occluded:false};
  const atmosphere=createChaseAtmosphere();const approach=createPursuitFeedback();let approachLevel=0;
  let runoverAudio=null,damageAudio=null,ctx=null,master=null,cart=null,mower=null,blade=null,pan=null,drone=null,harmonic=null,alarmPan=null,pulse=null,wind=null,thump=null,crash=null,impactPan=null,lastRun=null,lastImpact=0,lastLatch=false,latchPlays=0,impactPlays=0,lastFX=0,coursePlays=0,muted=false,rumbleLevel=0,lastLaunch=0,ramLaunchPlays=0,lastTime=null,beat=0,lastPanic=0,panicPlays=0,panicLevel=0,percussion=0,lastPass=0,closePassPlays=0,lastWave=0,wavePlays=0,dread=null,lastSqueezeBeat=0,squeezePlays=0;
@@ -55,13 +79,12 @@ export function createChaseAudio(volume=.72,settings={}){
   footsteps=createRunnerFootstepAudio(ctx,cart);
   damageAudio=createCartDamageAudio(ctx,{cart,crash,thump,impactPan});
   runoverAudio=createRunoverAudio(ctx,{cart,mower,blade,pan,drone,harmonic,pulse,wind,thump,crash,impactPan});
-  air=createBackNineAirAudio(ctx,{effects:buses.effects,ambience:buses.ambience});
- }
+  air=createBackNineAirAudio(ctx,{effects:buses.effects,ambience:buses.ambience}); }
  function update(run,active){if(!ctx)return;const now=ctx.currentTime,c=chaseActor(run),ears=listenerYaw(run),j=run.joe,placement=mowerSoundPlacement(run,spatial),d=placement.distance,proximity=placement.proximity,running=active&&!muted&&!settings.muted,t=run.tension||{},panic=panicPose(run),fear=Math.max(t.intensity||0,panic.level*.85)*(encounterQuiet(run)&&d>16?.45:1),ram=ramWindup(run),commit=commitmentPose(run),wave=pressurePose(run),rev=Math.max(t.windup||0,ram.charge,commit.load*.9),surge=t.surge||0;
   mix();const atmospherePose=atmosphere.update(run),approachPose=approach.update(run);approachLevel=running?approachPose.level:0;
   score.update(run,running,settings);damageAudio.begin(run,running);footsteps.begin(run,running&&(settings.effectsVolume??1)>0);
   if(run.death){courseAmbience.reset();mixerTarget(master.gain,running?(settings.volume??volume)*.24:0,now,.06);runoverAudio.update(run,running);air.silence();pulseLevel=0;panicLevel=0;percussion=0;rumbleLevel=0;lastTime=run.time;return;}
-  runoverAudio.release();const damageBusy=damageAudio.ownsStrike(run);
+  runoverAudio.release();const damageBusy=damageAudio.ownsStrike(run);cartFoleyEvents(run,running&&!damageBusy);
   panicLevel=running?panic.level:0;percussion=running?panic.percussion:0;
   if(lastRun!==run){lastRun=run;coolingTick=-1;rollingAudio=false;lastImpact=0;lastFX=0;lastLaunch=0;lastPanic=0;lastPass=0;lastWave=0;lastSqueezeBeat=0;lastTime=run.time;beat=0;lastLatch=!!run.finale?.latched;}const impact=run.impact;
   if(impact&&impact.serial!==lastImpact){lastImpact=impact.serial;if((running||run.mode==='caught'&&!muted)&&impact.age<.3){impactPlays++;crash.filter.frequency.cancelScheduledValues(now);crash.filter.Q.cancelScheduledValues(now);crash.filter.frequency.setValueAtTime(1100,now);crash.filter.Q.setValueAtTime(1.6,now);const power=impact.strength,bearing=Math.atan2(impact.x-c.x,impact.y-c.y)-ears;impactPan.pan.setValueAtTime(Math.sin(bearing)*.8,now);
@@ -149,5 +172,5 @@ export function createChaseAudio(volume=.72,settings={}){
   }
   if(!active)introIndex=-1;
  }
- return {start,update,intro,setDread(value){dread=value;},presentRunner(run,events,active=false){footsteps?.present(run,events,active&&!muted&&!settings.muted&&(settings.effectsVolume??1)>0&&run.mode==='driving');},toggle(){muted=!muted;return muted;},pulse:()=>pulseLevel,stats:()=>({air:air?.stats(),experience:{motorMix,coolingPlays,rollingAudio},courseAmbience:courseAmbience?.stats(),mix:Object.fromEntries(Object.entries(buses).map(([name,bus])=>[name,bus.gain.value])),atmosphere:{...atmosphere.stats()},spatial,voices:ctx?14:0,score:score?.stats(),introPlaying,introIndex,footsteps:footsteps?.stats(),cartDamage:damageAudio?.stats(),runOver:runoverAudio?.stats(),impactPlays,latchPlays,coursePlays,ramLaunchPlays,panicPlays,closePassPlays,wavePlays,squeezePlays,panicLevel,percussion,approach:approachLevel,rumble:rumbleLevel,muted:muted||settings.muted===true,master:master?.gain.value??0,active:!!ctx}),stop(){score?.dispose();score=null;ctx?.close();ctx=null;}};
+ return {start,update,intro,setDread(value){dread=value;},presentRunner(run,events,active=false){footsteps?.present(run,events,active&&!muted&&!settings.muted&&(settings.effectsVolume??1)>0&&run.mode==='driving');},toggle(){muted=!muted;return muted;},pulse:()=>pulseLevel,stats:()=>({cartFoley:foleyPlays,air:air?.stats(),experience:{motorMix,coolingPlays,rollingAudio},courseAmbience:courseAmbience?.stats(),mix:Object.fromEntries(Object.entries(buses).map(([name,bus])=>[name,bus.gain.value])),atmosphere:{...atmosphere.stats()},spatial,voices:ctx?14:0,score:score?.stats(),introPlaying,introIndex,footsteps:footsteps?.stats(),cartDamage:damageAudio?.stats(),runOver:runoverAudio?.stats(),impactPlays,latchPlays,coursePlays,ramLaunchPlays,panicPlays,closePassPlays,wavePlays,squeezePlays,panicLevel,percussion,approach:approachLevel,rumble:rumbleLevel,muted:muted||settings.muted===true,master:master?.gain.value??0,active:!!ctx}),stop(){score?.dispose();score=null;ctx?.close();ctx=null;}};
 }

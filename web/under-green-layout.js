@@ -6,7 +6,7 @@ export const FLOORS=[
  {x:-5.35,y:44.8,w:2.8,d:5},
  {x:0,y:57,w:10,d:8},{x:0,y:71,w:10,d:8},
  {x:6,y:57,w:12,d:5},{x:10,y:64,w:4,d:19},{x:6,y:72,w:12,d:5},
- {x:-10,y:73,w:26,d:6},{x:-20,y:58,w:6,d:30},
+ {x:-10,y:73,w:26,d:6},{x:-6,y:77,w:4,d:2},{x:-14,y:77,w:4,d:2},{x:-10,y:83,w:12,d:10},{x:-20,y:58,w:6,d:30},
  {x:-20,y:70,w:10,d:7},{x:-20,y:54,w:10,d:7},
  {x:-25,y:70,w:14,d:4},{x:-30,y:62,w:4,d:20},{x:-25,y:54,w:14,d:4},
  {x:-20,y:40,w:14,d:16},{x:-10,y:40,w:20,d:4},
@@ -18,13 +18,16 @@ export const FLOORS=[
  {x:16,y:38,w:12,d:5},{x:21,y:25.5,w:4,d:29},{x:16,y:13,w:12,d:5},
  {x:12,y:2,w:10,d:10}
 ];
-export const LEVER={x:-24,y:40},NOTE={x:-24.15,y:56.6,height:1.35},EXIT={x:12,y:2},SLUICE={x:14.65,y:2,height:1.535,surfaceRadius:.4};
+export const HEADGATE={x:-10,y:86.5,height:1.22,surfaceRadius:.38},LEVER={x:-24,y:40},NOTE={x:-24.15,y:56.6,height:1.35},EXIT={x:12,y:2},SLUICE={x:14.65,y:2,height:1.535,surfaceRadius:.4};
 export const GATE={x:12,y:5.8,width:10,direction:-1};
 export const OBSTACLES=[
  {id:'service-door-jamb',x:-6.5,y:43.75,w:.5,d:4},
  {id:'service-door-right-jamb',x:-4.4,y:44.75,w:.2,d:2},
  {id:'root-pillar',x:-1.8,y:15,w:1,d:1},
  {id:'bunker-buttress',x:-17.8,y:56,w:.8,d:1.6},
+ {id:'headworks-west-pier',x:-12.2,y:82.5,w:1.0,d:1.2},
+ {id:'headworks-east-pier',x:-7.8,y:82.5,w:1.0,d:1.2},
+ {id:'headgate-valve',...HEADGATE,w:.75,d:.65,sightHeight:1.52},
  {id:'pump-buttress',x:-21,y:43,w:1,d:2},
  {id:'pump-machine',x:-26,y:43,w:2,d:3},
  // The handle and gauges reach 1.48m; this low control blocks bodies, not
@@ -54,7 +57,7 @@ export const WATERS=[
  // without synchronizing all three banks or extending their safe durations.
  {id:'sluice',control:'cycle',lowSeconds:3,name:'KEEPER SPILLWAY',x:12,y:9,width:6,depth:3,offset:3.25,forward:-1}
 ];
-export const BOUNDS={minX:-33,maxX:24,minY:-3,maxY:77};
+export const BOUNDS={minX:-33,maxX:24,minY:-3,maxY:90};
 export const CHECKPOINT_LAYOUT=[
  {x:0,y:5,yaw:0,time:0,joeX:-5.35,joeY:45.1},
  {x:-5,y:73,yaw:-Math.PI/2,time:24,joeX:0,joeY:55},
@@ -71,14 +74,15 @@ export const DRY_ROUTES=[
 ];
 // Readable main-loop route. The service shortcut is available to both actors;
 // it passes Joe's entrance and trades an early confrontation for distance.
-export const MAIN_ROUTE=[{x:0,y:55},{x:10,y:57},{x:10,y:72},{x:0,y:73},{x:-20,y:73},{x:-30,y:70},{x:-30,y:54},{x:-20,y:54},LEVER,{x:-16,y:40},{x:0,y:40},{x:12,y:38},{x:21,y:38},{x:21,y:13},{x:12,y:13},SLUICE];
+export const MAIN_ROUTE=[{x:0,y:55},{x:10,y:57},{x:10,y:72},{x:0,y:73},{x:-6,y:75},{x:-6,y:80},HEADGATE,{x:-14,y:80},{x:-14,y:75},{x:-20,y:73},{x:-30,y:70},{x:-30,y:54},{x:-20,y:54},LEVER,{x:-16,y:40},{x:0,y:40},{x:12,y:38},{x:21,y:38},{x:21,y:13},{x:12,y:13},SLUICE];
 export function districtAt(p){
+ if(p.y>76)return 'THE NORTH HEADWORKS';
  if(p.x>6&&p.y<42)return p.y<rangeY(6)?'KEEPER’S ROOM':'THE ABANDONED RANGE';
  if(p.x<-12)return p.y<51?'THE PUMP HOUSE':'BENEATH THE BUNKER';
  if(p.x<-4&&p.y<46)return 'MAINTENANCE JUNCTION';
  return p.y<35?'THE ROOT GALLERY':'EAST SPILLWAY';
 }
-export function roofAt(x,y){return !(x<-12&&y>51)&&!(x>6&&y>=rangeY(6)&&y<rangeY(35));}
+export function roofAt(x,y){return !(x<-12&&y>51&&y<76)&&!(x>6&&y>=rangeY(6)&&y<rangeY(35));}
 
 // Compact the last district around its entrance; preserve corridor widths and
 // the on-foot movement profile. Shared objects are transformed only once.

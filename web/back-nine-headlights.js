@@ -71,6 +71,18 @@ function createCartDrizzleConesGeometry(){
   }
   vertexOffset+=(axial+1)*(radial+1);
  }
+ // Tail lamps, the dash binnacle and a low red pool behind the cart share this
+ // additive batch: small soft shells and one feathered ground fan, no new draw.
+ const shell=(x,y,z,rx,ry,rz,r,g,b)=>{
+  const base=positions.length/3;positions.push(x,y,z);colors.push(r,g,b);
+  for(let ring=1;ring<=2;ring++)for(let i=0;i<10;i++){const a=i/10*Math.PI*2;positions.push(x+Math.cos(a)*rx*ring*.5,y+Math.sin(a)*ry*ring*.5,z+(ring-1)*rz);const k=ring===1?.42:0;colors.push(r*k,g*k,b*k);}
+  for(let i=0;i<10;i++){const a=base+1+i,c=base+1+(i+1)%10;indices.push(base,a,c,a,a+10,c,c,a+10,c+10);}
+ };
+ for(const side of [-1,1])shell(side*.62,.82,1.47,.34,.26,.05,.30,.035,.018);
+ shell(-.36,1.09,-.42,.5,.3,.06,.085,.075,.045);
+ {const base=positions.length/3;positions.push(0,.035,1.9);colors.push(.055,.006,.003);
+  for(let i=0;i<12;i++){const a=i/12*Math.PI*2;positions.push(Math.cos(a)*1.25,.035,1.9+Math.sin(a)*.95);colors.push(0,0,0);}
+  for(let i=0;i<12;i++)indices.push(base,base+1+i,base+1+(i+1)%12);}
  const g=new THREE.BufferGeometry();
  g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
  g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
@@ -82,6 +94,22 @@ function createCartDrizzleConesGeometry(){
 // One broad source represents each pair of closely spaced vehicle lamps.
 // It is attached at the midpoint of the actual lenses, in body coordinates.
 // The red roof beacon remains a separate, omnidirectional warning source.
+// A single soft shaft from the clipped work light, visible in the drizzle.
+function createTorchBeamGeometry(){
+ const positions=[],colors=[],indices=[],radial=14,axial=9,shells=[[.04,.5,1,.03],[.06,.8,1,.014]];let offset=0;
+ for(const [r0,r1,len,peak]of shells){
+  for(let j=0;j<=axial;j++){
+   const t=j/axial,r=r0+(r1-r0)*Math.pow(t,.95),entry=t<.2?t/.2:1,fade=entry*entry*Math.pow(1-t,1.25)*peak;
+   for(let i=0;i<=radial;i++){
+    const a=i/radial*Math.PI*2;positions.push(Math.cos(a)*r,Math.sin(a)*r,-t*len);colors.push(fade*.96,fade*.90,fade*.70);
+    if(j<axial&&i<radial){const a0=offset+j*(radial+1)+i,b0=a0+radial+1;indices.push(a0,b0,a0+1,b0,b0+1,a0+1);}
+   }
+  }
+  offset+=(axial+1)*(radial+1);
+ }
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));g.setIndex(indices);g.computeBoundingSphere();return g;
+}
+
 export function createBackNineHeadlights(scene,cover,{software=false}={}){
  const player=new THREE.SpotLight(0xe4dfb9,85,27,.58,.6,2);
  const mower=new THREE.SpotLight(0xffbd72,125,32,.55,.6,2);
@@ -101,19 +129,31 @@ export function createBackNineHeadlights(scene,cover,{software=false}={}){
   drizzleCones.renderOrder=5;
   scene.add(drizzleCones);
  }
- const offset=new THREE.Vector3(),aim=new THREE.Vector3();
- function attach(light,body,height,front,reach,across=0){
+ const torchBeamGeometry=software?null:createTorchBeamGeometry(),torchBeam=software?null:new THREE.Mesh(torchBeamGeometry,drizzleMaterial);
+ if(torchBeam){torchBeam.name='RunnerTorchBeam';torchBeam.matrixAutoUpdate=false;torchBeam.castShadow=false;torchBeam.receiveShadow=false;torchBeam.renderOrder=5;torchBeam.visible=false;torchBeam.frustumCulled=false;scene.add(torchBeam);}
+ const offset=new THREE.Vector3(),aim=new THREE.Vector3(),beamUp=new THREE.Vector3(0,1,0),beamQuat=new THREE.Quaternion(),beamScale=new THREE.Vector3(1,1,1),beamLook=new THREE.Matrix4(),beamFrom=new THREE.Vector3(),beamTo=new THREE.Vector3();
+ function attach(light,body,height,front,reach,across=0,drop=.85){
   body.updateWorldMatrix(true,false);
   light.position.copy(offset.set(across,height,-front).applyMatrix4(body.matrixWorld));
-  light.target.position.copy(aim.set(across,height-.85,-front-reach).applyMatrix4(body.matrixWorld));
+  light.target.position.copy(aim.set(across,height-drop,-front-reach).applyMatrix4(body.matrixWorld));
  }
  function update(run,cart,joe,runner){
   if(run.foot){
    // Stay with the body during a rear glance; the beam must not sweep through
    // the character simply because the chase camera looks over a shoulder.
-   attach(player,torch,1.28,.24,11,-.18);
-   player.intensity=42;player.distance=19;player.angle=.64;
-  }else{attach(player,cart.body,.83,1.49,17);player.intensity=85;player.distance=27;player.angle=.58;}
+   // Aim the work light at the ground a few strides ahead: a soft-edged
+   // pool with the beam's upper half still reaching whatever stands beyond.
+   // The lit pool is cast from above the clipped lamp so it lands as a
+   // round, soft-edged pool a few strides ahead rather than a grazing smear;
+   // the visible cone still leaves the lamp itself.
+   attach(player,torch,2.9,.5,11,-.18,4.6);
+   player.intensity=620;player.distance=22;player.angle=.36;player.penumbra=.7;
+   beamFrom.set(-.18,1.28,-.3).applyMatrix4(torch.matrixWorld);beamTo.set(-.18,.55,-3.4).applyMatrix4(torch.matrixWorld);
+  }else{attach(player,cart.body,.83,1.49,17);player.intensity=85;player.distance=27;player.angle=.58;player.penumbra=.6;}
+  if(torchBeam){
+   const lit=!!run.foot&&!run.death&&effectsEnabled;torchBeam.visible=lit;
+   if(lit){beamLook.lookAt(beamFrom,beamTo,beamUp);beamQuat.setFromRotationMatrix(beamLook);beamScale.z=beamFrom.distanceTo(beamTo);torchBeam.matrix.compose(beamFrom,beamQuat,beamScale);torchBeam.matrixWorldNeedsUpdate=true;}
+  }
   if(drizzleCones){
    const intact=!run.foot&&(run.cart?.health??100)>0&&effectsEnabled&&player.intensity>0;
    drizzleCones.visible=intact;
@@ -127,14 +167,14 @@ export function createBackNineHeadlights(scene,cover,{software=false}={}){
   player.updateMatrixWorld();player.target.updateMatrixWorld();mower.updateMatrixWorld();mower.target.updateMatrixWorld();
   shadows.forEach(s=>s.update(run.time));
  }
- return {player,mower,update,setEffects(enabled){effectsEnabled=!software&&!!enabled;if(drizzleCones&&!effectsEnabled)drizzleCones.visible=false;},mountRunner(runner,materials){
+ return {player,mower,update,setEffects(enabled){effectsEnabled=!software&&!!enabled;if(drizzleCones&&!effectsEnabled)drizzleCones.visible=false;if(torchBeam&&!effectsEnabled)torchBeam.visible=false;},mountRunner(runner,materials){
   // A clipped work light makes the on-foot source visible. Reuse the scene's
   // painted metal, rubber and lamp materials; create it before preparation.
   for(const [m,x,y,z,sx,sy,sz]of [[materials.rubber,-.18,1.28,-.18,.105,.17,.025],[materials.iron,-.18,1.28,-.21,.085,.115,.065],[materials.lamp,-.18,1.28,-.245,.06,.065,.009]]){
    const mesh=new THREE.Mesh(torchGeometry,m);mesh.position.set(x,y,z);mesh.scale.set(sx,sy,sz);torch.add(mesh);
   }
   torch.name='RunnerWorkLight';runner.attachUpperBody(torch);
- },addCaster(object){shadows.forEach(s=>s.addCaster(object));},warm(renderer,camera){shadows.forEach(s=>s.warm(renderer,camera));},stats:()=>({player:describe(player),mower:describe(mower),shadows:shadows.map(s=>s.stats())}),dispose(){shadows.forEach(s=>s.dispose());if(drizzleCones){drizzleCones.removeFromParent();drizzleGeometry.dispose();drizzleMaterial.dispose();}torch.removeFromParent();torchGeometry.dispose();scene.remove(player,player.target,mower,mower.target);}};
+ },addCaster(object){shadows.forEach(s=>s.addCaster(object));},warm(renderer,camera){shadows.forEach(s=>s.warm(renderer,camera));},stats:()=>({player:describe(player),mower:describe(mower),shadows:shadows.map(s=>s.stats())}),dispose(){shadows.forEach(s=>s.dispose());if(drizzleCones){drizzleCones.removeFromParent();drizzleGeometry.dispose();drizzleMaterial.dispose();}if(torchBeam){torchBeam.removeFromParent();torchBeamGeometry.dispose();}torch.removeFromParent();torchGeometry.dispose();scene.remove(player,player.target,mower,mower.target);}};
 }
 function describe(light){return {position:light.position.toArray(),target:light.target.position.toArray(),intensity:light.intensity,range:light.distance,angle:light.angle,penumbra:light.penumbra};}
 

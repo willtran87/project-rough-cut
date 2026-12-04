@@ -15,8 +15,16 @@ export function waterEffectTexture(kind){
    const body=1-offset*offset/(width*width)-(py+.08)*(py+.08)/.78;
    alpha=body>.76?.94:body>.44?.72:body>.18?.38:body>.035?.12:0;
   }else if(kind==='spray'){
-   const lobe=.76+.12*Math.sin(angle*3+.7)+.07*Math.cos(angle*5);
-   alpha=Math.max(0,1-r/lobe)**2*(.65+.35*Math.sin(px*8+py*4)**2);
+   // A soft uneven cloud. The earlier diagonal banding read as a striped
+   // ribbon whenever a card was stretched along a jet.
+   const lobe=.8+.1*Math.sin(angle*3+.7)+.06*Math.cos(angle*5);
+   alpha=Math.max(0,1-r/lobe)**1.7*(.82+.18*Math.sin(px*5.1+1.3)*Math.cos(py*4.3-.6));
+  }else if(kind==='puff'){
+   // A clump of aerated water: one soft uneven mass with a torn rim. No
+   // separate lobes, which read as petals once several cards overlapped.
+   const rim=.86+.09*Math.sin(angle*2+.4)+.07*Math.cos(angle*5-1.1)+.04*Math.sin(angle*9+2.);
+   const grain=.8+.2*Math.sin(px*9.3+py*3.1)*Math.cos(py*7.7-px*2.3);
+   alpha=Math.min(1,Math.max(0,1-r/rim)**1.25*1.5)*grain;
   }else{
    const crest=.76+Math.sin(angle*5)*.018+Math.cos(angle*9)*.012;
    const broken=.25+.75*Math.max(0,Math.sin(angle*3+1)*Math.cos(angle*7-.6));
@@ -31,11 +39,13 @@ export function fadingWaterInstances(scene,capacity,texture,{color=0x99988d,opac
  const geometry=new THREE.PlaneGeometry(1,1),alphas=new THREE.InstancedBufferAttribute(new Float32Array(capacity),1);alphas.setUsage(THREE.DynamicDrawUsage);geometry.setAttribute('waterAlpha',alphas);
  const options={map:texture,color,transparent:true,opacity,depthWrite:false,side:THREE.DoubleSide};
  const material=diffuseOnly?new THREE.MeshLambertMaterial(options):new THREE.MeshPhongMaterial({...options,specular:0xaaa99e,shininess});
+ material.userData.drainParticleLight=true;
  material.onBeforeCompile=s=>{
   s.vertexShader='attribute float waterAlpha;varying float particleAlpha;\n'+s.vertexShader;
   s.vertexShader=s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nparticleAlpha=waterAlpha;');
   s.fragmentShader='varying float particleAlpha;\n'+s.fragmentShader;
   s.fragmentShader=s.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\ndiffuseColor.a*=particleAlpha;');
+  s.fragmentShader=s.fragmentShader.replace('#include <alphatest_fragment>','#include <alphatest_fragment>\nif(diffuseColor.a<.008)discard;');
   if(scatter>0){
    // Water droplets transmit a little light from behind. A flat billboard's
    // front-face diffuse term alone incorrectly makes a backlit jet disappear.

@@ -81,7 +81,7 @@ export function prepareRendering(renderer, object, camera, scene, target=null, c
         if(g&&materials.every(m=>m?.isMeshBasicMaterial||m?.isMeshLambertMaterial||m?.isMeshPhongMaterial||m?.isMeshStandardMaterial||m?.isMeshDepthMaterial)){
           const attributes=Object.entries(g.attributes).map(([name,a])=>[name,a.itemSize,!!a.normalized,!!a.isInstancedBufferAttribute,a.meshPerAttribute||0]);
           const morph=Object.entries(g.morphAttributes).map(([name,a])=>[name,a.length,a[0]?.itemSize]);
-          const key=JSON.stringify([o.type,materials.map(m=>[m.type,m.customProgramCacheKey?m.customProgramCacheKey():'',!!m.map,m.map?.colorSpace,m.side,m.alphaTest>0,m.vertexColors,m.flatShading,m.transparent,m.toneMapped,m.fog]),attributes,morph,!!g.morphTargetsRelative,!!g.isInstancedBufferGeometry,!!o.receiveShadow,!!o.instanceColor,!!o.morphTexture,!!o._colorsTexture,o.skeleton?.bones.length||0]);
+          const key=JSON.stringify([o.type,materials.map(m=>[m.type,m.customProgramCacheKey?m.customProgramCacheKey():'',!!m.map,m.map?.colorSpace,!!m.bumpMap,!!m.specularMap,!!m.normalMap,m.side,m.alphaTest>0,m.vertexColors,m.flatShading,m.transparent,m.blending,m.depthWrite,!!m.stencilWrite,m.toneMapped,m.fog,m.defines||null]),attributes,morph,!!g.morphTargetsRelative,!!g.isInstancedBufferGeometry,!!o.receiveShadow,!!o.instanceColor,!!o.morphTexture,!!o._colorsTexture,o.skeleton?.bones.length||0]);
           if(seen.has(key))return;seen.add(key);
         }
         objects.push(o);

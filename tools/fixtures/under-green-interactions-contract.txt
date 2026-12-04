@@ -1,9 +1,10 @@
 import {interactionEligible} from './interaction-rules.js';
 import {sluiceObstruction,sluiceObstructionMessage,SLUICE_COMMITMENT} from './under-green-sluice.js';
-import {LEVER,NOTE,SLUICE,distance,lineClear,gateBlocks,keeperInside} from './under-green-course.js';
+import {HEADGATE,LEVER,NOTE,SLUICE,distance,lineClear,gateBlocks,keeperInside} from './under-green-course.js';
 
 const controls=[
- {id:'bypass',target:LEVER,name:'pump lever',label:'Redirect the irrigation',detail:'Drain the onward channel. The bypass stays open.'},
+ {id:'headgate',target:HEADGATE,name:'headgate wheel',label:'Open the headgate valve',detail:'Hold Use across three turns to vent upstream headgate pressure.'},
+ {id:'bypass',target:LEVER,name:'pump lever',label:'Redirect the irrigation',detail:'Hold Use across three latches to drain the onward channel.'},
  {id:'note',target:NOTE,name:'record',label:'Take the groundskeeper’s record',detail:'Read it safely in Pause.'},
  {id:'gate',target:SLUICE,name:'sluice release',label:'Close the keeper’s sluice',detail:'Keep Joe outside and the threshold clear. Stay inside until the barrier seals.'}
 ];
@@ -16,9 +17,10 @@ function visibleWithin(run,target,reach=1.8){
 }
 
 function enabled(run,id){
+ if(id==='headgate')return !run.headgate;
  if(id==='bypass')return !run.bypass;
  if(id==='note')return !run.evidence;
- return run.bypass&&keeperInside(run.player);
+ return Boolean(run.headgate)&&run.bypass&&keeperInside(run.player);
 }
 
 export function nearbyAction(run){
@@ -38,9 +40,12 @@ function unavailableReason(run){
  const control=controls.find(c=>visibleWithin(run,c.target,3.2));
  if(!control)return 'Face a control and move within reach.';
  if(distance(run.player,control.target)>1.8)return `Move closer to the ${control.name}.`;
+ if(control.id==='headgate'&&run.headgate)return 'The headgate relief valve is already open.';
  if(control.id==='bypass'&&run.bypass)return 'The bypass is already open. Follow the drained onward route.';
  if(control.id==='note'&&run.evidence)return 'The groundskeeper’s record is already kept. Read it in Pause.';
  if(control.id==='gate'){
+  if(!run.headgate&&!run.bypass)return 'Open the north headgate valve and the red pump-house bypass before sealing this sluice.';
+  if(!run.headgate)return 'Open the north headgate valve before sealing this sluice.';
   if(!run.bypass)return 'Open the red pump-house bypass before sealing this sluice.';
   if(!keeperInside(run.player))return 'Step fully inside the keeper’s room, then face the release.';
  }

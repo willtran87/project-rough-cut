@@ -92,15 +92,65 @@ function buildLowTuftGeometry(){
  return mergeParts(parts);
 }
 
-function buildIronFenceBayGeometry(){
- const post=new THREE.CylinderGeometry(.045,.045,2.2,6),rail=new THREE.BoxGeometry(.038,.045,5.0),cap=new THREE.BoxGeometry(.11,.05,.11);
+// variant 0: bare rails. 1 and 2: a tournament sponsor hoarding hung between the
+// rails, lettered in flat colour blocks. It is part of the bay, so it goes down
+// with the fence when the rig takes it.
+function buildIronFenceBayGeometry(variant=0){
+ const post=new THREE.CylinderGeometry(.045,.045,2.2,6),rail=new THREE.BoxGeometry(.038,.045,5.0),cap=new THREE.BoxGeometry(.11,.05,.11),unit=new THREE.BoxGeometry();
+ const at=(x,y,z,sx,sy,sz)=>new THREE.Matrix4().makeTranslation(x,y,z).multiply(new THREE.Matrix4().makeScale(sx,sy,sz));
  const parts=[
   {geo:post,color:'#697a77',matrix:new THREE.Matrix4().makeTranslation(0,1.1,-2.5)},
   {geo:cap,color:'#98834d',matrix:new THREE.Matrix4().makeTranslation(0,2.22,-2.5)},
   {geo:rail,color:'#728481',matrix:new THREE.Matrix4().makeTranslation(0,1.3,0)},
   {geo:rail,color:'#5e706d',matrix:new THREE.Matrix4().makeTranslation(0,.6,0)},
  ];
- const out=mergeParts(parts);post.dispose();rail.dispose();cap.dispose();return out;
+ if(variant){
+  const board=variant===1?'#1f5546':'#d9d2b4',ink=variant===1?'#e2d6a8':'#1d4a3e',accent=variant===1?'#c9a24e':'#a33d30';
+  parts.push({geo:unit,color:board,matrix:at(0,.95,0,.05,.66,4.3)});
+  // The face is lettered on both sides: a rule, a block wordmark and a roundel.
+  for(const face of [-1,1]){
+   const x=face*.031;
+   parts.push({geo:unit,color:accent,matrix:at(x,1.215,0,.012,.05,4.06)},{geo:unit,color:accent,matrix:at(x,.685,0,.012,.05,4.06)});
+   for(let k=0;k<7;k++){const wide=[.34,.2,.34,.12,.34,.26,.2][k];parts.push({geo:unit,color:ink,matrix:at(x,.95,-1.42+k*.42,.012,k%3===1?.2:.3,wide)});}
+   parts.push({geo:unit,color:accent,matrix:at(x,.95,1.72,.012,.34,.34)},{geo:unit,color:board,matrix:at(x*1.2,.95,1.72,.012,.16,.16)});
+  }
+ }
+ const out=mergeParts(parts);post.dispose();rail.dispose();cap.dispose();unit.dispose();return out;
+}
+
+// Gallery rope line: two slim white stanchions and a sagging green-and-white rope.
+function buildRopeBayGeometry(){
+ const post=new THREE.CylinderGeometry(.022,.026,.86,6),knob=new THREE.SphereGeometry(.042,6,4),rope=new THREE.BoxGeometry(.03,.03,1);
+ const parts=[];
+ for(const end of [-1,1]){
+  parts.push({geo:post,color:'#d8d4be',matrix:new THREE.Matrix4().makeTranslation(end*1.3,.43,0)},{geo:knob,color:'#245544',matrix:new THREE.Matrix4().makeTranslation(end*1.3,.88,0)});
+ }
+ const sag=x=>.80-.17*(1-(x/1.3)**2);
+ for(let k=0;k<8;k++){
+  const x0=-1.3+k*.325,x1=x0+.325,y0=sag(x0),y1=sag(x1),len=Math.hypot(x1-x0,y1-y0);
+  parts.push({geo:rope,color:k%2?'#e4dfc6':'#2c6a55',matrix:new THREE.Matrix4().makeTranslation((x0+x1)/2,(y0+y1)/2,0).multiply(new THREE.Matrix4().makeRotationZ(Math.atan2(y1-y0,x1-x0))).multiply(new THREE.Matrix4().makeRotationY(Math.PI/2)).multiply(new THREE.Matrix4().makeScale(1,1,len))});
+ }
+ const out=mergeParts(parts);post.dispose();knob.dispose();rope.dispose();return out;
+}
+
+// Knee-high fescue for the first cut: thin arching blades with pale seed heads.
+function buildLongRoughGeometry(){
+ const parts=[],blade=new THREE.BufferGeometry();
+ blade.setAttribute('position',new THREE.Float32BufferAttribute([
+  -.02,0,0, .02,0,0, .016,.2,.03, -.014,.2,.028, .004,.37,.085, .0,.46,.15
+ ],3));
+ blade.setIndex([0,1,2, 0,2,3, 3,2,4, 4,2,5, 3,4,5]);
+ blade.computeVertexNormals();
+ const head=new THREE.BufferGeometry();
+ head.setAttribute('position',new THREE.Float32BufferAttribute([-.012,-.035,0, .012,-.035,0, .012,.035,0, -.012,.035,0],3));head.setIndex([0,1,2,0,2,3]);head.computeVertexNormals();
+ const palette=['#5d7647','#718a52','#51693f','#83955a','#64804a','#93a066','#6d8650'];
+ for(let i=0;i<9;i++){
+  const yaw=i*(Math.PI*2/9)+.2*(i%3),lean=.1+(i%4)*.09,sc=.7+(i%5)*.11;
+  const m=new THREE.Matrix4().makeRotationY(yaw).multiply(new THREE.Matrix4().makeTranslation(.05*(i%2?1:-1),0,.04*(i%3))).multiply(new THREE.Matrix4().makeRotationX(lean)).multiply(new THREE.Matrix4().makeScale(sc,sc,sc));
+  parts.push({geo:blade,color:palette[i%palette.length],matrix:m});
+  if(i%3===0)parts.push({geo:head,color:'#b9b27c',matrix:m.clone().multiply(new THREE.Matrix4().makeTranslation(0,.47,.155))});
+ }
+ const out=mergeParts(parts);blade.dispose();head.dispose();return out;
 }
 
 function buildWoodRailBayGeometry(){
@@ -126,6 +176,14 @@ export function createFinalCutFairwayDetail(scene,{box,cyl,sign}){
   {y:78,yds:'50',sub:'50 YDS · SWALE APPROACH',xs:[-11.5,-2.5]},
  ];
  let flushPlates=0,drains=0,sprinklers=0;
+ // A bunker rake left tines-up on the shoulder of each pot bunker. Static
+ // batch parts 7 cm tall: no collision, no cover, nothing for the rig to hit.
+ POT_BUNKERS.forEach((b,i)=>{
+  const side=i%2?1:-1,x=b.x+side*b.rx*1.37,y=b.y+(i%3-1)*.35,head=y+side*.86;
+  box('wood',x,.03,-y,.04,.035,1.72);box('cream',x,.032,-(y-side*.7),.05,.04,.26);
+  box('metal',x,.035,-head,.56,.04,.05);
+  for(let k=0;k<9;k++)box('metal',x-.26+k*.065,.075,-head,.016,.07,.02);
+ });
  for(const row of yardageMarks){
   for(const x of row.xs){
    if(!clearForTurfDetail(x,row.y,.35))continue;
@@ -189,8 +247,8 @@ export function createFinalCutFairwayDetail(scene,{box,cyl,sign}){
 
  const tufts=[];
  // Low ankle-high fescue & clover tufts along the first-cut collar, bunker shoulders, and sector margins.
- for(let i=0;i<220;i++){
-  const band=i%3;
+ for(let i=0;i<660;i++){
+  const band=i<220?i%3:i%5<3?0:i%5===3?1:2;
   let x,y;
   if(band===0){
    // First-cut collar transition (|x| in 18.2 .. 21.5)
@@ -218,13 +276,31 @@ export function createFinalCutFairwayDetail(scene,{box,cyl,sign}){
   });
  }
 
+ // Knee-high fescue thickens the first cut and the ground against the boundary
+ // path, so the mown fairway ends in a ragged edge instead of a painted line.
+ const longRough=[];
+ for(let i=0;i<520;i++){
+  const side=i%2?1:-1,depth=hash(i*13.7+2.1);
+  const x=side*(19.15+depth*depth*2.55+(i%7===0?hash(i*3.3)*-1.1:0)),y=21.2+hash(i*47.9+.7)*69.6;
+  if(!clearForTurfDetail(x,y,.2))continue;
+  longRough.push({x,y,z:actorGroundHeight(x,y),yaw:hash(i*5.9)*Math.PI*2,scale:.72+hash(i*21.3)*.6+depth*.25,wide:.9+hash(i*9.1)*.4});
+ }
+ // Gallery rope lines hold the crowd side of each collar and ring the green.
+ const ropeItems=[];
+ for(const side of [-1,1])for(let y=23.2;y<90;y+=2.62){
+  if(Math.abs(y-(side<0?61.8:34))<3.2||Math.abs(y-78)<2.2)continue;
+  const x=side*21.55;if(!clearForTurfDetail(x,y,-.2))continue;
+  ropeItems.push({x,y,z:actorGroundHeight(x,y),yaw:Math.PI/2,scale:1});
+ }
  const stakeMat=attachLightLoopOptimization(new THREE.MeshLambertMaterial({vertexColors:true}),'stake-lc');
  const tuftMat=attachLightLoopOptimization(new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide}),'tuft-lc');
  const guideStakeGeo=buildStakeGeometry('#245544','#d9c074');
  const hazardStakeGeo=buildStakeGeometry('#9c4234','#dfd8c0');
  const tuftGeo=buildLowTuftGeometry();
  const ironFenceGeo=buildIronFenceBayGeometry();
+ const hoardingGeos=[buildIronFenceBayGeometry(1),buildIronFenceBayGeometry(2)];
  const woodRailGeo=buildWoodRailBayGeometry();
+ const ropeGeo=buildRopeBayGeometry(),longRoughGeo=buildLongRoughGeometry();
 
  // Perimeter iron rail bays along x = ±25.7 (y = 20..94) + collar split-rail bays that Joe wrecks on contact.
  const ironFenceItems=[];
@@ -258,15 +334,25 @@ export function createFinalCutFairwayDetail(scene,{box,cyl,sign}){
  const guideMesh=makeInstanced(guideStakeGeo,stakeMat,guideItems.length,'FinalCutFairwayGuideStakes');
  const hazardMesh=makeInstanced(hazardStakeGeo,stakeMat,hazardItems.length,'FinalCutFairwayHazardStakes');
  const tuftMesh=makeInstanced(tuftGeo,tuftMat,tufts.length,'FinalCutFairwayCollarTufts');
- const ironFenceMesh=makeInstanced(ironFenceGeo,stakeMat,ironFenceItems.length,'FinalCutWreckableIronFences');
+ // Two bays in three along the boundary carry a sponsor hoarding; the bay's
+ // position, wreck behaviour and count are unchanged.
+ const fenceVariant=i=>(i>>1)%3===0?0:1+((i>>1)%2),plainFence=ironFenceItems.filter((_,i)=>fenceVariant(i)===0),hoardings=[1,2].map(v=>ironFenceItems.filter((_,i)=>fenceVariant(i)===v));
+ const ironFenceMesh=makeInstanced(ironFenceGeo,stakeMat,plainFence.length,'FinalCutWreckableIronFences');
+ const hoardingMeshes=hoardings.map((items,k)=>makeInstanced(hoardingGeos[k],stakeMat,items.length,'FinalCutSponsorHoardings-'+k));
  const woodRailMesh=makeInstanced(woodRailGeo,stakeMat,woodRailItems.length,'FinalCutWreckableWoodFences');
+ const ropeMesh=makeInstanced(ropeGeo,stakeMat,ropeItems.length,'FinalCutGalleryRopes');
+ const longRoughMesh=makeInstanced(longRoughGeo,tuftMat,longRough.length,'FinalCutFirstCutFescue');
+ const dynamicMeshes=[guideMesh,hazardMesh,tuftMesh,ironFenceMesh,...hoardingMeshes,woodRailMesh,ropeMesh,longRoughMesh];
 
  const allDynamic=[
   ...guideItems.map((item,slot)=>({...item,mesh:guideMesh,slot,isStake:true,isFence:false,flat:0,dx:0,dy:1})),
   ...hazardItems.map((item,slot)=>({...item,mesh:hazardMesh,slot,isStake:true,isFence:false,flat:0,dx:0,dy:1})),
   ...tufts.map((item,slot)=>({...item,mesh:tuftMesh,slot,isStake:false,isFence:false,flat:0,dx:0,dy:1})),
-  ...ironFenceItems.map((item,slot)=>({...item,mesh:ironFenceMesh,slot,isStake:true,isFence:true,isIron:true,flat:0,dx:0,dy:1})),
+  ...plainFence.map((item,slot)=>({...item,mesh:ironFenceMesh,slot,isStake:true,isFence:true,isIron:true,flat:0,dx:0,dy:1})),
+  ...hoardings.flatMap((items,k)=>items.map((item,slot)=>({...item,mesh:hoardingMeshes[k],slot,isStake:true,isFence:true,isIron:true,flat:0,dx:0,dy:1}))),
   ...woodRailItems.map((item,slot)=>({...item,mesh:woodRailMesh,slot,isStake:true,isFence:true,isIron:false,flat:0,dx:0,dy:1})),
+  ...ropeItems.map((item,slot)=>({...item,mesh:ropeMesh,slot,isStake:true,isFence:false,isRope:true,flat:0,dx:0,dy:1})),
+  ...longRough.map((item,slot)=>({...item,mesh:longRoughMesh,slot,isStake:false,isFence:false,flat:0,dx:0,dy:1})),
  ];
 
  const dummy=new THREE.Object3D(),upAxis=new THREE.Vector3(0,1,0),tiltAxis=new THREE.Vector3(),quat=new THREE.Quaternion(),spin=new THREE.Quaternion();
@@ -298,11 +384,7 @@ export function createFinalCutFairwayDetail(scene,{box,cyl,sign}){
  }
 
  for(const d of allDynamic)writeTransform(d,0);
- guideMesh.instanceMatrix.needsUpdate=true;
- hazardMesh.instanceMatrix.needsUpdate=true;
- tuftMesh.instanceMatrix.needsUpdate=true;
- ironFenceMesh.instanceMatrix.needsUpdate=true;
- woodRailMesh.instanceMatrix.needsUpdate=true;
+ for(const m of dynamicMeshes){m.instanceMatrix.needsUpdate=true;m.userData.dirty=false;}
 
  let lastOwner=null,lastTime=-1,lastCutLen=-1,flattenedCount=0,wreckedFenceCount=0,animatingCount=0;
  const wreckedEvents=[];
@@ -313,14 +395,13 @@ export function createFinalCutFairwayDetail(scene,{box,cyl,sign}){
    const dt=lastOwner===r&&r.time>=lastTime?Math.min(.1,r.time-lastTime):0;
    const reset=lastOwner!==r||r.time<lastTime;
    lastOwner=r;lastTime=r.time;
-   let guideDirty=false,hazardDirty=false,tuftDirty=false,ironDirty=false,woodDirty=false;
    if(reset){
     lastCutLen=-1;flattenedCount=0;wreckedFenceCount=0;animatingCount=0;
     for(const d of allDynamic){
      d.flat=0;d.dx=0;d.dy=1;
      writeTransform(d,0);
     }
-    guideDirty=hazardDirty=tuftDirty=ironDirty=woodDirty=true;
+    for(let k=0;k<dynamicMeshes.length;k++)dynamicMeshes[k].userData.dirty=true;
    }
    const j=r.rig,sn=Math.sin(j.yaw),cs=Math.cos(j.yaw);
    const activeRig=j.speed>.15||j.phase==='pass'||j.phase==='turn'||j.phase==='mired'||j.phase==='reverse';
@@ -333,13 +414,6 @@ export function createFinalCutFairwayDetail(scene,{box,cyl,sign}){
    const maxAcross=j.deployment>.35?(wb>=2?RIG.bodyHalfWidth:RIG.halfWidth):RIG.bodyHalfWidth;
    const halfL=RIG.halfLength+.35;
 
-   const markDirty=m=>{
-    if(m===guideMesh)guideDirty=true;
-    else if(m===hazardMesh)hazardDirty=true;
-    else if(m===ironFenceMesh)ironDirty=true;
-    else if(m===woodRailMesh)woodDirty=true;
-    else tuftDirty=true;
-   };
 
    let stillAnimating=0;
    for(let i=0;i<allDynamic.length;i++){
@@ -347,7 +421,7 @@ export function createFinalCutFairwayDetail(scene,{box,cyl,sign}){
     if(d.flat<1){
      let hit=false;
      if(activeRig){
-      const rx=d.x-j.x,ry=d.y-j.y,pad=d.isFence?1.65:.22;
+      const rx=d.x-j.x,ry=d.y-j.y,pad=d.isFence?1.65:d.isRope?1.2:.22;
       if(Math.abs(rx)<8.2&&Math.abs(ry)<8.2){
        const across=rx*cs-ry*sn,along=rx*sn+ry*cs;
        if(across>=minAcross-pad&&across<=maxAcross+pad&&Math.abs(along)<=halfL+pad*.5){
@@ -364,7 +438,7 @@ export function createFinalCutFairwayDetail(scene,{box,cyl,sign}){
       d.flat=reduced||reset?1:.08;
       if(d.flat===1&&!reset){
        writeTransform(d,0);
-       markDirty(d.mesh);
+       d.mesh.userData.dirty=true;
       }
      }
     }
@@ -372,23 +446,19 @@ export function createFinalCutFairwayDetail(scene,{box,cyl,sign}){
      d.flat=reduced?1:Math.min(1,d.flat+Math.max(.04,dt*7.5));
      if(d.flat<1)stillAnimating++;
      writeTransform(d,0);
-     markDirty(d.mesh);
+     d.mesh.userData.dirty=true;
     }else if(d.flat===1&&reset){
      writeTransform(d,0);
     }
    }
    animatingCount=stillAnimating;
-   if(guideDirty)guideMesh.instanceMatrix.needsUpdate=true;
-   if(hazardDirty)hazardMesh.instanceMatrix.needsUpdate=true;
-   if(tuftDirty)tuftMesh.instanceMatrix.needsUpdate=true;
-   if(ironDirty)ironFenceMesh.instanceMatrix.needsUpdate=true;
-   if(woodDirty)woodRailMesh.instanceMatrix.needsUpdate=true;
+   for(let k=0;k<dynamicMeshes.length;k++){const m=dynamicMeshes[k];if(m.userData.dirty){m.userData.dirty=false;m.instanceMatrix.needsUpdate=true;}}
    return wreckedEvents;
   },
-  stats:()=>({flushPlates,drains,sprinklers,stakes:stakes.length,tufts:tufts.length,fences:ironFenceItems.length+woodRailItems.length,wreckedFences:wreckedFenceCount,flattened:flattenedCount}),
+  stats:()=>({flushPlates,drains,sprinklers,stakes:stakes.length,tufts:tufts.length,fences:ironFenceItems.length+woodRailItems.length,wreckedFences:wreckedFenceCount,flattened:flattenedCount,longRough:longRough.length,ropeBays:ropeItems.length,hoardings:hoardings[0].length+hoardings[1].length}),
   dispose(){
-   guideMesh.dispose();hazardMesh.dispose();tuftMesh.dispose();ironFenceMesh.dispose();woodRailMesh.dispose();
-   guideStakeGeo.dispose();hazardStakeGeo.dispose();tuftGeo.dispose();ironFenceGeo.dispose();woodRailGeo.dispose();
+   for(const m of dynamicMeshes)m.dispose();
+   guideStakeGeo.dispose();hazardStakeGeo.dispose();tuftGeo.dispose();ironFenceGeo.dispose();woodRailGeo.dispose();ropeGeo.dispose();longRoughGeo.dispose();hoardingGeos.forEach(g=>g.dispose());
    stakeMat.dispose();tuftMat.dispose();
   }
  };

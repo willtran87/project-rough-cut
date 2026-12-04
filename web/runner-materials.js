@@ -182,14 +182,14 @@ function applyMatteCharacterFinish(material,baseMaterial,kind,knee,ceiling,drive
      // Damp storm-drizzle rim sheen along shoulders and sleeve folds in moonlight/headlights.
      float wetRim=pow(1.0-abs(dot(normalize(vNormal),normalize(vViewPosition))),3.2);
      float rainCell=step(.42,fract(sin(dot(floor(vViewPosition.xy*36.0),vec2(12.9898,78.233)))*43758.5453));
-     vec3 rimTint=min(vec3(.13,.17,.20),outgoingLight*0.55+vec3(.018,.032,.044));
+     vec3 rimTint=min(vec3(.20,.26,.31),outgoingLight*0.6+vec3(.032,.052,.070))*(.65+.6*max(normalize(vNormal).y,0.0));
      outgoingLight+=wetRim*(.55+.45*rainCell)*rimTint;
     }`:''}
-    ${kind==='hair'?'outgoingLight=floor(outgoingLight*18.0+0.35)/18.0;':''}
+    ${kind==='hair'?'{float hairRim=pow(1.0-abs(dot(normalize(vNormal),normalize(vViewPosition))),2.2);outgoingLight+=hairRim*vec3(.085,.115,.15)*(.35+.65*max(normalize(vNormal).y,0.0));}outgoingLight=floor(outgoingLight*18.0+0.35)/18.0;':''}
    }
    #include <opaque_fragment>`);
  };
- material.customProgramCacheKey=()=>baseKey()+'-runner-matte-v2-'+kind;
+ material.customProgramCacheKey=()=>baseKey()+'-runner-matte-v3-'+kind;
 }
 
 // Authored material maps decode concurrently during course preparation.
