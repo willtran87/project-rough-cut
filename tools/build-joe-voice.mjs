@@ -1,10 +1,12 @@
-// Builds Joe's spoken lines for Night Order, the Back Nine and Under the Green
-// from the text the game already shows, using the same voice and processing as
-// tools/build-final-cut-joe.ps1 (Windows speech synthesis, then ffmpeg).
+// Builds Joe's spoken lines across Night Order, The Back Nine, Under the Green,
+// and The Final Cut from the text the game already shows, using one unified
+// Kokoro v1.0 neural voice: stock am_puck with no accent treatment, spoken
+// slowly and flatly (no raised endings) and pitched down.
 //
-//   node tools/build-joe-voice.mjs            build clips that are missing
-//   node tools/build-joe-voice.mjs --list     print the line count and exit
-//   node tools/build-joe-voice.mjs --check    exit 1 if any line has no clip
+//   node tools/build-joe-voice.mjs                 build clips that are missing
+//   node tools/build-joe-voice.mjs --kokoro [--all] [--final-cut]
+//   node tools/build-joe-voice.mjs --list          print the line count and exit
+//   node tools/build-joe-voice.mjs --check         exit 1 if any line has no clip
 //
 // Requires Windows (System.Speech, "Microsoft David Desktop") and ffmpeg on
 // PATH. Source wavs are temporary; only the encoded clips are kept. A clip is
@@ -164,18 +166,65 @@ async function revoice() {
   if (odd.length) console.log('Worth a listen:\n' + odd.join('\n'));
   console.log(JSON.stringify({revoiced: done.size, of: lines.size, credits: spent}));
 }
+const CLOSE_GROUPS = new Set(['dread', 'defeat', 'chapterDefeat', 'baseCapture', 'nightCapture']);
+const KOKORO_AF = 'asetrate=24000*0.82,aresample=48000,highpass=f=85,equalizer=f=140:width_type=o:width=1.1:g=3.2,equalizer=f=2550:width_type=o:width=1.2:g=1.2,lowpass=f=5600,apad=pad_dur=0.05,loudnorm=I=-18.5:TP=-2.5:LRA=9,alimiter=limit=0.78:attack=4:release=45:level=disabled';
+
 const existing = () => new Set(fs.existsSync(outDir) ? fs.readdirSync(outDir).filter(f => f.endsWith('.ogg')).map(f => f.slice(0, -4)) : []);
 const missing = () => { const have = existing(); return [...lines].filter(([id]) => !have.has(id)); };
 const writeIndex = () => {
   const have = existing();
   const activeIds = [...have].filter(id => lines.has(id)).sort();
   fs.writeFileSync(path.join(outDir, 'index.txt'), activeIds.join('\n') + '\n');
+  const closeIds = activeIds.filter(id => CLOSE_GROUPS.has(groupOf.get(id)));
   const elevenRecord = path.join(repo, 'assets', 'audio', 'joe-voice', 'elevenlabs.txt');
-  const whispered = fs.existsSync(elevenRecord)
-    ? fs.readFileSync(elevenRecord, 'utf8').split(/\s+/).filter(id => id && have.has(id) && lines.has(id)).sort()
+  const recorded = fs.existsSync(elevenRecord)
+    ? fs.readFileSync(elevenRecord, 'utf8').split(/\s+/).filter(id => id && have.has(id) && lines.has(id))
     : [];
-  fs.writeFileSync(path.join(outDir, 'whispered.txt'), [...new Set(whispered)].join('\n') + '\n');
+  const whispered = [...new Set([...closeIds, ...recorded])].sort();
+  fs.writeFileSync(path.join(outDir, 'whispered.txt'), whispered.join('\n') + '\n');
 };
+
+function buildWithKokoro(items, targetDir, bitrate, withDuration = false) {
+  // Defaults to a local install under ~/.cache/kokoro when one exists.
+  const home = path.join(os.homedir(), '.cache', 'kokoro'), local = (file, fallback) => fs.existsSync(path.join(home, file)) ? path.join(home, file) : fallback;
+  const py = process.env.KOKORO_PYTHON || local(path.join('venv', 'Scripts', 'python.exe'), 'python');
+  const modelPath = process.env.KOKORO_MODEL || local('kokoro-v1.0.onnx', 'kokoro-v1.0.onnx');
+  const voicesPath = process.env.KOKORO_VOICES || local('voices-v1.0.bin', 'voices-v1.0.bin');
+  const work = fs.mkdtempSync(path.join(os.tmpdir(), 'joe-kokoro-'));
+  try {
+    const jobsFile = path.join(work, 'jobs.json');
+    const outFile = path.join(work, 'durations.json');
+    fs.writeFileSync(jobsFile, JSON.stringify(items));
+    const pyScript = `
+import json, os, re, subprocess, sys, numpy as np, soundfile as sf, onnxruntime as ort
+from kokoro_onnx import Kokoro
+jobs = json.load(open(sys.argv[1], encoding='utf-8'))
+sess = ort.InferenceSession(sys.argv[2], providers=['CPUExecutionProvider'])
+k = Kokoro.from_session(sess, sys.argv[3])
+durations = {}
+for j in jobs:
+    # Stock am_puck, unhurried, with exclamations spoken as plain statements.
+    text = re.sub(r'!+', '.', j['text'].strip())
+    audio, sr = k.create(text, voice='am_puck', speed=0.85, lang='en-us')
+    if len(audio) == 0: audio, sr = np.zeros(2400, dtype=np.float32), 24000
+    wav = os.path.join(sys.argv[4], j['id'] + '.wav')
+    ogg = os.path.join(sys.argv[5], j['id'] + '.ogg')
+    sf.write(wav, audio, sr, subtype='PCM_16')
+    subprocess.run(['ffmpeg','-hide_banner','-loglevel','error','-y','-i',wav,'-af',${JSON.stringify(KOKORO_AF)},'-ac','1','-ar','48000','-c:a','libopus','-b:a',sys.argv[6],ogg], check=True)
+    if sys.argv[7] == '1':
+        dec = subprocess.run(['ffmpeg','-hide_banner','-loglevel','error','-i',ogg,'-f','f32le','-ac','1','-ar','48000','pipe:1'], capture_output=True, check=True)
+        durations[j['id']] = round(len(np.frombuffer(dec.stdout, dtype=np.float32)) / 48000.0, 3)
+json.dump(durations, open(sys.argv[8], 'w', encoding='utf-8'))
+`;
+    const pyPath = path.join(work, 'synth.py');
+    fs.writeFileSync(pyPath, pyScript);
+    const res = spawnSync(py, [pyPath, jobsFile, modelPath, voicesPath, work, targetDir, bitrate, withDuration ? '1' : '0', outFile], {stdio: ['ignore', 'inherit', 'inherit']});
+    if (res.status !== 0) throw Error('Kokoro synthesis failed');
+    return withDuration ? JSON.parse(fs.readFileSync(outFile, 'utf8')) : {};
+  } finally {
+    fs.rmSync(work, {recursive: true, force: true});
+  }
+}
 
 if (process.argv.includes('--list')) {
   console.log(JSON.stringify({lines: lines.size, characters: [...lines.values()].reduce((a, t) => a + t.length, 0), built: lines.size - missing().length}));
@@ -189,6 +238,28 @@ if (process.argv.includes('--check')) {
 }
 
 fs.mkdirSync(outDir, {recursive: true});
+if (process.argv.includes('--kokoro')) {
+  if (process.argv.includes('--final-cut')) {
+    const fcDir = path.join(web, 'assets', 'audio', 'final-cut-joe');
+    fs.mkdirSync(fcDir, {recursive: true});
+    const script = JSON.parse(fs.readFileSync(path.join(repo, 'assets', 'audio', 'final-cut-joe', 'script.json'), 'utf8'));
+    const wanted = process.argv.includes('--all') ? script : script.filter(l => !fs.existsSync(path.join(fcDir, l.id + '.ogg')));
+    const durs = wanted.length ? buildWithKokoro(wanted.map(l => ({id: l.id, text: l.text})), fcDir, '48k', true) : {};
+    const manifest = script.map(line => {
+      const clip = path.join(fcDir, line.id + '.ogg');
+      const seconds = durs[line.id] ?? Number(spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', clip]).stdout.toString());
+      return {...line, duration: +Number(seconds).toFixed(3), url: `./assets/audio/final-cut-joe/${line.id}.ogg`};
+    });
+    fs.writeFileSync(path.join(web, 'final-cut-dialogue-lines.js'), '// Generated by tools/build-joe-voice.mjs --kokoro --final-cut.\nexport const JOE_LINES = ' + JSON.stringify(manifest).replace(/'/g, '\\u0027') + ';\n');
+    console.log(JSON.stringify({finalCut: manifest.map(l => [l.id, l.duration])}));
+    process.exit(0);
+  }
+  const items = (process.argv.includes('--all') ? [...lines] : missing()).map(([id, text]) => ({id, text}));
+  if (items.length) buildWithKokoro(items, outDir, '24k', false);
+  writeIndex();
+  console.log(JSON.stringify({lines: lines.size, built: items.length}));
+  process.exit(0);
+}
 if (process.argv.includes('--elevenlabs')) { await revoice(); process.exit(0); }
 if (process.argv.includes('--prune')) {
   for (const id of existing()) if (!lines.has(id)) fs.rmSync(path.join(outDir, id + '.ogg'));

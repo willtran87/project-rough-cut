@@ -17,7 +17,7 @@ export const LOOKS={
  // shadowTint/highTint multiply dark and bright areas of the finished frame.
  // softKnee gently rolls off harsh un-tonemapped spotlight/headlamp clipping in Chapters 2-4.
  nightOrder:{shadowTint:[.98,1.03,1.12],highTint:[1.06,1.02,.94],saturation:1.1,contrast:1,vignette:.15,grain:.03,bloom:.6,threshold:.6,softKnee:0},
- backNine:{shadowTint:[.92,.98,1.1],highTint:[1.06,1.02,.93],saturation:1.08,contrast:1.04,vignette:.2,grain:.028,bloom:.45,threshold:.7,softKnee:.28},
+ backNine:{shadowTint:[.92,.98,1.1],highTint:[1.07,1.02,.92],saturation:1.1,contrast:1.06,vignette:.2,grain:.028,bloom:.54,threshold:.66,softKnee:.28},
  underGreen:{shadowTint:[1.04,1.16,1.1],highTint:[1.1,1.06,.96],saturation:1.02,contrast:1.02,vignette:.1,grain:.03,bloom:.5,threshold:.6,softKnee:.26},
  finalCut:{shadowTint:[.95,.98,1.06],highTint:[1.07,1.0,.92],saturation:1.08,contrast:1.05,vignette:.2,grain:.028,bloom:.45,threshold:.7,softKnee:.32},
 };
@@ -52,7 +52,7 @@ void main(){
  g*=mix(shadowTint,highTint,smoothstep(0.,.75,l));
  if(vignette+pulse>0.){
   vec2 q=(vUv-.5)*vec2(1.,.84);
-  g*=1.-smoothstep(.34,.86,length(q))*(vignette+pulse*.4);
+  g*=1.-smoothstep(.1156,.7396,dot(q,q))*(vignette+pulse*.4);
  }
  if(grain>0.){
   float tick=floor(time*24.);g+=(hash(floor(gl_FragCoord.xy/grainScale)+vec2(mod(tick*37.,251.),mod(tick*91.,241.)))-.5)*grain;

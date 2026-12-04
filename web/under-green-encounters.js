@@ -40,7 +40,7 @@ export const CROSSINGS=freezeAuthored([
 ]);
 // Patrol destinations are authored independently of the unseen player's location.
 // The first inspection cuts back through the shared service passage to the pump.
-export const SEARCH_POINTS=freezeAuthored([{x:-18,y:40},{x:0,y:40},{x:12,y:38},{x:12,y:rangeY(23.5)},{x:-20,y:54},{x:0,y:73}]);
+export const SEARCH_POINTS=freezeAuthored([{x:-18,y:40},{x:0,y:40},{x:12,y:38},{x:12,y:rangeY(23.5)},{x:-20,y:54},{x:0,y:73},{x:-10,y:82.5}]);
 // Having actually seen someone take the west bunker loop, the groundskeeper
 // can inspect its known service exit after losing the trail. He must walk there.
 export const BUNKER_INSPECTION=freezeAuthored({

@@ -1,8 +1,9 @@
-import {floodState} from './under-green-flood.js';
+import {floodFor} from './under-green-flood.js';
 import {WATERS,waterState,inWater,lineClear,gateBlocks} from './under-green-course.js';
 import {audibleSource} from './under-green-senses.js';
 import {footSurface} from './under-green-grating.js';
 import {TRIMMER} from './under-green-trimmer.js';
+import {createImpactSynth} from './impact-synth.js';
 
 // Repeating an unchanged target restarts the same exponential approach, so an
 // unchanged request is skipped. Any other automation on a parameter clears
@@ -14,6 +15,9 @@ export function createUnderGreenAudio(preferences=()=>({volume:.72})){
  let ctx,master,buffer,engine,teeth,water,playerStep,joeStep,knock,mechanism,crowd,heart,gasp,score,muted=false,lastRun=null,lastPlayer=-1,lastKnock='',seen=new WeakSet(),heardContacts=new WeakSet(),lastFootstep=null;
  const counts={joeSteps:0,playerSteps:0,door:0,starter:0,pump:0,pipeKnocks:0,gate:0,bladeBlocked:0,applause:0,heartbeats:0,wetSteps:0};let targets={},feel={tension:0};
  const voices=[];let storyIndex=-1;
+ // One-shot impacts. `hits` plays through the master like everything else;
+ // `stings` has its own output so the catch is heard as the mix cuts to black.
+ let sting=null,hits=null,stings=null;const impactCounts={caught:0,waterHit:0,evidence:0,closureCancelled:0};
  function voice(kind,hz=200,offset=0){
   const source=kind==='noise'?ctx.createBufferSource():ctx.createOscillator(),filter=ctx.createBiquadFilter(),level=ctx.createGain(),pan=ctx.createStereoPanner();
   if(kind==='noise'){source.buffer=buffer;source.loop=true;}else{source.type=kind;source.frequency.value=hz;}
@@ -24,6 +28,7 @@ export function createUnderGreenAudio(preferences=()=>({volume:.72})){
  function start(){
   if(ctx){ctx.resume();return;}ctx=new AudioContext();master=ctx.createGain();master.gain.value=0;
   const compressor=ctx.createDynamicsCompressor();compressor.threshold.value=-15;compressor.ratio.value=4;master.connect(compressor);compressor.connect(ctx.destination);
+  sting=ctx.createGain();sting.gain.value=0;sting.connect(compressor);hits=createImpactSynth(ctx,master,4177);stings=createImpactSynth(ctx,sting,9241);
   buffer=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate);const samples=buffer.getChannelData(0);let seed=31;
   for(let i=0;i<samples.length;i++){seed=(Math.imul(seed,1664525)+1013904223)|0;samples[i]=((seed>>>0)/2147483648-1)*.5;}
   engine=voice('noise',200,.31);teeth=voice('noise',200,.73);
@@ -99,9 +104,39 @@ export function createUnderGreenAudio(preferences=()=>({volume:.72})){
   if(live&&foot!==lastPlayer&&p.speed>.2){counts.playerSteps++;const metal=footSurface(p)==='metal',wet=!metal&&((p.floodDepth||0)>.03||WATERS.some(w=>inWater(p,w,0)));if(wet)counts.wetSteps++;playerStep.filter.type=metal||wet?'bandpass':'lowpass';playerStep.filter.Q.value=metal?6:wet?.8:1;pulse(playerStep,(wet?.13:.1)*(focus?.35:1)*effects,metal?.25:wet?.2:.095,0,metal?680:wet?1500:290);}
   lastPlayer=foot;
   for(const event of r.events){
-   if(seen.has(event))continue;seen.add(event);if(!live)continue;
-   if(event.type==='joe-enter'){counts.door++;pulse(mechanism,.25*joe.gain*effects,.4,joe.pan,520);}
-   if(event.type==='bypass'){counts.pump++;pulse(mechanism,.24*effects,1.2,.2,450);}
+   if(seen.has(event))continue;seen.add(event);
+   // The scythe connects: blade, body, the steel still ringing, then the drop.
+   // Every other voice is fading to nothing at this moment, so it has its own output.
+   if(event.type==='caught'&&r.mode==='caught'&&!muted&&!globalThis.document?.hidden){
+    impactCounts.caught++;const at=stings.now(),g=effects,side=joe.pan*.6;sting.gain.setValueAtTime(.5*(pref.volume??.72),t);
+    stings.rush({at,type:'highpass',from:5200,to:1800,dur:.11,level:.26*g,pan:side,attack:.002});
+    stings.thud(at+.03,160,44,.3,.42*g,side);stings.rush({at:at+.03,from:1400,to:260,dur:.18,level:.2*g,pan:side});
+    stings.clang({at:at+.02,base:940,dur:.7,level:.035*g,pan:side});
+    stings.tone({at:at+.12,from:74,to:31,dur:1,level:.22*g,attack:.03});
+   }
+   if(!live)continue;
+   // A surge takes the player off their feet: the slap of water, then spray.
+   if(event.type==='water-hit'){
+    impactCounts.waterHit++;const at=hits.now(),g=effects;
+    hits.thud(at,84,40,.3,.3*g,0);hits.rush({at,from:2600,to:320,dur:.7,level:.3*g,attack:.008});
+    hits.rush({at:at+.08,type:'highpass',from:2800,to:1700,dur:.5,level:.07*g,attack:.05});
+   }
+   // The groundskeeper's record lifted off the shelf: two turns of paper.
+   if(event.type==='evidence'){
+    impactCounts.evidence++;const at=hits.now(),g=effects;
+    hits.rush({at,type:'bandpass',q:1.4,from:2100,to:3300,dur:.09,level:.09*g,attack:.015});
+    hits.rush({at:at+.13,type:'bandpass',q:1.4,from:2600,to:1900,dur:.07,level:.07*g,attack:.01});
+   }
+   // The sluice stops partway: the gear seizes and the chain goes slack.
+   if(event.type==='closure-cancelled'){
+    impactCounts.closureCancelled++;const at=hits.now(),g=effects;
+    hits.thud(at,124,54,.15,.3*g,0);hits.clang({at,base:236,dur:.4,level:.05*g,pan:0});
+    for(let i=0;i<3;i++)hits.rush({at:at+.16+i*.07,type:'highpass',from:2400,to:2000,dur:.035,level:.06*g,attack:.002});
+   }
+   if(event.type==='joe-enter'){counts.door++;if(!feel.breachActive)pulse(mechanism,.25*joe.gain*effects,.4,joe.pan,520);}
+   if(event.type==='station-beat'){counts.pump++;pulse(mechanism,.22*effects,.38,event.id==='bypass'?.15:0,470+(event.beat||1)*115);}
+   if(event.type==='headgate'){counts.pump++;pulse(mechanism,.28*effects,1.05,0,660);}
+   if(event.type==='bypass'){counts.pump++;pulse(mechanism,.26*effects,1.2,.2,450);}
    if(event.type==='pipe-knock'){const source=position(event,48,3.65);counts.pipeKnocks++;pulse(mechanism,.38*effects*source.gain,.55,source.pan,340);}
    if(event.type==='closing'){counts.gate++;pulse(mechanism,.18*effects,1.3,0,820);}
    if(event.type==='blade-blocked'){counts.bladeBlocked++;pulse(mechanism,.2*joe.gain*effects,.22,joe.pan,2600);}
@@ -110,8 +145,8 @@ export function createUnderGreenAudio(preferences=()=>({volume:.72})){
   const applause=live&&r.mode==='aftermath'&&r.aftermathAge>1.3;
   if(applause&&!counts.applause)counts.applause++;
   const applauseGain=applause?(.02+.02*Math.max(0,Math.sin(r.time*17))*Math.max(0,Math.sin(r.time*23)))*Math.min(1,(r.aftermathAge-1.3)/.8)*(pref.ambienceVolume??.9):0;
-  const flood=floodState(r.elapsed),floodGain=live&&!r.finished?(.035*flood.warning+.065*flood.depth/.38)*(focus?.35:1)*sluiceHush*(pref.ambienceVolume??.9):0;
-  aim(crowd.filter.frequency,applause?1600:flood.phase==='warning'?95:360,t,.2);aim(crowd.level.gain,applauseGain+floodGain,t,.15);aim(crowd.pan.pan,applause?Math.sin(r.time*.7)*.35:0,t,.2);
+  const flood=floodFor(r),floodGain=live&&!r.finished?(.035*flood.warning+.065*flood.depth/.38)*(focus?.35:1)*sluiceHush*(pref.ambienceVolume??.9):0;
+  aim(crowd.filter.frequency,applause?1600:flood.phase==='warning'||flood.stepWarning>.05?95:360,t,.2);aim(crowd.level.gain,applauseGain+floodGain,t,.15);aim(crowd.pan.pan,applause?Math.sin(r.time*.7)*.35:0,t,.2);
   // Presentation tension comes from the feel observer; none of it is simulated.
   const dread=feel.dread||null,squeezePitch=Math.pow(2,(dread?.squeezePitchSemis||0)/12),breathCatch=dread?.breathCatch||0,heartSurge=dread?.heartBoost||0;
   if(!dread?.squeezeActive)score._lastSqueezeBeat=0;
@@ -174,5 +209,48 @@ export function createUnderGreenAudio(preferences=()=>({volume:.72})){
   held(g).cancelScheduledValues(t);held(g).setValueAtTime(Math.max(.0001,gain),t);held(g).exponentialRampToValueAtTime(.0001,t+.11);
   held(g).setValueAtTime(Math.max(.0001,gain*.7),t+.17);held(g).exponentialRampToValueAtTime(.0001,t+.3);held(g).setValueAtTime(0,t+.31);
  }
- return {start,update,footContacts,heartbeat,setFeel(value){feel=value||{tension:0};},setStory(index,r){storyIndex=index;update(r);},setMuted(v){muted=v;if(ctx&&v)aim(master.gain,0,ctx.currentTime,.03);},stats:()=>({started:!!ctx,muted,voices:voices.length,waterVoices:water?.length||0,voiceCapacity:14+WATERS.length,footGains:joeStep?.map(v=>v.level.gain.value)||[],pan:engine?.pan.pan.value||0,water:water?.reduce((sum,v)=>sum+v.voice.level.gain.value,0)||0,master:master?.gain.value||0,counts:{...counts},lastFootstep,targets:{...targets}}),dispose(){ctx?.close();}};
+ // Dramatic pre-breach door thumps and latch burst for Joe's arrival.
+ function breachBeat(kind){
+  if(!ctx||muted)return;const t=ctx.currentTime,pref=preferences(),fx=(pref.effectsVolume??1)*(pref.dangerVolume??.9),music=pref.musicVolume??.7;
+  if(kind==='zoom'){
+   pulse(gasp,.14*fx,.28,0,980);
+   held(score.sub.source.frequency).setValueAtTime(27.5,t);
+   aim(score.sub.level.gain,.14*music,t,.09);
+   return;
+  }
+  if(kind==='thump-1'||kind==='thump-2'||kind==='thump-3'){
+   const idx=kind==='thump-1'?0:kind==='thump-2'?1:2;
+   const power=(.22+idx*.10)*fx,pan=-.16;
+   held(heart.source.frequency).setValueAtTime(50-idx*5,t);
+   pulse(heart,power*1.15,.22+idx*.05,pan*.4,135);
+   pulse(mechanism,power,.24+idx*.08,pan,210+idx*115);
+   held(knock.source.frequency).setValueAtTime(185+idx*52,t);
+   pulse(knock,power*.55,.16+idx*.04,pan,920);
+   if(idx>=1){
+    teeth.filter.type='bandpass';teeth.filter.Q.value=3.2;
+    pulse(teeth,power*.28,.22,pan,960+idx*340);
+   }
+   if(idx===2&&music>.01){
+    held(score.strain.source.frequency).setValueAtTime(932.33,t);
+    pulse(score.strain,.045*music,.52,-.2,2100);
+   }
+   return;
+  }
+  if(kind==='burst'){
+   pulse(mechanism,.46*fx,.68,-.12,740);
+   held(heart.source.frequency).setValueAtTime(36,t);
+   pulse(heart,.34*fx,.42,0,120);
+   teeth.filter.type='bandpass';teeth.filter.Q.value=2.4;
+   pulse(teeth,.24*fx,.38,-.14,1880);
+   held(knock.source.frequency).setValueAtTime(311.13,t);
+   pulse(knock,.22*fx,.32,-.1,1400);
+   if(music>.01){
+    held(score.motif.source.frequency).setValueAtTime(155.56,t);
+    pulse(score.motif,.12*music,.85,.18,2200);
+    held(score.strain.source.frequency).setValueAtTime(1244.51,t);
+    pulse(score.strain,.075*music,.62,-.22,2600);
+   }
+  }
+ }
+ return {start,update,footContacts,heartbeat,breachBeat,setFeel(value){feel=value||{tension:0};},setStory(index,r){storyIndex=index;update(r);},setMuted(v){muted=v;if(ctx&&v){aim(master.gain,0,ctx.currentTime,.03);sting.gain.setValueAtTime(0,ctx.currentTime);}},stats:()=>({impacts:{...impactCounts},started:!!ctx,muted,voices:voices.length,waterVoices:water?.length||0,voiceCapacity:14+WATERS.length,footGains:joeStep?.map(v=>v.level.gain.value)||[],pan:engine?.pan.pan.value||0,water:water?.reduce((sum,v)=>sum+v.voice.level.gain.value,0)||0,master:master?.gain.value||0,counts:{...counts},lastFootstep,targets:{...targets}}),dispose(){ctx?.close();}};
 }

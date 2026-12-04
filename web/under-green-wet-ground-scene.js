@@ -4,7 +4,7 @@ import {shallowPoolGeometry} from './under-green-puddle-geometry.js';
 import * as THREE from './vendor/three/three.module.js';
 import {mergeIndexedGeometries} from './indexed-geometry.js';
 import {partitionDrainSurfaces} from './under-green-light-partitions.js';
-import {floodState} from './under-green-flood.js';
+import {floodFor} from './under-green-flood.js';
 import {waterPoint} from './under-green-course.js';
 import {channelJets} from './under-green-flow.js';
 import {fadingWaterInstances} from './under-green-water-particles.js';
@@ -103,30 +103,46 @@ export function createDrainWetGround(scene,waters){
  const leafMap=leafTexture(),leafMaterial=new THREE.MeshPhongMaterial({map:leafMap,color:0xffffff,specular:0x3b4330,shininess:12,side:THREE.DoubleSide});
  const leafMesh=new THREE.InstancedMesh(leafGeometry,leafMaterial,leaves.length);leafMesh.name='Drainage leaf clumps';leafMesh.frustumCulled=false;leafMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);leaves.forEach((l,i)=>leafMesh.setColorAt(i,l.color));scene.add(leafMesh);
  const silt=siltMask(),plumes=fadingWaterInstances(scene,waters.length*2,silt,{color:0x796e46,opacity:.22,shininess:1});plumes.mesh.name='Outlet suspended silt';plumes.mesh.material.specular.setHex(0);plumes.mesh.renderOrder=1;
- let owner=null,lastTime=null,phases=clumps.map(()=>0),lastFlood=NaN,lastReduced=false,lastSiltCount=0;
- const clumpPos=clumps.map((_,i)=>({id:i,channel:clumps[i].channel,x:0,y:0,height:0,phase:0,energy:0}));
+ const leafMat=new THREE.Matrix4(),plumeMat=new THREE.Matrix4(),le=leafMat.elements,pe=plumeMat.elements;
+ let owner=null,lastTime=null,phases=clumps.map(()=>0),lastFlood=NaN,lastReduced=false,lastSiltCount=0,leavesInitialized=false;
+ const clumpPos=clumps.map((_,i)=>({id:i,channel:clumps[i].channel,x:0,y:0,height:0,phase:0,energy:0,near:true}));
  function update(r,states,reduced){
   const reset=owner!==r||lastTime===null||r.time<lastTime||r.time-lastTime>.5,dt=reset?0:Math.max(0,r.time-lastTime);
   if(reset)phases.fill(0);owner=r;lastTime=r.time;
-  const flood=floodState(r.elapsed).depth;time.value=reduced?0:r.time;updateDrainWakes(r);
+  const flood=floodFor(r).depth;time.value=reduced?0:r.time;updateDrainWakes(r);
+  const px=r.player.x,py=r.player.y;let anyNearClump=false;
   for(let i=0;i<clumps.length;i++){
    const c=clumps[i],flow=c.channel<0?null:states[c.channel],energy=flow?.level||0;
    if(!reduced)phases[i]+=dt*c.direction*(flow?.danger ? .34 : .065+energy*.06);
    const phase=phases[i]+i*2.39,lift=THREE.MathUtils.smoothstep(flood,SHALLOW_WATER_HEIGHT,.12),radius=c.channel<0?.035+lift*.035:.11;
    const height=c.channel<0?Math.max(SHALLOW_WATER_HEIGHT,flood):Math.max(.025+energy*.08,flood);
    const p=clumpPos[i];p.x=c.x+Math.sin(phase)*radius;p.y=c.y+Math.cos(phase*.83)*radius;p.height=height+.003;p.phase=phase;p.energy=energy;
+   const dx=c.x-px,dy=c.y-py;p.near=dx*dx+dy*dy<1600;if(p.near)anyNearClump=true;
   }
-  if(!reduced||reset||flood!==lastFlood||!lastReduced){
+  if(!leavesInitialized||reset||flood!==lastFlood||!lastReduced||(!reduced&&anyNearClump)){
+   const fullUpdate=!leavesInitialized||reset||flood!==lastFlood||!lastReduced;
    for(let i=0;i<leaves.length;i++){
-    const leaf=leaves[i],p=clumpPos[leaf.clump],a=leaf.angle+p.phase*.13;
-    dummy.position.set(p.x+Math.cos(a)*leaf.radius,p.height,-p.y-Math.sin(a)*leaf.radius);dummy.rotation.set(0,leaf.turn+p.phase*.22,0);dummy.scale.setScalar(leaf.length);dummy.updateMatrix();leafMesh.setMatrixAt(i,dummy.matrix);
+    const leaf=leaves[i],p=clumpPos[leaf.clump];
+    if(!fullUpdate&&!p.near)continue;
+    const a=leaf.angle+p.phase*.13,yaw=leaf.turn+p.phase*.22,cy=Math.cos(yaw)*leaf.length,sy=Math.sin(yaw)*leaf.length;
+    le[0]=cy;le[1]=0;le[2]=-sy;le[3]=0;
+    le[4]=0;le[5]=leaf.length;le[6]=0;le[7]=0;
+    le[8]=sy;le[9]=0;le[10]=cy;le[11]=0;
+    le[12]=p.x+Math.cos(a)*leaf.radius;le[13]=p.height;le[14]=-p.y-Math.sin(a)*leaf.radius;le[15]=1;
+    leafMesh.setMatrixAt(i,leafMat);
    }
-   leafMesh.instanceMatrix.needsUpdate=true;
+   leafMesh.instanceMatrix.needsUpdate=true;leavesInitialized=true;
   }
   lastFlood=flood;lastReduced=!!reduced;
   let count=0;
   for(let i=0;i<clumps.length;i++)if(clumps[i].channel>=0){
-   const p=clumpPos[i],angle=p.phase*.2;dummy.position.set(p.x,p.height-.001,-p.y);dummy.rotation.set(-Math.PI/2,0,angle);dummy.scale.set(.44+p.energy*.14,.67+p.energy*.21,1);dummy.updateMatrix();plumes.mesh.setMatrixAt(count,dummy.matrix);plumes.alphas.setX(count,.3+p.energy*.7);count++;
+   const p=clumpPos[i];if(!p.near)continue;
+   const angle=p.phase*.2,sx=.44+p.energy*.14,sy=.67+p.energy*.21,cz=Math.cos(angle),sz=Math.sin(angle);
+   pe[0]=cz*sx;pe[1]=0;pe[2]=sz*sx;pe[3]=0;
+   pe[4]=sz*sy;pe[5]=0;pe[6]=-cz*sy;pe[7]=0;
+   pe[8]=0;pe[9]=1;pe[10]=0;pe[11]=0;
+   pe[12]=p.x;pe[13]=p.height-.001;pe[14]=-p.y;pe[15]=1;
+   plumes.mesh.setMatrixAt(count,plumeMat);plumes.alphas.setX(count,.3+p.energy*.7);count++;
   }plumes.finish(count);
   lastSiltCount=count;
  }

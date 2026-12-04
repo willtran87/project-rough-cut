@@ -105,6 +105,14 @@ export function buildCartWear({THREE,parts,body,box,batchVehicleParts}){
   box('rubber',x,2.632,z,.25,.012,.11,n%2?.18:-.12,torn);
   box('iron',x,2.642,z+.06,.21,.016,.024,n%2?.18:-.12,torn);
  }
+ // Course mud: thrown up behind each rear wheel and along the sills from
+ // the first metre of the night, long before any damage shows.
+ const mud=group(body,0);
+ for(const side of [-1,1])for(let n=0;n<11;n++){
+  const h=Math.sin(n*12.9898+side*4.1)*43758.5453,f=h-Math.floor(h);
+  box('timber',side*.848,.34+f*.34,.5+n*.075+f*.05,.014,.05+.09*f,.07+.11*(1-f),side*(.1+.2*f),mud);
+ }
+ for(let n=0;n<9;n++){const h=Math.sin(n*7.31)*43758.5453,f=h-Math.floor(h);box('timber',-.62+n*.155,.36+f*.26,1.405,.07+.1*f,.05+.1*(1-f),.012,0,mud);}
  for(const w of wear){batchVehicleParts(w.group);w.group.visible=false;}
  return wear;
 }

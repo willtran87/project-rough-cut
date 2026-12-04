@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three/three.module.js';
 import {mergeGeometries} from './vendor/three/addons/utils/BufferGeometryUtils.js';
 import {rigLampState} from './final-cut-reveal.js';
-import {RIG_WHEELS} from './final-cut-rig.js?v=20261201-review';
+import {RIG_WHEELS} from './final-cut-rig.js?v=20261204-transitions';
 import {createMachineFinishMaterial,tagMachineSurface} from './final-cut-machine-finish.js';
 
 export function createFinalCutBoss(body,wings,wheels,sharedMaterial=null){
@@ -115,6 +115,10 @@ export function createFinalCutBoss(body,wings,wheels,sharedMaterial=null){
  plate(2,0,1.93,2.626,1.14,.18);
  {const g=mergeGeometries(plateParts,false);plateParts.forEach(p=>p.dispose());g.computeBoundingSphere();const m=new THREE.Mesh(g,plateMaterial);m.name='FinaleIdPlates';body.add(m);}
  const beacon=new THREE.Mesh(new THREE.CylinderGeometry(.08,.1,.12,8),glow);beacon.position.set(.74,3.94,.5);body.add(beacon);
+ const strobeMat=new THREE.MeshBasicMaterial({color:'#2a1608'}),exhaustMat=new THREE.MeshBasicMaterial({color:'#161210'});
+ const strobeGeo=new THREE.BoxGeometry(.14,.11,.22),exhaustGeo=new THREE.CylinderGeometry(.095,.095,.08,8);
+ const exhaustGlows=[-1,1].map(s=>{const m=new THREE.Mesh(exhaustGeo,exhaustMat);m.userData.dynamic=true;m.position.set(s*1.3,3.16,1.98);body.add(m);return m;});
+ const wingStrobes=[];
  for(const {wing,side}of wings){const w=builder(wing);
   // Separate gearbox caps, oil ports, bearing straps, heavy cast-iron end skids and hazard chevrons.
   for(let k=0;k<4;k++){const x=side*(.48+k*.94);w.box(1,x,.127,-.12,.16,.014,1.32);w.box(0,x,.18,.1,.28,.1,.36);w.cylinder(5,x,.247,.1,.055,.035);}
@@ -126,9 +130,19 @@ export function createFinalCutBoss(body,wings,wheels,sharedMaterial=null){
   w.cylinder(5,side*3.76,.28,-.22,.024,.035);
   w.box(1,side*1.95,.14,-.76,3.55,.055,.045);
   w.finish('FinaleWingArmor');
+  // Outboard wing-tip clearance strobe makes intact vs sheared blade sides unmistakable in Phase 2!
+  const strobe=new THREE.Mesh(strobeGeo,strobeMat);strobe.userData.dynamic=true;strobe.position.set(side*3.82,.30,-.56);wing.add(strobe);wingStrobes.push(strobe);
   const g=new THREE.Group();g.position.set(side*.48,.25,.52);wing.add(g);const gear=builder(g);gear.cylinder(1,0,0,0,.115,.045,Math.PI/2);for(let k=0;k<12;k++){const a=k*Math.PI/6;gear.box(1,Math.cos(a)*.12,Math.sin(a)*.12,0,.04,.035,.05,0,0,a);}gear.finish('FinaleDriveGear');gears.push(g);
  }
  for(const wheel of wheels){const w=builder(wheel),s=Math.sign(wheel.position.x),edge=RIG_WHEELS[0].width/2;w.cylinder(0,s*(edge-.025),0,0,.57,.035,0,0,Math.PI/2);w.cylinder(1,s*edge,0,0,.39,.025,0,0,Math.PI/2);w.cylinder(0,s*(edge+.016),0,0,.17,.008,0,0,Math.PI/2);for(let k=0;k<10;k++){const a=k*Math.PI/5;w.cylinder(1,s*(edge+.015),Math.cos(a)*.3,Math.sin(a)*.3,.034,.01,0,0,Math.PI/2);w.box(1,s*(edge-.006),Math.cos(a)*.46,Math.sin(a)*.46,.015,.035,.065,a);}w.finish('FinaleWheelHub');}
- return {gears,update(r){const lamp=rigLampState(r);glow.color.setRGB(.08+.72*lamp.beam,.035+.32*lamp.beam,.003+.025*lamp.beam);for(const g of gears)g.rotation.z=-(r.rig.reelAngle||0)*.7;},stats:()=>({atlas:material.map.image.width,filter:'nearest / mipmapped',finish:'authored metre-scale materials / edge wear / service oil',parts:partCount,batches:batches.length,plates:plateCount,triangles:batches.reduce((n,m)=>n+m.geometry.index.count/3,0),canopyHeight:3.84,design:'industrial reel mower',gears:gears.length}),dispose(){plateTexture.dispose();plateMaterial.dispose();if(!sharedMaterial)material.dispose();glow.dispose();}};
+ return {gears,wingStrobes,exhaustGlows,update(r){
+  const lamp=rigLampState(r),j=r.rig,hot=!r.won&&(r.stage||0)>=2,charging=j.phase==='announce'||j.phase==='pass';
+  glow.color.setRGB(.08+.72*lamp.beam+(hot?.18:0),.035+.32*lamp.beam,.003+.025*lamp.beam);
+  const pulse=charging?(.55+.45*Math.abs(Math.sin(r.time*18))):lamp.marker*.35;
+  strobeMat.color.setRGB(.12+.88*pulse,.05+.36*pulse,.01+.04*pulse);
+  const redline=hot?(.62+.38*Math.sin(r.time*24)):(r.stage===1?.22:.06);
+  exhaustMat.color.setRGB(.08+.86*redline,.04+.26*redline,.02);
+  for(const g of gears)g.rotation.z=-(r.rig.reelAngle||0)*.7;
+ },stats:()=>({atlas:material.map.image.width,filter:'nearest / mipmapped',finish:'authored metre-scale materials / edge wear / service oil',parts:partCount,batches:batches.length,plates:plateCount,triangles:batches.reduce((n,m)=>n+m.geometry.index.count/3,0),canopyHeight:3.84,design:'industrial reel mower',gears:gears.length}),dispose(){plateTexture.dispose();plateMaterial.dispose();if(!sharedMaterial)material.dispose();glow.dispose();strobeMat.dispose();exhaustMat.dispose();strobeGeo.dispose();exhaustGeo.dispose();}};
 }
 

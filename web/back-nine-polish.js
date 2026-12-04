@@ -36,7 +36,7 @@ export function holdState(run){
  const c=chaseActor(run),slow=Math.abs(c.speed||0)<=.7;
  const s=run.story,t=run.tactics,x=run.exitRelease,fx=run.courseFX,v=run.service;
  if(x&&run.checkpoint===2&&!x.released&&x.near)return {available:true,ratio:clamp(x.hold/EXIT_RELEASE_SECONDS),label:'Free the shutter',ready:slow};
- if(run.checkpoint===2&&(!x||x.open>=EXIT_CLEARANCE)&&insideGarage(c,!!run.foot))return {available:true,ratio:garageHoldRatio(run),label:'Lock the shutter',ready:Math.abs(c.speed||0)<3};
+ if(run.checkpoint===2&&(!x||x.open>=EXIT_CLEARANCE)&&insideGarage(c,!!run.foot)&&!(run.siege?.breachedAt!=null&&run.joe.y>795))return {available:true,ratio:garageHoldRatio(run),label:'Lock the shutter',ready:Math.abs(c.speed||0)<3};
  if(fx&&fx.gateNear>=0){const g=fx.breaks[fx.gateNear];if(g&&g.age<0&&g.open<1&&!g.unlatched)return {available:true,ratio:clamp((g.press||0)/GATE_UNLATCH_SECONDS),label:'Unlatch the gate',ready:slow};}
  if(t&&t.near>=0)return {available:true,ratio:clamp(t.hold/TACTIC_HOLD),label:TACTIC_STATIONS[t.near]?.label||'Use',ready:slow};
  if(v&&v.active>=0)return {available:true,ratio:clamp(1-v.remaining[v.active]/SERVICE_CAPACITY),label:'Charging',ready:true};

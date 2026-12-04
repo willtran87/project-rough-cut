@@ -131,10 +131,10 @@ export const valveActions=r=>VALVES.filter(v=>{
 
 // Floodlights. While they are down he sees only what is close.
 export function createBlackout(){return {until:0,ready:0,from:0};}
-export function throwBreaker(r){
+export function throwBreaker(r,sourceBreaker=BREAKER){
  const dur=r.route==='garage'?BLACKOUT.seconds+4.5:BLACKOUT.seconds,cd=r.route==='garage'?BLACKOUT.cooldown*.75:BLACKOUT.cooldown;
  r.blackout={from:r.time,until:r.time+dur,ready:r.time+cd};
- r.lastNoise={x:BREAKER.x,y:BREAKER.y,time:r.time,source:'breaker'};
+ r.lastNoise={x:sourceBreaker.x,y:sourceBreaker.y,time:r.time,source:'breaker'};
 }
 export const breakerReady=r=>r.time>=(r.blackout?.ready||0);
 export const blackedOut=r=>!!r.blackout&&r.blackout.until>0&&r.time<r.blackout.until;

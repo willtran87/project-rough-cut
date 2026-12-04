@@ -92,12 +92,22 @@ export function finishFinalCutGround(materials){
      groundPoint=instanceMatrix*groundPoint;
     #endif
     vFinalGround=(modelMatrix*groundPoint).xyz;`);
-   shader.fragmentShader='varying vec3 vFinalGround; uniform sampler2D finalGroundMask, finalGroundGravel, finalGroundLitter, finalGroundSoil;\n'+(turf?'uniform sampler2D finalTurfMask;\n':'')+shader.fragmentShader;
+   shader.fragmentShader='varying vec3 vFinalGround; uniform sampler2D finalGroundMask, finalGroundGravel, finalGroundLitter, finalGroundSoil;\n'+(turf?'uniform sampler2D finalTurfMask;\nfloat gTurfWet=0.0;\n':'')+shader.fragmentShader;
+   // Damp turf returns a cool sky sheen at grazing angles, in stepped pixel glints.
+   if(turf)shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`if(gTurfWet>.01){
+     vec3 wetEye=cameraPosition-vFinalGround;float wetGraze=1.0-clamp(wetEye.y/max(length(wetEye),1e-4),0.0,1.0);wetGraze*=wetGraze;
+     outgoingLight+=vec3(.014,.026,.028)*gTurfWet*wetGraze;
+    }
+    #include <opaque_fragment>`);
    // Apply after the chapter's material correction, before light evaluation.
    // Elevated roofs/decks using the same path material never inherit bed dirt.
    shader.fragmentShader=shader.fragmentShader.replace('#include <alphamap_fragment>',`
-    if(vFinalGround.y<.18){
-     vec2 groundXY=vec2(vFinalGround.x,-vFinalGround.z);
+    {
+     vec2 soilDx=dFdx(vFinalGround.xz/1.35),soilDy=dFdy(vFinalGround.xz/1.35);
+     vec2 gravelDx=dFdx(vFinalGround.xz/3.2),gravelDy=dFdy(vFinalGround.xz/3.2);
+     vec2 litterDx=dFdx(vFinalGround.xz/1.9),litterDy=dFdy(vFinalGround.xz/1.9);
+     if(vFinalGround.y<.18){
+      vec2 groundXY=vec2(vFinalGround.x,-vFinalGround.z);
      ${turf?`if(groundXY.x>=-24.0&&groundXY.x<=24.0&&groundXY.y>=4.0&&groundXY.y<=100.0){
       vec4 condition=texture2D(finalTurfMask,(groundXY-vec2(-24.0,4.0))/vec2(48.0,96.0));
       diffuseColor.rgb*=condition.rgb*(2.0*255.0/254.0);
@@ -107,7 +117,7 @@ export function finishFinalCutGround(materials){
       if(fairwayMask>.001){
        float longBand=smoothstep(-.18,.18,sin(groundXY.x*.9817477));
        float crossBand=smoothstep(-.20,.20,sin((groundXY.y*.92+groundXY.x*.21)*.785398));
-       float mowMix=(longBand-.5)*.145+(crossBand-.5)*.075;
+       float mowMix=(longBand-.5)*.40+(crossBand-.5)*.13;
        diffuseColor.rgb*=mix(vec3(1.0),vec3(1.0+mowMix*1.16,1.0+mowMix*.96,1.0+mowMix*.54),fairwayMask);
       }
       float turfGrain=-1.0;
@@ -125,11 +135,29 @@ export function finishFinalCutGround(materials){
         float laneDist=min(min(abs(groundXY.y-26.0),abs(groundXY.y-50.0)),min(abs(groundXY.y-66.0),min(abs(groundXY.y-38.0),abs(groundXY.y-78.0))));
         float rutArg=(abs(laneDist-1.15))/.24;
         float wheelRut=exp(-rutArg*rutArg)*clearPlay*fairwayMask;
-        diffuseColor.rgb*=1.0-.085*wheelRut;
+        // Paired tyre ruts pressed along each cutting lane: broken, muddy and
+        // darker where the rig has turned in. Static wear; no height change.
+        wheelRut*=clamp(.62+.5*sin(groundXY.x*.41+laneDist*2.3)*sin(groundXY.x*1.7+groundXY.y*.2),0.0,1.0);
+        float rutTread=.82+.18*step(.5,fract(groundXY.x*2.6+step(1.15,laneDist)*.5));
+        diffuseColor.rgb*=mix(vec3(1.0),vec3(.50,.47,.36)*rutTread,wheelRut*.82);
+        // Standing damp in the low ground between lanes.
+        float wetField=sin(groundXY.x*.29+sin(groundXY.y*.21)*1.9)*cos(groundXY.y*.25-groundXY.x*.13)+.22*sin(groundXY.x*1.3+groundXY.y*.9);
+        gTurfWet=smoothstep(.64,.84,wetField)*clearPlay*fairwayMask;
+        diffuseColor.rgb*=mix(vec3(1.0),vec3(.56,.68,.70),gTurfWet);
+        // Each cutting lane is rolled pale and thin by repeated passes of the
+        // rig, with windrows of dried clippings thrown out along both sides.
+        float laneGrain=fract(sin(dot(floor(groundXY*vec2(22.0,30.0)),vec2(57.3,131.9)))*43758.5453);
+        float lanePatch=.5+.5*sin(groundXY.x*.53+laneDist*1.9)*sin(groundXY.x*.171+1.3);
+        float wornLane=(1.0-smoothstep(1.3,2.7,laneDist))*clearPlay*fairwayMask*(1.0-gTurfWet);
+        diffuseColor.rgb*=mix(vec3(1.0),vec3(1.13,1.08,.84),wornLane*(.25+.5*lanePatch));
+        float rowArg=(laneDist-3.05-.26*sin(groundXY.x*.9)-.1*sin(groundXY.x*3.7))/.20;
+        float rowBreak=smoothstep(.05,.5,sin(groundXY.x*.61+laneDist*.3)*sin(groundXY.x*.23+2.1)+.25);
+        float windrow=exp(-rowArg*rowArg)*rowBreak*step(.38,laneGrain);
+        diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.55,1.42,.86),windrow*clearPlay*fairwayMask*.85);
         if(fairwayMask>.5&&clearPlay>.5&&groundXY.y<76.0){
          vec2 dCell=floor(groundXY*1.35);
          float dSeed=fract(sin(dot(dCell,vec2(93.7,157.3)))*31749.3);
-         if(dSeed>.93){
+         if(dSeed>.90){
           if(turfGrain<0.0)turfGrain=fract(sin(dot(floor(groundXY*24.0),vec2(127.1,311.7)))*43758.5453);
           vec2 dLocal=fract(groundXY*1.35)-vec2(.28+.44*fract(dSeed*17.3),.28+.44*fract(dSeed*43.7));
           float divot=1.0-smoothstep(.055,.115,length(dLocal*vec2(1.65,.82)));
@@ -148,7 +176,7 @@ export function finishFinalCutGround(materials){
        }
       }
       if(condition.a>.004){
-       vec3 wornEarth=pow(max(texture2D(finalGroundSoil,vFinalGround.xz/1.35).rgb*vec3(.80,.83,.78),vec3(0.0)),vec3(.7));
+       vec3 wornEarth=pow(max(textureGrad(finalGroundSoil,vFinalGround.xz/1.35,soilDx,soilDy).rgb*vec3(.80,.83,.78),vec3(0.0)),vec3(.7));
        diffuseColor.rgb=mix(diffuseColor.rgb,wornEarth,condition.a);
       }
      }`:''}
@@ -156,7 +184,7 @@ export function finishFinalCutGround(materials){
      vec4 weights=texture2D(finalGroundMask,maskUv);
      if(max(max(weights.r,weights.a),max(weights.g,weights.b))>.004){
       if(max(weights.r,weights.a)>.004){
-       vec3 gravelTex=pow(max(texture2D(finalGroundGravel,vFinalGround.xz/3.2).rgb*vec3(.59,.57,.49),vec3(0.0)),vec3(.7));
+       vec3 gravelTex=pow(max(textureGrad(finalGroundGravel,vFinalGround.xz/3.2,gravelDx,gravelDy).rgb*vec3(.59,.57,.49),vec3(0.0)),vec3(.7));
        diffuseColor.rgb=mix(diffuseColor.rgb,gravelTex,weights.r);
        if(weights.a>.004){
         vec3 curbTex=vec3(dot(gravelTex,vec3(.2126,.7152,.0722)))*vec3(1.08,1.06,.98);
@@ -164,18 +192,19 @@ export function finishFinalCutGround(materials){
        }
       }
       if(weights.g>.004){
-       vec3 dirtTex=pow(max(texture2D(finalGroundSoil,vFinalGround.xz/1.35).rgb*vec3(.80,.83,.78),vec3(0.0)),vec3(.7));
+       vec3 dirtTex=pow(max(textureGrad(finalGroundSoil,vFinalGround.xz/1.35,soilDx,soilDy).rgb*vec3(.80,.83,.78),vec3(0.0)),vec3(.7));
        diffuseColor.rgb=mix(diffuseColor.rgb,dirtTex,weights.g);
       }
       if(weights.b>.004){
-       vec3 leafTex=pow(max(texture2D(finalGroundLitter,vFinalGround.xz/1.9).rgb*vec3(.57,.61,.48),vec3(0.0)),vec3(.7));
+       vec3 leafTex=pow(max(textureGrad(finalGroundLitter,vFinalGround.xz/1.9,litterDx,litterDy).rgb*vec3(.57,.61,.48),vec3(0.0)),vec3(.7));
        diffuseColor.rgb=mix(diffuseColor.rgb,leafTex,weights.b);
       }
+     }
      }
     }
     #include <alphamap_fragment>`);
   };
-  material.customProgramCacheKey=()=>key+'-ground-margins-turf-8-lc';
+  material.customProgramCacheKey=()=>key+'-ground-margins-turf-10-lc';
  }
  // Wet aggregate macadam & warm gate-lantern puddle reflections on the Public Road (y = 94..111).
  if(materials.road){
@@ -208,14 +237,14 @@ export function finishFinalCutGround(materials){
     vec3 eyeVec=cameraPosition-vRoadWorld;
     vec3 eyeDir=eyeVec/max(length(eyeVec),1e-4);
     vec3 rNorm=normalize(vec3((gRoadGrain-.5)*mix(.20,.05,gRoadPuddle),1.0,(roadHash(gRoadCell+9.1)-.5)*mix(.20,.05,gRoadPuddle)));
-    float graze=pow(clamp(1.0-max(eyeDir.y,0.0),0.0,1.0),3.8);
+    float gr1=clamp(1.0-max(eyeDir.y,0.0),0.0,1.0),gr2=gr1*gr1,graze=gr2*gr2;
     outgoingLight+=vec3(.028,.048,.062)*graze*(.35+.85*gRoadPuddle);
     for(int li=0;li<2;li++){
      vec3 lampPos=vec3(li==0?-2.62:2.62,3.62,-94.0);
      vec3 toL=lampPos-vRoadWorld;
      float dL=length(toL);
      if(dL<26.0){
-      float att=pow(max(0.0,1.0-dL/26.0),1.8);
+      float attLin=max(0.0,1.0-dL/26.0),att=attLin*attLin;
       vec3 halfVec=toL/max(dL,1e-4)+eyeDir;
       float spec=pow(max(dot(rNorm,halfVec/max(length(halfVec),1e-4)),0.0),mix(28.0,62.0,gRoadPuddle));
       outgoingLight+=vec3(.42,.27,.11)*att*(spec*(.65+1.35*gRoadPuddle)+.06*gRoadPuddle);

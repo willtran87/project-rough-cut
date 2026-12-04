@@ -25,7 +25,7 @@ const fs=require('node:fs'),assert=require('node:assert/strict');
   }
   assert.equal(new Set(visited).size,count);await tap(3);assert.equal(await p.evaluate(()=>__padMenuTest.state.settingsPage),'bindings');await tap(13);await tap(1);assert.equal(await p.evaluate(()=>__padMenuTest.state.settingsPage),'mix');await tap(1);assert.equal(await mode(),'menu');
   checks.push(`All ${count} canvas settings rows are reachable with visible selection; sliders respond to controller adjustment`);
-  await tap(2);assert(await p.locator('#controls-dialog').evaluate(e=>e.open));await tab('#clear-navigation');await go('#clear-navigation');await tap(0);assert(await p.locator('#clear-navigation').isChecked());
+  await tap(2);assert(await p.locator('#controls-dialog').evaluate(e=>e.open));await tab('#clear-navigation');await go('#clear-navigation');const clearBefore=await p.locator('#clear-navigation').isChecked();await tap(0);assert.equal(await p.locator('#clear-navigation').isChecked(),!clearBefore);
   const slider='[data-spatial="mouse"]';await tab(slider);await go(slider);const before=Number(await p.locator(slider).inputValue());await tap(15);assert(Number(await p.locator(slider).inputValue())>before);
   for(const [width,height]of [[2560,1600],[1280,720],[844,390],[390,844]]){
    await p.setViewportSize({width,height});await tab('#clear-navigation');await go('#clear-navigation');await tick(17);assert.equal(await p.locator('#clear-navigation').evaluate(e=>getComputedStyle(e).outlineStyle),'solid');
@@ -42,9 +42,9 @@ const fs=require('node:fs'),assert=require('node:assert/strict');
   await tap(12);await tap(12);await tap(0);/* menu is Chapters/Settings/Start since e9f6118: Start is two up from Settings */assert.equal(await mode(),'opening_story');await tap(1);
   await p.waitForFunction(()=>JSON.parse(render_game_to_text()).assets.course.ready,null,{timeout:120000});
   for(let i=0;i<20&&await mode()!=='first_hole';i++)await tick(100);
-  assert.equal(await mode(),'first_hole');await tap(0);
-  await p.waitForFunction(()=>RCScene3D.stats().ready||(advanceTime(16),false),null,{timeout:120000,polling:250});/* the course builds after the briefing */
-  await buttons([]);await p.evaluate(()=>mockPad.axes=[0,-1,0,0]);await tick(250);const elapsed=await p.evaluate(()=>__padMenuTest.state.hole.elapsed);
+  assert.equal(await mode(),'first_hole');
+  await p.waitForFunction(()=>RCScene3D.stats().ready||(advanceTime(16),false),null,{timeout:120000,polling:250});/* briefing Start unlocks once spatialCourseReady() completes */
+  await tap(0);await buttons([]);await p.evaluate(()=>mockPad.axes=[0,-1,0,0]);await tick(250);const elapsed=await p.evaluate(()=>__padMenuTest.state.hole.elapsed);
   await p.evaluate(()=>mockPad.connected=false);await tick(17);assert.equal(await mode(),'paused');await tick(500);assert.equal(await p.evaluate(()=>__padMenuTest.state.hole.elapsed),elapsed);
   await p.evaluate(()=>{mockPad.connected=true;mockPad.axes=[0,0,0,0];mockPad.buttons[0]={pressed:true,value:1};});await tick(200);assert.equal(await mode(),'paused');
   await buttons([]);await tap(0);assert.equal(await mode(),'first_hole');await tap(9);assert.equal(await mode(),'paused');

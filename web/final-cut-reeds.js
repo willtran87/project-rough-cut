@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three/three.module.js';
 import * as Art from './pixel-art.js';
-import {AMBUSH_REEDS,ambushTell} from './final-cut-ambush.js?v=20261201-review';
-import {createPlantContacts,plantContactGLSL} from './final-cut-plant-contact.js?v=20261129-nowalls1';
+import {AMBUSH_REEDS,ambushTell} from './final-cut-ambush.js?v=20261204-transitions';
+import {createPlantContacts,plantContactGLSL} from './final-cut-plant-contact.js?v=20261204-transitions';
 import {createReedCulling} from './final-cut-reed-culling.js';
 import {optimizeShaderLightLoops} from './final-cut-light-cull.js';
 
@@ -143,12 +143,16 @@ export function createAmbushReeds(scene,{cull=true}={}){
    float reedGrazing=pow(clamp(1.0-abs(dot(normal,reedView)),0.0,1.0),2.2);
    vec3 reedTrans=min(vec3(.10,.09,.042),(reflectedLight.directDiffuse+reflectedLight.indirectDiffuse*.25)*.30)*reedGrazing*(.30+.70*vReedTip);
    outgoingLight+=reedTrans;
+   // Moonlit crown: the top fifth of every stalk catches a cool silver edge, so
+   // the wall reads as a lit silhouette against the sky instead of a dark mass.
+   float moonCrown=smoothstep(.82,1.0,vReedTip);
+   outgoingLight+=vec3(.017,.028,.040)*moonCrown*moonCrown;
    outgoingLight=outgoingLight/(vec3(1.0)+outgoingLight*vec3(.78,.82,1.05));
    vec3 reedShade=floor(sqrt(max(outgoingLight,vec3(0.0)))*48.0+.5)/48.0;
    outgoingLight=reedShade*reedShade;
    #include <opaque_fragment>`);
  };
- material.customProgramCacheKey=()=> 'final-cut-authored-reeds-v4-lc';
+ material.customProgramCacheKey=()=> 'final-cut-authored-reeds-v5-lc';
  const depth=new THREE.MeshDepthMaterial({map:atlas,alphaTest:.30,depthPacking:THREE.RGBADepthPacking,side:THREE.DoubleSide});depth.onBeforeCompile=animate;depth.customProgramCacheKey=()=> 'final-cut-authored-reed-depth-v2';
  const mesh=new THREE.Mesh(geometry,material);mesh.receiveShadow=true;mesh.castShadow=true;mesh.customDepthMaterial=depth;mesh.name='AmbushReedScreens';scene.add(mesh);
  const culling=cull?createReedCulling(mesh,sections,plants):null;

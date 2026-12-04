@@ -36,7 +36,7 @@ for(const [name,mutate] of [
  ['parent span',d=>d.crossings[3].entry=39],['parent missing channel',d=>d.crossings[2].channels=['range-a']],
  ]){const d=structuredClone(definitions);mutate(d);assert.throws(()=>validateEncounters(d,WATERS),Error,name);rejected.push(name);}
 for(const [name,mutate]of [
- ['unknown action',d=>d[0].id='other'],['missing action',d=>d.pop()],['duplicate action',d=>d[1].id='bypass'],
+ ['unknown action',d=>d[0].id='other'],['missing action',d=>d.pop()],['duplicate action',d=>d[1].id=d[0].id],
  ['reach',d=>d[0].reach=NaN],['feedback reach',d=>d[0].feedbackReach=1],['height',d=>d[0].height=Infinity],
  ['facing',d=>d[0].facing=4],['target',d=>d[0].target.x=NaN],['housing',d=>d[0].target.surfaceRadius=-1],['text',d=>d[0].detail=''],
  ]){const d=structuredClone(INTERACTIONS);mutate(d);assert.throws(()=>validateInteractions(d),Error,name);rejected.push(name);}
@@ -65,8 +65,8 @@ assert.equal(runs[0].telemetry.crossings['encounter-range-b'].choice,'dry');
 assert(runs[0].telemetry.crossings['encounter-range'].finished);
 
 let interactionCases=0;
-for(const c of INTERACTIONS)for(const radius of [.1,1,1.8,1.81,3.2,3.21])for(const angle of [0,Math.PI/2,Math.PI,-Math.PI/2])for(const rearAngle of [0,Math.PI])for(const pitch of [-.85,0,.85])for(const state of [0,1,2,3]){
- const r=createRun(c.id==='gate'?3:1);r.mode='playing';r.bypass=!!(state&1);r.evidence=!!(state&2);r.useFeedbackUntil=r.time+1;
+for(const c of INTERACTIONS)for(const radius of [.1,1,1.8,1.81,3.2,3.21])for(const angle of [0,Math.PI/2,Math.PI,-Math.PI/2])for(const rearAngle of [0,Math.PI])for(const pitch of [-.85,0,.85])for(const state of [0,1,2,3,4,5,6,7]){
+ const r=createRun(c.id==='gate'?3:1);r.mode='playing';r.bypass=!!(state&1);r.evidence=!!(state&2);r.headgate=!!(state&4);r.useFeedbackUntil=r.time+1;
  Object.assign(r.player,{x:c.target.x-radius*Math.sin(angle),y:c.target.y-radius*Math.cos(angle),yaw:angle,rearAngle,pitch});
  assert.deepEqual(nearbyAction(r),oldInteractions.nearbyAction(r));assert.deepEqual(interactionFeedback(r),oldInteractions.interactionFeedback(r));interactionCases++;
 }

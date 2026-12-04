@@ -32,19 +32,43 @@ export function settleWeapon(run,dt){
  if(j.phase==='windup'&&!['windup','sweep'].includes(j.lastWeaponPhase))j.strikePath=[{...current}];
  j.lastWeaponPhase=j.phase;
  if(!attacking){
-  const ahead={...j,x:j.x+Math.sin(j.yaw)*.65,y:j.y+Math.cos(j.yaw)*.65};
-  if(j.tightTurn||Math.abs(j.turnRate||0)>.3||!weaponClear(ahead,run.gate,desired)){
+  const sy=Math.sin(j.yaw),cy=Math.cos(j.yaw);
+  const near={...j,x:j.x+sy*.2,y:j.y+cy*.2};
+  const ahead={...j,x:j.x+sy*.65,y:j.y+cy*.65};
+  const corridorClear=pose=>weaponClear(j,run.gate,pose)&&weaponClear(near,run.gate,pose)&&weaponClear(ahead,run.gate,pose);
+  if(j.tightTurn||j.walkBlocked||(j.walkStall||0)>0||Math.abs(j.turnRate||0)>.3||!corridorClear(desired)){
    desired={...desired,pitch:1.25};
-   // A transverse scythe also needs to turn edge-on beside a close wall.
-   if(!weaponClear(j,run.gate,desired)||!weaponClear(ahead,run.gate,desired)){
-    outer:for(const pitch of [1.25,.9,.6,.3,0,-.25])for(const angle of [current.angle,0,.4,-.4,.8,-.8,1.2,-1.2,1.6,-1.6]){
-     const pose={...desired,pitch,angle};if(weaponClear(j,run.gate,pose)&&weaponClear(ahead,run.gate,pose)){desired=pose;break outer;}
+   // A transverse scythe also needs to turn edge-on beside a close wall or corner.
+   if(!corridorClear(desired)){
+    const angles=[current.angle,0,.4,-.4,.8,-.8,1.2,-1.2,1.6,-1.6].sort((a,b)=>Math.abs(a-current.angle)-Math.abs(b-current.angle));
+    const reachable=pose=>{
+     const da=pose.angle-current.angle,dp=pose.pitch-current.pitch,m=Math.max(Math.abs(da),Math.abs(dp));
+     if(m<1e-4)return true;
+     const s=Math.min(1,.05/m);
+     return weaponClear(j,run.gate,{...current,angle:current.angle+da*s,pitch:current.pitch+dp*s});
+    };
+    let found=false;
+    outer:for(const pitch of [1.25,.95,.6,.3,0,-.25])for(const angle of angles){
+     const pose={...desired,pitch,angle};if(corridorClear(pose)&&reachable(pose)){desired=pose;found=true;break outer;}
     }
+    if(!found&&j.tightTurn){
+     const turnClear=pose=>weaponClear(j,run.gate,pose)&&(weaponClear({...j,yaw:wrap(j.yaw+.18)},run.gate,pose)||weaponClear({...j,yaw:wrap(j.yaw-.18)},run.gate,pose));
+     outer2:for(const pitch of [1.25,.95,.6,.3,0,-.25])for(const angle of angles){
+      const pose={...desired,pitch,angle};if(turnClear(pose)&&reachable(pose)){desired=pose;found=true;break outer2;}
+     }
+    }
+    if(!found){
+     outer3:for(const pitch of [1.25,.95,.6,.3,0,-.25])for(const angle of angles){
+      const pose={...desired,pitch,angle};if(weaponClear(j,run.gate,pose)&&weaponClear(near,run.gate,pose)&&reachable(pose)){desired=pose;found=true;break outer3;}
+     }
+    }
+    if(!found&&!reachable(desired))desired={...current,pitch:weaponClear(j,run.gate,{...current,pitch:1.25})?1.25:current.pitch};
    }
   }
  }
  const approach=(from,to,rate)=>from+clamp(to-from,-rate*dt,rate*dt);
- const candidate={angle:approach(current.angle,desired.angle,j.phase==='sweep'?24:5),pitch:approach(current.pitch,desired.pitch,3.2),height:approach(current.height,desired.height,.5),raised:desired.raised};
+ const tucking=!attacking&&(j.tightTurn||j.walkBlocked||(j.walkStall||0)>0);
+ const candidate={angle:approach(current.angle,desired.angle,j.phase==='sweep'?24:tucking?6.5:5),pitch:approach(current.pitch,desired.pitch,tucking?5.5:3.2),height:approach(current.height,desired.height,.5),raised:desired.raised};
  const delta=Math.max(Math.abs(candidate.angle-current.angle),Math.abs(candidate.pitch-current.pitch));
  // Navigation keeps its broad capsule. A planted strike uses the visible
  // forged perimeter, allowing steel to reach masonry before it recoils.
@@ -76,7 +100,7 @@ export function settleWeapon(run,dt){
  if(!j.weaponPose&&!weaponClear(j,run.gate,safe)){
   outer:for(const pitch of [-.25,0,.3,.6,.9,1.25,1.5])for(const angle of [0,.4,-.4,.8,-.8,1.2,-1.2,1.6,-1.6]){const pose={...desired,pitch,angle};if(weaponClear(j,run.gate,pose)){safe=pose;break outer;}}
  }
- j.weaponPose=safe;j.weaponBlocked=blocked;j.tightTurn=false;
+ j.weaponPose=safe;j.weaponBlocked=blocked;j.tightTurn=false;j.walkBlocked=false;
  if(['windup','sweep'].includes(j.phase)){
   j.strikePath??=[{...current}];const last=j.strikePath.at(-1);
   if(Math.max(...['angle','pitch','height'].map(k=>Math.abs(safe[k]-last[k])))>.018)j.strikePath.push({...safe});

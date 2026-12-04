@@ -20,8 +20,10 @@
   if(!parallax)return;
   // Two depths inside the preview frame: the painting, then the mist in front of it.
   // The full-screen backdrop stays put so the panel never gains scrollable overflow.
-  for(const img of pictures())img.style.transform=`translate3d(${(-x*7).toFixed(2)}px,${(-y*4).toFixed(2)}px,0) scale(1.04)`;
-  layer.style.transform=`translate3d(${(-x*13).toFixed(2)}px,${(-y*6).toFixed(2)}px,0)`;
+  // A slow idle sway keeps the two depths separating when the pointer rests.
+  const px=x+Math.sin(time*.13)*.22,py=y+Math.cos(time*.09)*.18;
+  for(const img of pictures())img.style.transform=`translate3d(${(-px*7).toFixed(2)}px,${(-py*4).toFixed(2)}px,0) scale(1.04)`;
+  layer.style.transform=`translate3d(${(-px*13).toFixed(2)}px,${(-py*6).toFixed(2)}px,0)`;
  }
  function frame(now){
   raf=null;if(!moving())return;

@@ -1,7 +1,8 @@
 import * as THREE from './vendor/three/three.module.js';
 import {SWALE,clamp} from './final-cut-course.js';
-import {RIG_WHEELS,worldPart} from './final-cut-rig.js?v=20261201-review';
+import {RIG_WHEELS,worldPart} from './final-cut-rig.js?v=20261204-transitions';
 import {burstSeat,burstPoint} from './final-cut-irrigation-layout.js';
+import {WATER_SHEEN_GLSL} from './final-cut-water-sheen.js';
 
 // One bounded presentation of the actual bypass, saturation and saved wreck.
 // No independent clocks, collision, trap triggers or randomly consumed events.
@@ -11,7 +12,7 @@ export function createFinalCutIrrigation(scene,{materials,software=false}){
  const box=new THREE.BoxGeometry(),pipe=new THREE.CylinderGeometry(1,1,1,6,1,true),drop=new THREE.TetrahedronGeometry(1,0);geometries.push(box,pipe,drop);
  const wet=new THREE.MeshLambertMaterial({color:'#426c6a'}),flow=new THREE.MeshLambertMaterial({color:'#8ba9a2'}),mud=new THREE.MeshLambertMaterial({color:'#37382b'}),glint=new THREE.MeshBasicMaterial({color:'#b6d1c7'});owned.push(wet,flow,mud,glint);
  function piece(g,m,x,y,z,sx,sy,sz,parent=root){const o=new THREE.Mesh(g,m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);parent.add(o);return o;}
- const uniforms={water:{value:0},clock:{value:0},damage:{value:0},heading:{value:new THREE.Vector2(1,0)},wheels:{value:RIG_WHEELS.map(()=>new THREE.Vector2())}};
+ const uniforms={flood:{value:1},water:{value:0},clock:{value:0},damage:{value:0},heading:{value:new THREE.Vector2(1,0)},wheels:{value:RIG_WHEELS.map(()=>new THREE.Vector2())}};
  const soilFunctions=`float soilNoise(vec2 p){vec3 a=fract(vec3(p.xyx)*.1031);a+=dot(a,a.yzx+33.33);return fract((a.x+a.y)*a.z);}
   float sodHeight(vec2 p){float edge=clamp((6.0-max(abs(p.x),abs(p.y)))*2.0,0.0,1.0);return .018+edge*(.025+.065*soilNoise(floor((p+6.0)*1.3)))*(1.0-swaleWater*.25);}
   `;
@@ -60,19 +61,22 @@ export function createFinalCutIrrigation(scene,{materials,software=false}){
  // rather than painting a rectangle of water onto the grass.
  const waterMaterial=new THREE.MeshLambertMaterial({color:'#668d89'});owned.push(waterMaterial);
  waterMaterial.onBeforeCompile=s=>{
-  bind(s);s.vertexShader='uniform float swaleWater; varying vec2 vSwale; varying float vSodHeight;\n'+soilFunctions+s.vertexShader;
+  bind(s);s.uniforms.swaleFlood=uniforms.flood;s.vertexShader='uniform float swaleWater; varying vec2 vSwale; varying float vSodHeight; varying vec3 vSwaleWorld;\n'+soilFunctions+s.vertexShader;
   s.vertexShader=s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
-   vSwale=position.xz;vSodHeight=sodHeight(position.xz);transformed.y=.022+swaleWater*.065;`);
-  s.fragmentShader=`uniform float swaleWater;uniform float swaleClock;uniform float swaleDamage;uniform vec2 swaleHeading;uniform vec2 swaleWheels[4];varying vec2 vSwale;varying float vSodHeight;\n`+soilFunctions+s.fragmentShader;
+   vSwale=position.xz;vSodHeight=sodHeight(position.xz);transformed.y=.022+swaleWater*.065;vSwaleWorld=(modelMatrix*vec4(transformed,1.)).xyz;`);
+  s.fragmentShader=`uniform float swaleWater;uniform float swaleClock;uniform float swaleDamage;uniform vec2 swaleHeading;uniform vec2 swaleWheels[4];uniform float swaleFlood;varying vec2 vSwale;varying float vSodHeight;varying vec3 vSwaleWorld;\n`+soilFunctions+WATER_SHEEN_GLSL+s.fragmentShader;
   s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',`
    vec2 pixel=floor((vSwale+6.0)*6.0)/6.0;float shore=soilNoise(floor(pixel*1.3));
-   float front=swaleWater*14.0-1.0-(6.0-vSwale.x)+shore*.7;
-   if(front<0.0||.022+swaleWater*.065<vSodHeight+.001||max(abs(vSwale.x),abs(vSwale.y))>5.25+shore*.38)discard;
+   // A wandering waterline in 4 cm steps, not metre-wide stair blocks.
+   vec2 edgeP=floor(vSwale*24.0)/24.0;float lap=.5+.27*sin(edgeP.x*2.1+edgeP.y*1.3)+.23*sin(edgeP.y*3.3-edgeP.x*1.7+swaleClock*.35);
+   float front=swaleWater*14.0-1.0-(6.0-vSwale.x)+lap*.7;
+   if(front<0.0||.022+swaleWater*.065<vSodHeight+.001||length(max(abs(vSwale)-vec2(4.2),0.0))>1.05+lap*.38)discard;
    float ripple=step(.94,fract(pixel.x*.73+pixel.y*.41-swaleClock*.12));
    vec3 waterColor=vec3(.07,.14,.14)*(0.9+shore*.16)+vec3(.035,.045,.04)*ripple;
    float silt=0.0;for(int i=0;i<4;i++){vec2 d=vSwale-swaleWheels[i];float along=abs(dot(d,swaleHeading)),across=abs(dot(d,vec2(-swaleHeading.y,swaleHeading.x)));silt=max(silt,(1.0-smoothstep(.95,1.3,along))*(1.0-smoothstep(.25,.48,across))*swaleDamage);}
-   diffuseColor.rgb=mix(waterColor,vec3(.055,.058,.035),silt*.7);`);
- };waterMaterial.customProgramCacheKey=()=> 'final-cut-rising-water-1';
+   diffuseColor.rgb=mix(waterColor*.55,vec3(.055,.058,.035),silt*.7);`).replace('#include <opaque_fragment>',`outgoingLight=fcWaterSheen(outgoingLight,vSwaleWorld,fcWaterRipple(vSwaleWorld,swaleClock)*(1.-.6*clamp(swaleDamage,0.,1.)),swaleFlood);
+    #include <opaque_fragment>`);
+ };waterMaterial.customProgramCacheKey=()=> 'final-cut-rising-water-3';
  const waterSurface=new THREE.Mesh(groundGeometry,waterMaterial);waterSurface.position.copy(ground.position);root.add(waterSurface);
 
  // Subterranean brass bubbler grates feed the nursery swale from underground;
@@ -94,8 +98,8 @@ export function createFinalCutIrrigation(scene,{materials,software=false}){
   if(index<3){const n=nozzles[index];return target.set(n.x-t*2.8,.06+Math.sin(t*Math.PI)*.42-t*.03,n.z-t*.35);}
   return burstPoint(index-3,t,pressure,target);
  }
- function update(r,reduced=false){
-  const fill=clamp(r.water,0,1),age=r.won?r.ending.age:0,clock=r.won?age:r.elapsed,ruptured=r.won&&age>=3.2,pressure=ruptured?1-.8*clamp((age-8)/8,0,1):0,grow=clamp((age-3.2)/.65,0,1),damage=r.won?clamp(age/4,0,1):0;
+ function update(r,reduced=false,wash=1){
+  uniforms.flood.value=wash;const fill=clamp(r.water,0,1),age=r.won?r.ending.age:0,clock=r.won?age:r.elapsed,ruptured=r.won&&age>=3.2,pressure=ruptured?1-.8*clamp((age-8)/8,0,1):0,grow=clamp((age-3.2)/.65,0,1),damage=r.won?clamp(age/4,0,1):0;
   uniforms.water.value=fill;uniforms.clock.value=reduced?0:clock;uniforms.damage.value=damage;uniforms.heading.value.set(Math.sin(r.rig.yaw),-Math.cos(r.rig.yaw));
   waterSurface.visible=fill>0;
   const wheels=r.won?RIG_WHEELS.map(w=>{const p=worldPart(r.rig,w);return {x:p.x,y:p.y};}):emptyWheels;

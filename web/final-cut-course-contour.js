@@ -33,7 +33,7 @@ function subtractConvex(poly,clip){
 
 export function createFinalCutCourseContour(scene,grassMaterial){
  const positions=[],colors=[],smoothness=[],g=FINISH_GREEN;
- const palette={outside:'#a6b294',fringe:'#b6c39f',stripeA:'#ced7b4',stripeB:'#bdcba5',green:'#d9dec0',sand:'#dfd2aa',sodWall:'#544c38',berm:'#9aa985'};
+ const palette={outside:'#a6b294',fringe:'#b6c39f',stripeA:'#ced7b4',stripeB:'#bdcba5',green:'#d9dec0',sand:'#dfd2aa',sodWall:'#544c38',berm:'#c2cda2'};
  function polygon(points,name,smooth=0,heightFn=null){
   const color=new THREE.Color(palette[name]);
   // Positive x/y winding produces upward normals after y becomes world -z.
@@ -47,7 +47,9 @@ export function createFinalCutCourseContour(scene,grassMaterial){
  function groundPatch(points,name,smooth){
   let parts=points.some(p=>p[1]>g.y-g.ry-g.collar)?subtractConvex(points,outer):[points];
   for(const {b,clip}of bunkerClips){
-   if(!parts.some(poly=>poly.some(p=>Math.abs(p[0]-b.x)<b.rx*1.4+4&&Math.abs(p[1]-b.y)<b.ry*1.4+4)))continue;
+   // Compare extents, not corners: a bunker in the middle of a wide strip is far from every corner of it.
+   const reachX=b.rx*1.4,reachY=b.ry*1.4;
+   if(!parts.some(poly=>{const xs=poly.map(p=>p[0]),ys=poly.map(p=>p[1]);return Math.min(...xs)<b.x+reachX&&Math.max(...xs)>b.x-reachX&&Math.min(...ys)<b.y+reachY&&Math.max(...ys)>b.y-reachY;}))continue;
    parts=parts.flatMap(poly=>subtractConvex(poly,clip));
   }
   for(const part of parts)polygon(part,name,smooth);
@@ -81,12 +83,23 @@ export function createFinalCutCourseContour(scene,grassMaterial){
   shader.fragmentShader=shader.fragmentShader.replace('diffuseColor*=courseTexel;',`{
    vec2 cXY=vec2(vFinalGround.x,-vFinalGround.z);
    if(vTurfSmoothness<-.75){
-    float rake=.92+.08*sin(length(fract(cXY*.4)*2.-1.)*28.+cXY.x*6.);
-    float grain=.94+.12*fract(sin(dot(floor(cXY*24.),vec2(12.9898,78.233)))*43758.5453);
-    diffuseColor*=vec4(vec3(.34,.30,.21)*rake*grain,1.0);
+    // Pale raked sand: parallel furrows with a slight wander, a pixel grain
+    // and a few scuffed footprints, so the floor reads as a bunker at night.
+    float furrow=fract((cXY.y*.92+cXY.x*.38+.16*sin(cXY.x*1.7))*4.6);
+    float rake=.80+.20*smoothstep(.12,.34,furrow)*(1.0-smoothstep(.72,.94,furrow));
+    float grain=.92+.14*fract(sin(dot(floor(cXY*24.),vec2(12.9898,78.233)))*43758.5453);
+    vec2 stepCell=floor(cXY*1.6);float stepSeed=fract(sin(dot(stepCell,vec2(71.7,193.3)))*9173.3);
+    float scuff=stepSeed>.82?1.0-smoothstep(.10,.20,length((fract(cXY*1.6)-vec2(.3+.4*fract(stepSeed*13.1),.3+.4*fract(stepSeed*29.7)))*vec2(1.7,.9))):0.0;
+    diffuseColor*=vec4(vec3(1.50,1.36,1.0)*rake*grain*(1.0-.22*scuff),1.0);
    }else if(vTurfSmoothness<-.25){
-    float strata=.86+.14*step(.45,fract(vFinalGround.y*9.5));
-    diffuseColor*=vec4(vec3(.14,.13,.09)*strata,1.0);
+    // Revetted sod face: dark stacked turf below a sun-bleached, sand-splashed lip.
+    float layer=fract(vFinalGround.y*6.4+.42*sin(cXY.x*2.9+cXY.y*2.1)+.2*sin(cXY.x*7.3-cXY.y*5.1)),strata=smoothstep(.10,.22,layer)*(1.0-smoothstep(.86,.98,layer));
+    float lip=smoothstep(-.17,-.03,vFinalGround.y);
+    float lipGrain=.88+.24*fract(sin(dot(floor(cXY*18.),vec2(27.1,113.7)))*43758.5453);
+    float blown=1.0-smoothstep(-.93,-.52+.14*sin(cXY.x*2.3+cXY.y*1.7),vFinalGround.y);
+    vec3 sod=mix(vec3(.66,.58,.37),vec3(1.12,1.0,.68)*lipGrain,strata);
+    sod=mix(sod,vec3(1.30,1.18,.86)*lipGrain,blown*.85);
+    diffuseColor*=vec4(mix(sod,vec3(1.05,.98,.70)*lipGrain,lip*lip),1.0);
    }else{
     // World-space championship mowing-stripe bands & cross-cut roller nap.
     float bend=sin(clamp((cXY.y-4.0)/80.0,0.0,1.0)*3.14159)*5.5;
@@ -97,13 +110,20 @@ export function createFinalCutCourseContour(scene,grassMaterial){
     vec4 mowedTexel=mix(courseTexel,vec4(.13,.17,.065,1.0),vTurfSmoothness*.22);
     mowedTexel.rgb*=1.0+(stripeMix-.065)*clamp(vTurfSmoothness*2.4,0.0,1.0);
     diffuseColor*=mowedTexel;
+    // Bunker shoulder: sand thrown out by years of recovery shots bleaches the
+    // raised rim, so the hazard is outlined pale rather than by a dark band.
+    float rimBand=1.0-smoothstep(.02,.045,abs(vTurfSmoothness-.1));
+    if(rimBand>.0){
+     float splash=.80+.4*fract(sin(dot(floor(cXY*14.),vec2(41.7,97.3)))*43758.5453);
+     diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(3.3,2.9,2.0)*splash,rimBand*smoothstep(.0,.07,vFinalGround.y));
+    }
    }
   }`);
   // Match the surrounding turf's color correction: vertex tint must enter
   // before that correction, just as the original material's diffuse tint does.
   shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>','').replace('diffuseColor.rgb=pow','#include <color_fragment>\ndiffuseColor.rgb=pow');
  };
- material.customProgramCacheKey=()=> 'final-cut-authored-course-contour-4';
+ material.customProgramCacheKey=()=> 'final-cut-authored-course-contour-6';
  const mesh=new THREE.Mesh(geometry,material);mesh.name='ChampionshipCourseContour';mesh.receiveShadow=true;scene.add(mesh);
  return {mesh,stats:()=>({triangles:positions.length/9,materials:1,profile:FAIRWAY_PROFILE,green:FINISH_GREEN}),dispose(){scene.remove(mesh);geometry.dispose();material.dispose();}};
 }

@@ -14,6 +14,14 @@ export const BASINS=[
 ];
 export const FAIRWAY_HYDRANTS=BASINS.filter(b=>!b.final);
 export const VALVES=BASINS.map(b=>({id:'valve-'+b.id,basin:b.id,x:b.valve.x,y:b.valve.y,w:.42,d:.42,h:b.final?1.65:1.95}));
-// One breaker drops every floodlight bank for a few seconds. It is loud.
+// One breaker at the pump shelter and an auxiliary relay past the north fork
+// drop every floodlight bank for a few seconds. Both are loud—and shootable.
 export const BREAKER={id:'breaker',x:15.02,y:15.8,w:.3,d:.5,h:1.5,label:'Throw the floodlight breaker'};
+export const NORTH_BREAKER={id:'breaker-north',x:-23.6,y:61.8,w:.3,d:.5,h:1.5,label:'Throw the north floodlight breaker'};
+export const BREAKERS=[BREAKER,NORTH_BREAKER];
 export const BLACKOUT={seconds:12,cooldown:40,sight:14,fade:.25,restore:1.5};
+// Sheared cutting-wing assemblies resting beside spent hydrants give low crouch cover.
+export const WING_WRECKS=[
+ {id:'wreck-near',hydrant:'near',x:1.15,y:34.95,w:2.45,d:1.28,h:1.22},
+ {id:'wreck-far',hydrant:'far',x:-4.15,y:57.65,w:2.45,d:1.28,h:1.22},
+];

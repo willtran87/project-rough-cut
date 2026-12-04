@@ -1,18 +1,20 @@
-import {createDefeatPicker,UNDER_GREEN_TAUNTS} from './defeat-dialogue.js?v=20261129-polish';
+import {createDefeatPicker,UNDER_GREEN_TAUNTS} from './defeat-dialogue.js?v=20261204-transitions';
 const defeatQuote=createDefeatPicker({chapter:'under-green'});
-import {createJoeVoice} from './joe-voice.js?v=20261201-review';
-import {createTouchJoystick} from './touch-joystick.js?v=20261129-polish';
+import {createJoeVoice} from './joe-voice.js?v=20261204-transitions';
+import {createTouchJoystick} from './touch-joystick.js?v=20261204-transitions';
 let voicedRun=null;
-import {floodPace,floodCrossingScale} from './under-green-flood.js';
+import {floodPace,floodCrossingScaleFor} from './under-green-flood.js';
 import {drainTransitions} from './under-green-transitions.js';
-import {createOpeningStory} from './opening-story.js?v=20261201-review';
+import {createArrivalBreach} from './under-green-breach.js';
+const arrivalBreach=createArrivalBreach();
+import {createOpeningStory} from './opening-story.js?v=20261204-transitions';
 import {UNDER_GREEN_SLIDES} from './under-green-opening.js';
 import {observeJoe} from './under-green-senses.js';
 import {mountFinalCutLink} from './final-cut-campaign.js';
-import {bindCampaignSettings} from './campaign-settings-ui.js?v=20261119-polish';
+import {bindCampaignSettings} from './campaign-settings-ui.js?v=20261204-transitions';
 import {bindKeyboardSettings} from './keyboard-binding-settings.js';
 import {soundDescription,urgentThreatCaption} from './under-green-observation.js';
-import {hudObjective} from './under-green-hud.js';
+import {hudObjective,hudObjectiveProgress,pauseObjectiveTelemetry} from './under-green-hud.js';
 import {createDOMGamepadMenu} from './dom-gamepad-menu.js';
 import {createGamepadSession} from './gamepad-session.js';
 import {createTouchRunControl} from './touch-run-control.js';
@@ -21,6 +23,7 @@ import {campaignPreferences,readRecord,writeRecord,patchRecord,CAMPAIGN_KEY} fro
 import {actionBindings,keyLabel,movementKeyLabel,onFootActionVerb} from './control-profiles.js';
 import {crossingAdvice,runningCrossingOption,walkingCrossingOption} from './under-green-guidance.js';
 import {SAVE_KEY,WATERS,waterState,inWater,distance,clamp,district,lineClear,solid} from './under-green-course.js';
+import {formatControlPrompt,STATION_WORK,STATION_WORK_BEATS} from './under-green-interactions.js';
 import {createRun,readSave,snapshot,step,nearbyAction,objective,diagnostics,MOVEMENT,movementPace,CHECKPOINTS} from './under-green-sim.js';
 import {createUnderGreenScene} from './under-green-scene.js';
 import {createUnderGreenAudio} from './under-green-audio.js';
@@ -29,11 +32,11 @@ import {createMouseLook} from './mouse-look.js';
 import {createFrameWake} from './frame-wake.js';
 import {retryProgress} from './under-green-outcome.js';
 import {mountUnderGreenPlaytest} from './under-green-playtest.js';
-import {createGraphicsQuality} from './graphics-quality.js?v=20261129-polish';
-import {createRumble,firstPad} from './pad-rumble.js?v=20261119-polish';
-import {recordRun,summaryRows,renderSummary,markFound,foundIn,chapterRecord,formatSeconds} from './run-records.js?v=20261119-polish';
-import {createPhotoMode} from './photo-mode.js?v=20261129-polish';
-import {createDrainFeel,PRESSURE_FOR,DIFFICULTY_FOR,DISCOVERIES} from './under-green-feel.js?v=20261119-polish';
+import {createGraphicsQuality} from './graphics-quality.js?v=20261204-transitions';
+import {createRumble,firstPad} from './pad-rumble.js?v=20261204-transitions';
+import {recordRun,summaryRows,renderSummary,markFound,foundIn,chapterRecord,formatSeconds} from './run-records.js?v=20261204-transitions';
+import {createPhotoMode} from './photo-mode.js?v=20261204-transitions';
+import {createDrainFeel,PRESSURE_FOR,DIFFICULTY_FOR,DISCOVERIES} from './under-green-feel.js?v=20261204-transitions';
 import {createCampaignDread} from './campaign-dread.js';
 const campaignDread=createCampaignDread({chapter:'under-green'});
 // Elements are looked up once per frame by paint(); keep each connected one.
@@ -66,7 +69,7 @@ prefs.sensitivity=.0025*deviceGain('mouse')**2;prefs.fov=clamp(Number(spatial.fo
  if(legacyComfort.bobShared!==true)try{localStorage.setItem('rough-cut.under-green-comfort.v1',JSON.stringify({...legacyComfort,bobShared:true}));}catch{}}
 prefs.cameraBob=feel.cameraBob;prefs.panicBobVersion=1;prefs.bobShared=true;
 prefs.resolution=Number.isFinite(spatial.resolution)?clamp(spatial.resolution,.5,1):1;
-let toggleCrouch=false,toggleSprint=false;
+let toggleCrouch=false,toggleSprint=false,useButtonHeld=false;
 const touchRun=createTouchRunControl(),touchPointers=new Map();
 const saved=readSave(stored(SAVE_KEY));let run=createRun(0,false,saved?.difficulty),world=null,ready=false,manual=false,last=performance.now(),accumulator=0,usePressed=false,lookX=0,lookY=0,uiMode='',lastSave=-1,dirty=true,padButtons=[],drag=null,inputMethod=matchMedia('(pointer:coarse)').matches?'touch':'keyboard';
 // Repairs campaign progress for players who finished this chapter while its
@@ -77,7 +80,7 @@ if(typeof settings(CAMPAIGN_KEY).difficulty==='string')run.difficulty=PRESSURE_F
 // Presentation-only observers: tension, heartbeat, near misses, rumble, quality.
 const feelObserver=createDrainFeel(),rumble=createRumble({strength:()=>shared.rumble??.5,enabled:()=>!prefs.reduced});
 const quality=createGraphicsQuality({onChange:preset=>{world?.setQuality(preset);dirty=true;}});
-const RUMBLES={'near-miss':{duration:180,strong:.55,weak:.7},'water-hit':{duration:320,strong:.85,weak:.5},caught:{duration:520,strong:1,weak:1},bypass:{duration:300,strong:.5,weak:.3},evidence:{duration:90,strong:0,weak:.35},closing:{duration:700,strong:.3,weak:.45},secured:{duration:380,strong:.8,weak:.4},'blade-blocked':{duration:120,strong:.2,weak:.6},'joe-enter':{duration:260,strong:.6,weak:.2},'pipe-knock':{duration:90,strong:.3,weak:0}};
+const RUMBLES={'near-miss':{duration:180,strong:.55,weak:.7},'water-hit':{duration:320,strong:.85,weak:.5},caught:{duration:520,strong:1,weak:1},'station-beat':{duration:150,strong:.36,weak:.45},headgate:{duration:280,strong:.48,weak:.32},bypass:{duration:300,strong:.5,weak:.3},evidence:{duration:90,strong:0,weak:.35},closing:{duration:700,strong:.3,weak:.45},secured:{duration:380,strong:.8,weak:.4},'blade-blocked':{duration:120,strong:.2,weak:.6},'joe-enter':{duration:260,strong:.6,weak:.2},'pipe-knock':{duration:90,strong:.3,weak:0}};
 // Relaxed difficulty only: a caught attempt may restart at the last area
 // reached in this session. Standard and Hard never award or restore one, and
 // nothing about it is saved: a reload always starts at the drain entrance.
@@ -86,7 +89,7 @@ const checkpointPlace=index=>{const name=district(CHECKPOINTS[index]).toLowerCas
 const retryCheckpoint=()=>run.difficulty==='steady'?reachedCheckpoint:0;
 function observeCheckpoint(){
  if(run.difficulty!=='steady'||run.mode!=='playing')return;
- for(let index=reachedCheckpoint+1;index<CHECKPOINTS.length;index++)if(distance(run.player,CHECKPOINTS[index])<4.5&&(index<2||run.bypass)&&run.lessonCrossed)reachedCheckpoint=index;
+ for(let index=reachedCheckpoint+1;index<CHECKPOINTS.length;index++)if(distance(run.player,CHECKPOINTS[index])<4.5&&(index<2||(run.headgate&&run.bypass))&&run.lessonCrossed)reachedCheckpoint=index;
 }
 function feelEvent(e){
  const pad=inputMethod==='gamepad'?firstPad():null;
@@ -106,12 +109,12 @@ function persist(){
  $('save-note').textContent=(run.difficulty==='steady'?'Relaxed difficulty: if Joe catches you, the attempt restarts at the last area you reached. Nothing is saved between visits.':'No checkpoints. Every new attempt starts at the drain entrance.')+(storedSuccessfully?'':' Browser storage is unavailable; completion and settings may not be kept.');
 }
 function savePrefs(){try{localStorage.setItem('rough-cut.under-green-comfort.v1',JSON.stringify({...prefs,muted:legacyMuted,reduced:legacyReduced}));}catch{}dirty=true;}
-function clearInput(){keys.clear();touch.clear();touchPointers.clear();touchJoystick.reset();touchRun.reset();lookX=lookY=0;mouseLook.reset();toggleCrouch=toggleSprint=false;usePressed=false;drag=null;}
+function clearInput(){keys.clear();touch.clear();touchPointers.clear();touchJoystick.reset();touchRun.reset();lookX=lookY=0;mouseLook.reset();toggleCrouch=toggleSprint=false;usePressed=false;useButtonHeld=false;drag=null;}
 function release(){if(document.pointerLockElement===canvas)document.exitPointerLock();}
 const live=()=>['playing','aftermath'].includes(run.mode);
 const touchJoystick=createTouchJoystick({root:$('touch'),touch,isLive:live,onActivate:()=>{inputMethod='touch';audio.start();}});
 const presentationWake=createFrameWake(()=>draw(),()=>ready&&!manual&&!document.hidden&&live());
-function beginEscape(){if(run.mode==='complete'){RCProgression.complete('under-green');location.assign(finalCutLink.link.href);return;}audio.start();const telemetryEnabled=run.telemetry?.enabled;if(run.mode==='caught'){const from=retryCheckpoint();if(from){carriedSeconds+=run.elapsed;run=createRun(from,from>=2&&run.evidence===true,run.difficulty,{lessonCrossed:true,bypass:run.bypass});}else{reachedCheckpoint=0;carriedSeconds=0;run=createRun(0,false,run.difficulty);}}if(telemetryEnabled&&!run.telemetry)run.telemetry=createLocalTelemetry();run.mode=run.finished?'aftermath':'playing';clearInput();dirty=true;persist();canvas.focus();}
+function beginEscape(){if(run.mode==='complete'){RCProgression.complete('under-green');(window.RCTransitions?.leave||(u=>location.assign(u)))(finalCutLink.link.href);return;}audio.start();const telemetryEnabled=run.telemetry?.enabled;if(run.mode==='caught'){const from=retryCheckpoint();if(from){carriedSeconds+=run.elapsed;run=createRun(from,from>=2&&run.evidence===true,run.difficulty,{lessonCrossed:true,headgate:run.headgate,bypass:run.bypass,stationBeats:run.stationBeats});}else{reachedCheckpoint=0;carriedSeconds=0;run=createRun(0,false,run.difficulty);}}if(telemetryEnabled&&!run.telemetry)run.telemetry=createLocalTelemetry();run.mode=run.finished?'aftermath':'playing';clearInput();dirty=true;persist();paint();canvas.focus();last=performance.now();}
 let storyReturnMode='briefing';
 const opening=createOpeningStory({slides:UNDER_GREEN_SLIDES,mount:$('shell'),storageKey:'rough-cut.under-green-opening.v1',header:'UNDER THE GREEN',replayHint:`Replay from Controls & comfort. ${label('interact')} continues; Esc skips.`,advanceKeys:()=>[bindings.interact,'Enter','Space'],finalLabel:'Review chapter →',
  reducedMotion:()=>prefs.reduced,captions:()=>shared.soundCaptions,toggleFullscreen:()=>{if(document.fullscreenElement)document.exitFullscreen();else $('shell').requestFullscreen().catch(()=>{});},
@@ -133,12 +136,24 @@ function updateStoryPad(pad,active){
 }
 const caughtCutscene=()=>run.mode==='caught'&&drainTransitions.holding()&&drainTransitions.kind()==='caught';
 function showIntro(){storyReturnMode=run.mode;run.mode='intro';clearInput();release();opening.open();dirty=true;}
-function primary(){if(!ready||opening.snapshot().active||caughtCutscene())return;beginEscape();}
+// Screen changes go through the shared curtain; under automation (mode 'off') they stay immediate.
+const screens=()=>window.RCTransitions&&RCTransitions.mode()!=='off'?RCTransitions:null;let screenBusy=false;
+function primary(){if(!ready||opening.snapshot().active||caughtCutscene()||screenBusy)return;const T=screens();
+ if(!T||run.mode==='complete'){beginEscape();return;}
+ audio.start();screenBusy=true;
+ // A retry dips to black and says where it resumes; the briefing or pause card simply fades away.
+ if(run.mode==='caught'){T.dip(()=>{screenBusy=false;beginEscape();},{caption:retryCheckpoint()?'Back at the last checkpoint':'Back at the drain mouth'}).finally(()=>{screenBusy=false;});return;}
+ T.conceal($('panel'),run.mode==='paused'?150:undefined).then(()=>{screenBusy=false;beginEscape();});}
 $('replay-intro').onclick=()=>showIntro(false);
 document.addEventListener('visibilitychange',()=>{if(opening.snapshot().active)audio.update(run);});
-function pause(){if(caughtCutscene())return;if(live()){run.resumeMode=run.mode;run.mode='paused';clearInput();release();}else if(run.mode==='paused'){run.mode=run.resumeMode||'playing';canvas.focus();}dirty=true;paint();audio.update(run);}
+function pause(){if(caughtCutscene()||screenBusy)return;const T=screens();if(T&&run.mode==='paused'){screenBusy=true;T.conceal($('panel'),150).then(()=>{screenBusy=false;pauseNow();});return;}pauseNow();}
+function pauseNow(){if(caughtCutscene())return;if(live()){run.resumeMode=run.mode;run.mode='paused';clearInput();release();}else if(run.mode==='paused'){run.mode=run.resumeMode||'playing';canvas.focus();}dirty=true;paint();audio.update(run);}
 const gamepadMenu=createDOMGamepadMenu({root:$('panel'),onStart:pause,onBack:()=>{if(run.mode==='paused')pause();},onDisconnect:()=>{if(inputMethod==='gamepad'&&live())pause();}});
-$('primary').onclick=primary;$('pause').onclick=pause;$('restart').onclick=()=>{const telemetryEnabled=run.telemetry?.enabled;reachedCheckpoint=0;carriedSeconds=0;run=createRun(0,false,run.difficulty);if(telemetryEnabled)run.telemetry=createLocalTelemetry();run.mode='playing';clearInput();persist();dirty=true;canvas.focus();};$('use').onclick=()=>{usePressed=true;audio.start();};
+$('primary').onclick=primary;$('pause').onclick=pause;$('restart').onclick=()=>{if(screenBusy)return;const T=screens();if(T){screenBusy=true;T.dip(()=>{screenBusy=false;restartNow();},{caption:'Back at the drain mouth'}).finally(()=>{screenBusy=false;});}else restartNow();};
+const restartNow=()=>{const telemetryEnabled=run.telemetry?.enabled;reachedCheckpoint=0;carriedSeconds=0;run=createRun(0,false,run.difficulty);if(telemetryEnabled)run.telemetry=createLocalTelemetry();run.mode='playing';clearInput();persist();dirty=true;canvas.focus();};
+$('use').onpointerdown=e=>{e.preventDefault();usePressed=true;useButtonHeld=true;audio.start();try{$('use').setPointerCapture(e.pointerId);}catch{}};
+for(const ev of ['pointerup','pointercancel','lostpointercapture'])$('use').addEventListener(ev,()=>{useButtonHeld=false;});
+$('use').onclick=()=>{usePressed=true;audio.start();};
 function applyCampaignSettings(key){if(key==='graphicsQuality')quality.set(shared.graphicsQuality,{persist:false});if(key==='filmGrain')world?.setFilmGrain(shared.filmGrain!==false);if(key==='difficulty'){run.difficulty=PRESSURE_FOR[shared.difficulty]||'standard';$('pressure').value=run.difficulty;persist();}if(key==='muted')legacyMuted=false;if(key==='reducedMotion')legacyReduced=false;prefs.muted=shared.muted||legacyMuted;prefs.reduced=shared.reducedMotion||legacyReduced;audio.setMuted(prefs.muted);joeVoice.refresh();audio.update(run);$('legacy-comfort').hidden=!legacyMuted&&!legacyReduced;savePrefs();}
 const campaignUI=bindCampaignSettings($('comfort'),shared,applyCampaignSettings);
 bindKeyboardSettings($('keyboard'),{
@@ -225,6 +240,7 @@ function input(dt=1/60){
   if(Math.hypot(stick.x,stick.y)>0||pad.axes.slice(2).some(n=>Math.abs(n)>deadzone)||pressed.some(Boolean)){if(inputMethod==='touch')clearInput();inputMethod='gamepad';}
  }
  const menuConsumed=gamepadMenu.update(pad,!live(),dt);
+ if(arrivalBreach.isActive()){padButtons=pressed;lookX=lookY=0;usePressed=false;mouseLook.reset();return {};}
  if(pad&&!wasMenu&&!menuConsumed){
   if(pressed[0]&&!padButtons[0])usePressed=true;
   if(pressed[4]&&!padButtons[4]&&feel.crouchToggle)toggleCrouch=!toggleCrouch;
@@ -242,7 +258,7 @@ function input(dt=1/60){
   lookY:mouse.y+lookY+axis(pad?.axes[3])*1.6*dt*deviceGain('controller'),rear,
   crouch:toggleCrouch||down('crouch')||touch.has('crouch')||pressed[4],
   sprint:toggleSprint||down('sprint')||(bindings.sprint==='ShiftLeft'&&keys.has('ShiftRight'))||touchRun.active||pressed[7]||pressed[5],
-  focus:down('focus')||touch.has('focus')||pressed[6],use:usePressed,acceleration:!!spatial.acceleration,reduced:prefs.reduced
+  focus:down('focus')||touch.has('focus')||pressed[6],use:usePressed,useHeld:down('interact')||touch.has('use')||useButtonHeld||Boolean(pressed[0]),acceleration:!!spatial.acceleration,reduced:prefs.reduced
  };
  lookX=lookY=0;usePressed=false;return i;
 }
@@ -252,25 +268,49 @@ let transitionMoving=false,canvasWidth=canvas.clientWidth||1280,canvasHeight=can
 const syncCanvasMetrics=()=>{if(canvas.clientWidth>0&&canvas.clientHeight>0){canvasWidth=canvas.clientWidth;canvasHeight=canvas.clientHeight;}};
 addEventListener('resize',()=>{syncCanvasMetrics();dirty=true;});
 new ResizeObserver(entries=>{const {width,height}=entries[0].contentRect;if(width>0&&height>0){canvasWidth=width;canvasHeight=height;}dirty=true;}).observe(canvas);
-function paint(){drainTransitions.observe(run,performance.now(),prefs.reduced);document.body.classList.toggle('transition-hold',drainTransitions.holding());document.body.classList.toggle('impact-flash',drainTransitions.flashing());window.RCChapterLaunch.update(run.mode,ready);playtest?.observe(run,inputMethod);playtest?.refresh();const mode=run.mode,playing=live();finalCutLink.update(mode==='complete');document.body.dataset.mode=mode;document.body.classList.toggle('touch',inputMethod==='touch');$('hud').hidden=!playing;$('touch').hidden=!playing||inputMethod!=='touch';$('panel').hidden=playing;
+function paint(){drainTransitions.observe(run,performance.now(),prefs.reduced);const breachActive=arrivalBreach.isActive();document.body.classList.toggle('transition-hold',drainTransitions.holding());document.body.classList.toggle('impact-flash',drainTransitions.flashing());document.body.classList.toggle('breach-cutscene',breachActive);
+ const mode=run.mode,playing=live();
+ $('paused-objective').hidden=mode!=='paused';if(mode==='paused')text('paused-objective',objective(run));
+ window.RCChapterLaunch.update(mode,ready);playtest?.observe(run,inputMethod);playtest?.refresh();finalCutLink.update(mode==='complete');document.body.dataset.mode=mode;document.body.classList.toggle('touch',inputMethod==='touch');$('hud').hidden=!playing;$('touch').hidden=!playing||breachActive||inputMethod!=='touch';$('panel').hidden=playing;
  const runButton=$key('sprint'),runLabel=touchRun.active?'Run on':feel.touchSprintToggle?'Tap Run':'Run';if(runButton.textContent!==runLabel)runButton.textContent=runLabel;if(runButton.getAttribute('aria-pressed')!==String(touchRun.active))runButton.setAttribute('aria-pressed',String(touchRun.active));
- const listening=playing&&run.player.focus===true;$('focus-state').hidden=!listening;$key('focus').setAttribute('aria-pressed',String(listening));
+ const listening=playing&&run.player.focus===true;$('focus-state').hidden=!listening;{const focusBtn=$key('focus'),focusStr=String(listening);if(focusBtn.getAttribute('aria-pressed')!==focusStr)focusBtn.setAttribute('aria-pressed',focusStr);}
  if(!playing||mode!==uiMode)text('control-guide',`${movementKeyLabel(bindings)} or arrows move relative to your view. Mouse or drag to look. ${onFootActionVerb('sprint','keyboard',feel)} ${label('sprint')} to run; ${onFootActionVerb('crouch','keyboard',feel)} ${label('crouch')} to crouch; ${label('focus')} listens; ${label('look_back')} glances behind; ${label('interact')} uses. F fullscreen. Controller: left stick move, right stick look, ${onFootActionVerb('sprint','gamepad',feel)} RT to run (RB also runs while held), ${onFootActionVerb('crouch','gamepad',feel)} LB to crouch, LT listen, A use, R3 rear, Start pause. Touch: movement pad and drag to look; ${onFootActionVerb('sprint','touch',feel)} Run to sprint, hold Crouch to crouch and Listen to focus. Listening Focus slows your movement, quiets water and brings Joe’s breathing and steps forward. It does not hide you from sight.`);
- text('sound',prefs.muted?'Sound off':'Sound on');text('district',district(run.player));text('objective',hudObjective(run));text('record-status',run.evidence?'RECORD KEPT':'');$('record-status').hidden=!run.evidence;
- text('hint',inputMethod==='gamepad'?'Left stick move · RT run · LB crouch · R3 rear · A use':inputMethod==='touch'?'Pad move · Drag look · Rear glance · Use':`${movementKeyLabel(bindings)} / arrows move · ${label('sprint')} run · ${label('crouch')} crouch · ${label('look_back')} rear · ${label('interact')} use`);
- const action=nearbyAction(run);document.body.classList.toggle('at-release',playing&&(action?.id==='gate'||run.closing));document.body.classList.toggle('closing',playing&&run.closing&&!run.finished);document.body.classList.toggle('can-use',playing&&!run.finished&&(!!action||run.closing));{const holdVal=run.closing?run.gate.toFixed(3):'0';if(holdVal!==lastUseHold){lastUseHold=holdVal;$('use-ring').style.setProperty('--hold',holdVal);}}$('use').hidden=!action;text('use',(inputMethod==='gamepad'?'A':inputMethod==='touch'?'USE':label('interact'))+' · '+(action?.label||''));
- touchJoystick.syncActions({canUse:playing&&!run.finished&&(!!action||run.closing),crouching:!!run.player.crouched,running:!!touchRun.active,listening,canChip:true});
- const observedJoe=observeJoe(run,{fov:prefs.fov,aspect:canvasWidth/Math.max(1,canvasHeight)}),imminent=observedJoe.imminent;
+ text('sound',prefs.muted?'Sound off':'Sound on');text('district',district(run.player));text('objective',hudObjective(run));text('objective-progress',hudObjectiveProgress(run));text('record-status',run.evidence?'RECORD KEPT':'');$('record-status').hidden=!run.evidence;
+ if(run.elapsed<=12||mode!==uiMode)text('hint',inputMethod==='gamepad'?'Left stick move · RT run · LB crouch · R3 rear · Hold A use':inputMethod==='touch'?'Pad move · Drag look · Rear glance · Hold Use':`${movementKeyLabel(bindings)} / arrows move · ${label('sprint')} run · ${label('crouch')} crouch · ${label('look_back')} rear · Hold ${label('interact')} use`);
+ const action=breachActive?null:nearbyAction(run);document.body.classList.toggle('at-release',playing&&(action?.id==='gate'||run.closing));document.body.classList.toggle('closing',playing&&run.closing&&!run.finished);document.body.classList.toggle('working',playing&&Boolean(run.work));document.body.classList.toggle('can-use',playing&&!run.finished&&(!!action||run.closing||Boolean(run.work)));{
+  const bankedBeats=action&&STATION_WORK[action.id]?(run.stationBeats?.[action.id]||0):0;
+  const ringP=run.closing?run.gate:run.work&&run.work.duration>0?run.work.progress/run.work.duration:bankedBeats?bankedBeats/STATION_WORK_BEATS:0,holdVal=ringP.toFixed(3);
+  if(holdVal!==lastUseHold){lastUseHold=holdVal;$('use-ring').style.setProperty('--hold',holdVal);}
+  const showWorkBar=playing&&!breachActive&&!run.finished&&(Boolean(run.work)||run.closing||bankedBeats>0);
+  $('work-meter').hidden=!showWorkBar;
+  if(showWorkBar){
+   if(run.closing){
+    text('work-label',`SEALING KEEPER’S SLUICE · ${Math.round(run.gate*100)}%`);
+    $('work-bar').value=run.gate;
+   }else if(run.work){
+    const spec=STATION_WORK[run.work.id];
+    const nextBeat=Math.min(STATION_WORK_BEATS,run.work.beats+1);
+    text('work-label',`${spec.short.toUpperCase()} · ${spec.beat} ${nextBeat} OF ${STATION_WORK_BEATS}${run.work.beats>0?` (${run.work.beats}/${STATION_WORK_BEATS} SAVED)`:''}`);
+    $('work-bar').value=run.work.progress/run.work.duration;
+   }else{
+    const spec=STATION_WORK[action.id];
+    text('work-label',`${spec.short.toUpperCase()} · ${bankedBeats}/${STATION_WORK_BEATS} BEATS SAVED`);
+    $('work-bar').value=bankedBeats/STATION_WORK_BEATS;
+   }
+  }
+ }$('use').hidden=!action;if(action)text('use',formatControlPrompt(run,action,inputMethod==='gamepad'?'A':inputMethod==='touch'?'USE':label('interact')));
+ if(inputMethod==='touch')touchJoystick.syncActions({canUse:playing&&!run.finished&&(!!action||run.closing),crouching:!!run.player.crouched,running:!!touchRun.active,listening,canChip:true});
+ const observedJoe=observeJoe(run,{fov:prefs.fov,aspect:canvasWidth/Math.max(1,canvasHeight)}),imminent=!breachActive&&observedJoe.imminent;
  // The world presents actions. This slot is only for explicitly enabled
  // accessibility sound descriptions, never action narration or coaching.
  // The one exception is essential danger: an imminent scythe windup or sweep
  // (urgentThreatCaption) is always shown, like the other chapters' urgent cues.
- const urgent=playing?urgentThreatCaption(run,observedJoe):'';
- const caption=urgent||(shared.soundCaptions?(gratingCue.caption(run)||soundDescription(run,observedJoe)||campaignDread.state.cueText||(playing&&feelObserver.state.pulse>0&&feelObserver.state.tension>.5?'Your heartbeat pounds':'')):'');
+ const urgent=playing&&!breachActive?urgentThreatCaption(run,observedJoe):'';
+ const caption=urgent||(shared.soundCaptions?((breachActive&&arrivalBreach.state.caption)||gratingCue.caption(run)||soundDescription(run,observedJoe)||campaignDread.state.cueText||(playing&&feelObserver.state.pulse>0&&feelObserver.state.tension>.5?'Your heartbeat pounds':'')):'');
  text('caption',caption);$('caption').dataset.kind=urgent?'danger':caption?'sound':'';text('pursuit','');
- $('hint').hidden=run.elapsed>12||imminent;document.body.classList.toggle('imminent',imminent);
- const water=!prefs.crossingAssist||run.closing?null:(()=>{const viewYaw=run.player.yaw+(run.player.rearAngle||0),viewCos=Math.cos(Math.atan(Math.tan(prefs.fov*Math.PI/360)*canvasWidth/Math.max(1,canvasHeight))+.04);return WATERS.filter(w=>{const dx=w.x-run.player.x,dy=w.y-run.player.y,forward=dx*Math.sin(viewYaw)+dy*Math.cos(viewYaw);return Math.hypot(dx,dy)<18&&lineClear(run.player,w,.02)&&(inWater(run.player,w,.5)||forward/Math.max(.01,Math.hypot(dx,dy))>viewCos);}).sort((a,b)=>distance(a,run.player)-distance(b,run.player))[0];})();$('water-read').hidden=!water||run.finished;
- if(water){const state=waterState(water,run.time,run.bypass,run.bypassAt),floodScale=floodCrossingScale(run.elapsed),speed=(run.player.crossingSpeed||movementPace(run.player))*floodScale/floodPace(run.player.floodDepth),advice=crossingAdvice(run.player,water,state,speed);
+ $('hint').hidden=breachActive||run.elapsed>12||imminent;document.body.classList.toggle('imminent',imminent);
+ const water=!prefs.crossingAssist||run.closing||breachActive?null:(()=>{const viewYaw=run.player.yaw+(run.player.rearAngle||0),viewCos=Math.cos(Math.atan(Math.tan(prefs.fov*Math.PI/360)*canvasWidth/Math.max(1,canvasHeight))+.04);return WATERS.filter(w=>{const dx=w.x-run.player.x,dy=w.y-run.player.y,forward=dx*Math.sin(viewYaw)+dy*Math.cos(viewYaw);return Math.hypot(dx,dy)<18&&lineClear(run.player,w,.02)&&(inWater(run.player,w,.5)||forward/Math.max(.01,Math.hypot(dx,dy))>viewCos);}).sort((a,b)=>distance(a,run.player)-distance(b,run.player))[0];})();$('water-read').hidden=!water||run.finished;
+ if(water){const state=waterState(water,run.time,run.bypass,run.bypassAt),floodScale=floodCrossingScaleFor(run),speed=(run.player.crossingSpeed||movementPace(run.player))*floodScale/floodPace(run.player.floodDepth),advice=crossingAdvice(run.player,water,state,speed);
   const runOption=runningCrossingOption(run.player,water,state,speed,MOVEMENT.sprint*floodScale);
   const walkOption=walkingCrossingOption(run.player,water,state,speed,MOVEMENT.walk*floodScale);
   const stanceActions=[];
@@ -286,7 +326,23 @@ function paint(){drainTransitions.observe(run,performance.now(),prefs.reduced);d
   text('water-advice',walkOption?`This pace will not clear. ${walkControl}, then walk across now, or ${water.detour?'take the dry route.':'wait for the next opening.'}`:runOption?`Walking will not clear. ${runControl} to run across now, or ${water.detour?'take the dry route.':'wait for the next opening.'}`:advice.advice+(water.detour?' '+water.detour:''));
  }else document.body.classList.remove('walking-option');
  document.body.classList.toggle('crossing',!!water&&!run.finished);
- text('paused-objective',objective(run));$('paused-objective').hidden=mode!=='paused';
+ if(mode==='paused'){
+  const beatBadge=id=>run.stationBeats?.[id]>0?`${run.stationBeats[id]}/${STATION_WORK_BEATS}`:'';
+  const pauseInfo=pauseObjectiveTelemetry(run);
+  const sluiceReady=Boolean(run.headgate&&run.bypass)&&!run.finished;
+  window.RCGameTheme?.pauseDossier?.({
+   checks:[
+    {done:Boolean(run.headgate),active:pauseInfo.activeStep==='headgate'&&!run.headgate,stamp:'OPENED',badge:beatBadge('headgate')},
+    {done:Boolean(run.bypass),active:pauseInfo.activeStep==='bypass'&&!run.bypass,stamp:'BYPASSED',badge:beatBadge('bypass')},
+    {done:Boolean(run.finished),active:pauseInfo.activeStep==='gate'&&!run.finished,stamp:'SEALED',badge:run.closing?`${Math.round(run.gate*100)}%`:beatBadge('gate')}
+   ],
+   cardRight:{active:sluiceReady,stamp:run.closing?'SEALING…':sluiceReady?'UNLOCKED ✓':''},
+   propTag:{text:`${pauseInfo.doneCount}/3 DONE${run.evidence?' · RECORD ✓':''}`,warn:false},
+   objective:objective(run),
+   status:pauseInfo.status,
+   threat:pauseInfo.threat
+  });
+ }
  document.body.classList.toggle('water-hit',!prefs.reduced&&run.waterLock>1.3);
  let lossEl=$('joe-loss-quote');
  if(!lossEl&&$('result')){lossEl=document.createElement('p');lossEl.id='joe-loss-quote';lossEl.hidden=true;$('result').after(lossEl);}
@@ -324,7 +380,22 @@ function paint(){drainTransitions.observe(run,performance.now(),prefs.reduced);d
  text('primary',!ready?'Preparing…':mode==='caught'?(retryCheckpoint()?`Retry from ${checkpointPlace(retryCheckpoint())}`:'Retry from the start'):mode==='complete'?'Continue to the Final Cut':mode==='paused'?'Resume escape':'Begin chapter');
  if(run.saveSerial!==lastSave&&ready){lastSave=run.saveSerial;persist();}
 }
-function update(dt){playtest?.observe(run,inputMethod);const i=input(dt);const viewSpec={fov:prefs.fov,aspect:canvasWidth/Math.max(1,canvasHeight)};i.view=viewSpec;step(run,i,dt);playtest?.observe(run,inputMethod);observeCheckpoint();for(const e of feelObserver.observe(run))feelEvent(e);
+const BREACH_RUMBLES={'thump-1':{duration:140,strong:.45,weak:.25},'thump-2':{duration:185,strong:.72,weak:.45},'thump-3':{duration:230,strong:.92,weak:.65},burst:{duration:420,strong:1,weak:.85}};
+function onBreachBeat(beat){
+ audio.breachBeat?.(beat);
+ if(inputMethod==='gamepad'&&BREACH_RUMBLES[beat])rumble.pulse(firstPad(),{...BREACH_RUMBLES[beat],kind:'breach-'+beat});
+}
+function update(dt){playtest?.observe(run,inputMethod);const i=input(dt);const viewSpec={fov:prefs.fov,aspect:canvasWidth/Math.max(1,canvasHeight)};i.view=viewSpec;
+ if(arrivalBreach.holdingSimulation()){
+  arrivalBreach.advance(run,dt,{manual,reduced:prefs.reduced,onBeat:onBreachBeat});
+ }else{
+  step(run,i,dt);
+  if(arrivalBreach.beginIfTriggered(run,manual)){clearInput();}
+  if(arrivalBreach.isActive())arrivalBreach.advance(run,dt,{manual,reduced:prefs.reduced,onBeat:onBreachBeat});
+ }
+ playtest?.observe(run,inputMethod);observeCheckpoint();
+ const breachNow=arrivalBreach.isActive();
+ for(const e of feelObserver.observe(run)){if(breachNow&&e.type==='joe-enter')continue;feelEvent(e);}
  const rearOn=Math.abs(run.player.rearAngle||0)>1.8,obs=run.mode==='playing'?observeJoe(run,viewSpec):{visible:false},gap=distance(run.player,run.joe);
  campaignDread.update({
   run,time:run.time,dt,live:run.mode==='playing',reducedMotion:!!prefs.reduced,
@@ -335,7 +406,7 @@ function update(dt){playtest?.observe(run,inputMethod);const i=input(dt);const v
   holdActive:!!run.closing&&!run.finished,holdProgress:clamp(run.gate||0,0,1),holdId:'keeper-sluice',
   nearMissSerial:feelObserver.state.closeCalls+(audio.stats().counts?.bladeBlocked||0),
  });
- audio.setFeel({...feelObserver.state,dread:campaignDread.state});audio.update(run);if(run.events.length>50)run.events.splice(0,run.events.length-50);}
+ audio.setFeel({...feelObserver.state,dread:campaignDread.state,breachActive:breachNow});audio.update(run);if(run.events.length>50)run.events.splice(0,run.events.length-50);}
 // End-of-chapter summary, best-run record and optional goals (stored once per finished run).
 const summarised=new WeakSet();
 function showSummary(){
@@ -361,18 +432,19 @@ const photo=createPhotoMode({canvas,shell:$('shell'),name:'under-the-green',rend
  onZoom(direction){photoPose.fov=clamp(photoPose.fov+direction*4,24,85);photoView();},
  onMove(x,y,dt){const d=2.4*dt,next={x:photoPose.x+(Math.sin(photoPose.yaw)*y+Math.cos(photoPose.yaw)*x)*d,y:photoPose.y+(Math.cos(photoPose.yaw)*y-Math.sin(photoPose.yaw)*x)*d};if(solid(next,.25)||distance(next,run.player)>7)return;photoPose.x=next.x;photoPose.y=next.y;photoView();}});
 $('photo').onclick=()=>{if(run.mode==='paused'&&ready)photo.enter();};
-function draw(){if($('shell').dataset.reduced!==String(!!prefs.reduced))$('shell').dataset.reduced=String(!!prefs.reduced);if(world){world.setFeel(feelObserver.state);dirty=!world.draw(run,prefs,manual);if(!dirty){const contacts=world.drainJoeFootsteps();gratingCue.update(run,contacts);audio.footContacts(run,contacts);if(inputMethod==='gamepad'&&contacts.some(c=>distance(c,run.player)<5))rumble.pulse(firstPad(),{duration:60,strong:.22,weak:.08,kind:'joe-step'});}if(dirty&&!manual)presentationWake.request(Math.max(4,world.presentationDelay()));else presentationWake.cancel();}paint();}
-window.render_game_to_text=()=>JSON.stringify({...diagnostics(run),ready,opening:opening.snapshot(),inputMethod,touchRun:{toggle:feel.touchSprintToggle,active:touchRun.active},comfort:prefs,spatial:{...spatial,invertVertical:false},movementPreferences:{crouchToggle:feel.crouchToggle,sprintToggle:feel.sprintToggle},campaign:{...shared},graphics:world?.stats(),audio:audio.stats(),retryCheckpoint:retryCheckpoint(),dread:campaignDread.stats(),feel:{...feelObserver.state,quality:{choice:quality.choice,level:quality.level,autoSteps:quality.autoSteps},rumble:rumble.stats,photo:photo.active}});
+const feelPayload={tension:0,pulse:0,flash:0,missAt:-Infinity,useAt:-Infinity,closeCalls:0,breach:arrivalBreach.state};
+function draw(){if($('shell').dataset.reduced!==String(!!prefs.reduced))$('shell').dataset.reduced=String(!!prefs.reduced);if(world){Object.assign(feelPayload,feelObserver.state);feelPayload.breach=arrivalBreach.state;world.setFeel(feelPayload);dirty=!world.draw(run,prefs,manual);if(!dirty){const contacts=world.drainJoeFootsteps();gratingCue.update(run,contacts);audio.footContacts(run,contacts);if(inputMethod==='gamepad'&&contacts.some(c=>distance(c,run.player)<5))rumble.pulse(firstPad(),{duration:60,strong:.22,weak:.08,kind:'joe-step'});}if(dirty&&!manual)presentationWake.request(Math.max(4,world.presentationDelay()));else presentationWake.cancel();}paint();}
+window.render_game_to_text=()=>JSON.stringify({...diagnostics(run),ready,opening:opening.snapshot(),breach:arrivalBreach.stats(),inputMethod,touchRun:{toggle:feel.touchSprintToggle,active:touchRun.active},comfort:prefs,spatial:{...spatial,invertVertical:false},movementPreferences:{crouchToggle:feel.crouchToggle,sprintToggle:feel.sprintToggle},campaign:{...shared},graphics:world?.stats(),audio:audio.stats(),retryCheckpoint:retryCheckpoint(),dread:campaignDread.stats(),feel:{...feelObserver.state,quality:{choice:quality.choice,level:quality.level,autoSteps:quality.autoSteps},rumble:rumble.stats,photo:photo.active}});
 window.advanceTime=ms=>{manual=true;presentationWake.cancel();const n=Math.max(0,Math.ceil(ms/(1000/60)));for(let i=0;i<n;i++)update(1/60);draw();};
-if(test)window.__underGreen={get run(){return run;},set run(v){run=v;uiMode='';dirty=true;},render:draw,async whenPresented(){await world.whenPresented();},setInput(v){for(const k of v)keys.add(k);},inspectClearance:points=>world.inspectClearance(points),inspectCameraClearance:poses=>world.inspectCameraClearance(poses),inspectGateTravel:()=>world.inspectGateTravel(),inspectJoeGeometry:()=>world.inspectJoeGeometry(),inspectCastShadow:()=>world.inspectCastShadow(),inspectJoeFooting:()=>world.inspectJoeFooting(),inspectView:points=>world.inspectView(points),inspectOverhead:points=>world.inspectOverhead(points),enableTelemetry(){run.telemetry=createLocalTelemetry();return run.telemetry;},clearInput};
+if(test)window.__underGreen={get run(){return run;},set run(v){run=v;arrivalBreach.reset(v);uiMode='';dirty=true;},arrivalBreach,render:draw,async whenPresented(){await world.whenPresented();},setInput(v){for(const k of v)keys.add(k);},inspectClearance:points=>world.inspectClearance(points),inspectCameraClearance:poses=>world.inspectCameraClearance(poses),inspectGateTravel:()=>world.inspectGateTravel(),inspectJoeGeometry:()=>world.inspectJoeGeometry(),inspectCastShadow:()=>world.inspectCastShadow(),inspectJoeFooting:()=>world.inspectJoeFooting(),inspectView:points=>world.inspectView(points),inspectOverhead:points=>world.inspectOverhead(points),enableTelemetry(){run.telemetry=createLocalTelemetry();return run.telemetry;},clearInput};
 import {createMenuFrameGate} from './menu-frame-gate.js';
-const menuFrameDue=createMenuFrameGate();
-function frame(t){const rawDt=Math.min(.1,(t-last)/1000),dt=rawDt>.0152&&rawDt<.0182?1/60:rawDt;last=t;{const moving=drainTransitions.observe(run,performance.now(),prefs.reduced);if(transitionMoving&&!moving&&run.mode==='caught'&&!document.querySelector('dialog[open]'))$('primary').focus({preventScroll:true});if(moving||transitionMoving)dirty=true;transitionMoving=moving;}if(!manual&&(ready||opening.snapshot().active)&&menuFrameDue(t,ready&&live())){if(ready)world.poll(live());if(ready&&live()){accumulator+=dt;while(accumulator>=1/60-1e-6){update(1/60);accumulator=Math.max(0,accumulator-1/60);}draw();quality.frame(rawDt*1000);}else{accumulator=0;const previous=inputMethod;input(.05);if(inputMethod!==previous)dirty=true;if(ready&&dirty&&run.mode!=='intro')draw();}}requestAnimationFrame(frame);}
+const menuFrameDue=createMenuFrameGate();let wasLive=false;
+function frame(t){const nowLive=ready&&live(),justEnteredLive=nowLive&&!wasLive;wasLive=nowLive;const rawDt=justEnteredLive?1/60:Math.min(.05,(t-last)/1000),dt=rawDt>.0152&&rawDt<.0182?1/60:rawDt;last=t;{const moving=drainTransitions.observe(run,performance.now(),prefs.reduced);if(transitionMoving&&!moving&&run.mode==='caught'&&!document.querySelector('dialog[open]'))$('primary').focus({preventScroll:true});if(moving||transitionMoving)dirty=true;transitionMoving=moving;}if(!manual&&(ready||opening.snapshot().active)&&menuFrameDue(t,nowLive)){if(ready)world.poll(live());if(nowLive){accumulator+=dt;while(accumulator>=1/60-1e-6){update(1/60);accumulator=Math.max(0,accumulator-1/60);}draw();if(!justEnteredLive)quality.frame(rawDt*1000);}else{accumulator=0;const previous=inputMethod;input(.05);if(inputMethod!==previous)dirty=true;if(ready&&dirty&&run.mode!=='intro')draw();}}requestAnimationFrame(frame);}
 opening.preloadFirst();requestAnimationFrame(frame);if(!opening.shouldSkip())showIntro(false);// Real stage progress: each stage reports as it starts; the bar never runs on a timer.
 const LOADING_STAGES=['Preparing wet stone','Preparing Joe','Preparing the underground pursuit','Warming the underground course'],LOADING_AT=[.12,.58,.7,.78];
 const captureBuffer=test&&!new URLSearchParams(location.search).has('live');
-world=await createUnderGreenScene(canvas,m=>{text('loading',m);const stage=LOADING_STAGES.findIndex(name=>m.startsWith(name));if(stage>=0){$('loading-bar').value=LOADING_AT[stage];window.RCChapterLaunch?.progress?.(LOADING_AT[stage]);}},{captureBuffer,initialRun:run,reduced:prefs.reduced,filmGrain:shared.filmGrain!==false});
-world.setQuality(quality.preset);$('loading-bar').value=.95;window.RCChapterLaunch?.progress?.(.95);
+world=await createUnderGreenScene(canvas,(m,frac)=>{text('loading',m);const stage=LOADING_STAGES.findIndex(name=>m.startsWith(name)),val=Number.isFinite(frac)?frac:(stage>=0?LOADING_AT[stage]:null);if(val!==null){$('loading-bar').value=val;window.RCChapterLaunch?.progress?.(val);}},{captureBuffer,initialRun:run,reduced:prefs.reduced,filmGrain:shared.filmGrain!==false});
+world.setBreach?.(arrivalBreach);world.setQuality(quality.preset);$('loading-bar').value=.95;window.RCChapterLaunch?.progress?.(.95);
 // Driver pipelines may defer work until the first real raster. Keep simulation
 // and Begin chapter gated until that frame has actually completed as well.
 world.draw(run,prefs,true);await world.whenPresented();

@@ -1,4 +1,4 @@
-import {RIG_WHEELS,rigWheelAngle} from './final-cut-rig.js?v=20261201-review';
+import {RIG_WHEELS,rigWheelAngle} from './final-cut-rig.js?v=20261204-transitions';
 import {GROUND_SLABS} from './final-cut-ground-layout.js';
 import {SWALE} from './final-cut-course.js';
 
@@ -34,7 +34,7 @@ export function advanceWheelFilm(r,strides,dt){
  RIG_WHEELS.forEach((w,k)=>{
   const surface=wheelSurface(wheelCenter(r.rig,w),r.water),distance=Math.abs(strides[k]),f=film[k];
   const collect=1-Math.exp(-distance*.14),shed=Math.exp(-distance*.012);
-  for(const key of ['mud','dust','grass']){const target=key==='mud'?(surface.material==='mud'?1:0):key==='dust'?(surface.material==='gravel'?.7:0):(['grass','stripe','rough'].includes(surface.material)?.5:0);f[key]=clamp(f[key]*shed+(target-f[key])*collect);}
+  for(const key of ['mud','dust','grass']){const target=key==='mud'?(surface.material==='mud'?1:0):key==='dust'?(surface.material==='gravel'?.7:0):(['grass','stripe','rough'].includes(surface.material)?.5:0);f[key]=clamp(target>0?f[key]+(target-f[key])*collect:f[key]*shed);}
   f.wet=clamp(surface.wet?f.wet+(surface.wet-f.wet)*(1-Math.exp(-dt*3)):f.wet*Math.exp(-dt*.045));
  });owner.wheelFilm=film;
 }

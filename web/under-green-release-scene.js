@@ -5,7 +5,8 @@ import {mergeIndexedGeometries} from './indexed-geometry.js';
 // These are mechanical readings of the existing gate, not another closure clock.
 export function keeperReleasePose(run){
  const travel=Math.max(0,Math.min(1,run.gate||0));
- return {travel,button:Math.min(1,travel/.12),latch:travel===1?1:Math.max(0,(travel-.9)/.1),secured:run.finished===true};
+ const unbolt=run.closing||run.finished||travel>0?1:run.work?.id==='gate'&&run.work.duration>0?Math.max(0,Math.min(1,run.work.progress/run.work.duration)):Math.min(2,run.stationBeats?.gate||0)/3*.88;
+ return {travel,button:Math.max(unbolt*.85,Math.min(1,travel/.12)),latch:travel===1?1:unbolt>0&&travel===0?unbolt*.72:Math.max(unbolt*.72,(travel-.9)/.1),secured:run.finished===true};
 }
 
 export function createKeeperRelease({scene,box,put,cyl,materials}){

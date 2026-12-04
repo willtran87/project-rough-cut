@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three/three.module.js';
 import {REFUGES,WALLS,SECTORS,inside,isCut} from './final-cut-course.js';
 import {OVERLOOK} from './final-cut-arrival-layout.js';
-import {RIG_HEADLAMPS,RIG_BANK,CUT_HALF_WIDTH} from './final-cut-rig.js?v=20261201-review';
+import {RIG_HEADLAMPS,RIG_BANK,CUT_HALF_WIDTH} from './final-cut-rig.js?v=20261204-transitions';
 import {headlampOrigin} from './final-cut-lamps.js';
 import {searchlightPan} from './final-cut-lighting.js';
 
@@ -20,14 +20,17 @@ export const REFUGE_WASHES=REFUGES.flatMap(s=>{
  if(tall('west'))row(s.x-s.w/2-.35,-s.y,-1,0,s.d);if(tall('back'))row(s.x,-s.y+s.d/2+.35,0,1,s.w,2.2);if(tall('front'))row(s.x,-s.y-s.d/2-.35,0,-1,s.w);
  return out;
 });
-const SEARCHLIGHTS=[{x:-41,y:113,lean:.34,phase:0},{x:45,y:109,lean:-.3,phase:2.1}];
+// The first pair rakes the sky beyond the road. The second pair is laid low so
+// its beams cross above the fairway itself: scenery only, no light or sight rule.
+const SEARCHLIGHTS=[{x:-41,y:113,lean:.34,phase:0},{x:45,y:109,lean:-.3,phase:2.1},{x:-33,y:112,lean:-.42,phase:4.0,tilt:1.08,swing:.5,gain:.8},{x:36,y:111,lean:.46,phase:.9,tilt:1.02,swing:.5,gain:.8}];
+const WASH_LEVELS=[1,.36,.7,.22,.86,.48];
 const EXHAUSTS=[[-1.3,3.2,2.05],[1.3,3.2,2.05]];
 const PUFFS=28,DUST=16,SPRAY=160;
 
 // gain: floodlight weight, constant weight, floodlight bank (-1 for none).
 const bankLevel='float bankLevel(float bank,vec4 banks){return bank<-.5?1.:dot(banks,step(abs(vec4(0.,1.,2.,3.)-bank),vec4(.5)));}';
 const beamVertex=`attribute float along;attribute vec3 tint;attribute vec3 gain;varying float vAlong;varying vec3 vTint;varying vec3 vNormal;varying vec3 vView;varying vec3 vWorld;uniform float wash;uniform vec4 banks;${bankLevel}
-void main(){vAlong=along;vTint=tint*(gain.x*wash*bankLevel(gain.z,banks)+gain.y);vec4 world=modelMatrix*vec4(position,1.);vWorld=world.xyz;vec4 mv=viewMatrix*world;vView=-mv.xyz;vNormal=normalMatrix*normal;gl_Position=projectionMatrix*mv;}`;
+void main(){vAlong=along;vTint=tint*(gain.x*wash*bankLevel(gain.z,banks)+gain.y);if(max(vTint.r,max(vTint.g,vTint.b))<.0004){gl_Position=vec4(2.,2.,2.,1.);return;}vec4 world=modelMatrix*vec4(position,1.);vWorld=world.xyz;vec4 mv=viewMatrix*world;vView=-mv.xyz;vNormal=normalMatrix*normal;gl_Position=projectionMatrix*mv;}`;
 const beamFragment=`varying float vAlong;varying vec3 vTint;varying vec3 vNormal;varying vec3 vView;varying vec3 vWorld;uniform float time;
 void main(){float range=length(vView),rim=clamp(abs(dot(normalize(vNormal),vView/max(range,.001))),0.,1.);
  // Lateral UV/radial feathering, pixel-stepped mist grain & distance falloff anchored at the aperture.
@@ -49,8 +52,8 @@ void main(){float d=length(vUv);if(d>=1.)discard;float a=pow(1.-d,vPower);
  gl_FragColor=vTint.a>0.?vec4(vTint.rgb*vTint.a*a,vTint.a*a):vec4(vTint.rgb*a,0.);}`;
 const skyVertex=`varying vec3 vWorld;void main(){vec4 world=modelMatrix*vec4(position,1.);vWorld=world.xyz;gl_Position=projectionMatrix*viewMatrix*world;}`;
 const skyFragment=`varying vec3 vWorld;uniform float wash;uniform float time;uniform float dawn;
-void main(){vec3 ray=vWorld-cameraPosition;float h=ray.y/length(ray.xz),e=max(h,0.),land=smoothstep(-.07,0.,h);vec2 az=normalize(ray.xz);
- float north=pow(max(0.,dot(az,vec2(0.,-1.))),2.),drift=.9+.1*sin(az.x*5.+time*.05)*sin(az.y*7.-time*.04);
+void main(){if(vWorld.y<=0.)discard;vec3 ray=vWorld-cameraPosition;float h=ray.y/max(length(ray.xz),.001);if(h<=-.07||h>=.48)discard;float e=max(h,0.),land=smoothstep(-.07,0.,h);vec2 az=normalize(ray.xz);
+ float nz=max(0.,-az.y),north=nz*nz,drift=.9+.1*sin(az.x*5.+time*.05)*sin(az.y*7.-time*.04);
  vec3 cold=vec3(.03,.075,.105)*(.55+.45*wash)*exp(-e*7.);
  vec3 stadium=vec3(.17,.185,.13)*wash*exp(-e*4.2);
  vec3 town=vec3(.3,.18,.08)*north*(.3+.3*wash)*exp(-e*12.);
@@ -102,13 +105,13 @@ export function createFinalCutAtmosphere(scene,body,{clippingGeometry,clippingMa
   if(!lite||i>1){
    const dx=m.aim.x-m.x,dz=-m.aim.y-(-m.y),horiz=Math.max(.01,Math.hypot(dx,dz)),ux=dx/horiz,uz=dz/horiz;
    const apex=[m.x+ux*.24,10.26,-m.y+uz*.24];
-   cones.add(apex,[m.aim.x,0,-m.aim.y],Math.hypot(dx,m.aim.y-m.y,10.26)*.32,flood,[.46,0,i],lite?16:32,lite?5:8,[.88,.42]);
+   cones.add(apex,[m.aim.x,0,-m.aim.y],Math.hypot(dx,m.aim.y-m.y,10.26)*.32,flood,[.66,0,i],lite?16:32,lite?5:8,[.88,.42]);
   }
  });
  for(const s of REFUGES){const x=s.x+s.w/2+.23;cones.add([x,2.19,-s.y],[x+.35,0,-s.y],1.5,warm,[0,.3],20,4);}
  const shafts=place(new THREE.Mesh(keep(cones.build()),keep(additive(beamVertex,beamFragment,{time,wash,banks}))),'FinalCutLightShafts',20);scene.add(shafts);
  // Two slow searchlights stand beyond the public road end of the hole.
- const searchlights=(lite?[]:SEARCHLIGHTS).map(spec=>{const c=coneBuilder();c.add([0,0,0],[0,120,0],5.5,[.5,.56,.5],[.2,0],20,8);const m=new THREE.Mesh(keep(c.build()),shafts.material);m.name='FinalCutSearchlight';m.frustumCulled=false;m.renderOrder=19;m.position.set(spec.x,1.5,-spec.y);m.rotation.order='ZXY';scene.add(m);return {mesh:m,spec};});
+ const searchlights=(lite?[]:SEARCHLIGHTS).map(spec=>{const c=coneBuilder();c.add([0,0,0],[0,120,0],5.5,[.5,.56,.5],[.2*(spec.gain||1),0],20,8);const m=new THREE.Mesh(keep(c.build()),shafts.material);m.name='FinalCutSearchlight';m.frustumCulled=false;m.renderOrder=19;m.position.set(spec.x,1.5,-spec.y);m.rotation.order='ZXY';scene.add(m);return {mesh:m,spec};});
  // Rig work lights: the cones ride the body, so they roll and sink with it.
  const head=coneBuilder();
  for(const spec of RIG_HEADLAMPS){const o=headlampOrigin(spec);head.add(o,[spec.side*1.5,.25,o[2]-17],5.2,[1,.86,.6],[.36,0],24,6);}
@@ -116,10 +119,15 @@ export function createFinalCutAtmosphere(scene,body,{clippingGeometry,clippingMa
  // Light pools: floodlit turf under each shaft, lamplight on each refuge apron.
  const discs={position:[],disc:[],tint:[],gain:[],index:[]};
  function pool(x,z,rx,rz,color,weights,turn=0){const first=discs.position.length/3,cs=Math.cos(turn),sn=Math.sin(turn);for(const [a,b]of [[-1,-1],[1,-1],[1,1],[-1,1]]){discs.position.push(x+a*rx*cs-b*rz*sn,.07,z+a*rx*sn+b*rz*cs);discs.disc.push(a,b);discs.tint.push(...color);discs.gain.push(weights[0],weights[1],weights[2]??-1);}discs.index.push(first,first+2,first+1,first,first+3,first+2);}
- FLOOD_MASTS.forEach((m,i)=>pool(m.aim.x,-m.aim.y,13,9,flood,[.2,0,i],Math.atan2(-(m.aim.y-m.y),m.aim.x-m.x)));
+ // Each bank throws a long outer wash and a hotter, warmer core where it lands.
+ FLOOD_MASTS.forEach((m,i)=>{const turn=Math.atan2(-(m.aim.y-m.y),m.aim.x-m.x);pool(m.aim.x,-m.aim.y,15,10,flood,[.25,0,i],turn);pool(m.aim.x,-m.aim.y,7.5,4.6,[.74,.70,.48],[.26,0,i],turn);});
+ // Warm lantern light spilling through the exit gate onto the walk.
+ pool(0,-93.2,4.2,5.2,warm,[0,.22]);
  for(const s of REFUGES)pool(s.x+s.w/2+.9,-s.y,3.1,3.4,warm,[0,.2]);
- for(const w of REFUGE_WASHES){const first=discs.position.length/3,x=w.x+w.nx*.045,z=w.z+w.nz*.045;for(const [a,b]of [[-1,0],[1,0],[1,1],[-1,1]]){discs.position.push(x-w.nz*a*1.7,2.5-b*2.45,z+w.nx*a*1.7);discs.disc.push(a,b);discs.tint.push(...warm);discs.gain.push(0,.5,-1);}discs.index.push(first,first+2,first+1,first,first+3,first+2);
-  pool(w.x+w.nx*1.1,w.z+w.nz*1.1,w.nx?1.5:2,w.nx?2:1.5,warm,[0,.12]);}
+ // Old fittings: no two wash a wall alike. One burns hot, the next is half
+ // spent, so each long wall carries a falling rhythm of light instead of a band.
+ REFUGE_WASHES.forEach((w,wi)=>{const level=WASH_LEVELS[wi%WASH_LEVELS.length],first=discs.position.length/3,x=w.x+w.nx*.045,z=w.z+w.nz*.045,reach=1.3+level*.75;for(const [a,b]of [[-1,0],[1,0],[1,1],[-1,1]]){discs.position.push(x-w.nz*a*reach,2.5-b*2.45,z+w.nx*a*reach);discs.disc.push(a,b);discs.tint.push(warm[0],warm[1]*(.9+.14*level),warm[2]*(.75+.4*level));discs.gain.push(0,.74*level,-1);}discs.index.push(first,first+2,first+1,first,first+3,first+2);
+  pool(w.x+w.nx*1.1,w.z+w.nz*1.1,w.nx?1.5:2,w.nx?2:1.5,warm,[0,.17*level]);});
  const poolGeometry=keep(new THREE.BufferGeometry());poolGeometry.setAttribute('position',new THREE.Float32BufferAttribute(discs.position,3));poolGeometry.setAttribute('disc',new THREE.Float32BufferAttribute(discs.disc,2));poolGeometry.setAttribute('tint',new THREE.Float32BufferAttribute(discs.tint,3));poolGeometry.setAttribute('gain',new THREE.Float32BufferAttribute(discs.gain,3));poolGeometry.setIndex(discs.index);
  const pools=place(new THREE.Mesh(poolGeometry,keep(additive(poolVertex,poolFragment,{wash,banks},{polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}))),'FinalCutLightPools',5);scene.add(pools);
  // Low horizon haze: a cold night band, floodlit air and the town to the north.
@@ -143,11 +151,11 @@ export function createFinalCutAtmosphere(scene,body,{clippingGeometry,clippingMa
  FLOOD_MASTS.forEach((m,i)=>{const dx=m.aim.x-m.x,dz=-m.aim.y-(-m.y),h=Math.max(.01,Math.hypot(dx,dz));glow(m.x+dx/h*.28,10.26,-m.y+dz/h*.28,6.2,[.5,.47,.34],1.85,3.1,.45,i+1);});
  for(const dx of [-2.6,0,2.6])glow(OVERLOOK_SIGN.x+dx,OVERLOOK_SIGN.height+.5,OVERLOOK_SIGN.z+.33,1.7,[.5,.38,.2],1.5,2.2,.25);
  for(const s of REFUGES){glow(s.x+s.w/2+.23,2.2,-s.y,2.2,[.5,.34,.16]);glow(s.x,2.42,-s.y,2.6,[.42,.28,.13]);}
- for(const w of REFUGE_WASHES)glow(w.x+w.nx*.12,2.52,w.z+w.nz*.12,.95,[.42,.3,.15],1,2.2,.15);
+ REFUGE_WASHES.forEach((w,wi)=>{const level=.35+.65*WASH_LEVELS[wi%WASH_LEVELS.length];glow(w.x+w.nx*.12,2.52,w.z+w.nz*.12,.95,[.42*level,.3*level,.15*level],1,2.2,.15);});
  glow(-8,8.1,-4,2.6,[.46,.38,.24]);
  // Warm coach-lantern halos atop the mossy stone Exit Gate piers at y=94.
- glow(-2.62,3.62,-94,2.8,[.52,.38,.18],1.35,2.3,.25);
- glow(2.62,3.62,-94,2.8,[.52,.38,.18],1.35,2.3,.25);
+ // A tight bright core inside a wide, soft halo: lamplight hanging in mist.
+ for(const gx of [-2.62,2.62]){glow(gx,3.62,-94,2.8,[.52,.38,.18],1.35,2.3,.25);glow(gx,3.5,-94,7.4,[.20,.135,.06],1.15,1.7,.2);}
  const headGlow=RIG_HEADLAMPS.map(spec=>({spec,slot:glow(0,0,0,0,[.62,.52,.34],1.5,2.6,.45)}));
  const fixed=glows.length,total=fixed+PUFFS+DUST,spot=new Float32Array(total*4),tint=new Float32Array(total*4),form=new Float32Array(total*3);
  glows.forEach((g,i)=>{spot.set([g.x,g.y,g.z,g.size],i*4);tint.set([g.color[0],g.color[1],g.color[2],0],i*4);form.set([g.stretch,g.power,g.push],i*3);});
@@ -172,7 +180,7 @@ export function createFinalCutAtmosphere(scene,body,{clippingGeometry,clippingMa
   last=clock;time.value=clock;wash.value=courseWash;beam.value=lampBeam;calm.value=lite?0:reduced?.25:1;dawn.value=firstLight;
   if(bankLevels)banks.value.fromArray(bankLevels);else banks.value.set(1,1,1,1);haze.value=courseWash*(banks.value.x+banks.value.y+banks.value.z+banks.value.w)/4;
   sky.position.set(camera.position.x,camera.position.y+20,camera.position.z);
-  for(const {mesh,spec}of searchlights)mesh.rotation.set(.4+Math.sin(clock*.11+spec.phase)*.24,0,spec.lean+Math.sin(clock*.083+spec.phase*1.7)*.34);
+  for(const {mesh,spec}of searchlights)mesh.rotation.set((spec.tilt||.4)+Math.sin(clock*.11+spec.phase)*.24*(spec.swing||1),0,spec.lean+Math.sin(clock*.083+spec.phase*1.7)*.34*(spec.swing||1));
   for(let i=0;i<fixed;i++)if(glows[i].lit){const level=courseWash*banks.value.getComponent(glows[i].lit-1);tint[i*4+3]=0;tint[i*4]=glows[i].color[0]*level;tint[i*4+1]=glows[i].color[1]*level;tint[i*4+2]=glows[i].color[2]*level;}
   const sink=body.position.y;
   headBeams.rotation.y=-searchlightPan(r);
@@ -210,8 +218,8 @@ export function createFinalCutAtmosphere(scene,body,{clippingGeometry,clippingMa
    const k=(fixed+i)*4,t=Math.min(1,puffs.age[i]/puffs.life[i]);
    if(t<1){puffs.age[i]+=dt;puffs.px[i]+=puffs.vx[i]*dt;puffs.py[i]+=puffs.vy[i]*dt;puffs.pz[i]+=puffs.vz[i]*dt;puffs.vy[i]*=1-.5*dt;}
    const dark=r.won&&r.ending.age<9?.42:1,grey=(.46+.14*puffs.seed[i])*shade*dark;
-   spot[k]=puffs.px[i];spot[k+1]=puffs.py[i];spot[k+2]=puffs.pz[i];spot[k+3]=t<1?.35+t*(1.9+puffs.seed[i]):0;
-   tint[k]=grey;tint[k+1]=grey*1.03;tint[k+2]=grey*.98;tint[k+3]=t<1?(r.won?.7:.58)*Math.sin(Math.PI*Math.sqrt(t))*(1-t):0;
+   spot[k]=puffs.px[i];spot[k+1]=puffs.py[i];spot[k+2]=puffs.pz[i];spot[k+3]=t<1?.42+t*(2.5+puffs.seed[i]):0;
+   tint[k]=grey;tint[k+1]=grey*1.03;tint[k+2]=grey*.98;tint[k+3]=t<1?(r.won?.7:.66)*Math.sin(Math.PI*Math.sqrt(t))*(1-t):0;
   }
   for(let i=0;i<DUST;i++){
    const k=(fixed+PUFFS+i)*4,t=Math.min(1,dust.age[i]/dust.life[i]);
