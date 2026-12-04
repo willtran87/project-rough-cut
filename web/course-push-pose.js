@@ -28,17 +28,22 @@ export function createCoursePushPose(root,bones){
     if(!available)return;
     if(lastTime!==null&&frame.time<lastTime){lean=0;yaw=0;roll=0;turnVel=0;lastHeading=null;}
     lastTime=frame.time;
-    const heading=frame.joe.effectHeading||0;
+    const j=frame.joe;
+    const heading=j?.effectHeading||0;
     if(elapsed>0){
       const dh=lastHeading===null?0:Math.atan2(Math.sin(heading-lastHeading),Math.cos(heading-lastHeading));
       lastHeading=heading;
       const rawTurn=THREE.MathUtils.clamp(dh/elapsed,-2.8,2.8);
       turnVel=THREE.MathUtils.lerp(turnVel,frame.reducedMotion?0:rawTurn,1-Math.exp(-elapsed*8));
       const phase=frame.closeEscape?.phase;
-      const targetLean=phase==='warning'?.12:phase==='push'?.23:phase==='recovery'?-.025:frame.joe.mode==='chase'?.052:frame.inspecting?.032:0;
-      const searchYaw=frame.reducedMotion?0:frame.inspecting?Math.sin(frame.time*1.8)*.052:frame.joe.mode==='search'?Math.sin(frame.time*.8)*.095:0;
-      const targetYaw=searchYaw+turnVel*.042;
-      const targetRoll=-turnVel*.028*THREE.MathUtils.clamp((frame.joe.effectSpeed||0)/3,0,1);
+      const wave=frame.reducedMotion||!j?0:1;
+      const strideFactor=THREE.MathUtils.clamp((j?.effectSpeed||0)/3.2,0,1)*wave;
+      const stepAngle=((j?.walkMeters||0)/.82)*Math.PI*2;
+      const breath=wave*(Math.sin(frame.time*(j?.mode==='chase'?3.1:1.7))*.011);
+      const targetLean=(phase==='warning'?.12:phase==='push'?.23:phase==='recovery'?-.025:j?.mode==='chase'?.055:frame.inspecting?.032:0)+breath+.016*Math.cos(stepAngle*2)*strideFactor;
+      const searchYaw=frame.reducedMotion?0:frame.inspecting?Math.sin(frame.time*1.8)*.052:j?.mode==='search'?Math.sin(frame.time*.8)*.095:0;
+      const targetYaw=searchYaw+turnVel*.044+.030*Math.cos(stepAngle)*strideFactor;
+      const targetRoll=-turnVel*.030*THREE.MathUtils.clamp((j?.effectSpeed||0)/3,0,1)+.022*Math.sin(stepAngle)*strideFactor;
       const ease=1-Math.exp(-elapsed*10);
       lean=THREE.MathUtils.lerp(lean,targetLean,ease);
       yaw=THREE.MathUtils.lerp(yaw,targetYaw,ease);
@@ -62,7 +67,10 @@ export function createCoursePushPose(root,bones){
     rotateWorld(chest,new THREE.Vector3(0,0,1),roll*.55,rotation);
     arms.forEach((arm,i)=>{
       const side=Math.sign(root.worldToLocal(grips[i].position.clone()).x);
-      const pole=new THREE.Vector3(side*.8,-.4,.6).applyQuaternion(rotation);
+      const wave=frame.reducedMotion||!j?0:1;
+      const elbowBreath=wave*Math.sin(frame.time*1.7+i*.8)*.03;
+      const elbowSwing=THREE.MathUtils.clamp((j?.effectSpeed||0)/3.2,0,1)*wave*Math.sin(((j?.walkMeters||0)/.82)*Math.PI*2+(i===0?0:Math.PI))*.045;
+      const pole=new THREE.Vector3(side*(.74+elbowBreath),-.44-.03*Math.abs(elbowSwing),.58+elbowSwing).applyQuaternion(rotation);
       state.gripError=Math.max(state.gripError,solveTwoBoneGrip(arm.upper,arm.lower,arm.hand,grips[i].position,pole,grips[i].rotation));
     });
   }

@@ -9,6 +9,7 @@ const profiles={
  'gallery-deep': [0x91aaa6,.82,'cold distant service'],
  'gallery-turn': [0xd7b17f,.94,'warm turn'],
  'north-return': [0x98afa8,.86,'cold return'],
+ 'headworks-vault': [0xdfba88,1.04,'warm headworks valve focal point'],
  'bunker-north': [0xd2b38a,.88,'warm retaining face'],
  'bunker-records': [0xdfbd91,1,'warm records approach'],
  'pump-work': [0xe4bd8c,1.08,'warm machinery focal point'],

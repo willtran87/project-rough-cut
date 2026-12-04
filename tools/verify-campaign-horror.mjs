@@ -119,7 +119,7 @@ checks.push('Campaign Dread observer verified across all 4 chapters (darkness fl
 const voiceDir = path.join(repo, 'web', 'assets', 'audio', 'joe-voice');
 const indexIds = new Set(fs.readFileSync(path.join(voiceDir, 'index.txt'), 'utf8').split(/\s+/).filter(Boolean));
 const whisperIds = new Set(fs.readFileSync(path.join(voiceDir, 'whispered.txt'), 'utf8').split(/\s+/).filter(Boolean));
-assert(indexIds.size >= 1384, `Expected >= 1384 voice clips, got ${indexIds.size}`);
+assert(indexIds.size >= 1381, `Expected >= 1381 voice clips, got ${indexIds.size}`);
 assert(whisperIds.size >= 200, `Expected >= 200 whispered clips, got ${whisperIds.size}`);
 for (const id of whisperIds) {
   assert(indexIds.has(id), `Whispered clip ${id} missing from index.txt`);

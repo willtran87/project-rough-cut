@@ -11,7 +11,7 @@ export const DISTANT_ESTATE_SITES=Object.freeze([
 ]);
 
 export function buildDistantEstateGeometry(){
- const batches={stone:[],wood:[],roof:[],lamp:[]},sites=[],lamps=[];let pieces=0;
+ const batches={stone:[],wood:[],roof:[],lamp:[],glow:[]},sites=[],lamps=[];let pieces=0;
  const light=new THREE.Vector3(-.4,.8,.3).normalize(),normal=new THREE.Vector3();
  for(const site of DISTANT_ESTATE_SITES){
   const root=new THREE.Object3D();root.position.set(site.x,site.y,site.z);root.rotation.y=site.yaw;root.updateMatrix();let count=0;
@@ -36,6 +36,11 @@ export function buildDistantEstateGeometry(){
   // penetrates the foundation so no hovering slab is visible through branches.
   const hill=new THREE.SphereGeometry(1,18,8);hill.scale(38,18,32);put('stone',hill,0,-16,0,0x30414b);
   if(site.kind==='tower'){
+   // Moonlit haze hangs behind the tank so its silhouette reads at range.
+   // Additive and black at the rim: no card edge, whatever lies behind it.
+   {const g=new THREE.RingGeometry(.001,1,28,6),unit=g.attributes.position.clone(),colors=new Float32Array(unit.count*3);
+    for(let i=0;i<unit.count;i++){const f=Math.max(0,1-Math.hypot(unit.getX(i),unit.getY(i)))**2;colors.set([.10*f,.145*f,.19*f],i*3);}
+    g.setAttribute('color',new THREE.BufferAttribute(colors,3));g.scale(26,30,1);g.rotateY(Math.PI/2);g.translate(site.x-16,site.y+17,site.z);batches.glow.push(g);pieces++;}
    box('stone',0,-.5,0,13,3,12,0x46575c);
    for(const x of [-4,4])for(const z of [-4,4])beam(x,0,z,x,17,z,.65);
    for(const z of [-4,4]){beam(-4,2,z,4,15,z,.34);beam(4,2,z,-4,15,z,.34);}
@@ -78,8 +83,8 @@ export function createDistantEstateStructures(){
  const built=buildDistantEstateGeometry(),group=new THREE.Group();group.name='distant-estate-structures';
  const crops={stone:[1024,0,512,512],wood:[0,0,512,512],roof:[512,512,512,512]};
  for(const[kind,g]of Object.entries(built.geometry)){
-  const map=kind==='lamp'?null:Art.texture('rough-cut-architecture-surfaces-v1',crops[kind],null,true);
-  const m=new THREE.MeshBasicMaterial({map,vertexColors:true,fog:false}),mesh=new THREE.Mesh(g,m);mesh.name='distant-estate-'+kind;group.add(mesh);
+  const map=kind==='lamp'||kind==='glow'?null:Art.texture('rough-cut-architecture-surfaces-v1',crops[kind],null,true);
+  const m=kind==='glow'?new THREE.MeshBasicMaterial({vertexColors:true,fog:false,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}):new THREE.MeshBasicMaterial({map,vertexColors:true,fog:false}),mesh=new THREE.Mesh(g,m);mesh.name='distant-estate-'+kind;group.add(mesh);
  }
  return {group,stats:()=>({sites:built.sites,lamps:built.lamps,pieces:built.pieces,batches:group.children.length,triangles:Object.values(built.geometry).reduce((sum,g)=>sum+g.index.count/3,0)})};
 }

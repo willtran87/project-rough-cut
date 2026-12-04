@@ -9,5 +9,18 @@
   {"id":"mired-first","text":"A drainage defect. I'll log it.","priority":95,"window":4,"essential":true},
   {"id":"mired-second","text":"You are damaging company property.","priority":96,"window":4,"essential":true},
   {"id":"blackout","text":"Lighting is a safety item.","priority":38,"window":5,"essential":false},
-  {"id":"fence","text":"We'll finish this review on Monday.","priority":99,"window":30,"essential":true}
+  {"id":"fence","text":"We'll finish this review on Monday.","priority":99,"window":30,"essential":true},
+  {"id":"taunt-1","text":"Let's circle back on your survival. Offline.","priority":20,"window":4,"essential":true},
+  {"id":"taunt-2","text":"Per my last email, the rough is out of scope.","priority":20,"window":4,"essential":true},
+  {"id":"taunt-3","text":"I am going to need you to stay inside the mowing lines.","priority":20,"window":4,"essential":true},
+  {"id":"taunt-4","text":"Bentgrass does not file complaints. Be more like bentgrass.","priority":20,"window":4,"essential":true},
+  {"id":"taunt-5","text":"This project has one blocker. It is you.","priority":20,"window":4,"essential":true},
+  {"id":"taunt-6","text":"Let's take this to the fairway and align on next steps.","priority":20,"window":4,"essential":true},
+  {"id":"taunt-7","text":"Quick sync. You are trespassing on my deliverables.","priority":20,"window":4,"essential":true},
+  {"id":"taunt-8","text":"Thatch, aerate, escalate. That is the roadmap.","priority":20,"window":4,"essential":true},
+  {"id":"taunt-9","text":"I have a hard stop at dawn. So do you.","priority":20,"window":4,"essential":true},
+  {"id":"taunt-10","text":"Your throwing arm is not on the project plan.","priority":20,"window":4,"essential":true},
+  {"id":"struck-1","text":"That was not an approved change request.","priority":97,"window":3,"essential":true},
+  {"id":"struck-2","text":"I am logging that as scope creep.","priority":98,"window":3,"essential":true},
+  {"id":"struck-3","text":"Mark the ticket. Closed.","priority":99,"window":3,"essential":true}
 ]

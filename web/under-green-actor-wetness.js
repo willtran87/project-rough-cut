@@ -1,5 +1,5 @@
 import {WATERS,waterState,inWater} from './under-green-course.js';
-import {floodState} from './under-green-flood.js';
+import {floodFor} from './under-green-flood.js';
 import {waterContactHeight} from './under-green-water-contacts.js';
 
 // Presentation history only. Current immersion shares the actual channel,
@@ -13,7 +13,7 @@ export function createActorWetness(){
    const dt=Math.max(0,r.time-lastTime);lastTime=r.time;
    if(!fresh&&dt===0)return;
    if(!['playing','aftermath'].includes(r.mode)||r.joe.phase==='absent')return;
-   const states=WATERS.map(w=>waterState(w,r.time,r.bypass,r.bypassAt)),flood=floodState(r.elapsed||0).depth;
+   const states=WATERS.map(w=>waterState(w,r.time,r.bypass,r.bypassAt)),flood=floodFor(r).depth;
    feet.forEach((foot,i)=>{
     foot.fade=Math.max(0,foot.fade-dt/45);const p=contacts[i],height=p?waterContactHeight(p,WATERS,states,flood):null;
     foot.current=height!==null&&p.height<height+.02?height:-1;

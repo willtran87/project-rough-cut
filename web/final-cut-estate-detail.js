@@ -1,4 +1,4 @@
-import {REFUGE_ARCHITECTURE} from './final-cut-architecture-layout.js';
+import {REFUGE_ARCHITECTURE,BUNKER_HATCH} from './final-cut-architecture-layout.js';
 import * as THREE from './vendor/three/three.module.js';
 import {REFUGES,WALLS,REFUGE_TIMBER_POSTS} from './final-cut-course.js';
 import {ROUTE_WALLS} from './final-cut-route-layout.js';
@@ -119,7 +119,25 @@ export function buildFinalCutEstateDetail({box,cyl,mesh,unit,cylinder,sign}){
    const along=length*fraction;
    mesh('metal',cylinder,s.x+side*along*Math.cos(slope),3.12+rise-along*Math.sin(slope)+.14,z,.018,.025,.018,null,0,0,-side*slope);pieces++;
   }
-  for(const w of WALLS.filter(w=>w.id.startsWith(s.id)&&!ROUTE_WALLS.includes(w)))masonry.build(w,{course:style.stoneCourse,length:style.stoneLength,stone:s.id==='pump'?'ashlarDark':s.id==='pavilion'?'ashlarWarm':'ashlar',accent:'ashlar'});
+  // The Stone Bunker is coursed rubble: small unequal stones in three tones, moss
+  // thinning up the wall, and one recessed plant-room hatch in its long south face.
+  for(const w of WALLS.filter(w=>w.id.startsWith(s.id)&&!ROUTE_WALLS.includes(w)))masonry.build(w,s.id==='bunker'?{rubble:true,length:.46,stone:'ashlar',accent:'ashlarWarm',shade:'ashlarDark',niche:w.id===BUNKER_HATCH.wall?BUNKER_HATCH:null}:{course:style.stoneCourse,length:style.stoneLength,stone:s.id==='pump'?'ashlarDark':s.id==='pavilion'?'ashlarWarm':'ashlar',accent:'ashlar'});
+  if(s.id==='bunker'){
+   const wall=WALLS.find(w=>w.id===BUNKER_HATCH.wall),face=-wall.y+wall.d/2,x=wall.x,back=face-.0325-BUNKER_HATCH.depth;
+   // Louvred steel plant-room hatch at the back of the recess: locked, lit from
+   // inside, and wholly within the wall's existing solid envelope.
+   b('dark',x,.875,back+.012,1.46,1.75,.02);b('green',x,.85,back+.032,1.24,1.62,.03);
+   for(const side of [-1,1])b('metal',x+side*.66,.875,back+.05,.08,1.75,.07);b('metal',x,1.705,back+.05,1.4,.08,.07);
+   b('lamp',x,1.31,back+.05,.94,.44,.008);
+   for(let k=0;k<7;k++)b('metal',x,1.11+k*.068,back+.066,1.02,.04,.022);
+   for(const h of [.3,.86,1.5])b('brass',x-.5,h,back+.056,.18,.05,.02);
+   b('brass',x+.45,.82,back+.062,.05,.17,.03);b('dark',x+.45,.67,back+.058,.08,.09,.03);
+   b('path',x,.035,face-.11,1.46,.07,.24);
+   sign('PLANT ROOM\nNO ENTRY',x-.02,.74,back+.078,.5,.2,'#e4d8ad','#162d27',undefined,'warning');
+   // Rising damp and lamp-run streaks: thin translucent stains on the face.
+   for(let k=0;k<13;k++){const along=-wall.w/2+.35+k*.69,rise=.2+.36*Math.abs(Math.sin(k*2.37+.6));if(Math.abs(along)<.8)continue;b('refugeDamp',x+along,rise/2+.01,face+.004,.5+.3*Math.abs(Math.cos(k*1.7)),rise,.006);}
+   for(const [along,drop,wide]of [[-3.35,1.05,.16],[-2.2,.62,.1],[2.05,.9,.14],[3.5,.5,.09],[-1.15,.4,.08],[1.2,.55,.1]])b('refugeDamp',x+along,2.3-drop/2,face+.004,wide,drop,.006);
+  }
   for(const post of REFUGE_TIMBER_POSTS.filter(p=>p.refuge===s.id)){
    const {x,side,end,base}=post,z=-post.y;
    b('wood',x,(base+post.h)/2,z,post.w,post.h-base,post.d);b('metal',x,base+.04,z,.19,.08,.19);

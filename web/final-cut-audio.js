@@ -2,12 +2,13 @@ import {lineClear} from './final-cut-course.js';
 import {scoreFrame} from './final-cut-drama.js';
 import {uneaseFrame} from './final-cut-unease.js';
 import {approachingCut} from './final-cut-messages.js';
-import {createFinalCutVoice,loadJoeAssets} from './final-cut-voice.js?v=20261129-nowalls1';
+import {createFinalCutVoice,loadJoeAssets} from './final-cut-voice.js?v=20261204-transitions';
+import {joeVoiceMix} from './joe-voice.js?v=20261204-transitions';
 import {announcementClip,PA_POSITION} from './final-cut-announcement.js';
 import {createFinalCutFootsteps} from './final-cut-footsteps.js';
-import {ambushTell,reedsOcclude} from './final-cut-ambush.js?v=20261201-review';
+import {ambushTell,reedsOcclude} from './final-cut-ambush.js?v=20261204-transitions';
 import {lightsDown} from './final-cut-basins.js';
-// Fifteen continuous voices plus at most one decoded cab-speaker line.
+// Nineteen continuous voices plus at most one decoded cab-speaker line.
 export function createFinalCutAudio(preferences,initialRun){
  let ctx=null,master=null,running=false,lastRun=null,storyScene=null,heard=new Set(),voices={},buses={},speech=null,footsteps=null,dread=null;const speechAssets=loadJoeAssets(initialRun?[announcementClip(initialRun)]:[]);
  const stats={sources:0,events:0,muted:false};
@@ -29,7 +30,9 @@ export function createFinalCutAudio(preferences,initialRun){
   {const dly=ctx.createDelay(.8),fb=ctx.createGain(),ef=ctx.createBiquadFilter(),wet=ctx.createGain();
    dly.delayTime.value=.41;fb.gain.value=.32;ef.type='lowpass';ef.frequency.value=1400;wet.gain.value=.38;
    voices.musicMotif.pan.connect(ef);ef.connect(dly);dly.connect(fb);fb.connect(ef);dly.connect(wet);wet.connect(buses.music);}
-  speech=createFinalCutVoice(ctx,buses.effects,speechAssets);footsteps=createFinalCutFootsteps(ctx,voices.step);ctx.resume();
+  // Joe speaks straight to the output at the campaign's one voice level, as
+  // in every other chapter, not under the effects and master sliders.
+  speech=createFinalCutVoice(ctx,ctx.destination,speechAssets);footsteps=createFinalCutFootsteps(ctx,voices.step);ctx.resume();
  }
  // A repeated target with the same time constant continues the same curve,
  // so only changed targets are scheduled (most stay constant frame to frame).
@@ -66,7 +69,10 @@ export function createFinalCutAudio(preferences,initialRun){
   const score=scoreFrame(r);stats.score=score;
   const pa=r.announcement.active&&!r.drama.active,emitter=pa?PA_POSITION:r.rig;
   const vx=emitter.x-r.player.x,vy=emitter.y-r.player.y,vd=Math.hypot(vx,vy),view=r.player.yaw+r.player.rearAngle,voiceClear=pa?true:lineClear(r.player,r.rig);
-  speech.update({owner:r,line:r.drama.active||r.announcement.active,time:r.time,active:live&&!document.hidden&&!prefs.muted,danger:approachingCut(r),pan:(vx*Math.cos(view)-vy*Math.sin(view))/Math.max(1,vd),level:(pa?.65:.85)/(1+vd*.015)*(voiceClear?1:.55),clear:voiceClear});
+  // Shared campaign voice level: direction and the occlusion filter place
+  // him; range and cover no longer bury the line. The PA sits a step under.
+  const voiceMix=joeVoiceMix({pan:(vx*Math.cos(view)-vy*Math.sin(view))/Math.max(1,vd),distance:vd});
+  speech.update({owner:r,line:r.drama.active||r.announcement.active,time:r.time,active:live&&!document.hidden&&!prefs.muted,danger:approachingCut(r),pan:voiceMix.pan,level:voiceMix.gain*(pa?.76:1),clear:voiceClear});
   value(master.gain,(live||r.mode==='caught')&&!document.hidden&&!prefs.muted?prefs.volume:0,.035);
   for(const name in buses)value(buses[name].gain,prefs[name==='mower'?'mowerVolume':name+'Volume']??1);
   if(lastRun!==r){lastRun=r;heard.clear();for(const name of ['bell','crack','scrape']){voices[name].gain.gain.cancelScheduledValues(ctx.currentTime);voices[name].gain.gain.setValueAtTime(0,ctx.currentTime);}voices.crack.filter.frequency.setValueAtTime(2100,ctx.currentTime);voices.scrape.filter.frequency.setValueAtTime(900,ctx.currentTime);}

@@ -1,6 +1,6 @@
 import * as THREE from './vendor/three/three.module.js';
 import {COURSE_MOON_OFFSET} from './course-moon-direction.js';
-import {createSoftSprites,SOFT_DROP,SOFT_PUFF,SOFT_CROWN,SOFT_GLOW,SOFT_SHAFT,SOFT_BEAM,SOFT_FLECK,SOFT_FOG} from './course-soft-sprites.js?v=20261116-night-air';
+import {createSoftSprites,SOFT_DROP,SOFT_PUFF,SOFT_CROWN,SOFT_GLOW,SOFT_SHAFT,SOFT_BEAM,SOFT_FLECK,SOFT_FOG} from './course-soft-sprites.js?v=20261204-transitions';
 
 // The air of the night course: low drifting fog, the bloom of lanterns in damp
 // air, moonlight slanting under the trees, and the working lamp, clippings and
@@ -11,11 +11,11 @@ const MOON=new THREE.Vector3().fromArray(COURSE_MOON_OFFSET).normalize();
 export const JOE_LAMP={forward:1.02,height:.56,reach:8.5,dip:.085,power:22};
 
 export function createNightAir(parent,{software=false,scale=.16,xScale=.1152,blockers=[],trees=[],bounds={x:12,z:125}}={}){
- const haze=createSoftSprites(parent,{name:'NightAirHaze',capacity:software?40:150,order:3,dither:.03});
+ const haze=createSoftSprites(parent,{name:'NightAirHaze',capacity:software?40:150,order:3,dither:.018});
  const glow=createSoftSprites(parent,{name:'NightAirGlow',capacity:software?28:96,blend:'add',order:4,dither:.012});
  // Multiplies what is already drawn, so lamp light brings up the turf and
  // hedge texture beneath it and leaves true black black.
- const lit=createSoftSprites(parent,{name:'NightAirLit',capacity:software?8:20,blend:'light',order:1,fog:false,dither:.05});
+ const lit=createSoftSprites(parent,{name:'NightAirLit',capacity:software?8:20,blend:'light',order:1,fog:false,dither:.03});
  // The mower's work lamp as a real light, so turf, hedges and walls in the
  // beam are actually lit. It exists and is enabled from the first frame and
  // only ever moves or changes strength: the light count and every shader
@@ -114,7 +114,11 @@ export function createNightAir(parent,{software=false,scale=.16,xScale=.1152,blo
   // Seen from the side the beam is a cone of lit air; seen down its length it
   // is a glare around the lamp itself.
   const edgeOn=1-facing*facing*facing*facing;
-  glow.along(ox,oy,oz,dx,-JOE_LAMP.dip,dz,reach*.46,reach,1,.90,.66,.34*power*edgeOn*Math.min(1,density*1.4),SOFT_BEAM,1,0);
+  // A broad cone of lit damp air with a tighter, brighter throw inside it, so
+  // the lamp reads as a beam cutting the fog rather than a glow at the deck.
+  const beamAir=power*edgeOn*Math.min(1,density*1.4);
+  glow.along(ox,oy,oz,dx,-JOE_LAMP.dip,dz,reach*.50,reach,1,.90,.66,.42*beamAir,SOFT_BEAM,1,0);
+  glow.along(ox,oy+.02,oz,dx,-JOE_LAMP.dip*.8,dz,reach*.20,reach*.86,1,.94,.76,.24*beamAir,SOFT_BEAM,1,0);
   glow.billboard(ox,oy,oz,.34,.34,1,.93,.74,.9*power,SOFT_GLOW);
   const glare=Math.pow(Math.max(0,facing),3)*smooth(JOE_LAMP.reach*3.4,3,eye);
   if(glare>.02)glow.billboard(ox,oy,oz,1+2*glare,.75+1.5*glare,1,.90,.66,.46*glare*power,SOFT_GLOW);
@@ -128,7 +132,7 @@ export function createNightAir(parent,{software=false,scale=.16,xScale=.1152,blo
   if(reach<JOE_LAMP.reach-.01){
    const hx=ox+dx*(reach-.12),hz=oz+dz*(reach-.12),near=1-reach/JOE_LAMP.reach,size=.9+reach*.2;
    if(!lamp)for(let i=0;i<2;i++)lit.put(hx-dx*i*.02,.62,hz-dz*i*.02,-dz*size*(1-i*.3),0,dx*size*(1-i*.3),0,size*.72*(1-i*.3),0,1,.88,.60,Math.min(1,power*(.55+near)),SOFT_GLOW);
-   glow.put(hx,.6,hz,-dz*size*.8,0,dx*size*.8,0,size*.6,0,1,.88,.62,.10*power*(.4+near),SOFT_GLOW);counts.lamp++;
+   glow.put(hx,.6,hz,-dz*size*.8,0,dx*size*.8,0,size*.6,0,1,.88,.62,.17*power*(.4+near),SOFT_GLOW);counts.lamp++;
   }
   // Clippings fly out of the deck and through the beam while the blade is cutting.
   if(moving){

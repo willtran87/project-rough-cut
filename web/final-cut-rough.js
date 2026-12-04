@@ -1,6 +1,6 @@
 import * as THREE from './vendor/three/three.module.js';
 import * as Art from './pixel-art.js';
-import {SECTORS,isCut} from './final-cut-course.js';
+import {SECTORS,ROUGH_ISLANDS,isCut} from './final-cut-course.js';
 import {optimizeShaderLightLoops,attachLightLoopOptimization} from './final-cut-light-cull.js';
 
 // Each rooted clump owns the same cut sample as the original rough. Mowing
@@ -60,18 +60,21 @@ export function createFinalCutRough(scene){
   for(let row=0;row<3;row++){const t=row/2,width=(1-t)*.008+.002,x=Math.cos(a*3)*.016+t*t*.009,z=Math.sin(a*3)*.016,h=(.035+blade*.008)*t;for(const side of [-1,1])sp.push(x+side*width*cs,h,z+side*width*sn);if(row<2){const q=first+row*2;si.push(q,q+1,q+2,q+1,q+3,q+2);}}
  }
  stub.setAttribute('position',new THREE.Float32BufferAttribute(sp,3));stub.setIndex(si);stub.computeVertexNormals();const stubMaterial=attachLightLoopOptimization(new THREE.MeshLambertMaterial({color:'#77834d',side:THREE.DoubleSide}),'stub-lc');
- for(const sector of SECTORS){
-  const count=18*12,g=geometry.clone(),variants=new Float32Array(count),root=new THREE.Group(),tufts=[];root.position.set(sector.x,0,-sector.y);scene.add(root);
-  for(let i=0;i<count;i++)variants[i]=(i+Math.floor(i/18))%3;g.setAttribute('roughVariant',new THREE.InstancedBufferAttribute(variants,1));
+ for(const sector of [...SECTORS,...ROUGH_ISLANDS]){
+  const isIsland=!!sector.island,cols=isIsland?12:18,rows=isIsland?8:12,count=cols*rows;
+  const g=geometry.clone(),variants=new Float32Array(count),root=new THREE.Group(),tufts=[];root.position.set(sector.x,0,-sector.y);scene.add(root);
+  for(let i=0;i<count;i++)variants[i]=(i+Math.floor(i/cols))%3;g.setAttribute('roughVariant',new THREE.InstancedBufferAttribute(variants,1));
   const standing=new THREE.InstancedMesh(g,material,count),stubble=new THREE.InstancedMesh(stub,stubMaterial,count);standing.castShadow=true;standing.receiveShadow=true;standing.customDepthMaterial=depth;stubble.receiveShadow=true;root.add(standing,stubble);
   for(let i=0;i<count;i++){
-   const t={x:((i%18+.5)/18-.5)*sector.w+Math.sin(i*9)*.12,z:((Math.floor(i/18)+.5)/12-.5)*sector.d+Math.cos(i*7)*.1,height:1.55+.32*(.5+.5*Math.sin(i*17)),width:.8+.4*(.5+.5*Math.sin(i*3)),angle:i*2.4,cut:false};tufts.push(t);
+   const nx=(i%cols+.5)/cols-.5,nz=(Math.floor(i/cols)+.5)/rows-.5;
+   const radial=isIsland?Math.hypot(nx*2,nz*2):0,taper=isIsland?Math.max(0,1-Math.max(0,radial-.78)*2.4):1;
+   const t={x:nx*sector.w+Math.sin(i*9)*.12,z:nz*sector.d+Math.cos(i*7)*.1,height:(1.55+.32*(.5+.5*Math.sin(i*17)))*(isIsland?.82+.18*taper:1)*(taper>.08?1:0),width:(.8+.4*(.5+.5*Math.sin(i*3)))*(taper>.08?1:0),angle:i*2.4,cut:false};tufts.push(t);
    dummy.position.set(t.x,.02,t.z);dummy.rotation.set(0,t.angle,0);dummy.scale.set(t.width,t.height,t.width);dummy.updateMatrix();standing.setMatrixAt(i,dummy.matrix);dummy.scale.setScalar(0);dummy.updateMatrix();stubble.setMatrixAt(i,dummy.matrix);
    const color=new THREE.Color().setHSL(.22+.02*Math.sin(i),.05,.65+.18*(.5+.5*Math.sin(i*5)));standing.setColorAt(i,color);
   }
-  standing.computeBoundingSphere();standing.boundingSphere.radius+=.15;stubble.computeBoundingSphere();stubble.visible=false;patches.push({sector,root,standing,stubble,tufts,cutCount:0});
+  standing.computeBoundingSphere();standing.boundingSphere.radius+=.15;stubble.computeBoundingSphere();stubble.visible=false;patches.push({sector,isIsland,root,standing,stubble,tufts,cutCount:0});
  }
- geometry.dispose();const probe={x:0,y:0};let owner=null,lastRevision=-1,lastCut='',mown=0,wakeRun=null,wakeTime=0;
+ geometry.dispose();const probe={x:0,y:0};let owner=null,lastRevision=-1,lastCut='',mown=0,islandMown=0,wakeRun=null,wakeTime=0;
  return {
   update(r,isReduced,drift=0){time.value=r.time+drift;reduced.value=isReduced?1:0;
    const w=walker.value,p=r.player,j=r.rig,follow=wakeRun===r?1-Math.exp(-Math.max(0,Math.min(.1,r.time-wakeTime))*1.7):1;wakeRun=r;wakeTime=r.time;
@@ -79,21 +82,22 @@ export function createFinalCutRough(scene){
    reels.value.set(j.x+Math.sin(j.yaw)*1.4,-j.y-Math.cos(j.yaw)*1.4,j.speed>0&&j.deployment>.6&&!r.won?1:0,0);
    const cut=r.cut.length+':'+(r.cut.at(-1)||'');if(owner===r&&lastRevision===r.cutRevision&&lastCut===cut)return;
    const incremental=owner===r&&lastCut===cut&&r.cutRevision>lastRevision&&r.cutRevision-lastRevision<=6;
-   mown=0;
+   mown=0;islandMown=0;
    for(const patch of patches){
-    if(incremental&&(patch.cutCount===patch.tufts.length||Math.abs(patch.sector.x-j.x)>patch.sector.w/2+10||Math.abs(patch.sector.y-j.y)>patch.sector.d/2+10)){mown+=patch.cutCount;continue;}
+    if(incremental&&(patch.cutCount===patch.tufts.length||Math.abs(patch.sector.x-j.x)>patch.sector.w/2+10||Math.abs(patch.sector.y-j.y)>patch.sector.d/2+10)){if(patch.isIsland)islandMown+=patch.cutCount;else mown+=patch.cutCount;continue;}
     let cutCount=0,changed=false;const tufts=patch.tufts,sx=patch.sector.x,sy=patch.sector.y;
     for(let i=0;i<tufts.length;i++){
-     const t=tufts[i];probe.x=sx+t.x;probe.y=sy-t.z;const isMown=isCut(r,probe);if(isMown)cutCount++;if(t.cut===isMown)continue;t.cut=isMown;changed=true;
+     const t=tufts[i];if(t.width===0){cutCount++;continue;}
+     probe.x=sx+t.x;probe.y=sy-t.z;const isMown=isCut(r,probe);if(isMown)cutCount++;if(t.cut===isMown)continue;t.cut=isMown;changed=true;
      dummy.position.set(t.x,.02,t.z);dummy.rotation.set(0,t.angle,0);dummy.scale.set(isMown?0:t.width,isMown?0:t.height,isMown?0:t.width);dummy.updateMatrix();patch.standing.setMatrixAt(i,dummy.matrix);
      dummy.scale.setScalar(isMown?1:0);dummy.updateMatrix();patch.stubble.setMatrixAt(i,dummy.matrix);
     }
-    patch.cutCount=cutCount;mown+=cutCount;
+    patch.cutCount=cutCount;if(patch.isIsland)islandMown+=cutCount;else mown+=cutCount;
     patch.standing.visible=cutCount<tufts.length;patch.stubble.visible=cutCount>0;if(changed){patch.standing.instanceMatrix.needsUpdate=true;patch.stubble.instanceMatrix.needsUpdate=true;}
    }
    owner=r;lastRevision=r.cutRevision;lastCut=cut;
   },
-  stats:()=>({sectors:patches.length,mownTufts:mown,standingTufts:patches.length*216-mown,atlas:'final-cut-rough-clumps-v1',variants:3,stubbleHeight:[.035,.051],cameraFacing:false}),
+  stats:()=>({sectors:SECTORS.length,islands:ROUGH_ISLANDS.length,mownTufts:mown,islandMownTufts:islandMown,standingTufts:SECTORS.length*216-mown,atlas:'final-cut-rough-clumps-v1',variants:3,stubbleHeight:[.035,.051],cameraFacing:false}),
   dispose(){for(const p of patches){scene.remove(p.root);p.standing.geometry.dispose();}stub.dispose();material.dispose();stubMaterial.dispose();depth.dispose();}
  };
 }

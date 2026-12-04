@@ -4,7 +4,12 @@ export const PUMP_KNOCKS=Object.freeze([
  {id:'outlet',age:1.4,x:6,y:38,range:42},
  {id:'return',age:2,x:-20,y:49,range:24}
 ]);
-export function pumpProgress(run){return run.bypass?Math.min(1,Math.max(0,(run.time-run.bypassAt)/.8)):0;}
+export function pumpProgress(run){
+ if(run.bypass)return 1;
+ if(run.work?.id==='bypass'&&run.work.duration>0)return Math.max(0,Math.min(1,run.work.progress/run.work.duration));
+ const banked=Math.min(2,run.stationBeats?.bypass||0);
+ return banked>0?banked/3*.88:0;
+}
 export function updatePump(run,dt){
  if(!run.bypass)return;
  const age=run.time-run.bypassAt;

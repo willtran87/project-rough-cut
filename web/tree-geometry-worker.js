@@ -9,8 +9,9 @@ let baked;
 async function bakedTree(job){
   baked??=(async()=>{
     try{
-      const [response,source]=await Promise.all([fetch('./assets/baked/trees.json'),fetch('./pixel-trees.js').then(r=>r.text())]);
-      if(!response.ok)return null;const manifest=await response.json();
+      const [response,source]=await Promise.all([fetch('./assets/baked/trees.json.gz'),fetch('./pixel-trees.js').then(r=>r.text())]);
+      if(!response.ok||!response.body)return null;
+      const manifest=JSON.parse(await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).text());
       // Hash LF-normalized source so Windows (CRLF) bakes match Linux-served builds.
       const hash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(source.replace(/\r\n/g,'\n'))))].map(n=>n.toString(16).padStart(2,'0')).join('');
       if(hash!==manifest.sourceHash)return null;

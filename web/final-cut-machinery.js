@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three/three.module.js';
-import {RIG_BANK,RIG_WHEELS} from './final-cut-rig.js?v=20261201-review';
+import {RIG_BANK,RIG_WHEELS} from './final-cut-rig.js?v=20261204-transitions';
 import {collapsePose} from './final-cut-ending.js';
 
 // Indexed, colored mechanical geometry. All faces stay within the existing

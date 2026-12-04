@@ -55,8 +55,9 @@ export function sprayDrop(jet,seed,time,impactHeight,splash=false,out=null){
   // Intermittent short filaments tear into smaller round drops, rather than
   // giving every particle the same pale circular silhouette.
   const ligament=seed.spread>.68?ja:0;
-  width=seed.size*(.011+seed.spread*.011);
-  length=seed.size*(.017+ligament*.039+omt*.008);
+  // Rounder, slightly heavier beads: long thin ligaments read as drawn lines.
+  width=seed.size*(.014+seed.spread*.012);
+  length=seed.size*(.019+ligament*.022+omt*.008);
   const pulseSin=Math.sin(packet*2.1),pulse=.68+.32*pulseSin*pulseSin;
   alpha=fade*pulse*(.48+seed.spread*.42);
  }else{
@@ -67,7 +68,7 @@ export function sprayDrop(jet,seed,time,impactHeight,splash=false,out=null){
   const launch=.85+seed.spread*1.25,age=t*2*launch/9.8;
   x=jet.end.x+vx*age;y=jet.end.y+vy*age;
   height=impactHeight+launch*age-4.9*age*age;vh=launch-9.8*age;
-  width=seed.size*.018;length=seed.size*(.017+Math.abs(vh)*.009);
+  width=seed.size*.022;length=seed.size*(.02+Math.abs(vh)*.008);
   alpha=fade*(1-t*.35)*.86;
  }
  if(out){out.x=x;out.y=y;out.height=height;out.vx=vx;out.vy=vy;out.vh=vh;out.width=width;out.length=length;out.alpha=alpha;out.t=t;return out;}

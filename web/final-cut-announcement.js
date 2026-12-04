@@ -20,11 +20,13 @@ export function liveNorthBoard(r){
   if(r.recordChoice==='kept')return 'COURSE CONDITION:\nEXCELLENT · NO FILE LOGGED';
   return 'COURSE CONDITION:\nEXCELLENT';
  }
- if(!r.arrival.open||!(r.stage>0))return championshipBoard(r);
+ if(!r.arrival.open)return championshipBoard(r);
+ if(!r.pump)return '18 · CHAMPIONSHIP REVIEW\nMAINLINE PUMP: OFFLINE\nPRIME PUMP SHELTER · SWALE 0%';
+ const swPct=r.stage>=2||r.water>=.95?100:r.stage===1?50:0;
  const defects=Math.min(3,Math.max(0,r.priorEvidence|0));
- const status=r.stage>=2?'CRITICAL · FINAL ACCEPTANCE':'RE-SCOPING · PORT WING FAULT';
- const third=defects?`OPEN DEFECTS: ${defects} · STAGE ${r.stage}/2`:`HOLDS: ${r.stage} OF 2 · 18TH HOLE`;
- return `18 · CHAMPIONSHIP REVIEW\n${status}\n${third}`;
+ if(r.stage>=2)return `18 · SWALE FLOODED ${swPct}%\nLOAD LIMIT EXCEEDED · BARE RIG\nSINKHOLE TRAP ARMED`;
+ if(r.stage===1)return `18 · PORT WING SHEARED\n1 HYDRANT LIVE · SWALE ${swPct}%\n${defects?`OPEN DEFECTS: ${defects} · `:''}STARBOARD WING ACTIVE`;
+ return `18 · IRRIGATION PRESSURIZED\n2 HYDRANTS LIVE · FULL RIG\nSWALE SATURATION: ${swPct}%`;
 }
 export const createAnnouncement=(saved,skip=false)=>({heard:skip||saved?.heard===true,settled:0,active:null});
 export const announcementSnapshot=r=>({heard:r.announcement.heard});

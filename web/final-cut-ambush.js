@@ -1,5 +1,5 @@
-import {WALLS,BELL,LANES,SECTORS,clamp,wrap,refuge,inside,isCut,lineClear,breakableOccludes,concealed,segmentBox,inPotBunker} from './final-cut-course.js';
-import {rigWallHit} from './final-cut-rig.js?v=20261201-review';
+import {WALLS,BELL,LANES,SECTORS,ROUGH_ISLANDS,clamp,wrap,refuge,inside,isCut,lineClear,breakableOccludes,wingWreckOccludes,concealed,segmentBox,inPotBunker} from './final-cut-course.js';
+import {rigWallHit} from './final-cut-rig.js?v=20261204-transitions';
 import {AMBUSH_CORRIDOR_X} from './final-cut-route-layout.js';
 import {advanceRollingTravel} from './final-cut-travel.js';
 import {BLACKOUT,VALVES,FAIRWAY_HYDRANTS} from './final-cut-basin-layout.js';
@@ -40,13 +40,13 @@ export function seesPlayer(r){
  const dark=(r.blackout&&r.blackout.until>r.time)||r.shiftMode==='blackout';
  const range=(r.rig.rattled||0)>0?7.5:refuge(r.player)?9:dark?BLACKOUT.sight:90;
  // Standing in a sunken bunker keeps your head visible; crouching in sand hides you from far sight unless Joe is close.
- // Tall intact false-cover structures also hide you until Joe remembers your position or plows straight through them!
+ // Tall intact false-cover structures and severed cutting wings also hide you!
  const bunkered=inPotBunker(r.player)&&r.player.crouch&&Math.hypot(r.rig.x-r.player.x,r.rig.y-r.player.y)>11;
- return !concealed(r)&&!bunkered&&lineClear(r.rig,r.player)&&!breakableOccludes(r,r.rig,r.player)&&!reedsOcclude(r.rig,r.player)&&Math.hypot(r.rig.x-r.player.x,r.rig.y-r.player.y)<range;
+ return !concealed(r)&&!bunkered&&lineClear(r.rig,r.player)&&!breakableOccludes(r,r.rig,r.player)&&!wingWreckOccludes(r,r.rig,r.player)&&!reedsOcclude(r.rig,r.player)&&Math.hypot(r.rig.x-r.player.x,r.rig.y-r.player.y)<range;
 }
 export function observedPlayer(r){return r.lastSight&&r.time-r.lastSight.time<8?r.lastSight:null;}
 export function rememberNoise(r){
- const muffled=SECTORS.some(s=>inside(r.player,s))&&!isCut(r,r.player);
+ const muffled=(SECTORS.some(s=>inside(r.player,s))||ROUGH_ISLANDS.some(s=>inside(r.player,s)))&&!isCut(r,r.player);
  if(r.player.speed>(muffled?5.45:5)&&!(r.player.slide>0)&&!refuge(r.player))r.lastNoise={x:r.player.x,y:r.player.y,time:r.time};
  if(seesPlayer(r)){
   r.lastSight={x:r.player.x,y:r.player.y,time:r.time};
@@ -123,7 +123,9 @@ export function planAmbush(r,lane,source,trap,stripOnly=false,hydrant=null,aimTa
   }
  }
  const specialLure=stripOnly||trap||!!hydrant||['groundskeeping bell','golf ball','hydrant clang'].includes(source);
- const canStalk=!specialLure&&stage>=1&&((j.stalkStageMask||0)&(1<<stage))===0&&!refuge(r.player)&&r.player.y>22&&(source==='observed player'||source==='running footsteps'||j.passSerial>=3);
+ const stageFirstStalk=((j.stalkStageMask||0)&(1<<stage))===0;
+ const lostTrackStalk=stage===1&&(r.time-(j.lastStalkAt??-99))>28&&!j.seen&&(!r.lastSight||r.time-r.lastSight.time>7.5);
+ const canStalk=!specialLure&&stage>=1&&(stageFirstStalk||lostTrackStalk)&&!refuge(r.player)&&r.player.y>22&&(source==='observed player'||source==='running footsteps'||j.passSerial>=3);
  const outerTravel=canStalk||(trap&&j.x<0)||Math.abs(j.x)>28.5;
  const startEdge=outerTravel?30:FIELD_EDGE_X,endEdge=FIELD_EDGE_X;
 

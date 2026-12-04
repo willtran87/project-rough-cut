@@ -21,7 +21,7 @@
  */
 /**
  * @typedef {Object} InteractionDefinition
- * @property {'bypass'|'note'|'gate'} id Simulation action identity.
+ * @property {'headgate'|'bypass'|'note'|'gate'} id Simulation action identity.
  * @property {CoursePoint & {height?:number,surfaceRadius?:number}} target
  * @property {number} height Visible interaction point above the floor.
  * @property {number} reach Activation distance in metres.
@@ -107,7 +107,7 @@ export function validateCrossings(crossings, waters) {
 }
 
 export function validateInteractions(controls) {
-  const required = new Set(['bypass', 'note', 'gate']);
+  const required = new Set(['headgate', 'bypass', 'note', 'gate']);
   requireRule(Array.isArray(controls), 'Interactions', 'definitions required');
   for (const c of controls) {
     const name = `Interaction ${c?.id ?? '(unnamed)'}`;
@@ -122,7 +122,7 @@ export function validateInteractions(controls) {
     requireRule(c.target.surfaceRadius === undefined || Number.isFinite(c.target.surfaceRadius) && c.target.surfaceRadius >= 0, name, 'invalid target surface radius');
     for (const field of ['name', 'label', 'detail']) text(c[field], `${name} ${field}`);
   }
-  requireRule(required.size === 0, 'Interactions', 'bypass, note and gate definitions are required');
+  requireRule(required.size === 0, 'Interactions', 'headgate, bypass, note and gate definitions are required');
 }
 
 /** Freeze nested authored values too, so caches cannot silently become stale. */

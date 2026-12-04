@@ -5,7 +5,7 @@ import {TRIMMER,trimmerPoint,trimmerPose} from './under-green-trimmer.js';
 import {organicContact,organicBoundsOverlap} from './under-green-organic-contact.js';
 
 const walls=floorLayout().walls.flatMap(w=>keeperWallPieces(w,w.covered?4.2:1.8)).map(w=>({...w,id:'wall',material:'masonry'}));
-const boxObstacles=new Set(['service-door-jamb','service-door-right-jamb','bunker-buttress','pump-buttress','range-island']);
+const boxObstacles=new Set(['service-door-jamb','service-door-right-jamb','bunker-buttress','headworks-west-pier','headworks-east-pier','pump-buttress','range-island']);
 const local=[];
 function chain(points,radius,kind){
  for(let n=1;n<points.length;n++){

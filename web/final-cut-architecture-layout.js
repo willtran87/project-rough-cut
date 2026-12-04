@@ -5,6 +5,11 @@ export const REFUGE_ARCHITECTURE=Object.freeze({
  pavilion:{rise:2.65,stoneCourse:.38,stoneLength:.74,roof:'slate',identity:'steep ceremonial timber gable'}
 });
 
+// Plant-room hatch recessed into the Stone Bunker's long south wall. Metres
+// along that wall from its centre; `depth` is cut from the visual backing only.
+// The wall's collision, sight and ball envelope stay a full solid box.
+export const BUNKER_HATCH=Object.freeze({wall:'bunker-back',face:1,from:-.74,to:.74,top:1.76,depth:.2});
+
 // Roof construction and airborne collision share the same pitched envelope.
 // The sealed ceiling is the bottom; the triangular attic is real occupied
 // volume, while the air above either slope remains open.

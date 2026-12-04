@@ -7,6 +7,15 @@
 .completion-label{font-size:11px;letter-spacing:.13em;color:#c5d4a8}.outcome-facts{display:grid;grid-template-columns:minmax(120px,1fr) 3fr;gap:12px 24px;padding:20px 0;border-block:1px solid #4d6352;font-size:14px;line-height:1.6}.outcome-facts dt{color:#b4c4b5}.outcome-facts dd{margin:0}#outcome-records,#mastery-list{padding:0;list-style:none}#outcome-records li,#mastery-list li{border-left:2px solid #647d65;padding:8px 15px;margin:14px 0;line-height:1.6;font-size:13px}#outcome-records strong,#mastery-list strong{display:block;color:#e6d9ac}#mastery p,.quiet{color:#b7c7b9;font-size:13px}#show-credits{margin-top:16px}.notice-paper{margin:25px 0;padding:clamp(24px,5vw,55px);background:#d9d0ae;color:#26392f;box-shadow:5px 5px 0 #071714;border-top:6px solid #78886b}.notice-paper small{color:#445547}.notice-paper h2{font-size:clamp(21px,4vw,36px);line-height:1.3}.notice-stamp{border:2px solid #804338;padding:15px;display:inline-block;letter-spacing:.12em;color:#804338}.notice-paper p{font-size:14px}#final-credits,#post-credits{padding-bottom:15px}
 @media(max-width:500px){.outcome-facts{grid-template-columns:1fr;gap:5px}.outcome-facts dd{margin-bottom:10px}.notice-paper{padding:22px}.notice-stamp{font-size:12px!important}}
 #touch button{font-size:12px;padding:6px}#touch .touch-actions{grid-template-columns:repeat(3,60px)}
+/* Compact objective card: headline, a one-line how-to and one status row. The complete sentence stays in #objective for assistive technology and the pause dossier. */
+#hud #objective-card{gap:4px;padding:10px 14px}
+@media(min-width:701px){#hud #objective-card{max-width:min(560px,calc(100vw - 220px))}}
+#hud #objective-card #objective{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#objective-brief{font:600 clamp(15px,1.05vw,18px)/1.3 Consolas,'Courier New',monospace;color:#eee5cb;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#objective-detail{font:clamp(11px,.78vw,13px)/1.4 Consolas,monospace;color:#c1cbb8}
+#objective-detail[hidden],#status-row>span[hidden]{display:none}
+#status-row{display:flex;flex-wrap:wrap;gap:1px 14px;align-items:baseline;border-top:1px solid #4d6352;padding-top:5px;margin-top:2px}
+#hud #status-row>span{font:11px/1.45 Consolas,monospace;letter-spacing:.04em;border:0;padding:0}
 #ball-status{font-size:11px;line-height:1.5;color:#b8dfc5;border-top:1px solid #4d6352;padding-top:6px}#ball-status[data-blocked=true]{color:#ffd493}
 #boss-status{font-size:11px;line-height:1.45;letter-spacing:.05em;color:#7fe0c2;border-top:1px solid #4d6352;padding-top:6px}#boss-status[data-armed=true]{color:#ffdf85;font-weight:bold}
 @media(max-width:700px){#touch .touch-actions{grid-template-columns:repeat(2,60px)}}
@@ -30,7 +39,8 @@
 .maintenance-diagram{margin:20px 0;max-width:840px}.maintenance-diagram img{display:block;width:100%;height:auto}.maintenance-diagram figcaption{margin-top:10px;color:#bac9ba;font-size:12px;line-height:1.5}#journal p{max-width:70ch}
 /* Screen-edge reaction to the working rig, and the curtains behind the staged camera moves. Both sit under the HUD and are never used in reduced motion. */
 #edge,#curtain{position:absolute;inset:0;pointer-events:none;opacity:0;will-change:opacity;contain:strict}
-#edge{background:radial-gradient(ellipse at 50% 54%,transparent 44%,rgba(255,176,96,.09) 66%,rgba(22,8,2,.8) 100%);box-shadow:inset 0 0 9vmin rgba(255,168,88,.2)}
+#edge{--threat-x:50%;--threat-y:54%;background:radial-gradient(ellipse at var(--threat-x) var(--threat-y),transparent 42%,rgba(255,176,96,.12) 65%,rgba(22,8,2,.82) 100%);box-shadow:inset 0 0 9vmin rgba(255,168,88,.22)}
+#edge[data-warn=true]{background:radial-gradient(ellipse at var(--threat-x) var(--threat-y),transparent 46%,rgba(255,132,52,.22) 68%,rgba(38,10,4,.86) 100%);box-shadow:inset 0 0 11vmin rgba(255,122,44,.34)}
 #curtain[data-cue=start]{background:#040907;animation:fc-open 1.3s ease-out both}
 #curtain[data-opening=true]{opacity:1;background:radial-gradient(ellipse at center,transparent 56%,rgba(3,8,7,.64) 100%);transition:opacity .45s ease}
 #curtain[data-opening=true]::before,#curtain[data-opening=true]::after{content:"";position:absolute;left:0;right:0;height:8vh;background:#040907;animation:fc-open-bars .55s ease-out both}

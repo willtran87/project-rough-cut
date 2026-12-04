@@ -72,11 +72,12 @@ export function finishTurfCondition(material,dryMap,soilMap,field,expression='te
   shader.fragmentShader=`uniform sampler2D dryTurfMap;uniform sampler2D thinTurfSoilMap;uniform sampler2D turfConditionField;
    varying vec2 vTurfConditionMeters;
    vec3 conditionedTurf(vec3 base){
+    vec2 tcDx=dFdx(vTurfConditionMeters),tcDy=dFdy(vTurfConditionMeters);
     vec2 w=texture2D(turfConditionField,(vec2(vTurfConditionMeters.x,-vTurfConditionMeters.y)+vec2(42.0,1.0))/vec2(84.0,838.0)).rg;
     if(w.x+w.y<.001)return base;
     vec3 surface=base*(1.0-w.x-w.y);
-    if(w.x>.001)surface+=texture2D(dryTurfMap,vTurfConditionMeters/4.4).rgb*w.x;
-    if(w.y>.001)surface+=texture2D(thinTurfSoilMap,vTurfConditionMeters/4.0).rgb*w.y;
+    if(w.x>.001)surface+=textureGrad(dryTurfMap,vTurfConditionMeters/4.4,tcDx/4.4,tcDy/4.4).rgb*w.x;
+    if(w.y>.001)surface+=textureGrad(thinTurfSoilMap,vTurfConditionMeters/4.0,tcDx/4.0,tcDy/4.0).rgb*w.y;
     return surface;
    }\n`+shader.fragmentShader;
  };

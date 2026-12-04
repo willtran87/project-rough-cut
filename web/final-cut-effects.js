@@ -5,7 +5,7 @@ import {BASINS} from './final-cut-basin-layout.js';
 import {FLOOD_MASTS} from './final-cut-atmosphere.js';
 import {footstepSurface} from './final-cut-footsteps.js';
 import {groundHeight} from './final-cut-arrival-layout.js';
-import {RIG_WHEELS} from './final-cut-rig.js?v=20261201-review';
+import {RIG_WHEELS} from './final-cut-rig.js?v=20261204-transitions';
 import {createPlayerViewAtlas,buildSingleDrawGlovedReachGeometry,attachReachArticulationShader,buildSingleDrawGlovedClubGeometry} from './player-hand-craft.js';
 
 // Decorative life for the final round, all in ONE instanced draw: moths at the
@@ -123,7 +123,7 @@ export function createFinalCutEffects(scene,camera,{lite=false}={}){
    else if(e.type==='pump'){useDip=0;reachKind='pump';reachAge=0;reachDuration=.48;}
    else if(e.type==='blackout'){useDip=0;reachKind='breaker';reachAge=0;reachDuration=.42;}
    else if(e.type==='bell'){useDip=0;reachKind='bell';reachAge=0;reachDuration=.45;}
-   else if(['evidence','ball-refill','ball-recovered'].includes(e.type))useDip=0;
+   else if(['evidence','ball-refill','ball-recovered'].includes(e.type)){useDip=0;reachKind=e.type==='evidence'?'folder':'pickup';reachAge=0;reachDuration=.42;}
   }
  }
  function write(i,sprite,x,y,z,size,rot,mode,stretch,tint,alpha,light=1){
@@ -154,15 +154,22 @@ export function createFinalCutEffects(scene,camera,{lite=false}={}){
      if(surface==='wet'){burst('water',p.x,h,-p.y,running?5:3,.45);ripple(p.x,-p.y,running?1.3:.9);}
      else if(running)burst(surface==='turf'||surface==='rough'?'turf':'dust',p.x,h,-p.y,surface==='turf'||surface==='rough'?2:1,.6);
     }
-    // Wheels: turf thrown behind a working pass, mud flung while stuck.
+    // Wheels: turf thrown behind a working pass, mud flung while stuck or bogging in the flooded Swale!
     const violentFirst=!j.attack&&j.passSerial===1&&j.phase==='pass';
-    const mired=j.phase==='mired',rate=mired?Math.max(6,34-j.age*4):j.phase==='pass'&&j.speed>1?(violentFirst?(lite?18:36):(lite?8:16)):0;sprayDebt=Math.min(8,sprayDebt+rate*dt);
+    const bogging=r.won&&(r.ending?.age??99)<6.5;
+    const mired=j.phase==='mired'||bogging,rate=bogging?Math.max(8,42-(r.ending?.age||0)*5.5):mired?Math.max(6,34-j.age*4):j.phase==='pass'&&j.speed>1?(violentFirst?(lite?18:36):(lite?8:16)):0;sprayDebt=Math.min(8,sprayDebt+rate*dt);
     while(sprayDebt>=1){sprayDebt--;const w=RIG_WHEELS[Math.floor(random()*RIG_WHEELS.length)],at=world(j,w.forward-(mired?0:.7),w.side),back=world({x:0,y:0,yaw:j.yaw},-1,0);
-     if(mired){emit(random()<.6?SPRITE.chunk:SPRITE.drop,at.x,.2,at.z,back.x*(2+random()*3)+spread(1.5),2+random()*3.2,back.z*(2+random()*3)+spread(1.5),{life:1+random()*.6,size:.07+random()*.08,tint:random()<.6?TINT.mud:TINT.water,spin:spread(10),drag:.3});}
+     if(mired){emit(random()<.6?SPRITE.chunk:SPRITE.drop,at.x,.2,at.z,back.x*(2+random()*3.4)+spread(1.6),2.2+random()*3.5,back.z*(2+random()*3.4)+spread(1.6),{life:1+random()*.6,size:.075+random()*.085,tint:random()<.6?TINT.mud:TINT.water,spin:spread(10),drag:.3});if(bogging&&random()<.16)ripple(at.x+spread(.8),at.z+spread(.8),2.2);}
      else emit(SPRITE.chunk,at.x,.12,at.z,back.x*(1.5+random()*2.5)+spread(.8),.9+random()*1.7,back.z*(1.5+random()*2.5)+spread(.8),{life:.7+random()*.5,size:.045+random()*.05,tint:random()<.75?TINT.turf:TINT.mud,spin:spread(10),drag:.5});
     }
     // Sheared wing hinge stubs throw hydraulic sparks on Stage 1 (port) & Stage 2 (both sides).
-    if(r.stage>=1&&j.speed>1.5&&!r.won&&random()<dt*(r.stage>=2?8.5:5)){const s=r.stage>=2&&random()<.5?1:-1,sp=world(j,1.25,s*1.62);emit(SPRITE.spark,sp.x,.55+random()*.22,sp.z,spread(3.2),1.5+random()*2.2,spread(3.2),{life:.3+random()*.32,size:.085+random()*.055,tint:TINT.spark,mode:2,gravity:7,drag:1.2});}
+    if(r.stage>=1&&j.speed>1.5&&!r.won&&random()<dt*(r.stage>=2?11:6.5)){const s=r.stage>=2&&random()<.5?1:-1,sp=world(j,1.25,s*1.62);emit(SPRITE.spark,sp.x,.55+random()*.22,sp.z,spread(3.2),1.5+random()*2.2,spread(3.2),{life:.3+random()*.32,size:.085+random()*.055,tint:TINT.spark,mode:2,gravity:7,drag:1.2});}
+    // Phase 3 Overheating Tractor: thick dark diesel exhaust smoke & redline embers from twin stacks!
+    if(r.stage>=2&&!r.won&&j.phase!=='waiting'&&random()<dt*(j.phase==='pass'||j.phase==='reverse'?16:8)){
+     const side=random()<.5?-1.28:1.28,st=world(j,-1.95,side);
+     emit(SPRITE.puff,st.x,3.22,st.z,spread(.6),1.6+random()*1.2,spread(.6),{life:1.1+random()*.6,size:.28+random()*.18,grow:.85,tint:TINT.mud,alpha:.38,gravity:-.3,drag:1.1,ground:false});
+     if(random()<.35)emit(SPRITE.spark,st.x,3.24,st.z,spread(1.8),2.2+random()*2,spread(1.8),{life:.28+random()*.25,size:.07,tint:TINT.spark,mode:2,gravity:6,drag:1.1});
+    }
     if(birds)for(const b of birds){let seen=flushed.get(r);if(!seen)flushed.set(r,seen=new Set());if(seen.has(b.id))continue;seen.add(b.id);
      const away=Math.atan2(b.x-p.x,-b.y+p.y);for(let k=0;k<3;k++)emit(SPRITE.bird,b.x+spread(.8),1+random()*.6,-b.y+spread(.8),Math.sin(away+spread(.5))*(4+random()*2),3+random()*1.5,Math.cos(away+spread(.5))*(4+random()*2),{life:2.8,size:.5+random()*.15,tint:TINT.bird,alpha:.95,gravity:-.6,drag:.1,flap:13+random()*4,ground:false});
      burst('turf',b.x,.8,-b.y,5,.8);}
@@ -190,10 +197,15 @@ export function createFinalCutEffects(scene,camera,{lite=false}={}){
      if(Math.abs(x-b.x)>(b.w/2-.6)*spreadW||Math.abs(z+b.y)>(b.d/2-.9)*spreadW)continue;
      write(n++,SPRITE.streak,x,h,z,2.6,Math.atan2(-(x-eye.x),z-eye.z),3,.16,TINT.lamp,.5*level*Math.min(1,s.level*1.4)*(1+.22*Math.sin(t*6.3+i*2.1+x)),1);}
    }
+   // Listening Focus pinpoints Joe's hidden engine prowling behind the reed screens!
+   if(p.focus&&!r.won&&j.reedStalk&&j.attack&&['stalk','turn','align'].includes(j.phase)&&n<CAPACITY-2){
+    const pulse=reduced?.8:.55+.45*Math.sin(r.time*9.5);
+    write(n++,SPRITE.ring,j.attack.from.x,1.35,-j.attack.from.y,.95+.35*(1-pulse),0,2,1,TINT.spark,.68*pulse,1);
+   }
    // One consistent highlight on whatever Use would act on.
    // It is capped on screen and fades out before it could be clipped by the
    // edge of the view, so it never shows as a cut-off arc.
-   if(action){ringAt.set(action.x,action.h,action.z).applyMatrix4(ringView.copy(camera.matrixWorld).invert());const depth=-ringAt.z,e=camera.projectionMatrix.elements;
+   if(action&&n<CAPACITY){ringAt.set(action.x,action.h,action.z).applyMatrix4(ringView.copy(camera.matrixWorld).invert());const depth=-ringAt.z,e=camera.projectionMatrix.elements;
     if(depth>.3){const size=Math.min(.52,.2*depth/e[5])*(1+(reduced?0:.09*Math.sin(r.time*4.2))),rx=size*.5*e[0]/depth,ry=size*.5*e[5]/depth,margin=Math.min(1-Math.abs(ringAt.x*e[0]/depth)-rx,1-Math.abs(ringAt.y*e[5]/depth)-ry),show=Math.max(0,Math.min(1,margin/.1));
      if(show>0)write(n++,SPRITE.ring,action.x,action.h,action.z,size,0,2,1,TINT.mint,.8*show,1);}}
    count=n;geometry.instanceCount=n;
@@ -242,6 +254,11 @@ export function createFinalCutEffects(scene,camera,{lite=false}={}){
      px=baseX-.02*env;py=-.34+.20*env-.07*tug;pz=-.42-.08*env;
      rx=-.08+.26*env-.22*tug;ry=.10;rz=-.10;
      wristFlex=-.18*tug;fingerGrip=-.58*env;
+    }else if(reachKind==='folder'||reachKind==='pickup'){
+     const scoop=Math.sin(Math.max(0,Math.min(1,(u-.14)/.58))*Math.PI);
+     px=baseX-.035*env;py=-.39+.12*env-.05*scoop;pz=-.41-.09*env+.03*scoop;
+     rx=-.20+.16*env-.12*scoop;ry=.14;rz=reachKind==='folder'?-.04:.18*scoop-.08;
+     wristFlex=.14*scoop;fingerGrip=-.60*smooth(.18,.62,u);
     }
     reachCurl.value.set(wristFlex,fingerGrip);
     reachPivot.scale.setScalar(vm);reachPivot.position.set(px*vm,py*vm,pz*vm);reachPivot.rotation.set(rx,ry,rz);

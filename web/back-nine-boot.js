@@ -15,4 +15,6 @@ function showStartupError(error){
  button.onclick=()=>{const url=new URL(location.href);url.searchParams.set('retry',String(Date.now()));location.replace(url.href);};
  button.focus({preventScroll:true});
 }
-if(RCProgression.admit('back-nine'))try{await import(script.dataset.chaseEntry);}catch(error){showStartupError(error);}
+// The briefing shell is built: lift the arrival curtain. A locked chapter is
+// redirected while the page is still black.
+if(RCProgression.admit('back-nine'))try{window.RCTransitions?.ready();await import(script.dataset.chaseEntry);}catch(error){showStartupError(error);}

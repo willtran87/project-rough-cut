@@ -6,9 +6,9 @@ import {mergeIndexedGeometries} from './indexed-geometry.js';
 export function createDrainShadow(scene,materials){
  const root=new THREE.Group();root.visible=false;scene.add(root);
  const state={ready:false,error:null,visible:false,weapon:'grass-scythe',style:'dark-shadow',animated:true,gait:0,alpha:0,dissolution:'surface-anchored-soft',emissive:false,materialShading:true};
- let geometry,material,mesh;const frames=16,cycle=1.1;
+ let geometry,material,mesh;const frames=16,cycle=1.16;
  const ready=(async()=>{
-  const source=await createTrimmerJoe(scene,materials),parts=[],nodes=[],shared=new Set(Object.values(materials)),owned=new Set(),maps=new Set();
+  const source=await createTrimmerJoe(scene,materials,{lod:true}),parts=[],nodes=[],shared=new Set(Object.values(materials)),owned=new Set(),maps=new Set();
   const r={time:0,mode:'briefing',joe:{x:0,y:0,yaw:0,phase:'walk',age:0,speed:.65,walk:0}};
   source.update(r,false);source.root.updateMatrixWorld(true);
   source.root.traverse(node=>{

@@ -80,11 +80,13 @@ export function shadeDrainMaterial(material,{wall=false,root=false}={}){
   s.fragmentShader=s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
    vec3 q=floor(drainWorld*128.)/128.;
    float stainField=sin(q.x*.73+sin(q.z*.31))*sin(q.z*.87+q.y*.51);
-   float seep=pow(.5+.5*sin(q.x*2.3+q.z*1.7+sin(q.x*.23+q.z*.29)),5.);
    diffuseColor.rgb*=.93+stainField*.10;
-   ${wall?'diffuseColor.rgb*=mix(.57,1.,smoothstep(0.,.8,q.y)); diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.64,.76,.61),seep*.32);':''}
+   ${wall?`float seepBase=.5+.5*sin(q.x*2.3+q.z*1.7+sin(q.x*.23+q.z*.29));
+   float seep2=seepBase*seepBase;
+   float seep=seep2*seep2*seepBase;
+   diffuseColor.rgb*=mix(.57,1.,smoothstep(0.,.8,q.y)); diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.64,.76,.61),seep*.32);`:''}
    ${root?'diffuseColor.rgb*=.91+.09*sin(q.y*5.+q.x*2.+q.z);':''}
   `);
  };
- material.customProgramCacheKey=()=>`drain-crafted-${wall}-${root}`+(root?'-draught-sway-v1':'');material.needsUpdate=true;
+ material.customProgramCacheKey=()=>`drain-crafted-v2-${wall}-${root}`+(root?'-draught-sway-v1':'');material.needsUpdate=true;
 }
