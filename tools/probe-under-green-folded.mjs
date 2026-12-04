@@ -70,7 +70,11 @@ export function traverse({cp=0,pressure='standard',sprint=false,crouch=false,sho
   activeCrouch=crouch&&!goal.stand&&!escapeRun;
   // Explicit QA pilot: respond to the visible committed preparation with
   // ordinary lateral input, then walk past. The naive pilot remains available.
-  if(dodge&&!evade.length&&r.joe.phase==='windup'&&observeJoe(r,view).imminent){
+  // A swing wound up from behind, with the way ahead open, is outwalked: passing the attacker would
+  // carry the pilot back the way it came and leave him standing between it and the route.
+  // Authored crossings keep the sidestep: their timing is the crossing pilot's to decide.
+  const fleeAhead=()=>{if(goal.crossing||goal.decision)return false;const away=pathTo(r.player,goal,r.time,r.bypass,false,r.bypassAt)[0];return Boolean(away)&&(r.joe.x-r.player.x)*(away.x-r.player.x)+(r.joe.y-r.player.y)*(away.y-r.player.y)<0;};
+  if(dodge&&!evade.length&&r.joe.phase==='windup'&&observeJoe(r,view).imminent&&!fleeAhead()){
    // Pass the visible attacker, not a navigation waypoint that may be beside
    // the player. Try a tighter ordinary sidestep in the 4m service corridor.
    const direction=r.joe;

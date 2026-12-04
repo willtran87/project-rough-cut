@@ -3,37 +3,37 @@ const defeatQuote=createDefeatPicker({chapter:'final-cut'});
 import {createCampaignDread} from './campaign-dread.js';
 import {swaleArmed} from './final-cut-basins.js';
 const campaignDread=createCampaignDread({chapter:'final-cut'});
-import {createJoeVoice} from './joe-voice.js?v=20261204-transitions';
+import {createJoeVoice} from './joe-voice.js?v=20261204-polish';
 let lossVoice=null,voicedLoss='';
 import {createTouchJoystick} from './touch-joystick.js';
 import {VISUAL_KEY,visualTier} from './final-cut-visual-settings.js';
-import {createRun,readSave,snapshot,step,objective,threat,threatEssential,nearbyAction,diagnostics} from './final-cut-sim.js?v=20261204-transitions';
+import {createRun,readSave,snapshot,step,objective,threat,threatEssential,nearbyAction,diagnostics} from './final-cut-sim.js?v=20261204-polish';
 import {openingSequenceActive} from './final-cut-arrival.js';
 import {finaleEntry,recordFinaleCompletion,FINAL_CAREER_KEY} from './final-cut-campaign.js';
 import {finaleOutcome,evidenceFields,MASTERY,earnedMastery} from './final-cut-outcome.js';
 import {SAVE_KEY,clamp,distance,lineClear} from './final-cut-course.js';
-const {createFinalCutScene}=await import(new URLSearchParams(location.search).has('test')?'./final-cut-scene.js':'./final-cut-scene.js?v=20261204-transitions');
+const {createFinalCutScene}=await import(new URLSearchParams(location.search).has('test')?'./final-cut-scene.js':'./final-cut-scene.js?v=20261204-polish');
 import {CUE_MS} from './final-cut-camera-cues.js';
-import {createFinalCutAudio} from './final-cut-audio.js?v=20261204-transitions';
+import {createFinalCutAudio} from './final-cut-audio.js?v=20261204-polish';
 import {campaignPreferences,readRecord,writeRecord,preferenceWriter} from './preference-store.js';
 import {createFinalCutFeedback,feedbackPreferences,FEEDBACK_KEY} from './final-cut-feedback.js';
-import {bindCampaignSettings} from './campaign-settings-ui.js?v=20261204-transitions';
+import {bindCampaignSettings} from './campaign-settings-ui.js?v=20261204-polish';
 import {actionBindings,keyLabel,movementKeyLabel,onFootActionVerb} from './control-profiles.js';
 import {bindKeyboardSettings} from './keyboard-binding-settings.js';
 import {createDOMGamepadMenu} from './dom-gamepad-menu.js';
 import {createMouseLook} from './mouse-look.js';
 import {createTouchRunControl} from './touch-run-control.js';
 import {finalCutMessages} from './final-cut-messages.js';
-import {freshAim} from './final-cut-balls.js?v=20261204-transitions';
+import {freshAim} from './final-cut-balls.js?v=20261204-polish';
 import {cutPlan} from './final-cut-schedule.js';
-import {createFinalCutStory} from './final-cut-story.js?v=20261204-transitions';
-import {createGraphicsQuality} from './graphics-quality.js?v=20261204-transitions';
-import {createRumble} from './pad-rumble.js?v=20261204-transitions';
+import {createFinalCutStory} from './final-cut-story.js?v=20261204-polish';
+import {createGraphicsQuality} from './graphics-quality.js?v=20261204-polish';
+import {createRumble} from './pad-rumble.js?v=20261204-polish';
 import {recordRun,summaryRows,renderSummary,chapterRecord,formatSeconds} from './run-records.js';
-import {createPhotoMode} from './photo-mode.js?v=20261204-transitions';
-import {createFinalCutPolish,DISCOVERIES,CHAPTER} from './final-cut-polish.js?v=20261204-transitions';
-import {createFinalCutAmbience} from './final-cut-ambience.js?v=20261204-transitions';
-import {createFinalCutImpacts} from './final-cut-impacts.js?v=20261204-transitions';
+import {createPhotoMode} from './photo-mode.js?v=20261204-polish';
+import {createFinalCutPolish,DISCOVERIES,CHAPTER} from './final-cut-polish.js?v=20261204-polish';
+import {createFinalCutAmbience} from './final-cut-ambience.js?v=20261204-polish';
+import {createFinalCutImpacts} from './final-cut-impacts.js?v=20261204-polish';
 import {applyDifficulty,applyShiftMode,SHIFT_MODES,shiftModeOf} from './final-cut-difficulty.js';
 import {scoreFrame} from './final-cut-drama.js';
 // paint() touches about twenty elements every frame; look each up once.
@@ -108,7 +108,7 @@ function primary(){if(!ready||story?.active||caughtShot()||screenBusy)return;if(
  T.dip(()=>{screenBusy=false;enterRound();},{caption:retrying?(run.pump?'Back at the pump shelter':'Back at the start of the round'):'',hold:retrying?undefined:0,lift:opens?1:undefined}).finally(()=>{screenBusy=false;});}
 function pause(){if(caughtShot()||screenBusy)return;const T=screens();if(T&&run.mode==='paused'&&!photo?.active){screenBusy=true;T.conceal($('panel'),150).then(()=>{screenBusy=false;pauseNow();});return;}pauseNow();}
 function pauseNow(){if(caughtShot())return;if(photo?.active)photo.exit();if(live()){run.resumeMode=run.mode;run.mode='paused';clearInput();persist();if(document.pointerLockElement)document.exitPointerLock();}else if(run.mode==='paused'){run.mode=run.resumeMode||'playing';canvas.focus();}paint();audio.update(run);}
-function showResultView(view){if(run.mode!=='complete')return;resultView=view;panelMode='';clearInput();paint();$('panel').scrollTop=0;$(view==='credits'?'credits-back':view==='notice'?'notice-back':'show-credits').focus({preventScroll:true});}
+function showResultView(view){if(run.mode!=='complete')return;const show=()=>{resultView=view;panelMode='';clearInput();paint();$('panel').scrollTop=0;$(view==='credits'?'credits-back':view==='notice'?'notice-back':'show-credits').focus({preventScroll:true});};const T=screens();if(T?.swap)T.swap(show);else show();}
 const menu=createDOMGamepadMenu({root:$('panel'),onStart:()=>{if(run.mode==='complete'&&resultView!=='summary')showResultView('summary');else pause();},onBack:()=>{if(run.mode==='complete'&&resultView!=='summary')showResultView('summary');else if(run.mode==='paused')pause();},onDisconnect:()=>{if(device==='gamepad'&&live())pause();}});
 story=createFinalCutStory({useKey:()=>bindings.interact,root:$('shell'),reduced:()=>preferences.reducedMotion,captions:()=>preferences.soundCaptions,onGesture:()=>{audio.start();audio.update(run);},onSlide:(kind,index)=>{audio.setStory(kind,index);},fullscreen:()=>{if(document.fullscreenElement)document.exitFullscreen();else $('shell').requestFullscreen().catch(()=>{});},onOpen:()=>{clearInput();if(document.pointerLockElement)document.exitPointerLock();},onClose:()=>{audio.setStory(null);audio.update(run);clearInput();dirty=true;paint();$('primary').focus({preventScroll:true});}});
 if(run.completed)winStoryRunId=run.runId;
