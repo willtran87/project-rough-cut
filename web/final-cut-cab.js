@@ -1,6 +1,6 @@
 import {travelPose} from './final-cut-travel.js';
 import {headlandPose} from './final-cut-headland.js';
-import {AMBUSH,attackWarning} from './final-cut-ambush.js?v=20261204-polish';
+import {AMBUSH,attackWarning} from './final-cut-ambush.js?v=20261204-docs';
 // Rig-body coordinates, shared by visible controls and the single actor's IK.
 export const CAB={wheel:{x:0,y:2.125,z:-.065,radius:.24,tilt:-.62,columnPitch:-.62,columnOffset:-.09},lever:{x:.45,y:1.7,z:.2,length:.38},feet:[{x:-.24,y:1.45,z:-.12},{x:.24,y:1.45,z:-.12}],
  seat:{x:0,y:1.775,z:.41,w:.76,h:.1,d:.36,tilt:-.2},seatBack:{x:0,y:2.25,z:.66,w:.8,h:.9,d:.2},seatSupport:{x:0,y:1.535,z:.45,w:.28,h:.42,d:.2}};

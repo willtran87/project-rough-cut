@@ -1,6 +1,6 @@
 # Documentation index
 
-Current entry points, reviewed November 19, 2026. Start with the [project overview](../README.md), [browser/player guide](../web/README.md), [development guide](development.md) and the current state reports for [November 19](../qa/current-state-2026-11-19.md) and [November 17](../qa/current-state-2026-11-17.md), which together cover everything published since November 15.
+Current entry points, reviewed December 4, 2026. Start with the [project overview](../README.md), [browser/player guide](../web/README.md), [development guide](development.md) and the [December 4 current state report](../qa/current-state-2026-12-04.md). The reports for [November 20](../qa/current-state-2026-11-20.md), [November 19](../qa/current-state-2026-11-19.md) and [November 17](../qa/current-state-2026-11-17.md) cover November 15 to 20; releases from November 21 to December 2 have no report and are recorded in `git log` only.
 
 ## Which documents describe the current build?
 
@@ -11,10 +11,10 @@ The READMEs describe the local working tree. Dated QA reports qualify only the s
 | Runtime art and presentation | [Pixel 3D direction](../design/pixel-3d-art-direction.md), [world/presentation contract](../design/world-and-presentation-contract.md), [action/response contract](../design/action-response-contract.md) |
 | Night Order | [Current state: timed field checks and dread beats](../qa/current-state-2026-11-17.md#night-order), [single playable chapter](../qa/level-one-single-chapter-2026-11-14.md), [chapter picker](../qa/chapter-picker-2026-11-14.md), [visual upgrade plan](../design/level-one-comprehensive-visual-upgrade.md) |
 | The Back Nine | [Experience implementation](../design/back-nine-experience-implementation.md), [visual ledger](../design/back-nine-visual-implementation-ledger.json), [Windows software launcher/evidence](../qa/back-nine-windows-software-2026-11-14.md) |
-| Under the Green | [Encounter authoring](../design/under-green-encounter-authoring.md), [water authoring](../design/under-green-water-authoring.md), [implementation ledger](../design/under-green-implementation-ledger.json), [visual ledger](../design/under-green-visual-upgrade-ledger.json) |
+| Under the Green | [Current state: headworks pursuit fix and Joe's hunt lines](../qa/current-state-2026-12-04.md#by-chapter), [encounter authoring](../design/under-green-encounter-authoring.md), [water authoring](../design/under-green-water-authoring.md), [implementation ledger](../design/under-green-implementation-ledger.json), [visual ledger](../design/under-green-visual-upgrade-ledger.json) |
 | Under the Green performance | [Budget and qualification history](../design/under-green-performance-budget.md), [native entrance fix](../qa/under-green-entrance-fix-2026-11-15.md), [subsequent software entrance fix](../qa/under-green-software-stall-2026-11-15.md) |
-| The Final Cut | [Current state: flood-and-bait loop](../qa/current-state-2026-11-17.md#the-final-cut) (supersedes the pump-then-bell route in the build list), [encounter build list](../design/final-cut-build-list-2026-11-12.md), [visual plan](../design/final-cut-visual-upgrade-plan-2026-11-13.md), [visual ledger](../design/final-cut-visual-implementation-ledger.json) |
-| Shared UI | [Nine refinements](../qa/theme-nine-followup-2026-11-15.md), [seven refinements](../qa/theme-seven-followup-2026-11-15.md), [five subsequent refinements](../qa/theme-five-followup-2026-11-15.md) |
+| The Final Cut | [Current state: hydrants, swale and the golf-ball finisher](../qa/current-state-2026-12-04.md#by-chapter) (supersedes the hollow-flooding loop in the [November 17 report](../qa/current-state-2026-11-17.md#the-final-cut) and the pump-then-bell route in the build list), [encounter build list](../design/final-cut-build-list-2026-11-12.md), [visual plan](../design/final-cut-visual-upgrade-plan-2026-11-13.md), [visual ledger](../design/final-cut-visual-implementation-ledger.json) |
+| Shared UI | [Screen transitions](../qa/current-state-2026-12-04.md#every-chapter), [nine refinements](../qa/theme-nine-followup-2026-11-15.md), [seven refinements](../qa/theme-seven-followup-2026-11-15.md), [five subsequent refinements](../qa/theme-five-followup-2026-11-15.md) |
 | Further defeat-screen work | [Loss-screen review](../design/loss-screen-review-2026-11-15.md), a review/proposal rather than completed implementation |
 | Source art | [Directional masters](../art-source/README.md), [Joe model and Blender rebuild](../assets/enemies/joe-hd/model/README.md) |
 | Separate Godot prototype | [Opening/menu README](../game/README.md) |
@@ -23,8 +23,9 @@ The software entrance report supersedes the earlier native-fix report's unresolv
 
 ## Validation and remaining acceptance
 
+- [December 4 current state report](../qa/current-state-2026-12-04.md): transitions, the single Joe voice, chapter changes, and every check that still fails.
 - [November 19 current state report](../qa/current-state-2026-11-19.md): fixed gameplay bugs, performance measurements and the remaining failing checks with their causes.
-- [November 20 polish-pass report](../qa/current-state-2026-11-20.md): the screen finish, quality, difficulty, feedback and wildlife work, with what was and was not confirmed. Not yet published.
+- [November 20 polish-pass report](../qa/current-state-2026-11-20.md): the screen finish, quality, difficulty, feedback and wildlife work, with what was and was not confirmed. Published since.
 - [November 17 current state report](../qa/current-state-2026-11-17.md): checks run on November 17; its eight failing Final Cut checks were repaired on November 18.
 - [Documentation audit](../qa/documentation-audit-2026-11-15.md): November 15 checks; its failing release verifier was fixed the same day.
 - [Under the Green human-playtest guide](../qa/under-green-human-playtest.md), [Back Nine human-playtest guide](../qa/back-nine-human-playtest.md), and [engagement study guide](../qa/engagement-playtest-guide.md): prepared protocols, not completed participant results.

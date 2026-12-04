@@ -8341,3 +8341,13 @@ User authorized implementing the entrance optimizations while preserving visual 
 - Disabled locked chapter selection across pointer, keyboard and controller. Continue story preserves forward progress from the menu; earned replay is separate (including R/RB). Fixed Settings return retaining chapter selection. Win screens remove replay and lead forward; finale ends with main menu. Loss retries are preserved. Removed unrelated cross-chapter links and replay challenge controls from outcome screens.
 - Tests PASS: verify-campaign-progress.cjs, verify-campaign-flow.cjs, updated verify-chapter-picker.cjs, syntax checks, diff checks and installed develop-web-game client. Actual later chapters loaded for flow tests; win fixtures verify outcome handlers without replaying the entire campaign. No page errors. Screenshots inspected at 2560x1600, 1280x720 and 390x844; picker also checks 844x390. Client state reaches menu with only Night Order available; its canvas screenshot omits the DOM menu, which is covered by full-page captures.
 - QA: qa/campaign-flow-2026-11-15.md. Evidence: output/campaign-flow/ and output/menu-visual-refresh/layout/. README/browser guide updated. Existing unrelated QA scripts that assume unrestricted direct entry require progression fixtures; ?test intentionally does not bypass chapter qualification. No deployment, commit or agents. No remaining required implementation for this request.
+
+## Under the Green pursuit fix, Final Cut ground faults, transitions and documentation — 2026-12-04
+
+- Published as pull requests #38 and #39, then a documentation update. Full account, checks run and open items: qa/current-state-2026-12-04.md.
+- Under the Green: Joe no longer cuts the player off at the pump lever after seeing them in the north headworks (checkpoint 1 resume was unwinnable). Joe's 26 hunt lines are voiced and placed.
+- The Final Cut: north and east approach bunkers uncovered (east one moved to 12.3, 57.6); fairway kept clear of the start shelters and the swale; golf-ball finisher at the road gate.
+- Shared screen transitions (web/rc-transitions.js/.css), HUD stagger, credits roll, card crossfades; story screens share web/story-slides.js.
+- Joe's voice is Kokoro am_puck throughout; in-game credits corrected from ElevenLabs.
+- Checks: the 14 workflow checks and `node tools/run-suite.mjs all` pass. 19 older Under the Green checks, 8 Final Cut checks and verify-opening-story.cjs still fail as they did before this work.
+- README, web/README, docs/README and docs/development.md brought up to date (local server, stamps, suites, transitions, voice build, chapter flows, retry points).
