@@ -1,17 +1,18 @@
-import {createDefeatPicker,UNDER_GREEN_TAUNTS} from './defeat-dialogue.js?v=20261204-transitions';
+import {createDefeatPicker,UNDER_GREEN_TAUNTS} from './defeat-dialogue.js?v=20261204-polish';
 const defeatQuote=createDefeatPicker({chapter:'under-green'});
-import {createJoeVoice} from './joe-voice.js?v=20261204-transitions';
-import {createTouchJoystick} from './touch-joystick.js?v=20261204-transitions';
+import {createJoeVoice} from './joe-voice.js?v=20261204-polish';
+import {UNDER_GREEN_JOE_LINES,createUnderGreenJoeChatter,lineSeconds} from './under-green-joe-lines.js?v=20261204-polish';
+import {createTouchJoystick} from './touch-joystick.js?v=20261204-polish';
 let voicedRun=null;
 import {floodPace,floodCrossingScaleFor} from './under-green-flood.js';
 import {drainTransitions} from './under-green-transitions.js';
 import {createArrivalBreach} from './under-green-breach.js';
 const arrivalBreach=createArrivalBreach();
-import {createOpeningStory} from './opening-story.js?v=20261204-transitions';
+import {createOpeningStory} from './opening-story.js?v=20261204-polish';
 import {UNDER_GREEN_SLIDES} from './under-green-opening.js';
 import {observeJoe} from './under-green-senses.js';
 import {mountFinalCutLink} from './final-cut-campaign.js';
-import {bindCampaignSettings} from './campaign-settings-ui.js?v=20261204-transitions';
+import {bindCampaignSettings} from './campaign-settings-ui.js?v=20261204-polish';
 import {bindKeyboardSettings} from './keyboard-binding-settings.js';
 import {soundDescription,urgentThreatCaption} from './under-green-observation.js';
 import {hudObjective,hudObjectiveProgress,pauseObjectiveTelemetry} from './under-green-hud.js';
@@ -32,11 +33,11 @@ import {createMouseLook} from './mouse-look.js';
 import {createFrameWake} from './frame-wake.js';
 import {retryProgress} from './under-green-outcome.js';
 import {mountUnderGreenPlaytest} from './under-green-playtest.js';
-import {createGraphicsQuality} from './graphics-quality.js?v=20261204-transitions';
-import {createRumble,firstPad} from './pad-rumble.js?v=20261204-transitions';
-import {recordRun,summaryRows,renderSummary,markFound,foundIn,chapterRecord,formatSeconds} from './run-records.js?v=20261204-transitions';
-import {createPhotoMode} from './photo-mode.js?v=20261204-transitions';
-import {createDrainFeel,PRESSURE_FOR,DIFFICULTY_FOR,DISCOVERIES} from './under-green-feel.js?v=20261204-transitions';
+import {createGraphicsQuality} from './graphics-quality.js?v=20261204-polish';
+import {createRumble,firstPad} from './pad-rumble.js?v=20261204-polish';
+import {recordRun,summaryRows,renderSummary,markFound,foundIn,chapterRecord,formatSeconds} from './run-records.js?v=20261204-polish';
+import {createPhotoMode} from './photo-mode.js?v=20261204-polish';
+import {createDrainFeel,PRESSURE_FOR,DIFFICULTY_FOR,DISCOVERIES} from './under-green-feel.js?v=20261204-polish';
 import {createCampaignDread} from './campaign-dread.js';
 const campaignDread=createCampaignDread({chapter:'under-green'});
 // Elements are looked up once per frame by paint(); keep each connected one.
@@ -56,7 +57,11 @@ const legacyComfort=settings('rough-cut.under-green-comfort.v1');
 let legacyMuted=typeof settings(CAMPAIGN_KEY).muted!=='boolean'&&legacyComfort.muted===true;
 let legacyReduced=typeof settings(CAMPAIGN_KEY).reducedMotion!=='boolean'&&legacyComfort.reduced===true;
 let prefs={...legacyComfort,reduced:shared.reducedMotion||legacyReduced,muted:shared.muted||legacyMuted};
-const joeVoice=createJoeVoice({muted:()=>prefs.muted||document.hidden,preloadLines:UNDER_GREEN_TAUNTS.map(t=>t.lines)});
+const joeVoice=createJoeVoice({muted:()=>prefs.muted||document.hidden,preloadLines:[UNDER_GREEN_TAUNTS.map(t=>t.lines),Object.values(UNDER_GREEN_JOE_LINES)]});
+// Joe's remarks while he hunts. `joeLine` is the one being spoken now.
+const joeChatter=createUnderGreenJoeChatter();let joeLine=null;
+/** Where his voice comes from: his side of the listener, his range, and whether a wall is between. */
+function joeVoicePlace(r){const jx=r.joe.x-r.player.x,jy=r.joe.y-r.player.y,jd=Math.hypot(jx,jy),yaw=r.player.yaw+(r.player.rearAngle||0);return {pan:jd>.05?clamp((jx*Math.cos(yaw)-jy*Math.sin(yaw))/jd,-1,1):0,distance:jd,occluded:!lineClear(r.player,r.joe,.12),cavern:true};}
 // Physical signals, pipe sounds and the bank markings carry normal play.
 // Numerical timing/coaching is available only when explicitly requested.
 prefs.crossingAssist=legacyComfort.crossingAssist===true;
@@ -306,7 +311,13 @@ function paint(){drainTransitions.observe(run,performance.now(),prefs.reduced);c
  // The one exception is essential danger: an imminent scythe windup or sweep
  // (urgentThreatCaption) is always shown, like the other chapters' urgent cues.
  const urgent=playing&&!breachActive?urgentThreatCaption(run,observedJoe):'';
- const caption=urgent||(shared.soundCaptions?((breachActive&&arrivalBreach.state.caption)||gratingCue.caption(run)||soundDescription(run,observedJoe)||campaignDread.state.cueText||(playing&&feelObserver.state.pulse>0&&feelObserver.state.tension>.5?'Your heartbeat pounds':'')):'');
+ // Joe speaks from where he stands; the line is a subtitle when those are on.
+ const remark=playing&&!breachActive?joeChatter.observe(run):null;
+ if(remark){joeLine={text:remark.line,until:run.time+lineSeconds(remark.line),run};joeVoice.say(remark.line,joeVoicePlace(run));}
+ else if(joeLine&&(joeLine.run!==run||!playing||run.time>=joeLine.until)){if(!playing&&run.mode!=='caught')joeVoice.stop();joeLine=null;}
+ else if(joeLine)joeVoice.updateSpatial(joeVoicePlace(run));
+ const spokenCaption=joeLine&&shared.subtitles!==false?'JOE: '+joeLine.text:'';
+ const caption=urgent||spokenCaption||(shared.soundCaptions?((breachActive&&arrivalBreach.state.caption)||gratingCue.caption(run)||soundDescription(run,observedJoe)||campaignDread.state.cueText||(playing&&feelObserver.state.pulse>0&&feelObserver.state.tension>.5?'Your heartbeat pounds':'')):'');
  text('caption',caption);$('caption').dataset.kind=urgent?'danger':caption?'sound':'';text('pursuit','');
  $('hint').hidden=breachActive||run.elapsed>12||imminent;document.body.classList.toggle('imminent',imminent);
  const water=!prefs.crossingAssist||run.closing||breachActive?null:(()=>{const viewYaw=run.player.yaw+(run.player.rearAngle||0),viewCos=Math.cos(Math.atan(Math.tan(prefs.fov*Math.PI/360)*canvasWidth/Math.max(1,canvasHeight))+.04);return WATERS.filter(w=>{const dx=w.x-run.player.x,dy=w.y-run.player.y,forward=dx*Math.sin(viewYaw)+dy*Math.cos(viewYaw);return Math.hypot(dx,dy)<18&&lineClear(run.player,w,.02)&&(inWater(run.player,w,.5)||forward/Math.max(.01,Math.hypot(dx,dy))>viewCos);}).sort((a,b)=>distance(a,run.player)-distance(b,run.player))[0];})();$('water-read').hidden=!water||run.finished;

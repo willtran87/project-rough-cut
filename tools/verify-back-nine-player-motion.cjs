@@ -15,7 +15,8 @@ cases.push({name:'brake-detail',run:1,stop:.1,inspect:true},{name:'settled-detai
    for(let i=0;i<=Math.round(total*60);i++){const t=i/60,f=r.foot;r.time=20+t;f.speed=spec.resume&&t>=spec.run+spec.stop?6.6:t<(spec.run||0)?Math.min(6.6,t*22):0;f.x+=Math.sin(yaw)*f.speed/60*f.travelSign;f.y+=Math.cos(yaw)*f.speed/60*f.travelSign;if(blocked(f,.5))throw Error('Fixture crosses collision');w.update(r,{reducedMotion:!!spec.reduced});}
    if(spec.inspect){const {terrainHeight}=await import('./course-terrain.js'),f=r.foot,h=terrainHeight(f.x,f.y);w.camera.position.set(f.x+2.4,h+1.25,-f.y-.5);w.camera.lookAt(f.x,h+.9,-f.y);w.camera.updateMatrixWorld();w.runner.root.visible=true;}
    w.draw();const state=JSON.parse(render_game_to_text()),T=await import('./vendor/three/three.module.js'),torch=w.runner.root.getObjectByName('RunnerWorkLight');torch.updateWorldMatrix(true,false);
-   const emitter=torch.localToWorld(new T.Vector3(-.18,1.28,-.24)),source=new T.Vector3().fromArray(state.graphics.headlights.player.position),lightSourceError=emitter.distanceTo(source);if(lightSourceError>1e-8)throw Error('Work light detached from emitter: '+lightSourceError);
+   // The pool is cast from a point above the clipped lamp (back-nine-headlights.js) so it lands round; that point must still ride the lamp.
+   const emitter=torch.localToWorld(new T.Vector3(-.18,2.9,-.5)),source=new T.Vector3().fromArray(state.graphics.headlights.player.position),lightSourceError=emitter.distanceTo(source);if(lightSourceError>1e-8)throw Error('Work light detached from emitter: '+lightSourceError);
    return {name:spec.name,state,lightSourceError};
   },spec);samples.push(sample);await p.screenshot({path:path.join(out,spec.name+'-2560.jpg'),type:'jpeg',quality:94});console.log('captured',spec.name);
  }

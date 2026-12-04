@@ -9,11 +9,11 @@
 :root{
  --rc-t-quick:.16s;--rc-t-std:.32s;--rc-t-slow:.6s;
  --rc-ease:cubic-bezier(.22,.61,.36,1);--rc-ease-in:cubic-bezier(.5,0,.75,.3);
- --rc-rise:10px;--rc-curtain-colour:#030b08;
+ --rc-rise:10px;--rc-stagger:.07s;--rc-roll:.2s;--rc-curtain-colour:#030b08;
 }
-html[data-rc-motion=reduced]{--rc-t-quick:.1s;--rc-t-std:.12s;--rc-t-slow:.12s;--rc-rise:0px;}
-@media (prefers-reduced-motion:reduce){:root{--rc-t-quick:.1s;--rc-t-std:.12s;--rc-t-slow:.12s;--rc-rise:0px;}}
-html[data-rc-transitions=off]{--rc-t-quick:0s;--rc-t-std:0s;--rc-t-slow:0s;--rc-rise:0px;}
+html[data-rc-motion=reduced]{--rc-t-quick:.1s;--rc-t-std:.12s;--rc-t-slow:.12s;--rc-rise:0px;--rc-stagger:0s;--rc-roll:0s;}
+@media (prefers-reduced-motion:reduce){:root{--rc-t-quick:.1s;--rc-t-std:.12s;--rc-t-slow:.12s;--rc-rise:0px;--rc-stagger:0s;--rc-roll:0s;}}
+html[data-rc-transitions=off]{--rc-t-quick:0s;--rc-t-std:0s;--rc-t-slow:0s;--rc-rise:0px;--rc-stagger:0s;--rc-roll:0s;}
 
 /* ---- The curtain ------------------------------------------------------- */
 #rc-curtain{
@@ -59,8 +59,12 @@ html:not([data-rc-transitions=off]){
  & :is(#opening-story,#final-cut-story),& :is(#opening-story,#final-cut-story)::backdrop{transition-duration:var(--rc-t-std);}
  & details[open]>:not(summary){animation:rc-rise-in var(--rc-t-quick) var(--rc-ease) backwards;}
 
- /* Chapter pages: the HUD settles in from above and fades out; cards fade in. */
- & #hud:not([hidden]){animation:rc-drop-in .26s var(--rc-ease) backwards;}
+ /* Chapter pages: the HUD arrives a piece at a time (objective, then tools, then the lower rails) and fades out as one; cards fade in.
+    Only the pieces that are always present take part, so a readout that appears during play is not delayed. */
+ & #hud:not([hidden])>:is(.objective,#objective-card){animation:rc-drop-in .3s var(--rc-ease) backwards;}
+ & #hud:not([hidden])>:is(.tools,.hud-tools){animation:rc-drop-in .3s var(--rc-ease) var(--rc-stagger) backwards;}
+ & #hud:not([hidden])>:is(#bottom,.dashboard,#message-rails){animation:rc-rise-in .3s var(--rc-ease) calc(var(--rc-stagger)*2) backwards;}
+ & #hud:not([hidden])>:is(#reticle,#use-ring){animation:rc-fade-in .3s var(--rc-ease) calc(var(--rc-stagger)*3) backwards;}
  & #hud{transition:opacity var(--rc-t-quick) var(--rc-ease-in),display var(--rc-t-quick) allow-discrete;}
  & #hud[hidden]{opacity:0;}
  & #panel:not([hidden]){animation:rc-fade-in var(--rc-t-std) var(--rc-ease) backwards;}
@@ -77,7 +81,19 @@ html:not([data-rc-transitions=off]){
  & :is(#course-pause,#night-order,#course-map,#course-menu,#quality-hud,#course-loading)[hidden]{opacity:0;}
  & :is(.rc-loss-stage,.rc-win-stage):not([hidden]){animation:rc-fade-in var(--rc-t-slow) var(--rc-ease) backwards;}
  & :is(#completion-details,#final-credits,#post-credits,#run-summary,#defeat-dialogue,#ending-art,#record-choice):not([hidden]){animation:rc-fade-in var(--rc-t-slow) var(--rc-ease) backwards;}
+ /* Credits arrive a line at a time, like a short roll. */
+ & #final-credits:not([hidden]) :is(dl>*,p:not(:first-child)){animation:rc-rise-in var(--rc-t-slow) var(--rc-ease) backwards;}
+ & #final-credits:not([hidden]) dl>:nth-child(-n+2){animation-delay:var(--rc-roll);}
+ & #final-credits:not([hidden]) dl>:is(:nth-child(3),:nth-child(4)){animation-delay:calc(var(--rc-roll)*2);}
+ & #final-credits:not([hidden]) dl>:is(:nth-child(5),:nth-child(6)){animation-delay:calc(var(--rc-roll)*3);}
+ & #final-credits:not([hidden]) dl>:is(:nth-child(7),:nth-child(8)){animation-delay:calc(var(--rc-roll)*4);}
+ & #final-credits:not([hidden]) dl>:nth-child(n+9){animation-delay:calc(var(--rc-roll)*5);}
+ & #final-credits:not([hidden]) p:not(:first-child){animation-delay:calc(var(--rc-roll)*6);}
+ /* A card that changes its contents in place (RCTransitions.swap) crossfades and resizes instead of cutting. */
+ & #panel{view-transition-name:rc-card;}
 }
+::view-transition-group(rc-card),::view-transition-old(rc-card),::view-transition-new(rc-card){animation-duration:var(--rc-t-std);animation-timing-function:var(--rc-ease);}
+::view-transition-old(root),::view-transition-new(root){animation:none;}
 
 /* Under the Green: the cutaway's letterbox shading eases in and out instead of snapping. */
 html:not([data-rc-transitions=off]) #vignette::before{content:'';position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity var(--rc-t-std) var(--rc-ease);

@@ -5,7 +5,7 @@
 // shows the same motion. Cost: at most two draw calls (moths, trail).
 import * as THREE from './vendor/three/three.module.js';
 import {mergeGeometries} from './vendor/three/addons/utils/BufferGeometryUtils.js';
-import {createScreenFinish,LOOKS} from './screen-finish.js?v=20261204-transitions';
+import {createScreenFinish,LOOKS} from './screen-finish.js?v=20261204-polish';
 import {TRIMMER,trimmerSegment} from './under-green-trimmer.js';
 import {dampLampLevel} from './under-green-atmosphere.js';
 import {pumpProgress} from './under-green-pump.js';

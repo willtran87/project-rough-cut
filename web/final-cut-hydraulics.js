@@ -1,6 +1,6 @@
 import * as THREE from './vendor/three/three.module.js';
 import {createMachineFinishMaterial,tagMachineSurface} from './final-cut-machine-finish.js';
-import {RIG_BANK} from './final-cut-rig.js?v=20261204-transitions';
+import {RIG_BANK} from './final-cut-rig.js?v=20261204-polish';
 import {hydraulicLayout,hydraulicPartId} from './final-cut-hydraulic-layout.js';
 
 export function createFinalCutHydraulics(body,materials,audit){
