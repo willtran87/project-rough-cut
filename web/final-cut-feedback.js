@@ -1,4 +1,4 @@
-import {rigParts,worldPart} from './final-cut-rig.js?v=20261204-transitions';
+import {rigParts,worldPart} from './final-cut-rig.js?v=20261204-polish';
 import {clamp} from './final-cut-course.js';
 
 export const FEEDBACK_KEY='rough-cut.final-cut-feedback.v1';

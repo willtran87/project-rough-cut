@@ -4,9 +4,11 @@ import {POT_BUNKERS,groundHeight} from './final-cut-arrival-layout.js';
 // The championship fairway sweeps across the wide-open central expanse, then
 // bends west of the low nursery swale into the 18th putting green.
 export const FAIRWAY_PROFILE=[
- {y:4,x:-2,w:6},{y:18,x:1,w:18},{y:26,x:5,w:24},
+ // Stays between the two start shelters (x -6.5 to 5.5, up to y 17.35) before it opens out.
+ {y:4,x:-1,w:6},{y:17.5,x:-.5,w:10.5},{y:21,x:1,w:18},{y:26,x:5,w:24},
  {y:38,x:2,w:28},{y:50,x:-1,w:26},{y:58,x:3,w:26},
- {y:64,x:1,w:20},{y:70,x:-4,w:13},{y:80,x:-3,w:12},{y:84,x:0,w:13}
+ // Bends west early enough to clear the Nursery Swale (x 2 to 14, y 68 to 80).
+ {y:64,x:1,w:20},{y:67.5,x:-4.5,w:12.5},{y:80,x:-4,w:11.5},{y:84,x:0,w:13}
 ];
 export const FINISH_GREEN={x:0,y:88,rx:8,ry:5,collar:1.15};
 export function fairwaySection(y){

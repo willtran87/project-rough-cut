@@ -1,5 +1,6 @@
 // Illustrated prologue. DOM presentation only: no game simulation, WebGL textures
 // or new audio voices. Retain at most the current and next decoded illustrations.
+import {createSlideStage} from './story-slides.js?v=20261204-polish';
 export const OPENING_SLIDES = [
   {id:'01-last-shift',src:'./assets/optimized/level-one-opening/01-last-shift.webp',title:'The last shift',kicker:'5:47 PM · RELEASE NIGHT',
     lines:['You were ready to clock out when Joe assigned one last action item.', 'Carry the signed Night Order across the insurer’s executive golf course. Five minutes, he said.'],
@@ -33,49 +34,17 @@ export function createOpeningStory({finish,onSlide,onGesture,reducedMotion,capti
   window.RCLaunchScreens?.story(dialog,storageKey.includes('under-green')?'under-green':storageKey.includes('back-nine')?'back-nine':'night-order');
   dialog.querySelector('.opening-preference small').textContent=replayHint;
   const art=dialog.querySelector('.opening-image'),loading=dialog.querySelector('.opening-loading'),retry=dialog.querySelector('.opening-retry'),next=dialog.querySelector('[data-opening="next"]'),back=dialog.querySelector('[data-opening="back"]'),check=dialog.querySelector('input'),sound=dialog.querySelector('.opening-sound');
-  const images=new Map();let index=0,token=0,ready=false,seen=Boolean(saved().seen),lastOutcome=null;
-  // Crossfade: the outgoing illustration is held, frozen mid-push, in a layer beneath
-  // the incoming one. Layout is set inline so an older cached style sheet still works.
-  const under=document.createElement('div');under.className='opening-under';under.setAttribute('aria-hidden','true');
-  under.style.cssText='position:absolute;inset:0;display:grid;place-items:center;pointer-events:none';
-  art.style.position='relative';art.before(under);
-  let fade=null,holdTimer=0;
-  const still=()=>dialog.dataset.reduced==='true'||matchMedia('(prefers-reduced-motion: reduce)').matches;
-  function dropHeld(){clearTimeout(holdTimer);holdTimer=0;fade?.cancel();fade=null;under.replaceChildren();loading.style.visibility='';}
-  function hold(generation){
-    const current=art.querySelector('img'),style=current&&getComputedStyle(current),transform=style?.transform,opacity=style?.opacity;
-    dropHeld();art.replaceChildren();
-    if(!current||still())return;
-    under.append(current);current.alt='';
-    current.style.cssText=`width:100%;height:100%;min-height:0;object-fit:contain;image-rendering:pixelated;animation:none;transform:${transform};opacity:${opacity}`;
-    // A slow download falls back to the plain loading message.
-    loading.style.visibility='hidden';holdTimer=setTimeout(()=>{if(generation===token&&!ready)dropHeld();},700);
-  }
-  function release(){
-    clearTimeout(holdTimer);holdTimer=0;loading.style.visibility='';
-    const old=under.firstElementChild;if(!old)return;
-    const mine=fade=old.animate([{opacity:old.style.opacity||1},{opacity:0}],{duration:500,delay:450,fill:'forwards',easing:'ease-in'});
-    if(dialog.dataset.paused==='true')mine.pause();
-    mine.finished.then(()=>{if(fade===mine){fade=null;under.replaceChildren();}},()=>{});
-  }
+  let index=0,token=0,ready=false,seen=Boolean(saved().seen),lastOutcome=null;
+  // Picture loading and the crossfade between pictures are shared with the Final Cut story (story-slides.js).
+  const stage=createSlideStage({dialog,art,loading,underClass:'opening-under',heldStyle:'width:100%;height:100%;min-height:0',source:i=>slides[i]&&{src:slides[i].src,alt:slides[i].alt,width:1672,height:941}});
+  const {hold,release,load}=stage,dropHeld=stage.drop;
   function persist(){try{localStorage.setItem(storageKey,JSON.stringify({seen,skip:check.checked}));}catch{/* Private mode still permits a complete run. */}}
-  function evict(){for(const [key]of images)if(key!==index&&key!==index+1)images.delete(key);}
-  function load(i){
-    if(!slides[i])return Promise.resolve(null);
-    if(images.has(i))return images.get(i);
-    const img=new Image();img.decoding='async';img.width=1672;img.height=941;img.alt=slides[i].alt;
-    const promise=new Promise((resolve,reject)=>{
-      img.onload=async()=>{try{await img.decode();resolve(img);}catch(e){reject(e);}};
-      img.onerror=()=>reject(new Error('Illustration unavailable'));
-      img.src=slides[i].src;
-    });
-    images.set(i,promise);return promise;
-  }
+  function evict(){stage.keep(index);}
   async function show(i){
     if(!dialog.open)return;index=Math.max(0,Math.min(slides.length-1,i));const generation=++token,slide=slides[index];
     if(document.activeElement===next||document.activeElement===back)dialog.focus({preventScroll:true});
     evict();ready=false;next.disabled=true;back.disabled=index===0;retry.hidden=true;loading.hidden=false;loading.textContent='Loading illustration…';
-    hold(generation);dialog.dataset.loading='true';dialog.dataset.slide=String(index);
+    hold(()=>generation===token&&!ready);dialog.dataset.loading='true';dialog.dataset.slide=String(index);
     dialog.style.setProperty('--rc-story-bg',`url("${slide.src}")`);
     dialog.querySelector('[data-opening-kicker]').textContent=slide.kicker;
     dialog.querySelector('h1').textContent=slide.title;
@@ -101,7 +70,7 @@ export function createOpeningStory({finish,onSlide,onGesture,reducedMotion,capti
   }
   function close(outcome){
     if(!dialog.open)return;lastOutcome=outcome;seen=true;persist();token++;dialog.close();
-    dropHeld();art.replaceChildren();images.clear();ready=false;finish(outcome);
+    dropHeld();art.replaceChildren();stage.clear();ready=false;finish(outcome);
   }
   function action(name){
     if(!dialog.open)return;onGesture();
@@ -110,7 +79,7 @@ export function createOpeningStory({finish,onSlide,onGesture,reducedMotion,capti
     else if(name==='next'&&!next.disabled){if(index===slides.length-1)close('completed');else show(index+1);}
   }
   for(const button of dialog.querySelectorAll('[data-opening]'))button.addEventListener('click',()=>action(button.dataset.opening));
-  retry.onclick=()=>{images.delete(index);show(index);};check.onchange=persist;
+  retry.onclick=()=>{stage.forget(index);show(index);};check.onchange=persist;
   dialog.addEventListener('cancel',e=>{e.preventDefault();action('skip');});
   dialog.addEventListener('keydown',e=>{
     // Do not let the last Enter/Space also dismiss the following game guide.
@@ -125,16 +94,12 @@ export function createOpeningStory({finish,onSlide,onGesture,reducedMotion,capti
     else if(e.code==='KeyF'){e.preventDefault();toggleFullscreen();}
     else if(keys.includes(e.code)&&(e.code===keys[0]||!e.target.closest('button,input'))){e.preventDefault();action('next');}
   });
-  const pausePresentation=()=>{dialog.dataset.paused=String(document.hidden||!document.hasFocus());if(dialog.dataset.paused==='true')fade?.pause();else fade?.play();};
-  document.addEventListener('visibilitychange',pausePresentation);
-  window.addEventListener('blur',()=>{dialog.dataset.paused='true';fade?.pause();});
-  window.addEventListener('focus',pausePresentation);
   return {
-    preloadFirst(){if(!images.size)load(0).catch(()=>{});},
-    release(){if(!dialog.open)images.clear();},
+    preloadFirst(){if(!stage.size)load(0).catch(()=>{});},
+    release(){if(!dialog.open)stage.clear();},
     shouldSkip:()=>Boolean(saved().skip),
     open(){onGesture();check.checked=Boolean(saved().skip);dialog.dataset.reduced=String(reducedMotion()||matchMedia('(prefers-reduced-motion: reduce)').matches);dialog.dataset.paused=String(document.hidden);dialog.showModal();show(0);dialog.focus({preventScroll:true});},
     action,
-    snapshot:()=>({active:dialog.open,slide:index+1,total:slides.length,title:slides[index].title,ready,manualAdvance:true,retainedImages:images.size,reducedMotion:dialog.dataset.reduced==='true',seen,lastOutcome,sound:slides[index].sound}),
+    snapshot:()=>({active:dialog.open,slide:index+1,total:slides.length,title:slides[index].title,ready,manualAdvance:true,retainedImages:stage.size,reducedMotion:dialog.dataset.reduced==='true',seen,lastOutcome,sound:slides[index].sound}),
   };
 }

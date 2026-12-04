@@ -1,5 +1,5 @@
 // Pure obstacle-footprint geometry for Night Order collision and sight tests.
-import {clamp} from './math.js?v=20261204-transitions';
+import {clamp} from './math.js?v=20261204-polish';
 export function obstacleFootprintAxes(
   obstacle,
   padding = 0,
