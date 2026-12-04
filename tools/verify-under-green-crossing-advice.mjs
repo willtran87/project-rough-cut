@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import {createRun, step, MOVEMENT} from '../web/under-green-sim.js';
 import {WATERS, waterState, waterPoint, waterLocal, inWater, solid, lineClear, distance} from '../web/under-green-course.js';
 import {crossingAdvice} from '../web/under-green-guidance.js';
+import {floodCrossingScaleFor} from '../web/under-green-flood.js';
 
 const out = 'output/under-green/crossing-advice';
 const stances = [
@@ -52,7 +53,8 @@ for(const w of WATERS) for(const state of states(w)) {
     Object.assign(r, {mode:'playing', time:state.time, bypass:state.bypass, bypassAt:state.bypassAt});
     Object.assign(r.player, start, {yaw:Math.atan2(target.x-start.x,target.y-start.y), grace:0});
     Object.assign(r.joe, {phase:'enter', age:-100000});
-    const advice = crossingAdvice(r.player,w,waterState(w,r.time,r.bypass,r.bypassAt),stance.speed);
+    // The bank display advertises at the flood-adjusted pace (under-green.js).
+    const advice = crossingAdvice(r.player,w,waterState(w,r.time,r.bypass,r.bypassAt),stance.speed*floodCrossingScaleFor(r));
     const row = {...key, action:advice.action, advertisedSeconds:advice.seconds};
     if(['cross','approach'].includes(advice.action)) {
       for(let n=0;n<reactionFrames;n++) step(r,stance.input);

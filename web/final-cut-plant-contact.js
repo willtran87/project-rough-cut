@@ -1,4 +1,4 @@
-import {rigParts} from './final-cut-rig.js?v=20261201-review';
+import {rigParts} from './final-cut-rig.js?v=20261204-transitions';
 
 // Transient visual history belongs to a run, never a save or the renderer.
 // Record actual simulation substeps so a skipped presentation cannot leave a

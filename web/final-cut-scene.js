@@ -1,24 +1,24 @@
-import {finishFinalCutGround} from './final-cut-ground-finish.js?v=20261201-turf1';
-import {createFinalCutFairwayDetail} from './final-cut-fairway-detail.js?v=20261201-review';
-import {paintFinalCutSign,finalCutSignMaterial} from './final-cut-sign-art.js?v=20261129-nowalls1';
-import {createFinalCutRough} from './final-cut-rough.js?v=20261129-nowalls1';
-import {REFUGE_ARCHITECTURE} from './final-cut-architecture-layout.js';
-import {createFinalCutVerges} from './final-cut-verges.js?v=20261129-nowalls1';
-import {createParallax} from './parallax-scene.js?v=20261201-unified-sky';
-import {createFinalCutClubhouse} from './final-cut-clubhouse.js?v=20261129-nowalls1';
-import {createFinalCutPathways} from './final-cut-pathways.js?v=20261129-nowalls2';
+import {finishFinalCutGround} from './final-cut-ground-finish.js?v=20261204-transitions';
+import {createFinalCutFairwayDetail} from './final-cut-fairway-detail.js?v=20261204-transitions';
+import {paintFinalCutSign,finalCutSignMaterial} from './final-cut-sign-art.js?v=20261204-transitions';
+import {createFinalCutRough} from './final-cut-rough.js?v=20261204-transitions';
+import {REFUGE_ARCHITECTURE,BUNKER_HATCH} from './final-cut-architecture-layout.js';
+import {createFinalCutVerges} from './final-cut-verges.js?v=20261204-transitions';
+import {createParallax} from './parallax-scene.js?v=20261204-transitions';
+import {createFinalCutClubhouse} from './final-cut-clubhouse.js?v=20261204-transitions';
+import {createFinalCutPathways} from './final-cut-pathways.js?v=20261204-transitions';
 import {VISUAL_KEY,visualTier,finalCutRenderSize} from './final-cut-visual-settings.js';
 import {readRecord} from './preference-store.js';
 import {waitForGPU,yieldPreparation} from './render-preparation.js';
 import {GROUND_SLABS} from './final-cut-ground-layout.js';
 import * as THREE from './vendor/three/three.module.js';
-import {createScreenFinish,LOOKS} from './screen-finish.js?v=20261129-organic1';
+import {createScreenFinish,LOOKS} from './screen-finish.js?v=20261204-transitions';
 import {GLTFLoader} from './vendor/three/addons/loaders/GLTFLoader.js';
 import {mergeGeometries} from './vendor/three/addons/utils/BufferGeometryUtils.js';
 import * as Art from './pixel-art.js';
 import {createMachineFinishMaterial} from './final-cut-machine-finish.js';
 import {collapsePose} from './final-cut-ending.js';
-import {createFinalCutJoe} from './final-cut-joe.js?v=20261129-nowalls1';
+import {createFinalCutJoe} from './final-cut-joe.js?v=20261204-transitions';
 import {finishFinalCutJoe,preloadFinalCutJoeFinish} from './final-cut-joe-finish.js';
 import {ARRIVAL_WALLS,OVERLOOK,OVERLOOK_RAMPS,BAY,OVERLOOK_ACCESS,ACCESS_GATE,ACCESS_FENCE,groundHeight} from './final-cut-arrival-layout.js';
 import {WALLS,REFUGES,SECTORS,BREAKABLES,PUMP,BELL,NOTE,TELEMETRY_STAKES,PAVILION_OVERRIDE,DISPATCH_FILE,DISPATCH_KEEP,BALL_BASKETS,SWALE,LANES,MOVEMENT,clamp,isCut,inside,distance,lineClear} from './final-cut-course.js';
@@ -35,43 +35,46 @@ export function easedEyeHeight(r,reduced){
  else{const dt=Math.max(0,Math.min(.1,r.time-eye.time));eye.height=target+(eye.height-target)*Math.exp(-dt*(reduced?30:18));}
  eye.time=r.time;return eye.height;
 }
-import {MAX_WORLD_BALLS,flightPoint} from './final-cut-balls.js?v=20261201-review';
+import {MAX_WORLD_BALLS,flightPoint} from './final-cut-balls.js?v=20261204-transitions';
 import {ROUTE_WALLS,FORK_SIGN} from './final-cut-route-layout.js';
 import {CAB,cabPerformance} from './final-cut-cab.js';
 import {defeatView} from './final-cut-defeat.js';
-import {RIG_BODY,RIG_WHEELS,RIG_BANK,RIG_WING_PARTS,wingPartId,wingFoldAngle,rigWheelAngle} from './final-cut-rig.js?v=20261201-review';
+import {RIG_BODY,RIG_WHEELS,RIG_BANK,RIG_WING_PARTS,wingPartId,wingFoldAngle,rigWheelAngle} from './final-cut-rig.js?v=20261204-transitions';
 import {UNEASE_BANNER,uneaseFrame} from './final-cut-unease.js';
 import {championshipBoard,liveNorthBoard} from './final-cut-announcement.js';
 import {finishCourseSurfaces} from './final-cut-surfaces.js';
 import {createFinalCutLandscape} from './final-cut-landscape.js';
 import {createFinalCutIrrigation} from './final-cut-irrigation.js';
 import {createFinalCutBasinArt} from './final-cut-basin-art.js';
-import {BREAKER} from './final-cut-basin-layout.js';
+import {BREAKER,NORTH_BREAKER} from './final-cut-basin-layout.js';
+import {breakerReady} from './final-cut-basins.js';
 import {buildFinalCutGrandstand} from './final-cut-grandstand.js';
+import {paintLeaderboard} from './final-cut-leaderboard-art.js';
 import {createFinalCutCourseContour} from './final-cut-course-contour.js';
 import {createFinalCutMachinery,machineryPose} from './final-cut-machinery.js';
-import {createFinalCutHydraulics} from './final-cut-hydraulics.js?v=20261129-nowalls1';
+import {createFinalCutHydraulics} from './final-cut-hydraulics.js?v=20261204-transitions';
 import {createFinalCutBodywork} from './final-cut-bodywork.js';
 import {createFinalCutTires} from './final-cut-tires.js';
 import {createFinalCutLamps} from './final-cut-lamps.js';
 import {rigLampState,courseLightState,openingBankLevels} from './final-cut-reveal.js';
 import {createFinalCutEngine} from './final-cut-engine.js';
-import {createCabLighting} from './final-cut-cab-lighting.js?v=20261129-nowalls1';
-import {createMaintenanceLight} from './final-cut-maintenance-light.js?v=20261129-nowalls1';
+import {createCabLighting} from './final-cut-cab-lighting.js?v=20261204-transitions';
+import {createMaintenanceLight} from './final-cut-maintenance-light.js?v=20261204-transitions';
 import {createFinalCutHeadlights} from './final-cut-lighting.js';
 import {createFinalCutActorCulling} from './final-cut-actor-culling.js';
-const {createAmbushReeds}=await import(typeof location!=='undefined'&&new URLSearchParams(location.search).has('test')?'./final-cut-reeds.js':'./final-cut-reeds.js?v=20261129-nowalls1');
+const {createAmbushReeds}=await import(typeof location!=='undefined'&&new URLSearchParams(location.search).has('test')?'./final-cut-reeds.js':'./final-cut-reeds.js?v=20261204-transitions');
 import {createFinalCutBoss} from './final-cut-boss.js';
 import {buildFinalCutEstateDetail} from './final-cut-estate-detail.js';
 import {buildFinalCutPumpHardware} from './final-cut-pump-hardware.js';
 import {buildFinalCutRefugeInteriors} from './final-cut-refuge-interiors.js';
-import {createRefugeLighting} from './final-cut-refuge-lighting.js?v=20261129-nowalls1';
+import {createRefugeLighting} from './final-cut-refuge-lighting.js?v=20261204-transitions';
 import {createFinalCutAtmosphere,FLOOD_MASTS,OVERLOOK_SIGN,BUNTING_POLES,REFUGE_WASHES} from './final-cut-atmosphere.js';
+import {createFinalCutFloodShadows} from './final-cut-flood-shadows.js';
 import {createFinalCutCameraCues} from './final-cut-camera-cues.js';
-import {createFinalCutEffects} from './final-cut-effects.js?v=20261129-nowalls1';
-import {FINAL_CUT_LOOK} from './final-cut-polish.js?v=20261119-polish';
-import {ambushTell} from './final-cut-ambush.js?v=20261201-review';
-import {createShadowProxies} from './final-cut-shadow-proxies.js?v=20261129-nowalls1';
+import {createFinalCutEffects} from './final-cut-effects.js?v=20261204-transitions';
+import {FINAL_CUT_LOOK} from './final-cut-polish.js?v=20261204-transitions';
+import {ambushTell} from './final-cut-ambush.js?v=20261204-transitions';
+import {createShadowProxies} from './final-cut-shadow-proxies.js?v=20261204-transitions';
 
 export async function createFinalCutScene(canvas,onProgress=()=>{},{initialQuality=null,initialResolution=1,initialTier=null}={}){
  onProgress('Preparing the championship grounds…',.02);
@@ -162,7 +165,12 @@ export async function createFinalCutScene(canvas,onProgress=()=>{},{initialQuali
   for(const side of [-1,1]){box('cream',s.x+side*(s.w/2+.365),3.035,-s.y,.045,.065,s.d+.78);box('metal',s.x+side*(s.w/2+.365),2.77,-s.y,.04,.045,s.d+.76);}
   for(const end of [-1,1])box('cream',s.x,3.035,-s.y+end*(s.d/2+.385),s.w+.78,.065,.045);
   for(const w of WALLS.filter(w=>w.id.startsWith(s.id)&&!ROUTE_WALLS.includes(w))){
-   box('mortar',w.x,(w.h-.115)/2,-w.y,w.w-.065,w.h-.115,w.d-.065);
+   if(w.id===BUNKER_HATCH.wall){
+    // The visual backing steps back behind the plant-room hatch; collision does not.
+    const H=BUNKER_HATCH,bh=w.h-.115,bd=w.d-.065,half=(w.w-.065)/2;
+    box('mortar',w.x+(H.from-half)/2,bh/2,-w.y,half+H.from,bh,bd);box('mortar',w.x+(H.to+half)/2,bh/2,-w.y,half-H.to,bh,bd);
+    box('mortar',w.x,(H.top+bh)/2,-w.y,H.to-H.from,bh-H.top,bd);box('mortar',w.x,H.top/2,-w.y-H.face*H.depth/2,H.to-H.from,H.top,bd-H.depth);
+   }else box('mortar',w.x,(w.h-.115)/2,-w.y,w.w-.065,w.h-.115,w.d-.065);
    // Seal the 40cm clerestory eave band above full-height masonry walls with a
    // recessed timber wall-plate and louver frieze so open sky never leaks inside.
    if(w.h>2){
@@ -331,6 +339,12 @@ export async function createFinalCutScene(canvas,onProgress=()=>{},{initialQuali
  for(const b of [receiptBoard,normalBoard,endBoard,roadBoard]){b.material.map.generateMipmaps=false;b.material.map.minFilter=THREE.LinearFilter;}
  for(const x of [-6,6]){box('metal',x,8.92,.12,.08,.14,.34,score);box('dark',x,8.96,.4,.52,.2,.65,score);box('lamp',x,8.85,.4,.4,.025,.48,score);}
  cyl('cream',0,2.8,-88,.045,5.6);
+ // Championship 18th putting cup, brass ferrule collar & wind-fluttering tournament pennant.
+ cyl('white',0,.012,-88,.11,.024,gameplayProps);cyl('dark',0,.016,-88,.082,.026,gameplayProps);cyl('brass',0,.14,-88,.062,.26,gameplayProps);cyl('brass',0,5.62,-88,.065,.08,gameplayProps);
+ const pinFlag=new THREE.Group();pinFlag.position.set(0,5.26,-88);scene.add(pinFlag);
+ box('red',.46,0,0,.88,.54,.018,pinFlag);box('brass',.05,0,0,.04,.58,.026,pinFlag);
+ {const fLbl=sign('18',.46,0,.014,.62,.42,'#f6e7b8','#7d2920',pinFlag,'identity');fLbl.userData.decal=true;
+  const bLbl=sign('18',.46,0,-.014,.62,.42,'#f6e7b8','#7d2920',pinFlag,'identity');bLbl.rotation.y=Math.PI;bLbl.userData.decal=true;}
  for(let x=-38;x<40;x+=5)box('cream',x,.04,-102.5,2,.02,.12);
  // Carved stone roadside kerbs & north guardrail frame the wet Public Road (y = 94..111).
  for(const x of [-21,21]){
@@ -402,8 +416,8 @@ export async function createFinalCutScene(canvas,onProgress=()=>{},{initialQuali
  // Nursery paving is part of GROUND_SLABS.
  sign('NURSERY SWALE\nNO HEAVY MACHINERY',17,1.4,-83,2.6,.75,'#ded3a9','#172c27',scene,'warning');cyl('metal',17,.6,-83,.05,1.2);
  const irrigation=createFinalCutIrrigation(scene,{materials,software});
- // One valve post at the edge of each floodable hollow, and the breaker that
- // drops the floodlights. Their beacons and water are driven by run state.
+ // One valve post at the edge of each floodable hollow, and the breakers that
+ // drop the floodlights. Their beacons and water are driven by run state.
  const basinArt=createFinalCutBasinArt(scene,{materials,software});
  for(const v of basinArt.valves){
   if(v.basin==='swale'){
@@ -415,6 +429,18 @@ export async function createFinalCutScene(canvas,onProgress=()=>{},{initialQuali
   }
  }
  box('dark',BREAKER.x,1.15,-BREAKER.y,.3,.7,.5);box('red',BREAKER.x+.17,1.22,-BREAKER.y,.05,.3,.1);
+ // Auxiliary North Floodlight Breaker past the fork + live status LEDs on both breakers.
+ cyl('metal',NORTH_BREAKER.x,.62,-NORTH_BREAKER.y,.045,1.24,gameplayProps);
+ box('dark',NORTH_BREAKER.x,1.15,-NORTH_BREAKER.y,.3,.7,.5,gameplayProps);
+ box('red',NORTH_BREAKER.x+.17,1.22,-NORTH_BREAKER.y,.05,.3,.1,gameplayProps);
+ {const nbLbl=sign('FLOOD BREAKER\nBLACKOUT RELAY',NORTH_BREAKER.x+.16,1.66,-NORTH_BREAKER.y,.72,.22,'#dfd1a2','#172c27',gameplayProps);nbLbl.rotation.y=Math.PI/2;}
+ const breakerLeds=[BREAKER,NORTH_BREAKER].map(b=>{
+  const led=box('mint',b.x+.165,1.44,-b.y,.05,.05,.05,scene);led.userData.dynamic=true;return led;
+ });
+ // Campaign route continuity props in the Garage (west) & Drain Sluice (east) arrival bays.
+ box('green',-21.35,1.42,13.65,.22,.46,.34,gameplayProps);box('mint',-21.22,1.56,13.65,.04,.06,.06,gameplayProps);
+ box('dark',-21.25,.12,16.15,.36,.24,.95,gameplayProps);box('brass',-21.05,.18,16.15,.06,.12,.88,gameplayProps);
+ cyl('red',21.35,1.45,13.65,.22,.05,gameplayProps,Math.PI/2);cyl('brass',21.28,1.88,13.65,.09,.04,gameplayProps,Math.PI/2);
  // Bypass hardware and connected pipe provide a visible cause for flooding.
  const pumpHardware=buildFinalCutPumpHardware({box,mesh,unit,cylinder,scene,materials});
  const lever=new THREE.Group();lever.position.set(PUMP.x,1.1,-PUMP.y+.42);scene.add(lever);box('brass',0,.18,0,.07,.6,.08,lever);box('red',0,.45,0,.4,.09,.12,lever);
@@ -497,16 +523,51 @@ export async function createFinalCutScene(canvas,onProgress=()=>{},{initialQuali
  onProgress('Planting the rough and the verges…',.42);
  const rough=createFinalCutRough(scene);
  const breakablePool=new Map(),breakableSlots=[],debrisPool=new Map();
- const addBreakablePart=(propIdx,mat,geo,x,y,z,sx,sy,sz)=>{
+ // Painted lamp wash for tournament props: an additive, stepped falloff from
+ // the fitting above. It is an instanced breakable part, so it is wrecked with
+ // the prop it lights; it is not a light and changes no lit material.
+ {const size=32,data=new Uint8Array(size*size*4);
+  for(let v=0;v<size;v++)for(let u=0;u<size;u++){
+   const x=(u+.5)/size*2-1,y=1-(v+.5)/size,fall=Math.max(0,1-Math.hypot(x*.92,y*1.02)),edge=Math.min(1,(1-Math.abs(x))*5)*Math.min(1,(v+.5)/size*6),level=Math.floor(fall*fall*edge*7+.5)/7,o=(v*size+u)*4;
+   data[o]=255*level;data[o+1]=196*level;data[o+2]=112*level;data[o+3]=255;
+  }
+  const washMap=new THREE.DataTexture(data,size,size,THREE.RGBAFormat);washMap.colorSpace=THREE.SRGBColorSpace;washMap.magFilter=THREE.NearestFilter;washMap.minFilter=THREE.LinearFilter;washMap.needsUpdate=true;
+  materials.propWash=new THREE.MeshBasicMaterial({map:washMap,color:'#8a7a5c',transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,fog:false,toneMapped:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
+  atlasResources.push(washMap);}
+ const addBreakablePart=(propIdx,mat,geo,x,y,z,sx,sy,sz,rx=0,ry=0,rz=0)=>{
   const key=mat+':'+geo.uuid;if(!breakablePool.has(key))breakablePool.set(key,{mat,geo,items:[]});
-  const list=breakablePool.get(key).items;list.push({propIdx,x,y,z,sx,sy,sz});
+  const list=breakablePool.get(key).items;list.push({propIdx,x,y,z,sx,sy,sz,rx,ry,rz});
  };
  const breakables=BREAKABLES.map((b,propIdx)=>{
   const root=new THREE.Group(),intact=new THREE.Group(),debris=new THREE.Group();root.position.set(b.x,0,-b.y);root.add(intact,debris);scene.add(root);debris.visible=false;
   if(b.kind==='kiosk'){
    // False-cover wooden starter/groundsman hut: looks like solid shelter until Joe plows straight through!
+   // Dressed as estate joinery in the scorer's-tent livery: cream corner
+   // boards and rails, a green dado, a striped awning over a lamplit serving
+   // window, a storm lantern and a players' bag under the eave. The cover
+   // footprint and height are the original hut's.
+   const hw=b.w/2,hd=b.d/2,part=(mat,geo,x,y,z,sx,sy,sz,rx,ry,rz)=>addBreakablePart(propIdx,mat,geo,b.x+x,y,-b.y+z,sx,sy,sz,rx,ry,rz);
    addBreakablePart(propIdx,'dark',unit,b.x,.07,-b.y,b.w+.08,.14,b.d+.08);
-   for(const sx of [-1,1])for(const sz of [-1,1])addBreakablePart(propIdx,'wood',unit,b.x+sx*(b.w/2-.08),b.h*.46,-b.y+sz*(b.d/2-.08),.13,b.h*.92,.13);
+   for(const sx of [-1,1])for(const sz of [-1,1])addBreakablePart(propIdx,'cream',unit,b.x+sx*(b.w/2-.08),b.h*.46,-b.y+sz*(b.d/2-.08),.14,b.h*.92,.14);
+   for(const side of [-1,1]){
+    part('green',unit,side*(hw-.012),.42,0,.016,.56,b.d-.3);part('cream',unit,side*(hw-.01),.72,0,.02,.05,b.d-.3);
+    part('cream',unit,side*(hw-.01),b.h-.36,0,.02,.06,b.d-.3);
+   }
+   part('green',unit,0,.42,hd-.012,b.w-.3,.56,.016);part('cream',unit,0,.72,hd-.01,b.w-.3,.05,.02);
+   // Lamplit interior behind the counter: glowing back wall, shelf and tins.
+   part('lamp',unit,0,1.5,-hd+.112,b.w-.5,.34,.008);part('propWash',unit,0,1.3,-hd+.12,b.w-.3,1.0,.004);
+   part('wood',unit,0,1.3,-hd+.2,b.w-.5,.04,.2);
+   for(let k=0;k<5;k++)part(k%2?'cream':'green',unit,-hw+.5+k*(b.w-1)/4,1.4,-hd+.2,.13,.17,.12);
+   for(const sx of [-.33,.33])part('cream',unit,sx*b.w,1.42,hd-.05,.05,.78,.06);
+   // Striped canvas awning on brass stays.
+   for(let k=0;k<8;k++)part(k%2?'green':'cream',unit,-hw+(k+.5)*b.w/8,1.93,hd+.13,b.w/8,.03,.42,.42);
+   part('cream',unit,0,1.845,hd+.325,b.w,.07,.02);
+   for(const sx of [-1,1])part('brass',unit,sx*(hw-.04),1.78,hd+.15,.025,.025,.36,-.5);
+   part('propWash',unit,0,1.0,hd+.004,b.w-.2,1.5,.004);
+   part('brass',unit,hw-.3,1.74,hd+.06,.1,.03,.1);part('lamp',unit,hw-.3,1.67,hd+.06,.07,.11,.07);part('brass',unit,hw-.3,1.6,hd+.06,.1,.03,.1);
+   // Tour bag propped on the lee side, under the roof overhang.
+   part('dark',unit,-hw-.1,.45,hd-.5,.18,.78,.24,0,0,.1);part('cream',unit,-hw-.1,.6,hd-.5,.19,.12,.25,0,0,.1);
+   for(const dz of [-.07,0,.07])part('brass',unit,-hw-.15,.92,hd-.5+dz,.03,.2,.03,0,0,.1);
    // Full rear timber wall, two side walls, and waist-high front counter with serving window
    addBreakablePart(propIdx,'wood',unit,b.x,b.h*.45,-b.y-b.d/2+.06,b.w-.12,b.h*.86,.09);
    for(const sx of [-1,1])addBreakablePart(propIdx,'wood',unit,b.x+sx*(b.w/2-.06),b.h*.45,-b.y,.09,b.h*.86,b.d-.16);
@@ -517,15 +578,49 @@ export async function createFinalCutScene(canvas,onProgress=()=>{},{initialQuali
    addBreakablePart(propIdx,'wood',unit,b.x,b.h+.05,-b.y,b.w+.42,.12,.22);
    sign(b.id==='starter-kiosk'?'18TH STARTER\nHALFWAY HUT':'GROUNDS CREW\nTOOL SHED',0,b.h-.34,b.d/2+.01,b.w-.36,.32,'#eadcb3','#142e2b',intact);
   }else if(b.kind==='crates'){
-   // Stacked timber supply crates + canvas tarp pallet
-   addBreakablePart(propIdx,'wood',unit,b.x,.06,-b.y,b.w,.12,b.d);
-   addBreakablePart(propIdx,'wood',unit,b.x-.52,.56,-b.y-.14,1.26,.88,1.35);
-   addBreakablePart(propIdx,'wood',unit,b.x+.58,.52,-b.y+.16,1.14,.80,1.28);
-   addBreakablePart(propIdx,'dark',unit,b.x-.52,.56,-b.y-.14,1.30,.10,1.39);
-   addBreakablePart(propIdx,'wood',unit,b.x-.08,1.36,-b.y-.04,1.44,.74,1.22);
-   addBreakablePart(propIdx,'green',unit,b.x+.12,1.78,-b.y+.04,1.62,.20,1.34);
-   addBreakablePart(propIdx,'brass',cylinder,b.x+.78,1.12,-b.y+.24,.18,.42,.18);
-   sign('TURF DRESSING\nKEEP DRY',-.08,1.36,.59,1.1,.34,'#dfd1a2','#23332d',intact);
+   // Tournament dressing on the crate stacks' exact cover footprint and height:
+   // a laced-shut striped scorer's marquee over the south stack, and the
+   // broadcast compound's road cases and hooded camera over the north one.
+   const hw=b.w/2,hd=b.d/2,part=(mat,geo,x,y,z,sx,sy,sz,rx,ry,rz)=>addBreakablePart(propIdx,mat,geo,b.x+x,y,-b.y+z,sx,sy,sz,rx,ry,rz);
+   if(b.id==='south-crates'){
+    const eave=1.34,rise=b.h-eave-.09,slope=Math.hypot(hw,rise),pitch=Math.atan2(rise,hw);
+    part('wood',unit,0,.04,0,b.w,.08,b.d);
+    for(let i=0;i<10;i++){const px=-hw+(i+.5)*b.w/10,mat=i%2?'green':'cream';for(const end of [-1,1])part(mat,unit,px,.08+eave/2,end*(hd-.03),b.w/10,eave,.05);}
+    for(let i=0;i<8;i++){const pz=-hd+(i+.5)*b.d/8,mat=i%2?'cream':'green';for(const side of [-1,1])part(mat,unit,side*(hw-.03),.08+eave/2,pz,.05,eave,b.d/8);}
+    for(const side of [-1,1]){
+     part('cream',unit,side*hw/2,eave+.06+rise/2,0,slope+.03,.05,b.d,0,0,-side*pitch);
+     for(const pz of [-.62,0,.62])part('green',unit,side*hw/2,eave+.066+rise/2,pz,slope+.035,.05,.2,0,0,-side*pitch);
+     for(const end of [-1,1])part('wood',unit,side*(hw-.05),.08+eave/2,end*(hd-.05),.08,eave+.02,.08);
+    }
+    for(const end of [-1,1]){
+     for(let k=0;k<4;k++)part(k%2?'green':'cream',unit,0,eave+.08+(k+.5)*rise/4.4,end*(hd-.03),b.w*(1-(k+.6)/4.3),rise/4.4,.05);
+     part('green',unit,0,eave+.02,end*(hd-.005),b.w,.15,.03);
+     part('brass',cylinder,0,b.h-.07,end*(hd-.06),.035,.14,.035);
+    }
+    // Laced door flap, its storm lantern and the scorers' trestle outside.
+    part('dark',unit,0,.74,hd-.012,.86,1.26,.02);part('cream',unit,-.2,.74,hd,.4,1.22,.02);part('cream',unit,.2,.74,hd,.4,1.22,.02);
+    for(let k=0;k<5;k++)part('brass',unit,0,.3+k*.22,hd+.012,.07,.03,.012);
+    part('brass',cylinder,.78,1.02,hd+.03,.045,.2,.045);part('lamp',unit,.78,1.0,hd+.035,.07,.1,.07);
+    // The lantern washes the door end; the far end stays in moon shade.
+    part('propWash',unit,.5,.72,hd+.046,1.9,1.5,.004);part('propWash',unit,hw+.004,.74,hd-.5,.004,1.3,1.1);
+    sign('SCORER’S TENT\nCARDS · RULINGS',0,eave+.3,hd+.002,1.18,.34,'#e8dcb2','#132c28',intact);
+   }else{
+    const roadCase=(x,y,z,w,h,d)=>{part('dark',unit,x,y,z,w,h,d);for(const v of [-1,1]){part('metal',unit,x,y+v*(h/2-.03),z,w+.03,.05,d+.03);for(const u of [-1,1])part('metal',unit,x+u*(w/2),y,z+v*(d/2),.05,h,.05);}
+     for(const u of [-.28,.28])part('brass',unit,x+u*w,y+.02,z+d/2+.018,.09,.11,.02);};
+    part('dark',unit,0,.04,0,b.w,.08,b.d);
+    roadCase(-.63,.5,0,1.18,.84,b.d-.14);roadCase(.63,.5,0,1.18,.84,b.d-.14);roadCase(-.12,1.27,-.04,1.92,.66,1.42);
+    part('cream',unit,.52,1.02,hd-.058,.5,.14,.02);
+    // Hooded field camera on its plate, with a brass cable drum beside it.
+    part('metal',unit,-.34,1.62,-.02,1.0,.04,.8);part('dark',unit,-.34,1.75,-.06,.86,.22,.62);part('dark',unit,-.34,1.865,.06,.94,.03,.9);
+    part('brass',cylinder,-.34,1.74,.3,.1,.16,.1,Math.PI/2);
+    part('brass',cylinder,.62,1.7,.1,.18,.2,.18,0,0,Math.PI/2);
+    // Crew work lamp clipped under the camera plate, washing the case fronts.
+    part('brass',unit,-.6,1.57,.69,.16,.04,.07);part('lamp',unit,-.6,1.545,.69,.12,.02,.05);
+    part('propWash',unit,-.2,.82,.718,2.3,1.5,.004);
+    for(const [cx,cy]of [[-.63,.5],[.63,.5]]){part('cream',unit,cx,cy+.2,hd-.048,.5,.05,.008);part('cream',unit,cx-.12,cy+.08,hd-.048,.26,.04,.008);}
+    part('propWash',unit,-.3,.5,hd-.04,2.2,1.0,.004);
+    sign('TV COMPOUND · LIVE 18\nCABLES · KEEP CLEAR',-.12,1.27,.675,1.5,.36,'#e8dcb2','#132c28',intact);
+   }
   }else if(b.kind==='wall-board'){
    // Full-height championship leaderboard / marshal privacy wall
    for(const sx of [-b.w*.42,b.w*.42]){
@@ -536,8 +631,15 @@ export async function createFinalCutScene(canvas,onProgress=()=>{},{initialQuali
    addBreakablePart(propIdx,'green',unit,b.x,b.h*.54,-b.y,b.w-.12,b.h*.82,.14);
    addBreakablePart(propIdx,'wood',unit,b.x,b.h-.05,-b.y,b.w+.16,.11,.36);
    const wallLbl=b.id==='marshal-booth'?'18TH GREEN · MARSHAL\nQUIET PLEASE':'INVITATIONAL\nLEADERBOARD';
-   sign(wallLbl,0,b.h*.58,.085,b.w-.36,b.h*.56,'#e8dcb2','#132c28',intact);
+   const frontLbl=sign(wallLbl,0,b.h*.58,.085,b.w-.36,b.h*.56,'#e8dcb2','#132c28',intact);
    const backLbl=sign(wallLbl,0,b.h*.58,-.085,b.w-.36,b.h*.56,'#e8dcb2','#132c28',intact);backLbl.rotation.y=Math.PI;
+   if(b.id==='sponsor-wall-east')for(const face of [frontLbl,backLbl])face.userData.paint(paintLeaderboard);
+   // Brass picture light along the playing side only: that face glows, the
+   // back of the board stays dark against the floodlit turf.
+   addBreakablePart(propIdx,'brass',unit,b.x,b.h-.15,-b.y+.2,b.w-.5,.035,.06);
+   addBreakablePart(propIdx,'lamp',unit,b.x,b.h-.172,-b.y+.2,b.w-.6,.012,.04);
+   for(const sx of [-.3,.3])addBreakablePart(propIdx,'brass',unit,b.x+sx*b.w,b.h-.14,-b.y+.13,.025,.025,.14);
+   addBreakablePart(propIdx,'propWash',unit,b.x,b.h*.5,-b.y+.1,b.w-.2,b.h*.84,.004);
   }else if(b.kind==='hedge'){
    // Timber planter box + thick clipped topiary boxwood screen
    addBreakablePart(propIdx,'wood',unit,b.x,.26,-b.y,b.w,.52,b.d);
@@ -570,7 +672,7 @@ export async function createFinalCutScene(canvas,onProgress=()=>{},{initialQuali
  for(const {mat,geo,items}of breakablePool.values()){
   const m=new THREE.InstancedMesh(geo,materials[mat],items.length);m.name='FinalCutBreakable-'+mat;
   m.castShadow=!software&&['wood','metal','green'].includes(mat);
-  items.forEach((p,i)=>{dummy.position.set(p.x,p.y,p.z);dummy.rotation.set(0,0,0);dummy.scale.set(p.sx,p.sy,p.sz);dummy.updateMatrix();m.setMatrixAt(i,dummy.matrix);});
+  items.forEach((p,i)=>{dummy.position.set(p.x,p.y,p.z);dummy.rotation.set(p.rx,p.ry,p.rz);dummy.scale.set(p.sx,p.sy,p.sz);dummy.updateMatrix();m.setMatrixAt(i,dummy.matrix);});
   m.computeBoundingSphere();m.updateMatrix();m.matrixAutoUpdate=false;scene.add(m);atlasResources.push(m);
   breakableSlots.push({mesh:m,items});
  }
@@ -708,6 +810,8 @@ export async function createFinalCutScene(canvas,onProgress=()=>{},{initialQuali
  const clippings=new THREE.InstancedMesh(clippingGeometry,clippingMaterial,72);clippings.frustumCulled=false;scene.add(clippings);clippings.visible=false;
  // Beams, haze, glows, bunting and thrown cuttings: unlit meshes, no lights.
  const staging=createFinalCutAtmosphere(scene,body,{clippingGeometry,clippingMaterial,lite:software}),cameraCues=createFinalCutCameraCues();
+ // Painted floodlight shadows are a GPU-tier nicety; the software tier keeps its draw budget.
+ const floodShadows=software?null:createFinalCutFloodShadows(scene);
  // Rigid details retain their animated parent (wheel, wing, gate, lever).
  // Batch only siblings sharing geometry/material; independent reels and
  // breaking fragments remain individually animated.
@@ -728,6 +832,10 @@ export async function createFinalCutScene(canvas,onProgress=()=>{},{initialQuali
  }
  let renderQuality=finalCutRenderSize(1,1,{software}),backgroundDraws=0,backgroundTriangles=0,sceneDraws=0,sceneTriangles=0,grainOn=true;
  let width=0,height=0,lastRun=null,frameMs=0,lastBoard='',lastNorthBoard='',lastWonBoard='',lastFov=0,lastAspect=0,lastFar=0,hadViewOffset=false;
+ let clientW=canvas.clientWidth||1280,clientH=canvas.clientHeight||720;
+ const syncClientSize=()=>{const w=canvas.clientWidth,h=canvas.clientHeight;if(w>0)clientW=w;if(h>0)clientH=h;};
+ const resizeObserver=typeof ResizeObserver!=='undefined'?new ResizeObserver(syncClientSize):null;
+ resizeObserver?.observe(canvas);addEventListener('resize',syncClientSize);
  let fence=null,submittedFrames=0,skippedFrames=0;
  function poll(){
   if(!fence)return false;
@@ -796,7 +904,7 @@ export async function createFinalCutScene(canvas,onProgress=()=>{},{initialQuali
   for(const [o,vis,culled]of riderHidden){o.visible=vis;if(o.isMesh)o.frustumCulled=culled;}
  }
  onProgress('Preparing moving light and shelter shadows…',.9);
- const initW=canvas.clientWidth||1280,initH=canvas.clientHeight||720;
+ syncClientSize();const initW=clientW,initH=clientH;
  renderQuality=finalCutRenderSize(initW,initH,{tier:initialTier||visualTier(readRecord(VISUAL_KEY).tier),resolution:(Number.isFinite(initialResolution)?initialResolution:1)*(initialQuality?.resolution||1),software});
  width=renderQuality.width;height=renderQuality.height;renderer.setSize(width,height,false);camera.aspect=initW/Math.max(1,initH);camera.updateProjectionMatrix();
  for(const light of headlights.lights)light.shadow.needsUpdate=true;
@@ -865,8 +973,8 @@ export async function createFinalCutScene(canvas,onProgress=()=>{},{initialQuali
   scene.updateMatrixWorld(true);const v=new THREE.Vector3(),matrix=new THREE.Matrix4(),instanceMatrix=new THREE.Matrix4();
   return contactMeshes.map(({id,mesh,parent,instance})=>{mesh.updateMatrix();matrix.multiplyMatrices(parent.matrixWorld,mesh.matrix);if(instance!==null){mesh.getMatrixAt(instance,instanceMatrix);matrix.multiply(instanceMatrix);}const pos=mesh.geometry.attributes.position,points=[];for(let i=0;i<pos.count;i++){v.fromBufferAttribute(pos,i).applyMatrix4(matrix);points.push([v.x,v.y,-v.z]);}return {id,points,triangles:Array.from(mesh.geometry.index.array)};});
  },poll,whenPresented,cue:cameraCues.start,cueActive:cameraCues.active,render(r,prefs={}){
-  if(poll()&&!prefs.manual){skippedFrames++;return false;}
-  const start=performance.now(),w=canvas.clientWidth,h=canvas.clientHeight;
+  if(software&&poll()&&!prefs.manual){skippedFrames++;return false;}
+  const start=performance.now(),w=clientW,h=clientH;
   renderQuality=finalCutRenderSize(w,h,{tier:prefs.visualTier,resolution:(Number.isFinite(prefs.resolution)?prefs.resolution:1)*quality.resolution,software});const fx=prefs.polish||{},feel=!prefs.reduced&&prefs.feel!==false;
   const boardText=championshipBoard(r);if(boardText!==lastBoard){lastBoard=boardText;receiptBoard.userData.write(boardText);}
   const northText=liveNorthBoard(r);
@@ -936,7 +1044,7 @@ export async function createFinalCutScene(canvas,onProgress=()=>{},{initialQuali
   floodBanks.forEach((name,i)=>materials[name].color.copy(lampDark).lerp(lampWarm,(j.phase==='reveal'?openBanks[i]:wash)*bankNow[i]));
   shadowFrustum.setFromProjectionMatrix(shadowProjection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
   const atmosphere=uneaseFrame(r,prefs.reduced),clothPoints=clothGeometry.attributes.position;bannerFold=atmosphere.fold;
-  const clothTime=prefs.reduced||atmosphere.age!==null?-1:r.time,clothChanged=bannerFold!==lastClothFold||clothTime!==lastClothTime;
+  const clothTime=prefs.reduced||atmosphere.age!==null?-1:Math.floor(r.time*30)/30,clothChanged=bannerFold!==lastClothFold||clothTime!==lastClothTime;
   const clothInView=shadowFrustum.intersectsSphere(clothWorldBounds);
   if(clothChanged||clothDirty&&clothInView){
    lastClothFold=bannerFold;lastClothTime=clothTime;
@@ -954,10 +1062,16 @@ export async function createFinalCutScene(canvas,onProgress=()=>{},{initialQuali
    }
   }
   const collapse=collapsePose(r.ending.age,prefs.reduced);
-  // Staggered on a hydrant rupture: the chassis jolts and shudders in the geyser, then tears free.
+  // Staggered on a hydrant rupture, cab ball hit, or Nursery Swale bogging struggle.
   const mire=j.phase==='mired'?Math.min(1,j.age/.45)*(1-Math.max(0,(j.age-2.1)/.7)):0;
+  const rattleJolt=!r.won&&feel&&!prefs.manual&&(j.rattled||0)>3.6?Math.sin((4.5-j.rattled)*38)*((j.rattled-3.6)/.9)*.035:0;
   const firstRev=!r.won&&!prefs.reduced&&!j.attack&&j.passSerial<=1&&(j.phase==='announce'||j.phase==='pass')?Math.sin(r.time*52)*(j.phase==='pass'?.014:.009):0;
-  body.position.y=r.won?-collapse.sink+collapse.shudder:-.16*mire+(mire&&!prefs.reduced?Math.sin(j.age*42)*.03*mire:firstRev);body.rotation.z=r.won?collapse.roll:.065*mire+firstRev*.6;
+  const bogFeel=r.won&&feel&&!prefs.manual;
+  rig.rotation.y=-j.yaw+(bogFeel?collapse.yawWhip||0:rattleJolt*.8);
+  body.position.y=r.won?-collapse.sink+collapse.shudder:-.16*mire+(mire&&!prefs.reduced?Math.sin(j.age*42)*.03*mire:firstRev);
+  body.position.z=bogFeel?-(collapse.lurch||0):0;
+  body.rotation.x=bogFeel?(collapse.pitch||0):rattleJolt*.5;
+  body.rotation.z=r.won?collapse.roll:.065*mire+firstRev*.6+rattleJolt;
   const lampState=rigLampState(r);materials.wingLamp.color.copy(lampDark).lerp(lampWarm,lampState.marker);materials.headLamp.color.copy(lampDark).lerp(lampWarm,lampState.beam);
   const mechanics=machineryPose(r,prefs.reduced);centerReel.rotation.x=mechanics.reel;
   const brokenLeft=(j.wingsBroken||0)>=1,brokenRight=(j.wingsBroken||0)>=2;
@@ -976,16 +1090,17 @@ export async function createFinalCutScene(canvas,onProgress=()=>{},{initialQuali
   const acting=cabPerformance(r,prefs.reduced);steering.rotation.set(CAB.wheel.tilt,0,acting.wheel);cutControl.rotation.x=acting.lever;
   joeActor.update(r,prefs.reduced);joeFinish.update(r);maintenanceLight.update(r,!!prefs.manual);cabLighting.update(r,!!prefs.manual);refugeLighting.update(r,camera,!!prefs.manual);
   actorCulling.update();
-  irrigation.update(r,prefs.reduced);basinArt.update(r,prefs.reduced);
+  irrigation.update(r,prefs.reduced,wash);basinArt.update(r,prefs.reduced,wash);
   pumpHardware.update(r);
   ambushReeds.update(r,prefs.reduced);verges.update(r,prefs.reduced);
   const drift=cameraCues.seconds();rough.update(r,prefs.reduced,drift);lastRun=r;
   staging.update(r,camera,{reduced:prefs.reduced,courseWash:wash,lampBeam:lampState.beam,engine:lampState.marker,drift,bankLevels:bankNow,firstLight:finale.dawn});
   {let brokenMask=0;for(let k=0;k<breakables.length;k++)if(r.broken.includes(breakables[k].data.id))brokenMask|=1<<k;
+   if(floodShadows)floodShadows.update(wash,bankNow,brokenMask);
    if(debrisOwner!==r){debrisOwner=r;lastBrokenMask=-1;debrisSettledMask=0;}
    const maskChanged=brokenMask!==lastBrokenMask;
    if(maskChanged){lastBrokenMask=brokenMask;debrisSettledMask&=brokenMask;
-    for(const {mesh:m,items}of breakableSlots){items.forEach((p,i)=>{const hide=(brokenMask&(1<<p.propIdx))!==0;dummy.position.set(p.x,p.y,p.z);dummy.rotation.set(0,0,0);dummy.scale.set(hide?0:p.sx,hide?0:p.sy,hide?0:p.sz);dummy.updateMatrix();m.setMatrixAt(i,dummy.matrix);});m.instanceMatrix.needsUpdate=true;}
+    for(const {mesh:m,items}of breakableSlots){items.forEach((p,i)=>{const hide=(brokenMask&(1<<p.propIdx))!==0;dummy.position.set(p.x,p.y,p.z);dummy.rotation.set(p.rx,p.ry,p.rz);dummy.scale.set(hide?0:p.sx,hide?0:p.sy,hide?0:p.sz);dummy.updateMatrix();m.setMatrixAt(i,dummy.matrix);});m.instanceMatrix.needsUpdate=true;}
     for(let k=0;k<breakables.length;k++){const b=breakables[k],broken=(brokenMask&(1<<k))!==0;b.intact.visible=!broken;b.debris.visible=broken;}
    }
    if(maskChanged||(brokenMask&~debrisSettledMask)!==0){
@@ -1021,6 +1136,8 @@ export async function createFinalCutScene(canvas,onProgress=()=>{},{initialQuali
   // The bypass lever is thrown, overshoots and settles; a restored run starts settled.
   {const target=r.pump?-1.25:0,dt=settle.run===r?clamp(r.time-settle.time,0,.05):0;if(settle.run!==r||prefs.reduced){settle.run=r;settle.lever=target;settle.leverSpeed=0;}else for(let k=0,n=Math.ceil(dt/.004)||0;k<n;k++){const h=dt/n;settle.leverSpeed+=((target-settle.lever)*210-settle.leverSpeed*13)*h;settle.lever+=settle.leverSpeed*h;}settle.time=r.time;lever.rotation.z=settle.lever;}
   exitGate.rotation.y=r.won?-(prefs.reduced?1-r.ending.gate:1-overshoot(r.ending.gate))*Math.PI/2:0;record.visible=!r.loadLimit;bell.rotation.z=Math.sin(r.time*16)*.25*(r.bellCooldown/3);
+  pinFlag.rotation.y=prefs.reduced?-.28:-.28+Math.sin(r.time*2.6)*.14+Math.sin(r.time*6.1)*.04;
+  breakerLeds.forEach(led=>{const readyNow=r.arrival.open&&breakerReady(r);led.material=materials[readyNow?'mint':r.arrival.open?(Math.sin(r.time*10)>0?'amber':'dark'):'amber'];});
   stakeLeds.forEach((led,i)=>{const cooling=(r.telemetryCooldown?.[i]||0)>r.time;led.material=materials[cooling?(Math.sin(r.time*14)>0?'amber':'dark'):r.arrival.open?'mint':'amber'];});
   overrideSwitch.rotation.z=r.broadcastOverride?.45:-.35;overrideLed.material=materials[r.broadcastOverride?'mint':r.won?'amber':'dark'];
   dispatchLed.material=materials[r.recordChoice==='filed'?'mint':r.ending.secured?'amber':'dark'];
@@ -1055,8 +1172,8 @@ export async function createFinalCutScene(canvas,onProgress=()=>{},{initialQuali
   renderer.autoClear=false;renderer.clear();renderer.render(backdrop.scene,backdrop.camera);backgroundDraws=renderer.info.render.calls;backgroundTriangles=renderer.info.render.triangles;renderer.clearDepth();renderer.render(scene,camera);renderer.autoClear=true;sceneDraws=renderer.info.render.calls;sceneTriangles=renderer.info.render.triangles;
   finish.setReduced(!!prefs.reduced);if(grainOn!==(prefs.filmGrain!==false)){grainOn=prefs.filmGrain!==false;finish.setLook({grain:grainOn?FINAL_CUT_LOOK.grain:0});}
   finish.setTension(fx.tension||0);finish.setPulse(fx.pulse||0);finish.setFlash(fx.flash||0,fx.flashColor);finish.apply(r.time);frameMs=performance.now()-start;submittedFrames++;
-  if(!prefs.manual){fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);gl.flush();}
+  if(software&&!prefs.manual){fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);gl.flush();}
   return true;
- },stats:()=>({gpu,software,width,height,renderQuality,presentation:{submittedFrames,skippedFrames,pending:!!fence,offscreenShadows:offscreenShadows.size},backdrop:backdrop.stats(),draws:sceneDraws+backgroundDraws,backgroundDraws,triangles:sceneTriangles+backgroundTriangles,quality:{...quality},finish:{level:finish.level,applied:finish.applied},effects:effects.stats(),geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures,frameMs,actorCulling:actorCulling.stats(),headlights:headlights.stats(),maintenanceLight:maintenanceLight.stats(),cabLighting:cabLighting.stats(),refugeLighting:refugeLighting.stats(),courseLighting:{wash:lastRun?courseLightState(lastRun):0,ambient:skyLight.intensity,directional:moonlight.intensity,safety:safetyLight.intensity,refugeLights:refugeLights.length,moonShadow:!software,moonShadowSize:software?0:2048,moonRedraws:moonAt.redraws},reveal:lastRun?rigLampState(lastRun):null,ambushReeds:ambushReeds.stats(),landscape:landscape.stats(),verges:verges.stats(),courseContour:courseContour.stats(),estateDetail,fairwayDetail:fairwayDetail.stats(),refugeInteriors,mountedSigns,grandstand,irrigation:irrigation.stats(),pumpHardware:pumpHardware.stats(),boss:boss.stats(),engine:engine.stats(),tires:tires.stats(),lamps:lamps.stats(),bodywork:bodywork.stats(),machinery:machinery.stats(),hydraulics:hydraulics.stats(),surfaceScales,groundFinish:groundFinish.stats(),masonryBatching,staticBatching,banner:{fold:bannerFold,hemDepth:clothGeometry.attributes.position.getZ(84),hemHeight:clothGeometry.attributes.position.getY(84),pinnedDepth:clothGeometry.attributes.position.getZ(6),pinnedHeight:clothGeometry.attributes.position.getY(6)},rider:true,joe:joeActor.stats(),joeFinish:joeFinish.stats(),collapse:collapsePose(lastRun?.ending.age||0),roughSectors:rough.stats().sectors,mownTufts:rough.stats().mownTufts,standingTufts:rough.stats().standingTufts,rough:rough.stats(),staging:staging.stats(),cameraCue:cameraCues.stats(),brokenProps:breakables.filter(b=>b.debris.visible).length}),dispose(){if(fence){gl.deleteSync(fence);fence=null;}shadowProxies?.dispose();joeActor.dispose();joeFinish.dispose();backdrop.dispose();moonlight.shadow.map?.dispose();moonlight.shadow.mapPass?.dispose();boss.dispose();engine.dispose();tires.dispose();lamps.dispose();ambushReeds.dispose();headlights.dispose();maintenanceLight.dispose();cabLighting.dispose();refugeLighting.dispose();bodywork.dispose();hydraulics.dispose();machinery.dispose();machineMaterial.dispose();irrigation.dispose();basinArt.dispose();pumpHardware.dispose();landscape.dispose();verges.dispose();fairwayDetail.dispose();courseContour.dispose();pathways.dispose();clubhouse.dispose();groundFinish.dispose();staticMeshes.forEach(m=>m.dispose());renderer.dispose();scene.traverse(o=>o.geometry?.dispose());Object.values(materials).forEach(m=>m.dispose());staging.dispose();effects.dispose();finish.dispose?.();rough.dispose();clippingMaterial.dispose();clothMaterial.dispose();atlasResources.forEach(r=>r.dispose());}};
+ },stats:()=>({gpu,software,width,height,renderQuality,presentation:{submittedFrames,skippedFrames,pending:!!fence,offscreenShadows:offscreenShadows.size},backdrop:backdrop.stats(),draws:sceneDraws+backgroundDraws,backgroundDraws,triangles:sceneTriangles+backgroundTriangles,quality:{...quality},finish:{level:finish.level,applied:finish.applied},effects:effects.stats(),geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures,frameMs,actorCulling:actorCulling.stats(),headlights:headlights.stats(),maintenanceLight:maintenanceLight.stats(),cabLighting:cabLighting.stats(),refugeLighting:refugeLighting.stats(),courseLighting:{wash:lastRun?courseLightState(lastRun):0,ambient:skyLight.intensity,directional:moonlight.intensity,safety:safetyLight.intensity,refugeLights:refugeLights.length,moonShadow:!software,moonShadowSize:software?0:2048,moonRedraws:moonAt.redraws},reveal:lastRun?rigLampState(lastRun):null,ambushReeds:ambushReeds.stats(),landscape:landscape.stats(),verges:verges.stats(),courseContour:courseContour.stats(),estateDetail,fairwayDetail:fairwayDetail.stats(),refugeInteriors,mountedSigns,grandstand,irrigation:irrigation.stats(),pumpHardware:pumpHardware.stats(),boss:boss.stats(),engine:engine.stats(),tires:tires.stats(),lamps:lamps.stats(),bodywork:bodywork.stats(),machinery:machinery.stats(),hydraulics:hydraulics.stats(),surfaceScales,groundFinish:groundFinish.stats(),masonryBatching,staticBatching,banner:{fold:bannerFold,hemDepth:clothGeometry.attributes.position.getZ(84),hemHeight:clothGeometry.attributes.position.getY(84),pinnedDepth:clothGeometry.attributes.position.getZ(6),pinnedHeight:clothGeometry.attributes.position.getY(6)},rider:true,joe:joeActor.stats(),joeFinish:joeFinish.stats(),collapse:collapsePose(lastRun?.ending.age||0),roughSectors:rough.stats().sectors,mownTufts:rough.stats().mownTufts,standingTufts:rough.stats().standingTufts,rough:rough.stats(),staging:staging.stats(),cameraCue:cameraCues.stats(),brokenProps:breakables.filter(b=>b.debris.visible).length}),dispose(){resizeObserver?.disconnect();removeEventListener('resize',syncClientSize);if(fence){gl.deleteSync(fence);fence=null;}shadowProxies?.dispose();joeActor.dispose();joeFinish.dispose();backdrop.dispose();moonlight.shadow.map?.dispose();moonlight.shadow.mapPass?.dispose();boss.dispose();engine.dispose();tires.dispose();lamps.dispose();ambushReeds.dispose();headlights.dispose();maintenanceLight.dispose();cabLighting.dispose();refugeLighting.dispose();bodywork.dispose();hydraulics.dispose();machinery.dispose();machineMaterial.dispose();irrigation.dispose();basinArt.dispose();pumpHardware.dispose();landscape.dispose();verges.dispose();fairwayDetail.dispose();courseContour.dispose();pathways.dispose();clubhouse.dispose();groundFinish.dispose();staticMeshes.forEach(m=>m.dispose());renderer.dispose();scene.traverse(o=>o.geometry?.dispose());Object.values(materials).forEach(m=>m.dispose());staging.dispose();if(floodShadows)floodShadows.dispose();effects.dispose();finish.dispose?.();rough.dispose();clippingMaterial.dispose();clothMaterial.dispose();atlasResources.forEach(r=>r.dispose());}};
 }
 

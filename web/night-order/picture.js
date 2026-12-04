@@ -2,7 +2,7 @@
 // scene's own knobs and owns the shared screen finish (bloom, grade, vignette,
 // grain). scene-3d.js calls preset/knobs() while building a frame and finish()
 // once the frame is on screen. Nothing here reads or changes the round.
-import {createScreenFinish,LOOKS} from '../screen-finish.js?v=20261122-fixes';
+import {createScreenFinish,LOOKS} from '../screen-finish.js?v=20261204-transitions';
 import {createGraphicsQuality} from '../graphics-quality.js';
 
 const BASE_FAR=78,FOG_NEAR=24,FOG_FAR=70;

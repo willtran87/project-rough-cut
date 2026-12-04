@@ -128,21 +128,45 @@ export function advanceAttackReposition(run,sees,dt,speed){
  // The shortest turn can sweep the carried blade into the same wall that
  // blocked the strike. Try the other direction with the same bounded turn
  // speed; never rotate the tool through scenery to reach the new stance.
+ let turned=false;
  if(plan.turnDirection){
   const remaining=((heading-j.yaw)*plan.turnDirection%(Math.PI*2)+Math.PI*2)%(Math.PI*2);
-  turnJoe(j,j.yaw+plan.turnDirection*Math.min(remaining,2.4*dt),dt,run.gate);
- }else if(!turnJoe(j,heading,dt,run.gate)){
-  plan.turnDirection=-Math.sign(wrap(heading-j.yaw));
-  turnJoe(j,j.yaw+plan.turnDirection*2.4*dt,dt,run.gate);
+  turned=turnJoe(j,j.yaw+plan.turnDirection*Math.min(remaining,2.4*dt),dt,run.gate);
+ }else if(!(turned=turnJoe(j,heading,dt,run.gate))){
+  plan.turnDirection=-Math.sign(wrap(heading-j.yaw))||1;
+  turned=turnJoe(j,j.yaw+plan.turnDirection*2.4*dt,dt,run.gate);
  }
- if(Math.abs(wrap(heading-j.yaw))>.22){j.phase='turn';return true;}
+ if(Math.abs(wrap(heading-j.yaw))>.22){
+  j.phase='turn';
+  if(!turned){
+   j.tightTurn=true;j.walkBlocked=true;plan.stall=(plan.stall||0)+dt;
+   if(plan.stall>.55){
+    j.attackReposition=null;j.repath=0;
+    const gap=distance(j,run.player);
+    if(gap<2.4)j.coverHold={observed:{x:run.player.x,y:run.player.y},gate:run.gate,reach:Math.max(1.8,gap+.15)};
+    return false;
+   }
+  }else plan.stall=0;
+  return true;
+ }
  delete plan.turnDirection;
  const amount=Math.min(speed*dt,distance(j,plan.target));
  // Existing body contact can be closer than the desired .75m clearance.
  // Permit a step that increases separation instead of trapping both actors.
  const clearance=Math.min(.75,distance(j,run.player));
- const blocked=point=>distance(point,run.player)<clearance-.000001||!weaponClear({...j,...point},run.gate)||WATERS.some(w=>waterState(w,run.time,run.bypass,run.bypassAt).danger&&inWater(point,w,JOE_RADIUS));
- const traveled=move(j,Math.sin(j.yaw)*amount,Math.cos(j.yaw)*amount,JOE_RADIUS,gateBlocks(run.gate,1.9),blocked);
+ const gateClosed=gateBlocks(run.gate,1.9);
+ const blocked=point=>solid(point,JOE_RADIUS,gateClosed)||distance(point,run.player)<clearance-.000001||!weaponClear({...j,...point},run.gate)||WATERS.some(w=>waterState(w,run.time,run.bypass,run.bypassAt).danger&&inWater(point,w,JOE_RADIUS));
+ const count=Math.max(1,Math.ceil(amount/.05)),dx=Math.sin(j.yaw)*amount/count,dy=Math.cos(j.yaw)*amount/count;let traveled=0;
+ for(let n=0;n<count;n++){const point={x:j.x+dx,y:j.y+dy};if(blocked(point))break;j.x=point.x;j.y=point.y;traveled+=Math.hypot(dx,dy);}
  j.speed=traveled/dt;j.walk+=traveled;
+ if(traveled<=1e-5){
+  j.tightTurn=true;j.walkBlocked=true;plan.stall=(plan.stall||0)+dt;
+  if(plan.stall>.55){
+   j.attackReposition=null;j.repath=0;
+   const gap=distance(j,run.player);
+   if(gap<2.4)j.coverHold={observed:{x:run.player.x,y:run.player.y},gate:run.gate,reach:Math.max(1.8,gap+.15)};
+   return false;
+  }
+ }else plan.stall=0;
  return true;
 }

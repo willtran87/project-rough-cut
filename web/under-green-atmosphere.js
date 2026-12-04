@@ -23,7 +23,7 @@ export function prepareDrainRootMaterial(materials,{map,bump,wet}){
 }
 
 const HALO=2.1;
-export function buildDampAtmosphere({scene,layout,materials,put,lamps,barkTexture,mudTexture,barkRelief,barkWet,mudRelief,mudWet,lowDetail=false,contactShade=null}){
+export function buildDampAtmosphere({scene,layout,materials,put,lamps,barkTexture,mudTexture,barkRelief,barkWet,mudRelief,mudWet,lowDetail=false,contactShade=null,isOccluded=null}){
  if(!materials.root)prepareDrainRootMaterial(materials,{map:barkTexture,bump:barkRelief,wet:barkWet});
  materials.mudBank=new THREE.MeshPhongMaterial({map:mudTexture,bumpMap:mudRelief,bumpScale:.017,specularMap:mudWet,color:0xc4bea1,specular:0x69765b,shininess:26,vertexColors:true});shadeDrainMaterial(materials.mudBank);
  const growth=createDrainGrowth({materials,put});
@@ -61,9 +61,26 @@ export function buildDampAtmosphere({scene,layout,materials,put,lamps,barkTextur
  const lenses=new THREE.InstancedMesh(lensGeometry,lensMaterial,lamps.length),matrix=new THREE.Object3D(),color=new THREE.Color();
  lamps.forEach((lamp,i)=>{matrix.position.set(lamp.x,lamp.height||2.8,-lamp.y+(lamp.lensOffset??.18));matrix.scale.set(lamp.height?.38:.19,lamp.height?.25:.32,lamp.height?.15:.08);matrix.updateMatrix();lenses.setMatrixAt(i,matrix.matrix);});
  lenses.instanceMatrix.needsUpdate=true;lenses.computeBoundingSphere();scene.add(lenses);
+ const glowBounds=lamps.map(lamp=>{const y=lamp.height||2.8,z=-lamp.y+(lamp.lensOffset??.18)+.07*(lamp.facing??1),r=halo*.55;return new THREE.Box3(new THREE.Vector3(lamp.x-r,y-r,z-r),new THREE.Vector3(lamp.x+r,y+r,z+r));});
  const stats={wallRoots,hangingRoots,ceilingHairs,mudBanks,authoredRoots,growth:growth.stats(),practicalGlows:glows.length,lampGlass:glass.stats,lightLevels:[]};
+ let lensColorsReady=false,lastLensReduced=false;
  return {
-  update(time,reduced){glows.forEach((glow,i)=>{const level=dampLampLevel(time,i,reduced);stats.lightLevels[i]=level;glow.material.opacity=.42*level*(lamps[i].power??1);const drift=time*(.05+i%4*.011)+i*1.7,breath=halo*(1+.06*Math.sin(drift*1.9));glow.material.rotation=drift;glow.scale.set(breath,breath,1);color.setHex(lamps[i].color??(i%3===1?0x8ac9c3:0xffc27c)).multiplyScalar((.13+level*.87)*(lamps[i].power??1));lenses.setColorAt(i,color);});lenses.instanceColor.needsUpdate=true;},
+  update(time,reduced,camera=null,doorLampScale=1){
+   const inv=camera?camera.matrixWorldInverse.elements:null;
+   const updateLenses=!reduced||!lensColorsReady||lastLensReduced!==!!reduced||doorLampScale!==1;
+   for(let i=0;i<glows.length;i++){
+    const glow=glows[i],lamp=lamps[i];
+    if(camera){
+     const dx=lamp.x-camera.position.x,dz=-lamp.y-camera.position.z,d2=dx*dx+dz*dz;
+     const viewZ=inv?-(inv[2]*glow.position.x+inv[6]*glow.position.y+inv[10]*glow.position.z+inv[14]):1;
+     glow.visible=d2<1936&&viewZ>-halo&&!isOccluded?.(glowBounds[i]);
+    }
+    const level=dampLampLevel(time,i,reduced)*(i===0?doorLampScale:1);stats.lightLevels[i]=level;
+    if(glow.visible){glow.material.opacity=.42*level*(lamp.power??1);const drift=time*(.05+i%4*.011)+i*1.7,breath=halo*(1+.06*Math.sin(drift*1.9));glow.material.rotation=drift;glow.scale.set(breath,breath,1);}
+    if(updateLenses){color.setHex(lamp.color??(i%3===1?0x8ac9c3:0xffc27c)).multiplyScalar((.13+level*.87)*(lamp.power??1));lenses.setColorAt(i,color);}
+   }
+   if(updateLenses){lenses.instanceColor.needsUpdate=true;lensColorsReady=true;lastLensReduced=!!reduced;}
+  },
   stats,
   dispose(){texture.dispose();glass.dispose();growth.dispose();glows.forEach(g=>g.material.dispose());},
  };

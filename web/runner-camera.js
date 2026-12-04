@@ -1,7 +1,6 @@
 import {isDestructibleFeature,featureBroken,featurePose} from './course-destruction-state.js';
 import {COURSE,clamp} from './back-nine-course.js';
 import {terrainHeight} from './course-terrain.js';
-const cameraObstacles=[...COURSE.obstacles,...COURSE.features.filter(isDestructibleFeature).map(f=>({...f,box:true}))];
 // Conservative visible heights for the course's solid models. The range basin
 // has an awning; other basins are low. Planted beds can contain mature trees.
 export function cameraObstacleHeight(o){
@@ -12,6 +11,10 @@ export function cameraObstacleHeight(o){
  return {clubhouse:13.8,garage:5.3,post:3.6,windbreak:3.15,hedge:9,
   'cart-gate':2.1,'garage-bollard':1.2,'service-fence':1.9,'parked-cart':2.2}[o.kind]??Infinity;
 }
+const cameraObstacles=[
+ ...COURSE.obstacles.map(o=>{const ground=terrainHeight(o.x,o.y),h=cameraObstacleHeight(o);return {...o,_static:true,_ground:ground,_top:ground+h};}),
+ ...COURSE.features.filter(isDestructibleFeature).map(f=>({...f,box:true,_static:false,_h:cameraObstacleHeight(f)}))
+];
 // Analytic sweep: preserve the on-foot horizontal contract. Cart views pass
 // world heights so a low rail or basin cannot pull a high camera into the cart.
 export function runnerCameraFraction(from,to,run=null,heights=null){
@@ -19,10 +22,10 @@ export function runnerCameraFraction(from,to,run=null,heights=null){
  const pad=heights ? .3 : .18;
  const minX=Math.min(from.x,to.x),maxX=Math.max(from.x,to.x),minY=Math.min(from.y,to.y),maxY=Math.max(from.y,to.y);
  for(const source of cameraObstacles){
-  const o=featurePose(run,source);
+  const o=source._static?source:featurePose(run,source);
   const bx=(o.box?o.rx:o.r)+pad,by=(o.box?o.ry:o.r)+pad;
   if(minX>o.x+bx||maxX<o.x-bx||minY>o.y+by||maxY<o.y-by)continue;
-  if(featureBroken(run,o))continue;
+  if(!source._static&&featureBroken(run,o))continue;
   let entry=0,exit=1;
   if(o.box){
    if(Math.abs(dx)<.000001){if(Math.abs(from.x-o.x)>bx)continue;}
@@ -37,7 +40,10 @@ export function runnerCameraFraction(from,to,run=null,heights=null){
   }
   if(entry>exit||exit<0||entry>1)continue;
   if(heights){
-   const base=terrainHeight(o.x,o.y)-pad,top=terrainHeight(o.x,o.y)+cameraObstacleHeight(o)+pad,d=heights.to-heights.from;
+   let base,top;
+   if(source._static){base=source._ground-pad;top=source._top+pad;}
+   else{const g=terrainHeight(o.x,o.y);base=g-pad;top=g+source._h+pad;}
+   const d=heights.to-heights.from;
    if(Math.abs(d)<.000001){if(heights.from<base||heights.from>top)continue;}
    else{const a=(base-heights.from)/d,b=(top-heights.from)/d;entry=Math.max(entry,Math.min(a,b));exit=Math.min(exit,Math.max(a,b));}
   }

@@ -90,12 +90,25 @@ async function verifyPublishedSite(rawUrl) {
 
 const indexHtml = readUtf8("web/index.html");
 const stylesCss = readUtf8("web/styles.css");
-const gameJs = readUtf8("web/game.js");
+const nightOrderDir = path.join(webRoot, "night-order");
+const nightOrderModulePaths = fs.existsSync(nightOrderDir)
+  ? fs.readdirSync(nightOrderDir, { withFileTypes: true, recursive: true })
+      .filter((entry) => entry.isFile() && entry.name.endsWith(".js"))
+      .map((entry) => path.relative(repositoryRoot, path.join(entry.parentPath || entry.path, entry.name)).replaceAll("\\", "/"))
+      .sort()
+  : [];
+const gameJs = [
+  readUtf8("web/game.js"),
+  ...nightOrderModulePaths.map((relPath) => readUtf8(relPath)),
+].join("\n");
 const dialogueJs = readUtf8("web/joe-dialogue.js");
 const productClosure = readUtf8("qa/product-enhancement-closure-2026-08-08.md");
 const releaseAcceptance = readUtf8("qa/release-acceptance-gates-2026-08-13.md");
 
 runSyntaxCheck("web/game.js");
+for (const relPath of nightOrderModulePaths) {
+  runSyntaxCheck(relPath);
+}
 runSyntaxCheck("web/joe-dialogue.js");
 
 requireCondition(indexHtml.includes('rel="canonical"'), "index.html is missing a canonical URL.");
@@ -478,9 +491,30 @@ for (const reference of runtimeReferences) {
 
 const shippedSourceMasters = fs
   .readdirSync(path.join(webRoot, "assets"), { withFileTypes: true, recursive: true })
-  .filter((entry) => entry.isFile() && (entry.name.endsWith("-chroma.png") || entry.name.endsWith(".md")))
+  .filter((entry) => entry.isFile() && (entry.name.endsWith("-chroma.png") || entry.name.endsWith(".md") || entry.name.endsWith("-prompt.txt")))
   .map((entry) => entry.name);
 requireCondition(shippedSourceMasters.length === 0, `Source-only files remain in the runtime bundle: ${shippedSourceMasters.join(", ")}`);
+
+// Ensure every ?v= cache-busting specifier for a given web module/stylesheet resolves to one canonical version.
+{
+  const versionMap = new Map();
+  const webSourceEntries = fs.readdirSync(webRoot, { withFileTypes: true, recursive: true })
+    .filter((entry) => entry.isFile() && /\.(?:js|html|css)$/.test(entry.name) && !path.join(entry.parentPath || entry.path, entry.name).includes(`${path.sep}vendor${path.sep}`));
+  for (const entry of webSourceEntries) {
+    const full = path.join(entry.parentPath || entry.path, entry.name);
+    const dir = path.dirname(full);
+    const text = fs.readFileSync(full, "utf8");
+    for (const match of text.matchAll(/["'`]((?:\.\.?\/)[^"'`?#]+\.(?:js|css))\?v=([A-Za-z0-9_.-]+)["'`]/g)) {
+      const targetRel = path.relative(webRoot, path.resolve(dir, match[1])).replaceAll("\\", "/");
+      if (!versionMap.has(targetRel)) versionMap.set(targetRel, new Set());
+      versionMap.get(targetRel).add(match[2]);
+    }
+  }
+  const mismatchedVersions = [...versionMap.entries()]
+    .filter(([, versions]) => versions.size > 1)
+    .map(([target, versions]) => `${target} (${[...versions].sort().join(" vs ")})`);
+  requireCondition(mismatchedVersions.length === 0, `Mismatched ?v= module/style specifiers cause duplicate evaluation: ${mismatchedVersions.join("; ")}`);
+}
 const unreferencedRuntimeAssets = fs
   .readdirSync(path.join(webRoot, "assets"), { withFileTypes: true, recursive: true })
   .filter(

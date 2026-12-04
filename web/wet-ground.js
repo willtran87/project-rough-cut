@@ -37,13 +37,15 @@ export function createWetGround(material,data,scale,xScale){
   shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
    // Broken horizontal moon sheen, anchored to world pixels. No bloom or
    // reflection buffer; shadowed original ground still supplies its own light.
-   vec2 wetPixel=floor(vGroundMeters*24.0);
-   float streak=step(.90,fract(wetPixel.y*.173+soak.b*.37))*step(.58,soak.g)*step(.45,fract(wetPixel.x*.137+soak.b));
-   float shimmer=.72+.28*abs(fract(irrigationClock*.18+soak.b)*2.0-1.0);
-   float glancing=1.0-clamp(abs(cameraPosition.y)/max(length(cameraPosition.xz-vGroundMeters),1.0),0.0,1.0);
-   outgoingLight*=mix(vec3(1.0),vec3(.32,.48,.51),wetness*(.65+soak.g*.35));
-   vec3 sourceSheen=min(vec3(.12),outgoingLight*1.8+vec3(.004,.008,.012));
-   outgoingLight+=wetness*irrigationDetail*streak*shimmer*(.15+.85*pow(glancing,3.0))*sourceSheen;
+   if(wetness>.001){
+    vec2 wetPixel=floor(vGroundMeters*24.0);
+    float streak=step(.90,fract(wetPixel.y*.173+soak.b*.37))*step(.58,soak.g)*step(.45,fract(wetPixel.x*.137+soak.b));
+    float shimmer=.72+.28*abs(fract(irrigationClock*.18+soak.b)*2.0-1.0);
+    float glancing=1.0-clamp(abs(cameraPosition.y)/max(length(cameraPosition.xz-vGroundMeters),1.0),0.0,1.0);
+    outgoingLight*=mix(vec3(1.0),vec3(.32,.48,.51),wetness*(.65+soak.g*.35));
+    vec3 sourceSheen=min(vec3(.12),outgoingLight*1.8+vec3(.004,.008,.012));
+    outgoingLight+=wetness*irrigationDetail*streak*shimmer*(.15+.85*glancing*glancing*glancing)*sourceSheen;
+   }
    #include <opaque_fragment>
   `);
  };

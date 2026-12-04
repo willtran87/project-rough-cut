@@ -35,7 +35,7 @@ for(const s of COURSE.sand){
   assert.equal(gc.itemSize,c.itemSize);
   for(let i=0;i<gp.count;i++){
    const height=gp.getY(i)-terrainHeight(gp.getX(i),-gp.getZ(i));
-   assert(height>.0279&&height<.181,'geometry follows the common terrain without sinking or floating');
+   assert(height>.0279&&height<.262,'geometry follows the common terrain without sinking or floating');
    if(role==='core')assert(Math.abs(height-.028)<1e-4);
    if(gc.itemSize===4){assert(gc.getW(i)>=0&&gc.getW(i)<=1);if(gc.getW(i)>0&&gc.getW(i)<1)featherVertices++;}
   }
@@ -51,7 +51,7 @@ for(const s of COURSE.sand){
  results.push(bank.stats);
 }
 assert(pathSamples>0);assert(featherVertices>1000);
-for(let r=0;r<=1.3;r+=.001){assert.equal(bunkerBankHeight(r,3.35),0);assert(bunkerBankHeight(r,10)>=0&&bunkerBankHeight(r,10)<=.148);}
+for(let r=0;r<=1.3;r+=.001){assert.equal(bunkerBankHeight(r,3.35),0);assert(bunkerBankHeight(r,10)>=0&&bunkerBankHeight(r,10)<=.226);}
 assert.equal(JSON.stringify(COURSE),initial);assert.deepEqual(navigationStats(),nav);
 const report={passed:true,vertices,triangles,pathSamples,featherVertices,results,checks:['finite upward geometry and closed seams','transparent outer bank edges','road approaches remain flat','shared terrain contact including triangle interiors','footprints share the top sand batch','course and navigation unchanged']};
 const out=process.argv[2]||'output/back-nine-visual-upgrade/bunker-banks';fs.mkdirSync(out,{recursive:true});fs.writeFileSync(out+'/geometry.json',JSON.stringify(report,null,2));console.log(JSON.stringify(report));

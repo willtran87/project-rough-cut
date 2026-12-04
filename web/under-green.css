@@ -10,7 +10,7 @@
 #caption[data-kind=danger]{border-left:3px solid #eab17c;color:#ffe3bd}
 #paused-objective{border-left:2px solid #c9aa70;padding-left:12px;line-height:1.5;color:#d6dfcb}
 @media(max-width:700px){
- body.crossing #objective-card strong,body.crossing #record-status{display:none}
+ body.crossing #objective-card strong,body.crossing #objective-progress,body.crossing #record-status{display:none}
  body.crossing #objective-card{padding:8px 10px;max-width:calc(100% - 110px)}
  #water-read{left:12px;right:12px;top:82px;width:auto;padding:8px 10px}
  #water-read strong{font-size:13px;line-height:1.35;margin:0 0 4px}
@@ -24,7 +24,7 @@
  #water-read small,#water-read span{display:none}
  #water-read strong{font-size:13px;margin:0 0 4px}
  #water-read progress{height:4px;display:block;margin:0}
- body.crossing #objective-card strong,body.crossing #record-status{display:none}
+ body.crossing #objective-card strong,body.crossing #objective-progress,body.crossing #record-status{display:none}
  /* The walking offer already names Listen; a second listening line would
     push the objective card down into the compact water row. */
  body.crossing.walking-option #focus-state{display:none}
@@ -82,8 +82,8 @@
    visible on compact screens; restore the objective when the player leaves. */
 @media(max-width:700px),(max-height:500px){
  body.at-release #objective-card,body[data-mode=aftermath] #objective-card{padding:8px 12px;width:auto;right:110px}
- body.at-release #objective,body.at-release #record-status,
- body[data-mode=aftermath] #objective,body[data-mode=aftermath] #record-status{display:none}
+ body.at-release #objective,body.at-release #objective-progress,body.at-release #record-status,
+ body[data-mode=aftermath] #objective,body[data-mode=aftermath] #objective-progress,body[data-mode=aftermath] #record-status{display:none}
 }
 
 /* Darken the scene edges only; prompts and menus remain above this layer. */
@@ -93,6 +93,9 @@
 #defeat-art img{display:block;width:100%;height:100%;object-fit:contain;image-rendering:pixelated}
 /* The outcome panel arrives after the short capture or escape camera move. */
 body.transition-hold #panel{opacity:0;pointer-events:none}
+/* Joe arrival breach cutaway: frame the junction door cleanly while keeping captions & pause accessible. */
+body.breach-cutscene #objective-card,body.breach-cutscene #reticle,body.breach-cutscene #water-read,body.breach-cutscene #work-meter,body.breach-cutscene #use,body.breach-cutscene #use-ring,body.breach-cutscene #hint{opacity:0!important;pointer-events:none!important;transition:opacity .2s ease-out}
+body.breach-cutscene #vignette::before{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,rgba(3,8,7,.82) 0,rgba(3,8,7,.52) 6.5%,transparent 11%,transparent 89%,rgba(3,8,7,.52) 93.5%,rgba(3,8,7,.82) 100%)}
 /* The blow: one short pale flash that drains to a red edge. Never shown with Reduced motion. */
 @keyframes ug-impact{0%{opacity:.85}18%{opacity:.5}100%{opacity:0}}body.impact-flash #vignette::after{content:'';position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,rgba(244,236,214,.55) 0,rgba(190,60,44,.38) 62%,rgba(90,14,10,.6) 100%);animation:ug-impact .42s ease-out forwards}body[data-mode=caught] #panel,body[data-mode=complete] #panel{transition:opacity .28s ease-out}
 body[data-mode=caught] #panel{display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch;padding:0;background:#080f0d}
@@ -121,6 +124,7 @@ dl.run-summary dt{color:#bdcca9;letter-spacing:.04em;text-transform:uppercase;fo
    the sluice closes. Same shape for every interaction in the chapter. */
 #use-ring{position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;pointer-events:none;opacity:0;transform:scale(1.5);transition:opacity .16s ease-out,transform .22s cubic-bezier(.2,1.5,.4,1);background:conic-gradient(#a7efb6 calc(var(--hold,0)*1turn),#e8e9cd66 0);-webkit-mask:radial-gradient(circle,transparent 12px,#000 13px,#000 16px,transparent 17px);mask:radial-gradient(circle,transparent 12px,#000 13px,#000 16px,transparent 17px)}
 body.can-use #use-ring{opacity:.95;transform:scale(1)}
+body.working #use-ring{opacity:1;transform:scale(1.16);background:conic-gradient(#eed7a6 0,#a7efb6 calc(var(--hold,0)*1turn),#e8e9cd44 0)}
 @media (prefers-reduced-motion:reduce){#use-ring{transition:none}#loading-bar::-webkit-progress-value{animation:none}}
 html[data-photo-mode=true] #panel,html[data-photo-mode=true] #hud,html[data-photo-mode=true] #touch,html[data-photo-mode=true] #vignette{display:none!important}
 html[data-photo-mode=true] #game{cursor:grab}

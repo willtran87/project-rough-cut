@@ -14,7 +14,7 @@ export function prepareJoeNavigation(){
  const nodes=courseGraph();
  if(!search){
   const count=nodes.length*4;
-  search={queue:createStableSearchQueue(count),cost:new Float64Array(count),previous:new Int32Array(count),edges:new Array(count),heuristic:new Float64Array(nodes.length),gateBlocked:Uint8Array.from(nodes,n=>Number(solid(n,.8,true)))};
+  search={queue:createStableSearchQueue(count),cost:new Float64Array(count),previous:new Int32Array(count),edges:new Array(count),heuristic:new Float64Array(nodes.length),gateBlocked:Uint8Array.from(nodes,n=>Number(solid(n,.8,true))),wallPenalty:Float32Array.from(nodes,n=>solid(n,1.08)?.48:solid(n,1.35)?.1:0)};
  }
  return nodes.length;
 }
@@ -34,8 +34,8 @@ function touchesWater(from,to,water){
  return true;
 }
 
-export function clearDryPursuitLine(from,to,gate=false){
- return !WATERS.some(w=>touchesWater(from,to,w))&&lineClear(from,to,.8,gate);
+export function clearDryPursuitLine(from,to,gate=false,radius=.8){
+ return !WATERS.some(w=>touchesWater(from,to,w))&&lineClear(from,to,radius,gate);
 }
 
 // Caller supplies fresh observed evidence only. Stop short enough that a
@@ -45,6 +45,62 @@ export function visibleApproachTarget(from,observed,gate=false){
  const gap=distance(from,observed);if(gap<=1.25)return null;
  const scale=(gap-1.25)/gap,target={x:from.x+(observed.x-from.x)*scale,y:from.y+(observed.y-from.y)*scale};
  return clearDryPursuitLine(from,target,gate)?target:null;
+}
+
+// Cut the angle along freshly witnessed player motion across clear dry floor.
+// Never samples hidden positions; falls back to direct approach if occluded.
+export function visibleInterceptTarget(from,observed,velocity,gate=false){
+ const gap=distance(from,observed);
+ if(velocity&&gap>2.4){
+  const speed=Math.hypot(velocity.x,velocity.y);
+  if(speed>.6){
+   const lead=Math.min(.42,Math.min(2.0,gap*.32)/speed);
+   const predicted={x:observed.x+velocity.x*lead,y:observed.y+velocity.y*lead};
+   if(clearDryPursuitLine(observed,predicted,gate,.72)&&clearDryPursuitLine(from,predicted,gate,1.02)){
+    const approach=visibleApproachTarget(from,predicted,gate);
+    if(approach&&clearDryPursuitLine(from,approach,gate,1.02))return approach;
+   }
+  }
+ }
+ return visibleApproachTarget(from,observed,gate);
+}
+
+// Find a nearby open dry corridor node that lets a corner-pinched Joe step into
+// breathing room without turning his carried scythe into the same wall.
+export function findUnstickTarget(joe,goal,time,{bypass=false,bypassAt=-99,gate=false,weaponClearFn=null,avoid=[]}={}){
+ const nodes=courseGraph();
+ const avoidList=Array.isArray(avoid)?avoid:avoid?[avoid]:[];
+ const arcClear=(fromYaw,toYaw)=>{
+  if(!weaponClearFn)return true;
+  const checkDir=dir=>{
+   const delta=((toYaw-fromYaw)*dir%(Math.PI*2)+Math.PI*2)%(Math.PI*2);
+   const steps=Math.max(1,Math.ceil(delta/.16));
+   for(let i=1;i<=steps;i++)if(!weaponClearFn({...joe,yaw:wrap(fromYaw+dir*delta*i/steps)}))return false;
+   return true;
+  };
+  return checkDir(1)||checkDir(-1);
+ };
+ let best=null,bestScore=Infinity;
+ for(const n of nodes){
+  const d=distance(joe,n);
+  if(d<.85||d>5.2)continue;
+  if(gate&&solid(n,.8,true))continue;
+  if(avoidList.some(a=>distance(n,a)<1.0))continue;
+  if(WATERS.some(w=>waterState(w,time,bypass,bypassAt).danger&&inWater(n,w,.65)))continue;
+  if(!clearDryPursuitLine(joe,n,gate,.72))continue;
+  const heading=Math.atan2(n.x-joe.x,n.y-joe.y);
+  const turn=Math.abs(wrap(heading-(joe.yaw||0)));
+  let turnClear=true;
+  if(weaponClearFn){
+   const stepPt={x:joe.x+Math.sin(heading)*Math.min(.25,d),y:joe.y+Math.cos(heading)*Math.min(.25,d)};
+   turnClear=arcClear(joe.yaw||0,heading)&&weaponClearFn({...joe,...stepPt,yaw:heading});
+  }
+  const openMargin=!solid(n,1.2,gate)?0:!solid(n,1.0,gate)?1.2:2.6;
+  const goalTerm=goal?distance(n,goal)*.22:0;
+  const score=(turnClear?0:12)+openMargin+turn*.75+d*.35+goalTerm;
+  if(score<bestScore){bestScore=score;best={x:n.x,y:n.y};}
+ }
+ return best;
 }
 
 // Search the continuation of witnessed movement, then nearby branches. Each
@@ -61,16 +117,30 @@ export function localSearchTarget(origin,heading,index,gate=false){
  return target;
 }
 
-export function smoothJoeRoute(from,route,gate=false){
+export function smoothJoeRoute(from,route,gate=false,radius=.8){
  const result=[];let anchor=from,index=0;
  while(index<route.length){
   let next=index;
   // Keep every crossing endpoint and its approach. Timing is still checked
   // at the bank using actual arrival time after any shortened dry approach.
   if(!route[index].crossing)for(let i=index+1;i<route.length&&!route[i].crossing;i++){
-   if(clearDryPursuitLine(anchor,route[i],gate))next=i;
+   if(clearDryPursuitLine(anchor,route[i],gate,radius))next=i;
   }
   result.push(route[next]);anchor=route[next];index=next+1;
+ }
+ result.destination=route.destination;
+ return result;
+}
+function collapseCollinear(route){
+ const result=[];
+ for(let i=0;i<route.length;i++){
+  const prev=result.at(-1),curr=route[i],next=route[i+1];
+  if(prev&&next&&!curr.crossing&&!next.crossing){
+   const dx1=Math.sign(curr.x-prev.x),dy1=Math.sign(curr.y-prev.y);
+   const dx2=Math.sign(next.x-curr.x),dy2=Math.sign(next.y-curr.y);
+   if(dx1===dx2&&dy1===dy2)continue;
+  }
+  result.push(curr);
  }
  result.destination=route.destination;
  return result;
@@ -106,13 +176,14 @@ export function crossingWait(w,time,seconds,bypass,bypassAt){
  return WATER_TIMING.period-state.cycle;
 }
 
-export function planJoeRoute(from,to,time,{speed=2.1,bypass=false,bypassAt=-99,gate=false}={}){
+export function planJoeRoute(from,to,time,{speed=2.1,bypass=false,bypassAt=-99,gate=false,smoothMode='default'}={}){
  if(![from.x,from.y,to.x,to.y,time,speed,bypassAt].every(Number.isFinite)||speed<=0)throw new RangeError('Joe route requires finite positions/times and a positive speed');
  const nodes=courseGraph();
  const nearest=p=>{let best=0,least=Infinity;nodes.forEach((n,i)=>{const d=distance(p,n);if(d<least){best=i;least=d;}});return best;};
  const start=nearest(from),goal=nearest(to),heading=((Math.round((from.yaw||0)/(Math.PI/2))%4)+4)%4;
  if(!search)prepareJoeNavigation();
- const {queue,cost,previous,edges,heuristic,gateBlocked}=search;
+ const {queue,cost,previous,edges,heuristic,gateBlocked,wallPenalty}=search;
+ const centerBias=smoothMode!=='default';
  queue.clear();cost.fill(Infinity);previous.fill(-1);
  for(let i=0;i<nodes.length;i++)heuristic[i]=distance(nodes[i],nodes[goal]);
  const startKey=start*4+heading;cost[startKey]=time;queue.set(startKey,time);
@@ -125,12 +196,15 @@ export function planJoeRoute(from,to,time,{speed=2.1,bypass=false,bypassAt=-99,g
    const turn=Math.abs(wrap((edge.heading-key%4)*Math.PI/2))/2.4;
    const duration=edge.length/speed,arrival=cost[key]+turn;
    const wait=edge.water?crossingWait(edge.water,arrival,duration,bypass,bypassAt):0;
-   const total=arrival+wait+duration,nextKey=edge.target*4+edge.heading;
+   const marginCost=centerBias&&!edge.water&&edge.target!==goal?wallPenalty[edge.target]:0;
+   const total=arrival+wait+duration+marginCost,nextKey=edge.target*4+edge.heading;
    if(total>=cost[nextKey])continue;
    cost[nextKey]=total;previous[nextKey]=key;edges[nextKey]=edge;queue.set(nextKey,total+heuristic[edge.target]/speed);
   }
  }
  const route=[];
  for(let key=end;key!==startKey;){if(previous[key]<0)break;const point=nodes[Math.floor(key/4)],edge=edges[key];route.push({x:point.x,y:point.y,...(edge.water?{crossing:edge.water.id}:{} )});key=previous[key];}
- route.reverse();route.destination={x:nodes[Math.floor(end/4)].x,y:nodes[Math.floor(end/4)].y};return smoothJoeRoute(from,route,gate);
+ route.reverse();route.destination={x:nodes[Math.floor(end/4)].x,y:nodes[Math.floor(end/4)].y};
+ if(smoothMode==='grid')return collapseCollinear(route);
+ return smoothJoeRoute(from,route,gate,smoothMode==='wide'?1.08:.8);
 }

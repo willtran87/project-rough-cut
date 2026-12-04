@@ -6,18 +6,21 @@ import {prepareRendering,waitForGPU,yieldPreparation} from './render-preparation
 // A one-pixel viewport also warms drivers that defer pipeline creation until a
 // nonempty draw; zero-index uploads alone leave that work for Joe's entrance.
 // Instanced buffers are keyed by object identity, so clones cannot warm them.
-export async function prepareDrainRendering(renderer,scene,camera,{extraMaterials=[]}={}){
+export async function prepareDrainRendering(renderer,scene,camera,{extraMaterials=[],warmViews=null,software=false,onProgress=null}={}){
  const started=performance.now();
  let extraGroup=null,extraGeo=null;
  if(extraMaterials.length){
   extraGroup=new THREE.Group();extraGeo=new THREE.BufferGeometry();
   extraGeo.setAttribute('position',new THREE.BufferAttribute(new Float32Array([0,0,-2,.01,0,-2,0,.01,-2]),3));
+  extraGeo.setAttribute('normal',new THREE.BufferAttribute(new Float32Array([0,0,1,0,0,1,0,0,1]),3));
   extraGeo.setAttribute('uv',new THREE.BufferAttribute(new Float32Array([0,0,1,0,0,1]),2));
   for(const m of extraMaterials){const proxy=new THREE.Mesh(extraGeo,m);proxy.frustumCulled=false;extraGroup.add(proxy);}
   scene.add(extraGroup);
  }
  try{
+ onProgress?.(.80);
  await prepareRendering(renderer,scene,camera,scene);
+ onProgress?.(.88);
  scene.updateMatrixWorld(true);
  const meshes=[];scene.traverse(o=>{if(o.isMesh)meshes.push(o);});
  const warm=new THREE.Scene();warm.fog=scene.fog;warm.matrixWorldAutoUpdate=false;
@@ -54,9 +57,17 @@ export async function prepareDrainRendering(renderer,scene,camera,{extraMaterial
     warm.children.length=lights;
    }
    maxBatchMs=Math.max(maxBatchMs,performance.now()-slice);batches++;
-   await waitForGPU(renderer);await yieldPreparation();
+   onProgress?.(.88+.05*(start/Math.max(1,meshes.length)));
+   if(software||batches%6===0||start>=meshes.length)await waitForGPU(renderer);
+   if(software||batches%2===0)await yieldPreparation();
   }
-
+  // D3D11/ANGLE drivers defer final graphics PSO machine-code compilation until
+  // non-clipped triangles actually hit the rasterizer in their real render state.
+  // Sweep a tiny 4x4 viewport across each district and effect state during load.
+  if(warmViews&&!software){
+   renderer.setViewport(0,0,4,4);
+   await warmViews(async()=>{await waitForGPU(renderer);await yieldPreparation();});
+  }
  }finally{renderer.autoClear=autoClear;renderer.shadowMap.autoUpdate=shadowAuto;renderer.shadowMap.needsUpdate=shadowNeeds;renderer.setViewport(viewport);renderer.setScissor(scissor);renderer.setScissorTest(scissorTest);warm.children.length=lights;for(const o of warm.children)if(o.isLight)o.shadow?.dispose();}
  return {meshes:meshes.length,batches,maxBatchMs,milliseconds:performance.now()-started};
  }finally{if(extraGroup){scene.remove(extraGroup);extraGeo.dispose();}}

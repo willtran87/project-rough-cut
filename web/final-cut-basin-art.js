@@ -2,6 +2,7 @@ import * as THREE from './vendor/three/three.module.js';
 import {mergeGeometries} from './vendor/three/addons/utils/BufferGeometryUtils.js';
 import {BASINS,FAIRWAY_HYDRANTS,VALVES,BREAKER} from './final-cut-basin-layout.js';
 import {PUMP,SWALE} from './final-cut-course.js';
+import {WATER_SHEEN_GLSL} from './final-cut-water-sheen.js';
 
 // Presentation of the two Matador Fairway Hydrants, their always-visible clay
 // drainage basins, underground mainline pipe markers, permanent 6m geysers,
@@ -50,51 +51,76 @@ export function createFinalCutBasinArt(scene,{materials,software=false}){
  markerPositions.forEach((m,i)=>{dummy.position.set(m.x,.016,-m.y);dummy.rotation.set(0,-m.yaw,0);dummy.scale.set(.16,.018,.52);dummy.updateMatrix();pipeMarkers.setMatrixAt(i,dummy.matrix);});
  pipeMarkers.computeBoundingSphere();pipeMarkers.updateMatrix();pipeMarkers.matrixAutoUpdate=false;root.add(pipeMarkers);
 
- const tint=new THREE.Color(),waterTime={value:0};
+ const tint=new THREE.Color(),waterTime={value:0},floodWash={value:1};
  const makeWaterMat=swale=>{
   const m=own(new THREE.MeshLambertMaterial({color:swale?'#48827a':'#68a8a0',transparent:true,opacity:0,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3}));
   m.onBeforeCompile=s=>{
-   s.uniforms.uBasinTime=waterTime;
-   s.vertexShader='varying vec2 vBasinUv;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvBasinUv=uv*2.-1.;');
-   s.fragmentShader='uniform float uBasinTime;\nvarying vec2 vBasinUv;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
-    vec2 bp=floor(vBasinUv*28.)/28.;
-    float br=length(bp);
-    float rings=sin(br*22.-uBasinTime*5.4+sin(bp.x*9.)*.7);
-    float crest=step(.68,rings)*(1.-smoothstep(.30,.98,br));
-    float meniscus=smoothstep(.74,.98,br)*(1.-smoothstep(.98,1.02,br));
-    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.11,.17,.15),smoothstep(.72,.98,br)*.45);
-    diffuseColor.rgb+=vec3(.18,.28,.26)*crest+vec3(.14,.22,.20)*meniscus;
-   `);
+   s.uniforms.uBasinTime=waterTime;s.uniforms.uBasinFlood=floodWash;
+   s.vertexShader='varying vec2 vBasinUv;varying vec3 vBasinWorld;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvBasinUv=uv*2.-1.;vBasinWorld=(modelMatrix*vec4(transformed,1.)).xyz;');
+   // Dark standing water: a ragged silted margin, slow widening rings from the
+   // inflow, and the night sky and floodlight banks broken across its ripples.
+   s.fragmentShader='uniform float uBasinTime;uniform float uBasinFlood;\nvarying vec2 vBasinUv;varying vec3 vBasinWorld;float gBasinRing=0.;\n'+WATER_SHEEN_GLSL+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+    vec2 bp=floor(vBasinUv*34.)/34.;
+    float br=length(bp),bn=fract(sin(dot(floor(vBasinUv*34.),vec2(12.9898,78.233)))*43758.5453);
+    float rings=sin(br*17.-uBasinTime*2.4+sin(bp.x*7.)*.6);
+    gBasinRing=step(.86,rings)*(1.-smoothstep(.12,.74,br));
+    float shore=smoothstep(.70,.96,br+(bn-.5)*.12);
+    diffuseColor.rgb=mix(diffuseColor.rgb*.34,vec3(.105,.11,.075),shore*.7);
+    diffuseColor.a*=1.-smoothstep(.90,1.0,br+(bn-.5)*.10);
+   `).replace('#include <opaque_fragment>',`outgoingLight=fcWaterSheen(outgoingLight,vBasinWorld,fcWaterRipple(vBasinWorld,uBasinTime)+vec2(gBasinRing*.11),uBasinFlood);
+    #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey=()=>'final-cut-basin-water-v3-'+(swale?'swale':'hollow');
+  m.customProgramCacheKey=()=>'final-cut-basin-water-v4-'+(swale?'swale':'hollow');
   return m;
  };
 
+ // Damp ground soaks outward with a ragged, feathered edge and stays wettest
+ // at the hydrant foot, instead of reading as a hard dark oval on the lawn.
+ const makeDampMat=(color,opacity)=>{
+  const m=own(new THREE.MeshLambertMaterial({color,transparent:true,opacity,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));
+  m.onBeforeCompile=s=>{
+   s.vertexShader='varying vec2 vBasinUv;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvBasinUv=uv*2.-1.;');
+   s.fragmentShader='varying vec2 vBasinUv;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+    float dampR=length(vBasinUv),dampN=fract(sin(dot(floor(vBasinUv*30.),vec2(12.9898,78.233)))*43758.5453);
+    diffuseColor.a*=(1.-smoothstep(.46,.97,dampR+(dampN-.5)*.16))*(.84+.16*dampN);
+    diffuseColor.a=min(1.,diffuseColor.a+.42*(1.-smoothstep(.08,.30,dampR)));`);
+  };
+  m.customProgramCacheKey=()=>'final-cut-damp-ground-1';
+  return m;
+ };
  const grateMat=own(new THREE.MeshLambertMaterial({color:'#3c4a47',polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-3}));
  const parts=BASINS.map((basin,index)=>{
   const valve=VALVES.find(v=>v.basin===basin.id),part={basin,valve,index,beaconHex:'',intact:null,capAngle:NaN};
   if(!basin.final){
    // Dry hollows remain visibly readable as sunken dark clay catch-basins with an iron storm collar.
-   part.damp=new THREE.Mesh(disc,own(new THREE.MeshLambertMaterial({color:'#23291d',transparent:true,opacity:.46,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2})));
+   part.damp=new THREE.Mesh(disc,makeDampMat('#23291d',.46));
    part.damp.position.set(basin.x,.012,-basin.y);part.damp.scale.set(basin.w/2,1,basin.d/2-.3);part.damp.renderOrder=2;part.damp.visible=true;root.add(part.damp);
    part.collar=new THREE.Mesh(grateRing,grateMat);
    part.collar.position.set(basin.x,.018,-basin.y);part.collar.renderOrder=2;root.add(part.collar);
    part.water=new THREE.Mesh(disc,makeWaterMat(false));
    part.water.position.set(basin.x,.034,-basin.y);part.water.renderOrder=3;part.water.visible=false;root.add(part.water);
 
-   // Detached sheared cutting-wing assembly that stays in the mud once Joe smashes this hydrant!
-   const wreck=new THREE.Group();wreck.position.set(basin.x+(basin.wingSide<0?-1.35:1.35),.18,-basin.y+.55);wreck.rotation.set(.16,basin.wingSide<0?.42:-.38,basin.wingSide*.28);wreck.visible=false;
-   const deck=new THREE.Mesh(unitBox,materials.green);deck.scale.set(2.4,.18,1.25);deck.position.set(0,.14,0);
-   const trim=new THREE.Mesh(unitBox,materials.cream);trim.scale.set(2.42,.22,.28);trim.position.set(0,.28,.42);
-   const reel=new THREE.Mesh(unitBox,materials.metal);reel.scale.set(2.3,.38,.38);reel.position.set(0,-.02,-.28);reel.rotation.x=.5;
-   const guard=new THREE.Mesh(unitBox,materials.red);guard.scale.set(.14,.24,1.18);guard.position.set(basin.wingSide*1.18,.18,0);
-   wreck.add(deck,trim,reel,guard);root.add(wreck);part.wreck=wreck;
+   // Detached sheared cutting-wing assembly skids across the mud and stays as crouch cover!
+   const wreck=new THREE.Group();
+   const restX=basin.x+(basin.wingSide<0?-1.35:1.35),restZ=-basin.y+.55,restRotY=basin.wingSide<0?.42:-.38;
+   wreck.position.set(restX,.18,restZ);wreck.rotation.set(.16,restRotY,basin.wingSide*.28);wreck.visible=false;
+   const deck=new THREE.Mesh(unitBox,materials.green);deck.scale.set(2.4,.22,1.25);deck.position.set(0,.16,0);
+   const trim=new THREE.Mesh(unitBox,materials.cream);trim.scale.set(2.42,.24,.28);trim.position.set(0,.32,.42);
+   const reel=new THREE.Mesh(unitBox,materials.metal);reel.scale.set(2.3,.42,.42);reel.position.set(0,.02,-.28);reel.rotation.x=.5;
+   const guard=new THREE.Mesh(unitBox,materials.red);guard.scale.set(.14,.28,1.18);guard.position.set(basin.wingSide*1.18,.22,0);
+   const arm=new THREE.Mesh(unitBox,materials.dark);arm.scale.set(.22,.68,.24);arm.position.set(-basin.wingSide*.95,.54,.18);arm.rotation.z=basin.wingSide*.35;
+   wreck.add(deck,trim,reel,guard,arm);root.add(wreck);part.wreck=wreck;part.wreckRest={x:restX,z:restZ,ry:restRotY};
 
    const hIdx=FAIRWAY_HYDRANTS.indexOf(basin);part.hIdx=hIdx;
    dummy.position.set(valve.x,0,-valve.y);dummy.rotation.set(0,0,0);dummy.scale.set(1,1,1);dummy.updateMatrix();hydrantsMesh.setMatrixAt(hIdx,dummy.matrix);
    dummy.position.set(valve.x,1.56,-valve.y);dummy.updateMatrix();capsMesh.setMatrixAt(hIdx,dummy.matrix);
    dummy.position.set(valve.x,2.04,-valve.y);dummy.updateMatrix();beaconsMesh.setMatrixAt(index,dummy.matrix);
   }else{
+   // Always-visible recessed dark-clay Nursery Swale floor & storm-drain collar so the sinkhole reads before flooding.
+   part.swaleBed=new THREE.Mesh(disc,makeDampMat('#1d2419',.62));
+   part.swaleBed.position.set(basin.x,.014,-basin.y);part.swaleBed.scale.set(basin.w/2-.15,1,basin.d/2-.25);part.swaleBed.renderOrder=2;root.add(part.swaleBed);
+   part.swaleCollar=new THREE.Mesh(grateRing,grateMat);
+   part.swaleCollar.position.set(basin.x-3.2,.02,-basin.y);part.swaleCollar.scale.set(1.15,1,1.15);part.swaleCollar.renderOrder=2;root.add(part.swaleCollar);
    part.swaleSurge=new THREE.Mesh(disc,makeWaterMat(true));
    part.swaleSurge.position.set(basin.x,.045,-basin.y);part.swaleSurge.renderOrder=3;part.swaleSurge.visible=false;root.add(part.swaleSurge);
    dummy.position.set(valve.x,1.82,-valve.y);dummy.rotation.set(0,0,0);dummy.scale.set(1.15,1.15,1.15);dummy.updateMatrix();beaconsMesh.setMatrixAt(index,dummy.matrix);
@@ -104,12 +130,65 @@ export function createFinalCutBasinArt(scene,{materials,software=false}){
  });
  hydrantsMesh.computeBoundingSphere();capsMesh.computeBoundingSphere();beaconsMesh.computeBoundingSphere();
 
- const SEGMENTS=8,JETS_PER_BASIN=4,streams=track(new THREE.InstancedMesh(pipe,flow,SEGMENTS*JETS_PER_BASIN*FAIRWAY_HYDRANTS.length));
- streams.frustumCulled=false;streams.visible=false;root.add(streams);
+ // Pressurized spray: one instanced, shader-animated draw per scene holds every
+ // ballistic droplet, the drifting mist, each beacon halo and the cyan light the
+ // beacon throws on the wet turf. Nothing is written per frame except uniforms.
+ const DROPS=software?140:900,MIST=software?12:44,PER=DROPS+MIST+2,sprayCount=PER*FAIRWAY_HYDRANTS.length;
+ const sprayGeo=keep(new THREE.InstancedBufferGeometry());
+ sprayGeo.setAttribute('position',new THREE.Float32BufferAttribute([-.5,-.5,0,.5,-.5,0,.5,.5,0,-.5,.5,0],3));sprayGeo.setIndex([0,1,2,0,2,3]);
+ {const seed=new Float32Array(sprayCount*4),slot=new Float32Array(sprayCount*2);let rnd=7919;const rand=()=>{rnd=(rnd*16807)%2147483647;return rnd/2147483647;};
+  for(let h=0;h<FAIRWAY_HYDRANTS.length;h++)for(let i=0;i<PER;i++){const n=h*PER+i;for(let k=0;k<4;k++)seed[n*4+k]=rand();slot[n*2]=h;slot[n*2+1]=i<DROPS?0:i<DROPS+MIST?1:i===DROPS+MIST?2:3;}
+  sprayGeo.setAttribute('aSeed',new THREE.InstancedBufferAttribute(seed,4));sprayGeo.setAttribute('aSlot',new THREE.InstancedBufferAttribute(slot,2));sprayGeo.instanceCount=sprayCount;}
+ const sprayUniforms={uTime:waterTime,uHydrant:{value:FAIRWAY_HYDRANTS.map(()=>new THREE.Vector4())},uTint:{value:FAIRWAY_HYDRANTS.map(()=>new THREE.Vector3())},uBeacon:{value:FAIRWAY_HYDRANTS.map(()=>2.04)}};
+ const sprayMaterial=own(new THREE.ShaderMaterial({uniforms:sprayUniforms,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide,forceSinglePass:true,
+  vertexShader:`attribute vec4 aSeed;attribute vec2 aSlot;uniform float uTime;uniform vec4 uHydrant[${FAIRWAY_HYDRANTS.length}];uniform vec3 uTint[${FAIRWAY_HYDRANTS.length}];uniform float uBeacon[${FAIRWAY_HYDRANTS.length}];
+   varying vec2 vUv;varying vec4 vColor;varying float vKind;
+   void main(){
+    vec4 H;vec3 tint;float beaconY;
+    ${FAIRWAY_HYDRANTS.map((_,i)=>`${i?'else ':''}if(aSlot.x<${i}.5){H=uHydrant[${i}];tint=uTint[${i}];beaconY=uBeacon[${i}];}`).join('')}
+    float mode=H.w,kind=aSlot.y,geyser=step(1.5,mode);vKind=kind;vUv=position.xy*2.;
+    vec3 c=vec3(H.x,0.,H.z);float size=.05,alpha=0.,stretch=1.;vec3 col=tint;vec2 streak=vec2(0.,1.);
+    if(kind<.5){
+     if(mode<.5){gl_Position=vec4(2.,2.,2.,1.);return;}
+     // Ballistic droplet: launched from the nozzle, gone the moment it lands.
+     float vy=mix(4.6,7.3,aSeed.z*aSeed.z*.4+aSeed.z*.6)*mix(1.,1.46,geyser),vr=mix(.03,1.15,aSeed.w*aSeed.w*aSeed.w)*mix(1.,1.7,geyser);
+     float flight=(vy+sqrt(vy*vy+19.6*H.y))/9.8,t=fract(uTime/flight+aSeed.x),s=t*flight,ang=aSeed.y*6.2832+aSeed.x*3.;
+     c+=vec3(cos(ang)*vr*s,H.y+vy*s-4.9*s*s,sin(ang)*vr*s);
+     size=mix(.009,.019,aSeed.x)*mix(1.,1.5,geyser)*(1.+.5*t);
+     vec3 vel=vec3(cos(ang)*vr,vy-9.8*s,sin(ang)*vr);streak=(viewMatrix*vec4(vel,0.)).xy;float sp=length(streak);streak=sp>.001?streak/sp:vec2(0.,1.);stretch=1.6+min(sp*.75,5.5);
+     alpha=(.34+.4*aSeed.y)*smoothstep(0.,.03,t)*(1.-smoothstep(.9,1.,t));
+     col=mix(vec3(.80,.95,.92),tint,.38);
+    }else if(kind<1.5){
+     if(mode<.5){gl_Position=vec4(2.,2.,2.,1.);return;}
+     // Mist: slow banks hanging at the crown of the plume and rolling off the turf.
+     float t=fract(uTime*.16*(.7+.6*aSeed.w)+aSeed.x),ang=aSeed.y*6.2832+uTime*.1,crown=step(.5,aSeed.z);
+     float top=H.y+mix(2.3,5.2,geyser),rad=mix(.35,1.5,aSeed.w)*mix(1.,1.6,geyser)*(.55+.75*t);
+     c+=vec3(cos(ang)*rad,mix(.18+.5*t,top*(.55+.35*aSeed.x)-t*.7,crown),sin(ang)*rad+t*.5);
+     size=mix(.9,2.0,t)*mix(1.,1.5,geyser);alpha=.17*sin(t*3.1416);
+     col=mix(vec3(.50,.66,.66),tint,.45);
+    }else if(kind<2.5){
+     c.y=beaconY;size=2.3;alpha=.50;
+    }else{
+     c.y=.075;size=11.5;alpha=.34;
+    }
+    vColor=vec4(col,alpha);
+    if(kind>2.5){gl_Position=projectionMatrix*viewMatrix*vec4(c+vec3(position.x,0.,position.y)*size,1.);}
+    else{vec4 mv=viewMatrix*vec4(c,1.);mv.xy+=(vec2(streak.y,-streak.x)*position.x+streak*position.y*stretch)*size;gl_Position=projectionMatrix*mv;}
+   }`,
+  fragmentShader:`varying vec2 vUv;varying vec4 vColor;varying float vKind;
+   void main(){
+    float d=length(vUv),a=vColor.a;
+    if(vKind<.5){a*=(1.-abs(vUv.x))*(.25+.75*smoothstep(-1.,.7,vUv.y));}
+    else if(vKind<1.5){if(d>=1.)discard;float soft=1.-d;soft*=soft;a*=soft;}
+    else if(vKind<2.5){if(d>=1.)discard;a*=pow(1.-d,3.2);}
+    else{if(d>=1.)discard;float f=1.-d;a*=f*f*(.86+.14*step(.5,fract(dot(floor(vUv*46.),vec2(.37,.61)))));}
+    gl_FragColor=vec4(vColor.rgb*a,1.);
+   }`}));
+ const spray=new THREE.Mesh(sprayGeo,sprayMaterial);spray.name='FinalCutHydrantSpray';spray.frustumCulled=false;spray.renderOrder=22;spray.matrixAutoUpdate=false;root.add(spray);
 
  let state={};
- function update(r,reduced=false){
-  waterTime.value=reduced?0:r.time;
+ function update(r,reduced=false,wash=1){
+  waterTime.value=reduced?0:r.time;floodWash.value=wash;
   let streamCount=0,hydrantsDirty=false,capsDirty=false,beaconMatDirty=false,beaconColDirty=false;const report={};
   for(const part of parts){
    const {basin,valve,index}=part,s=r.basins[basin.id],level=Math.max(0,Math.min(1,s.level));
@@ -140,7 +219,7 @@ export function createFinalCutBasinArt(scene,{materials,software=false}){
     part.beaconBase=hexColor;part.beaconPulse=qPulse;
     tint.set(hexColor).multiplyScalar(qPulse);
     part.beaconHex='#'+tint.getHexString();
-    beaconsMesh.setColorAt(index,tint);beaconColDirty=true;
+    beaconsMesh.setColorAt(index,tint);beaconColDirty=true;part.tr=tint.r;part.tg=tint.g;part.tb=tint.b;
    }
 
    if(!basin.final){
@@ -156,7 +235,14 @@ export function createFinalCutBasinArt(scene,{materials,software=false}){
      dummy.position.set(valve.x,1.56,-valve.y);dummy.rotation.set(0,0,intact?capAngle:0);dummy.scale.setScalar(intact?1:0);dummy.updateMatrix();
      capsMesh.setMatrixAt(part.hIdx,dummy.matrix);capsDirty=true;
     }
-    if(part.wreck)part.wreck.visible=spent;
+    if(part.wreck){
+     part.wreck.visible=spent;
+     if(spent){
+      const slide=reduced?1:Math.min(1,(s.age||0)/.65),ease=1-(1-slide)**3,wr=part.wreckRest;
+      part.wreck.position.set(valve.x+(wr.x-valve.x)*ease,.18+(1-ease)*.34*Math.sin(slide*Math.PI),-valve.y+(wr.z+valve.y)*ease);
+      part.wreck.rotation.y=wr.ry+(1-ease)*basin.wingSide*.85;
+     }
+    }
 
     part.damp.material.opacity=spent?.88:r.pump?.56:.44;
     const dampHex=spent?0x2a2518:0x20281c;
@@ -170,23 +256,9 @@ export function createFinalCutBasinArt(scene,{materials,software=false}){
     }
 
     // Pressurized mist plumes (2.9m tall when armed) or roaring 5.8m vertical geysers when sheared off!
-    if(r.pump){
-     for(let jet=0;jet<JETS_PER_BASIN;jet++){
-      const angle=jet*Math.PI/2+(reduced?0:r.time*(spent?.45:.25));
-      const spreadR=spent?(1.35+(jet%2)*.85):(1.05+(jet%2)*.35);
-      const peakH=spent?(5.6+(jet%2)*.65*(reduced?1:.9+.1*Math.sin(r.time*9+jet))):(2.85+(reduced?0:.18*Math.sin(r.time*5+jet*1.7)));
-      const startY=spent?.28:1.32;
-      const tx=valve.x+Math.cos(angle)*spreadR,ty=valve.y+Math.sin(angle)*spreadR;
-      const at=(t,target)=>target.set(valve.x+(tx-valve.x)*t,startY+Math.sin(t*Math.PI)*peakH*(1-t*.22)-t*(startY-.06),-(valve.y+(ty-valve.y)*t));
-      const thickness=spent?.048:.018;
-      for(let k=0;k<SEGMENTS;k++){
-       at(k/SEGMENTS,a);at((k+1)/SEGMENTS,b);delta.copy(b).sub(a);const length=delta.length();
-       dummy.position.copy(a).add(b).multiplyScalar(.5);dummy.quaternion.setFromUnitVectors(up,delta.normalize());
-       dummy.scale.set(thickness*(1-k/SEGMENTS*.3),Math.max(.0001,length),thickness*(1-k/SEGMENTS*.3));
-       dummy.updateMatrix();streams.setMatrixAt(streamCount++,dummy.matrix);
-      }
-     }
-    }
+    sprayUniforms.uHydrant.value[part.hIdx].set(valve.x,spent?.28:1.78,-valve.y,r.pump?(spent?2:1):0);
+    sprayUniforms.uTint.value[part.hIdx].set(part.tr||0,part.tg||0,part.tb||0);sprayUniforms.uBeacon.value[part.hIdx]=beaconY;
+    if(r.pump)streamCount+=DROPS+MIST;
    }else if(part.swaleSurge){
     const swaleWet=r.won?1:level;
     part.swaleSurge.visible=swaleWet>.04;
@@ -205,10 +277,7 @@ export function createFinalCutBasinArt(scene,{materials,software=false}){
   if(capsDirty)capsMesh.instanceMatrix.needsUpdate=true;
   if(beaconMatDirty)beaconsMesh.instanceMatrix.needsUpdate=true;
   if(beaconColDirty&&beaconsMesh.instanceColor)beaconsMesh.instanceColor.needsUpdate=true;
-  const streamSignature=reduced?`${r.pump?1:0}:${parts[0].intact?1:0}:${parts[1].intact?1:0}`:'';
-  streams.count=streamCount;streams.visible=streamCount>0;
-  if(streamCount>0&&(!reduced||streamSignature!==state.streamSignature))streams.instanceMatrix.needsUpdate=true;
-  state={basins:report,streams:streamCount,streamSignature};
+  state={basins:report,streams:streamCount,spray:sprayCount};
  }
  return {update,stats:()=>state,valves:VALVES,breaker:BREAKER,dispose(){scene.remove(root);instanced.forEach(m=>m.dispose());geometries.forEach(g=>g.dispose());owned.forEach(m=>m.dispose());}};
 }

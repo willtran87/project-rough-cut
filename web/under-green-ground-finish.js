@@ -10,7 +10,7 @@ import {paintGalleryRenderWash} from './under-green-gallery-render.js';
 import {paintGallerySediment} from './under-green-gallery-sediment.js';
 import {finishGalleryDepositMask} from './under-green-gallery-deposit-mask.js';
 
-const DOMAIN={minX:-36,maxX:28,minY:-4,maxY:80},SIZE=1024;
+const DOMAIN={minX:-36,maxX:28,minY:-4,maxY:92},SIZE=1024;
 const hash=n=>{const v=Math.sin(n*127.1+19.73)*43758.5453;return v-Math.floor(v);};
 
 // This low-frequency map records where dirt comes from, independently of the
@@ -163,20 +163,24 @@ float groundHash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);
     vec3 slab=texture2D(map,slabUV).rgb*(.83+cellSeed*.21)*mix(.69,1.,bevel);
     slab*=mix(vec3(1.),vec3(.84,.86,.82),repair);
     slab*=1.+splitRim*.13;
-    vec3 mud=texture2D(drainMudMap,groundPoint*drainMudUVScale).rgb*vec3(.78,.72,.60);
-    vec3 sand=texture2D(drainSandMap,groundPoint/2.).rgb*vec3(.84,.78,.64);
     // Feet compress and smear existing sediment without polishing a bright
     // safe-route stripe. Real runoff retains its independently authored gloss.
     float mudCover=max(joint*.83,deposit.r*(1.-deposit.a*.42));
     slab*=1.-deposit.a*.16;
-    // Saturation belongs to the independently authored runoff, not the fine
-    // pigment noise. Dry sediment forms a lighter matte rim around the same
-    // deposits; soaked stone and clay darken together beneath the water film.
     float groundWet=smoothstep(.10,.90,deposit.b);
-    float drySediment=smoothstep(.28,.72,deposit.r)
-      *(1.-smoothstep(.15,.65,deposit.b))*(1.-deposit.a*.35);
-    vec3 groundColor=mix(slab,mud*(1.+drySediment*.12),mudCover);
-    groundColor=mix(groundColor,sand,deposit.g*.65*(1.-joint*.65));
+    vec2 mudUv=groundPoint*drainMudUVScale,mudDx=dFdx(mudUv),mudDy=dFdy(mudUv);
+    vec2 sandUv=groundPoint*.5,sandDx=dFdx(sandUv),sandDy=dFdy(sandUv);
+    vec3 groundColor=slab;
+    if(mudCover>.002){
+     vec3 mud=textureGrad(drainMudMap,mudUv,mudDx,mudDy).rgb*vec3(.78,.72,.60);
+     float drySediment=smoothstep(.28,.72,deposit.r)*(1.-smoothstep(.15,.65,deposit.b))*(1.-deposit.a*.35);
+     groundColor=mix(groundColor,mud*(1.+drySediment*.12),mudCover);
+    }
+    float sandWeight=deposit.g*.65*(1.-joint*.65);
+    if(sandWeight>.002){
+     vec3 sand=textureGrad(drainSandMap,sandUv,sandDx,sandDy).rgb*vec3(.84,.78,.64);
+     groundColor=mix(groundColor,sand,sandWeight);
+    }
     vec3 groundSaturationTint=vec3(.67,.73,.70);
     groundColor*=mix(vec3(1.),groundSaturationTint,groundWet);
     diffuseColor.rgb*=groundColor;

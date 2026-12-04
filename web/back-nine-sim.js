@@ -5,6 +5,7 @@ import {createVariation,enterVariationSegment} from './chase-variation.js';
 import {createSenses,updateSenses,updateSearch,searchTarget,searchSpeedLimit} from './chase-senses.js';
 import {captureEscape} from './chase-outcome.js';
 import {canSealGarage,GARAGE_HOLD_SECONDS} from './chase-garage.js';
+import {createSiege,stepGarageSiege,garageBreached} from './chase-garage-siege.js';
 import {createEncounter,updateEncounter,encounterAllows,encounterSpeedLimit} from './chase-encounter.js';
 import {createService,updateService} from './chase-service.js';
 import {createUtility,updateUtility,utilityTarget} from './chase-utility.js';
@@ -20,29 +21,31 @@ import {createCourseStory,updateCourseStory} from './back-nine-story.js';
 import {createPanic,updatePanic} from './chase-panic.js';
 import {createRam,beginRamRecovery,beginRamWindup,stepRamRecovery} from './mower-ram.js';
 import {createCourseFX,updateCourseFX} from './back-nine-course-fx.js';
-import {COURSE,distance,clamp,angleDelta,blocked,lineClear,mowerLineClear,surfaceAt,runnerSurfaceAt,planMowerRoute} from './back-nine-course.js';
+import {COURSE,distance,clamp,angleDelta,blocked as courseBlocked,blockedGarageBreached,lineClear,mowerLineClear,surfaceAt,runnerSurfaceAt,planMowerRoute} from './back-nine-course.js';
 import {createTension,updateTension,pursuitMultiplier} from './back-nine-tension.js';
 import {constrainFeatureMotion,constrainVehicleMotion,separateVehicles,VEHICLE_HULLS} from './vehicle-contact.js';
 import {createHunt,updateHunt,huntTarget} from './back-nine-hunt.js';
 import {createDestruction,createWreck,advanceWreck,strikeWreck,constrainMaintenanceProps} from './chase-destruction.js';
+const blocked=courseBlocked;
 export function createRun(checkpoint=0,collected=0,seed=0,utilityRecord=null){
  const utility=createUtility(collected,utilityRecord);
  const spawn=checkpoint?COURSE.checkpoints[checkpoint-1]:COURSE.start;
  const joeY=Math.max(3,spawn.y-28),road=COURSE.paths[0];let joeX=0;
  for(let i=1;i<road.length;i++)if(joeY<=road[i][1]){const a=road[i-1],b=road[i],t=clamp((joeY-a[1])/(b[1]-a[1]),0,1);joeX=a[0]+(b[0]-a[0])*t;break;}
- return {tactics:createTactics(),experience:createExperience(),exitRelease:createExitRelease(),destruction:createDestruction(),wreck:createWreck(),departure:createDeparture(checkpoint),variation:createVariation(seed,checkpoint),encounter:createEncounter(),utility,service:createService(collected,utility.choices),mode:'briefing',foot:null,death:null,escape:null,failure:null,checkpointGrace:0,time:0,checkpoint,cart:{...spawn,y:spawn.y+2,yaw:0,speed:0,steer:0,surface:'path',health:CART_MAX_HEALTH,maxHealth:CART_MAX_HEALTH,hits:0,invulnerable:0},
+ return {siege:createSiege(),tactics:createTactics(),experience:createExperience(),exitRelease:createExitRelease(),destruction:createDestruction(),wreck:createWreck(),departure:createDeparture(checkpoint),variation:createVariation(seed,checkpoint),encounter:createEncounter(),utility,service:createService(collected,utility.choices),mode:'briefing',foot:null,death:null,escape:null,failure:null,checkpointGrace:0,time:0,checkpoint,cart:{...spawn,y:spawn.y+2,yaw:0,speed:0,steer:0,surface:'path',health:CART_MAX_HEALTH,maxHealth:CART_MAX_HEALTH,hits:0,invulnerable:0},
   joe:{senses:createSenses(),ram:createRam(),...(checkpoint?{x:joeX,y:joeY,yaw:0}:DEPARTURE_SPAWN),speed:0,mode:'starting',route:[],repath:0,lastSeen:null,seenAge:99,stuck:0,reverse:0,expanded:0,plans:0},
   pressure:createPressure(),panic:createPanic(checkpoint),story:createCourseStory(collected,checkpoint),decoys:createDecoys(),hunt:createHunt(),courseFX:createCourseFX(),finale:{age:0,gate:0,latched:false,tail:0},tension:{...createTension(),lastCheckpoint:checkpoint},impact:{serial:0,age:99,strength:0,x:0,y:0,damaged:false},impactCooldown:0,grace:checkpoint?3:2.5,lookBack:false,message:'',messageTime:0,finishHold:0,cartHold:0,boardHold:0,vehicleCooldown:0,useLatched:false,lastImpact:0,contact:0,events:[],distance:0};
 }
-export function objective(run){if(run.mode==='dying')return 'Joe ran you down';if(run.mode==='sealing')return 'Inside · the security shutter is closing';if(run.checkpoint<2)return run.checkpoint?'Reconnect the night-range relay':'Reconnect the maintenance relay';if(run.exitRelease&&!run.exitRelease.released)return 'Garage powered · free the jammed shutter';return run.foot?'Garage powered · run inside and hold Use':'Garage powered · drive inside and hold Use';}
+export function objective(run){if(run.mode==='dying')return 'Joe ran you down';if(run.mode==='sealing')return 'Inside · the security shutter is closing';if(run.checkpoint<2)return run.checkpoint?'Reconnect the night-range relay':'Reconnect the maintenance relay';if(run.exitRelease&&!run.exitRelease.released)return 'Garage powered · free the jammed shutter';if(run.siege?.breachedAt!=null)return 'The bollards are down · he can reach you in here';return run.foot?'Garage powered · run inside and hold Use':'Garage powered · drive inside and hold Use';}
 function move(vehicle,dt,r,other,kind,from,run){
+ const breached=garageBreached(run),blocked=breached?blockedGarageBreached:courseBlocked;
  const step=vehicle.speed*dt,dx=Math.sin(vehicle.yaw)*step,dy=Math.cos(vehicle.yaw)*step;
  const next={x:vehicle.x+dx,y:vehicle.y+dy};let hit=false;
  if(!blocked(next,r)){vehicle.x=next.x;vehicle.y=next.y;}
  else {hit=true;if(!blocked({x:vehicle.x+dx,y:vehicle.y},r))vehicle.x+=dx;else if(!blocked({x:vehicle.x,y:vehicle.y+dy},r))vehicle.y+=dy;vehicle.speed*=.3;}
  // The visible narrow entrance bollards admit the cart, not the extended decks.
  // Stop the whole mower footprint before the gate; never teleport it at sealing.
- if(kind==='mower'&&from.y<800&&vehicle.x>-30&&vehicle.x<-16){const front=p=>p.y+Math.max(...VEHICLE_HULLS.mower.map(h=>h.forward*Math.cos(p.yaw)+Math.abs(Math.sin(p.yaw))*h.width+Math.abs(Math.cos(p.yaw))*h.length));if(front(vehicle)>799.72&&front(from)<=799.72){const to={x:vehicle.x,y:vehicle.y,yaw:vehicle.yaw};let a=0,b=1;for(let i=0;i<12;i++){const t=(a+b)/2,p={x:from.x+(to.x-from.x)*t,y:from.y+(to.y-from.y)*t,yaw:from.yaw+angleDelta(to.yaw,from.yaw)*t};if(front(p)>799.72)b=t;else a=t;}Object.assign(vehicle,{x:from.x+(to.x-from.x)*a,y:from.y+(to.y-from.y)*a,yaw:from.yaw+angleDelta(to.yaw,from.yaw)*a,speed:0});hit=true;}}
+ if(kind==='mower'&&!breached&&from.y<800&&vehicle.x>-30&&vehicle.x<-16){const front=p=>p.y+Math.max(...VEHICLE_HULLS.mower.map(h=>h.forward*Math.cos(p.yaw)+Math.abs(Math.sin(p.yaw))*h.width+Math.abs(Math.cos(p.yaw))*h.length));if(front(vehicle)>799.72&&front(from)<=799.72){const to={x:vehicle.x,y:vehicle.y,yaw:vehicle.yaw};let a=0,b=1;for(let i=0;i<12;i++){const t=(a+b)/2,p={x:from.x+(to.x-from.x)*t,y:from.y+(to.y-from.y)*t,yaw:from.yaw+angleDelta(to.yaw,from.yaw)*t};if(front(p)>799.72)b=t;else a=t;}Object.assign(vehicle,{x:from.x+(to.x-from.x)*a,y:from.y+(to.y-from.y)*a,yaw:from.yaw+angleDelta(to.yaw,from.yaw)*a,speed:0});hit=true;}}
  if(constrainFeatureMotion(vehicle,from,kind,run))hit=true;
  return (hit?1:0)|(constrainVehicleMotion(vehicle,from,other,kind)?2:0);
 }
@@ -119,9 +122,10 @@ export function updateRun(run,input,dt){
  const bearing=Math.atan2(c.x-j.x,c.y-j.y),closingSpeed=j.speed-(Math.sin(c.yaw)*Math.sin(bearing)+Math.cos(c.yaw)*Math.cos(bearing))*c.speed;
  if(encounterAllows(run,'ram')&&!pressureOpening(run)&&!sealing&&c.y<799&&run.grace<=0&&c.invulnerable<=0&&j.ram.phase==='none'&&!j.ram.armed&&(!run.foot||run.time>=(j.ram.nextChargeAt||0))&&visible&&separation>=6&&separation<(run.foot?30:20)&&j.speed>3&&closingSpeed>1&&Math.abs(angleDelta(bearing,j.yaw))<.65&&run.hunt.phase==='follow'&&!['windup','surge','breather'].includes(run.tension.phase)&&(!run.foot||runnerApproach(run,c)===c))beginRamWindup(run);
  const chaseMove=(v,step,r,other,kind,from)=>{let hit=move(v,step,r,other,kind,from,run);if(kind==='mower'){if(constrainTacticControls(run,v,from,kind))hit|=1;if(constrainMaintenanceProps(run,v,from,kind))hit|=1;if(strikeWreck(run,from))hit|=4;}return hit;};
- const protectedFollow=!run.foot&&run.checkpointGrace>0&&run.grace>0;
+ const protectedFollow=!run.foot&&run.checkpointGrace>0&&run.grace>0;let siege=null;
  if(protectedFollow&&j.ram.phase==='lineup'){j.ram.phase='none';j.ram.armed=false;j.ram.release=0;j.repath=0;}
  if(!sealing&&j.ram.phase!=='none'){contact=!!(stepRamRecovery(run,dt,chaseMove)&2)||contact;}
+ else if(!sealing&&(siege=stepGarageSiege(run,dt,c,chaseMove))){contact=contact||siege.contact;joeIncoming=siege.incoming;}
  else if(run.grace>0&&!protectedFollow&&!departureActive(run)){j.mode='starting';j.speed=Math.max(0,j.speed-dt*5);}
  else if(run.foot&&j.ram.footCharge>0){
   const before={x:j.x,y:j.y,yaw:j.yaw};j.mode='charging';j.yaw=j.ram.chargeYaw;j.speed=Math.min(14.8,j.speed+dt*9);joeIncoming=j.speed;

@@ -1,8 +1,8 @@
 import * as THREE from './vendor/three/three.module.js';
-import {solveTwoBoneGrip} from './two-bone-ik.js?v=20261129-nowalls1';
+import {solveTwoBoneGrip} from './two-bone-ik.js?v=20261204-transitions';
 import {clamp} from './final-cut-course.js';
 import {CAB,cabPerformance} from './final-cut-cab.js';
-import {transferPose} from './final-cut-transfer.js?v=20261129-nowalls1';
+import {transferPose} from './final-cut-transfer.js?v=20261204-transitions';
 import {EXIT_START,EXIT_DURATION,EXIT_END} from './final-cut-ending.js';
 
 const _v0=new THREE.Vector3(),_v1=new THREE.Vector3(),_v2=new THREE.Vector3(),_v3=new THREE.Vector3(),_v4=new THREE.Vector3(),_v5=new THREE.Vector3(),_v6=new THREE.Vector3(),_v7=new THREE.Vector3();
@@ -128,6 +128,12 @@ export function createFinalCutJoe(actor,clips,scene,body,steering,cutControl){
   actor.position.set(j.x,0,-j.y);actor.rotation.set(0,-j.yaw,0);
   actor.updateMatrixWorld(true);
   standOnGround(j);
+  // Struck: a short backward flinch. Finished: he goes over onto his back and stays there.
+  if(!arriving&&r.won){
+   const since=r.time-(e.hitAt??-99),flinch=!reduced&&since>=0&&since<.5&&j.phase!=='down'?Math.sin(since/.5*Math.PI)*.16:0;
+   if(j.phase==='down'){const t=reduced?1:clamp(e.downAge/.75,0,1),k=t*t*(3-2*t);actor.rotation.order='YXZ';actor.rotation.x=-Math.PI/2*k;actor.position.y+=.06*k;actor.updateMatrixWorld(true);action='down';return;}
+   if(flinch){actor.rotation.order='YXZ';actor.rotation.x=-flinch;actor.updateMatrixWorld(true);}
+  }
   handCount=0;action=j.phase;
   const walkCycle=j.walk*2*Math.PI/(.46/.62);
   if(chest&&gait>0){

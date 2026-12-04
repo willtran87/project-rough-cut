@@ -30,8 +30,18 @@
   valve:'M4 1h8v2H4zM2 3h2v10H2zM12 3h2v10h-2zM4 13h8v2H4zM7 3h2v10H7zM4 7h8v2H4z'
  });symbols.cart=symbols['back-nine'];symbols.pursuit=symbols['final-cut'];symbols.gate=symbols['night-order'];
  const emblem=id=>`<svg class="chapter-emblem" viewBox="0 0 16 16" aria-hidden="true" shape-rendering="crispEdges"><path d="${symbols[id]}"/></svg>`;
+ const prewarmed=new Set();
+ function prewarm(id){
+  const chapter=chapters.find(c=>c.id===id);
+  if(!chapter?.href||prewarmed.has(chapter.id)||typeof document==='undefined')return;
+  prewarmed.add(chapter.id);
+  const addLink=(rel,href)=>{const l=document.createElement('link');l.rel=rel;l.href=href;document.head.append(l);};
+  addLink('prefetch',chapter.href);
+  addLink('modulepreload',`./${chapter.id}-boot.js`);
+  addLink('modulepreload','./vendor/three/three.module.js');
+ }
  let index=0;const listeners=new Set(),buttons=[],nav=document.createElement('nav');nav.id='chapter-links';nav.hidden=true;nav.setAttribute('aria-label','Select a chapter');
- function select(next){const found=typeof next==='string'?chapters.findIndex(c=>c.id===next):next;if(found<0||found>=chapters.length||!RCProgression.available(chapters[found].id))return;const changed=index!==found;index=found;buttons.forEach((b,i)=>{b.setAttribute('aria-pressed',String(i===index));b.dataset.selected=String(i===index);});if(changed)listeners.forEach(fn=>fn(chapters[index]));}
+ function select(next){const found=typeof next==='string'?chapters.findIndex(c=>c.id===next):next;if(found<0||found>=chapters.length||!RCProgression.available(chapters[found].id))return;const changed=index!==found;index=found;buttons.forEach((b,i)=>{b.setAttribute('aria-pressed',String(i===index));b.dataset.selected=String(i===index);});prewarm(chapters[index].id);if(changed)listeners.forEach(fn=>fn(chapters[index]));}
  const groups=[['The last shift',[0]],['Alternate routes',[1,2]],['The final round',[3]]];
  groups.forEach(([label,indices],groupIndex)=>{
   const group=document.createElement('section');group.className='chapter-group'+(groupIndex===1?' chapter-route-group':'');group.setAttribute('aria-label',`Chapter ${groupIndex+1}: ${label}`);
@@ -42,5 +52,5 @@
  function refreshProgress(){const progress=RCProgression.state();buttons.forEach((b,i)=>{const id=chapters[i].id,unlocked=RCProgression.available(id,progress),completed=progress.completed[id]===true,stamp=b.querySelector('.chapter-completed');b.disabled=!unlocked;b.dataset.locked=String(!unlocked);stamp.hidden=unlocked&&!completed;stamp.textContent=unlocked?'Escaped':'Locked';b.dataset.completed=String(completed);b.title=unlocked?'':RCProgression.reason(id);b.setAttribute('aria-label',chapters[i].chapter+': '+chapters[i].title+(!unlocked?' — Locked. '+RCProgression.reason(id):completed?' — Escaped':''));});if(!RCProgression.available(chapters[index].id,progress))select(0);}
  function shift(delta){for(let n=1;n<=chapters.length;n++){const next=(index+delta*n+chapters.length*2)%chapters.length;if(RCProgression.available(chapters[next].id)){select(next);return;}}}
  document.body.append(nav);refreshProgress();select(RCProgression.state().current);window.addEventListener('storage',refreshProgress);window.addEventListener('pageshow',refreshProgress);window.addEventListener('rc-progress',refreshProgress);
- window.RCChapterSelect={selected:()=>chapters[index],all:()=>chapters.slice(),select,shift,chapter:id=>chapters.find(c=>c.id===id),subscribe:fn=>listeners.add(fn),refreshProgress,emblem};
+ window.RCChapterSelect={selected:()=>chapters[index],all:()=>chapters.slice(),select,shift,prewarm,chapter:id=>chapters.find(c=>c.id===id),subscribe:fn=>listeners.add(fn),refreshProgress,emblem};
 })();

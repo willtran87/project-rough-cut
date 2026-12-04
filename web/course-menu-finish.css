@@ -1,0 +1,71 @@
+/* Menu finish: one five-step type scale, a chapter gallery that fits every
+   16:9 desktop height without scrolling, a taller featured picture, and locked
+   chapter cards whose art still shows. Static rules only; phones are untouched. */
+@media(min-width:901px){
+ #course-menu{--type:calc(clamp(15px,1.1vw,21px) * var(--menu-scale,1));--type-xs:calc(var(--type) * .74);--type-s:calc(var(--type) * .82);--type-m:calc(var(--type) * 1.05);--type-l:calc(var(--type) * 1.5);--type-xl:calc(var(--type) * 1.9);}
+ /* Captions, labels and footnotes. */
+ #course-menu header small,#course-menu .course-menu-feature figcaption small,#course-menu #chapter-links small,#course-menu .chapter-group h3,#course-menu .course-menu-notice,#course-menu .course-menu-utility>small,#course-menu footer>small,#course-menu .course-menu-extras button,#course-menu .course-menu-records>summary,#course-menu .course-scroll-cue{font-size:var(--type-xs);font-family:'Segoe UI',Arial,sans-serif;}
+ #course-menu .chapter-completed{font-size:calc(var(--type-xs) * .86);}
+ /* Body copy. */
+ #course-menu header p,#course-menu [data-menu-action] small,#course-menu .course-menu-invitation>p,#course-menu .course-highlights li,#course-menu .course-menu-start small,#course-menu .course-menu-rail>nav strong{font-size:var(--type-s);}
+ /* Names and calls to action. */
+ #course-menu .course-menu-invitation h2,#course-menu #chapter-links strong,#course-menu .course-menu-start strong{font-size:var(--type-m);}
+ #course-menu .course-menu-feature figcaption strong{font-size:var(--type-l);}
+ #course-menu h1{font-size:var(--type-xl);}
+ /* The group captions already say what the row is. */
+ #course-menu .course-chapters>h2{display:none;}
+ #course-menu .course-menu-invitation>p{margin-bottom:12px;}
+}
+/* Locked chapters: the picture stays legible as a promise; only the label recedes. */
+#course-menu #chapter-links button:disabled{opacity:1;filter:none;border-color:#5f6a5699;}
+#course-menu #chapter-links button:disabled img{filter:saturate(.58) contrast(1.03) brightness(1.02);}
+#course-menu #chapter-links button:disabled .chapter-card-art{position:relative;display:block;}
+#course-menu #chapter-links button:disabled .chapter-card-art::after{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(0deg,#07130fb8,#07130f2e 62%,#07130f14);}
+#course-menu #chapter-links button:disabled .chapter-card-label small,#course-menu #chapter-links button:disabled .chapter-card-label strong{opacity:.66;}
+
+/* 1280x720 and other short desktops: trim the masthead, give the picture the room. */
+@media(min-width:901px) and (max-height:850px){
+ #course-menu .course-menu-logo{width:clamp(180px,17vw,240px);}
+ #course-menu .course-menu-plaque{padding:9px 18px;}
+ #course-menu header{padding-top:7px;padding-bottom:7px;}
+ #course-menu .course-menu-scroll{padding-top:11px;padding-bottom:9px;}
+ #course-menu .course-menu-feature{height:208px;margin-bottom:10px;}
+ #course-menu #chapter-links .chapter-group h3{min-height:20px;margin-bottom:13px;}
+ #course-menu #chapter-links img{height:70px;}
+ #course-menu .chapter-card-label{min-height:58px;padding:7px 9px;}
+ #course-menu .course-chapters{margin-bottom:2px;}
+ #course-menu .course-menu-records{margin-top:4px;}
+ #course-menu .course-menu-records>summary{min-height:28px;padding:4px 0;}
+}
+/* 1600x900 and its neighbours sat between the short and the tall layouts and
+   overflowed: the gallery was cut off behind a "More below" cue. */
+@media(min-width:901px) and (min-height:851px) and (max-height:949px){
+ #course-menu{padding:12px 20px;}
+ #course-menu .course-menu-logo{width:clamp(200px,17vw,280px);}
+ #course-menu .course-menu-plaque{padding:11px 20px;}
+ #course-menu header{padding-top:9px;padding-bottom:9px;}
+ #course-menu .course-menu-scroll{padding-top:14px;padding-bottom:10px;}
+ #course-menu .course-menu-feature{height:306px;margin-bottom:12px;}
+ #course-menu #chapter-links .chapter-group h3{min-height:22px;margin-bottom:14px;}
+ #course-menu #chapter-links img{height:92px;}
+ #course-menu .chapter-card-label{min-height:66px;padding:9px 10px;}
+ #course-menu .course-chapters{margin-bottom:4px;}
+ #course-menu .course-menu-records{margin-top:6px;}
+ #course-menu .course-menu-records>summary{min-height:30px;padding:5px 0;}
+ #course-menu .course-menu-seal{display:none!important;}
+ #course-menu .course-menu-rail{gap:18px;}
+ #course-menu footer{padding-top:10px;padding-bottom:10px;}
+ #course-menu .course-menu-start{min-height:74px;}
+}
+/* 1920x1080: the same gallery, complete above the footer. */
+@media(min-width:1500px) and (min-height:950px) and (max-height:1180px){
+ #course-menu .course-menu-feature{height:338px;margin-bottom:14px;}
+ #course-menu .course-chapters{margin-bottom:4px;}
+ #course-menu .course-menu-records{margin-top:6px;}
+ #course-menu .course-menu-records>summary{min-height:32px;padding:6px 0;}
+ #course-menu .course-menu-scroll{padding-bottom:12px;}
+}
+@media(min-width:1500px) and (min-height:950px) and (max-height:1180px){
+ #course-menu .course-menu-rail{gap:22px;}
+ #course-menu .course-menu-seal{margin-top:0;padding-top:4px;}
+}

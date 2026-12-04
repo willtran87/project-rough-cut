@@ -1,0 +1,48 @@
+{
+  "fast": [
+    "tools/verify-release.mjs",
+    "tools/verify-campaign-preferences.mjs",
+    "tools/verify-campaign-horror.mjs",
+    "tools/verify-back-nine-rider-motion.mjs",
+    "tools/verify-final-cut-joe-reference.cjs",
+    "tools/verify-course-exit-release.mjs",
+    "tools/verify-course-hedge-growth.mjs",
+    "tools/verify-under-green-gallery-roof-geometry.mjs",
+    "tools/verify-under-green-pump-casting.mjs",
+    "tools/verify-under-green-keeper-tile-damage.mjs",
+    "tools/verify-final-cut-machinery.mjs",
+    "tools/verify-back-nine.mjs",
+    "tools/verify-under-green.mjs",
+    "tools/verify-final-cut-hollows.mjs"
+  ],
+  "render": [
+    "tools/verify-clubhouse-windows.cjs",
+    "tools/verify-course-mower-craft.cjs",
+    "tools/verify-joe-obstacle-jams.cjs",
+    "tools/verify-water-hazard-craft.cjs",
+    "tools/verify-back-nine-rendering.cjs",
+    "tools/verify-back-nine-player-motion.cjs output/back-nine-player-motion",
+    "tools/verify-under-green-practical-shadow-sampling.cjs",
+    "tools/verify-under-green-scythe-finish.cjs",
+    "tools/verify-final-cut-reed-culling.cjs",
+    "tools/verify-final-cut-signage.cjs",
+    "tools/verify-final-cut-grandstand.cjs",
+    "tools/verify-final-cut-bodywork.cjs",
+    "tools/verify-final-cut-ground-finish.cjs"
+  ],
+  "audio": [
+    "tools/verify-back-nine-garage-siege.mjs",
+    "tools/verify-final-cut-finisher.mjs",
+    "tools/verify-chase-score.cjs",
+    "tools/verify-chase-score-stages.cjs",
+    "tools/verify-under-green-audio-aftermath.cjs",
+    "tools/verify-final-cut-drama-browser.cjs"
+  ],
+  "ui": [
+    "tools/verify-course-settings.cjs",
+    "tools/verify-audio-settings-ui.cjs",
+    "tools/verify-level-one-gamepad-menus.cjs",
+    "tools/verify-course-exit-mechanisms.cjs",
+    "tools/verify-screen-transitions.cjs"
+  ]
+}

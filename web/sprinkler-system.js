@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three/three.module.js';
-import {createSoftSprites,SOFT_DROP,SOFT_PUFF,SOFT_RING,SOFT_CROWN} from './course-soft-sprites.js?v=20261116-night-air';
+import {createSoftSprites,SOFT_DROP,SOFT_PUFF,SOFT_RING,SOFT_CROWN} from './course-soft-sprites.js?v=20261204-transitions';
 
 // Layout derives from the real wet zones. Small heads have no collision and
 // never move a gameplay zone or modify Joe's navigation/perception.

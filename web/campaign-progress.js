@@ -62,7 +62,7 @@
   memory=fresh();
   for(const storage of [local(),session()])try{storage?.setItem(KEY,JSON.stringify(memory));}catch{}
   window.dispatchEvent(new Event('rc-progress'));
-  if(reload)location.assign('./index.html');
+  if(reload)(window.RCTransitions?.leave||(u=>location.assign(u)))('./index.html');
   return memory;
  }
  let resetDialog=null;

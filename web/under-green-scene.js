@@ -54,6 +54,7 @@ import {DRY_ROUTES,rangeY,RANGE_SCALE} from './under-green-layout.js';
 import {ARRIVAL} from './under-green-encounters.js';
 import {PUMP_KNOCKS} from './under-green-pump.js';
 import {createPumpControl} from './under-green-pump-scene.js';
+import {createHeadworksScene} from './under-green-headworks-scene.js';
 import {createDrainHumidity} from './under-green-humidity.js';
 import {createDrainContactShade} from './under-green-contact-shade.js';
 import {createDrainSignArt} from './under-green-sign-art.js';
@@ -78,7 +79,14 @@ import {prepareDrainRendering} from './under-green-render-preparation.js';
 import {waitForGPU} from './render-preparation.js';
 import {createRun} from './under-green-sim.js';
 import {createDrainPolish,arrivalDoorAngle} from './under-green-polish-scene.js';
+import {breachDoorMotion} from './under-green-breach.js';
 import {createSignalBank,mergeStaticGroup} from './under-green-signal-bank.js';
+import {createDrainAccents} from './under-green-accent-lights.js';
+import {createDrainAmbience,drainMoonPools} from './under-green-ambience.js';
+import {DISTRICT_WELLS} from './under-green-district-enclosure.js';
+import {COURSE_SHAFTS} from './under-green-overhead.js';
+import {createDrainWetDressing} from './under-green-wet-dressing.js';
+import {buildDrainVignettes} from './under-green-vignettes.js';
 
 export async function createUnderGreenScene(canvas,onProgress=()=>{},{captureBuffer=false,initialRun=createRun(),reduced=false,filmGrain=true}={}){
  const renderer=new THREE.WebGLRenderer({canvas,stencil:true,antialias:false,powerPreference:'high-performance',preserveDrawingBuffer:captureBuffer});renderer.setPixelRatio(1);renderer.outputColorSpace=THREE.SRGBColorSpace;
@@ -88,7 +96,7 @@ export async function createUnderGreenScene(canvas,onProgress=()=>{},{captureBuf
  // The final step is the existing 50% software resolution (480px wide).
  // The HUD remains native, and the user's preference is always the ceiling.
  const budget=createSoftwareFrameBudget({slowMs:38,recoverMs:26,scales:[.75,.625,.5,.375]}),completionTimes=[];let fence=null,renderStarted=-Infinity,measureFrame=false;
- const solidOcclusion=software?createSolidOcclusion({maxSolids:24}):null;
+ const solidOcclusion=createSolidOcclusion({maxSolids:24});
  const batchCulling=software?createCourseBatchCulling({occlusion:{
   update:camera=>solidOcclusion.update(camera),
   // Thin strips and poles can leave software-raster edge samples behind
@@ -113,7 +121,7 @@ export async function createUnderGreenScene(canvas,onProgress=()=>{},{captureBuf
  }
  async function whenPresented(){if(!software){await waitForGPU(renderer);return;}while(poll(false))await new Promise(resolve=>setTimeout(resolve,4));}
  const presentationDelay=()=>software?Math.max(0,1000/60-(performance.now()-renderStarted)):0;
- const scene=new THREE.Scene();scene.fog=new THREE.Fog('#050d0f',14,43);scene.background=new THREE.Color('#050d0f');const camera=new THREE.PerspectiveCamera(58,16/9,.06,200);
+ const scene=new THREE.Scene();scene.fog=new THREE.Fog('#07151a',14,43);scene.background=new THREE.Color('#07151a');const camera=new THREE.PerspectiveCamera(58,16/9,.06,200);
  const fillLights=createDrainFillLights(scene),{playerLight}=fillLights;
  // Independent downloads start together so they overlap the atlas decode and
  // scene construction instead of queueing behind each stage.
@@ -154,7 +162,7 @@ export async function createUnderGreenScene(canvas,onProgress=()=>{},{captureBuf
   materials[name]=new THREE.MeshPhongMaterial({color:0xe5e3ce,map:set.map,bumpMap:set.bump,bumpScale:wall?.025:.012,specularMap:set.wet,specular:0x75816b,shininess:wall?22:48});
   shadeDrainMaterial(materials[name],{wall});
  }
- const districtStone=(y,x=0)=>x>6&&y<42?(y<rangeY(6)?'keeperStone':'rangeStone'):x<-12?(y<51?'pumpStone':'bunkerStone'):'rootStone';
+ const districtStone=(y,x=0)=>y>76?'pumpStone':x>6&&y<42?(y<rangeY(6)?'keeperStone':'rangeStone'):x<-12?(y<51?'pumpStone':'bunkerStone'):'rootStone';
  materials.bankSand=materials.sand.clone();materials.bankSand.map=crafted.sets.bankSand.map;materials.bankSand.specularMap=crafted.sets.bankSand.wet;
  materials.bankSand.color.setHex(0xa79b7e);materials.bankSand.shininess=8;materials.bankSand.specular.setHex(0x282822);materials.bankSand.userData.drainWorldUV=true;
  shadeDrainMaterial(materials.bankSand);
@@ -219,12 +227,12 @@ export async function createUnderGreenScene(canvas,onProgress=()=>{},{captureBuf
   else box('iron',t.x,h+.08,-t.y,t.w+.08,.16,t.d+.08);
  }
  if(solidOcclusion){
-  opaqueLightBlockers=mergeDrainWallBoxes(opaqueWallPieces).map(b=>b.expandByScalar(-.005));
+  if(software)opaqueLightBlockers=mergeDrainWallBoxes(opaqueWallPieces).map(b=>b.expandByScalar(-.005));
   // Cap newly merged spans to leave useful cover when the camera crosses a wall's
   // near plane; the existing visibility proof rejects straddling occluders.
   for(const b of mergeDrainWallBoxes(opaqueWallPieces,{maxSpan:8}))solidOcclusion.add(b.expandByScalar(-.005),new THREE.Matrix4());
  }
- for(const o of OBSTACLES)if(!['pump-control','record-stand','sluice-console','pump-machine','root-pillar'].includes(o.id))box(o.id.includes('machine')?'iron':'stone',o.x,1.25,-o.y,o.w,2.5,o.d);
+ for(const o of OBSTACLES)if(!['headgate-valve','headworks-west-pier','headworks-east-pier','pump-control','record-stand','sluice-console','pump-machine','root-pillar'].includes(o.id))box(o.id.includes('machine')?'iron':'stone',o.x,1.25,-o.y,o.w,2.5,o.d);
  // A ground-level maintenance door replaces the unrigged ladder descent.
  const doorX=ARRIVAL.spawn.x,doorY=43.87;
  for(const x of [doorX-.95,doorX+.95])box('steel',x,1.45,-doorY,.16,2.9,.24);
@@ -253,7 +261,7 @@ export async function createUnderGreenScene(canvas,onProgress=()=>{},{captureBuf
  }
  // The work fixture hangs beside the motor, where its downward light crosses
  // both the front casting and cooling fins, with its hanger seated in the roof.
- for(const [x,y,id]of [[-10,75.6,'north-return'],[-22.6,70,'bunker-north'],[-22.6,54,'bunker-records'],[-24.9,41.1,'pump-work'],[-13.3,46,'pump-return'],[-10,41.7,'service-junction'],[12,rangeY(39.7),'range-entry'],[10.7,rangeY(23.5),'range-middle'],[16.5,rangeY(2),'keeper-approach']])lamp(x,y,id);
+ for(const [x,y,id]of [[-10,75.6,'north-return'],[-10,84.2,'headworks-vault'],[-22.6,70,'bunker-north'],[-22.6,54,'bunker-records'],[-24.9,41.1,'pump-work'],[-13.3,46,'pump-return'],[-10,41.7,'service-junction'],[12,rangeY(39.7),'range-entry'],[10.7,rangeY(23.5),'range-middle'],[16.5,rangeY(2),'keeper-approach']])lamp(x,y,id);
  // A wall-supported work lamp reveals the bank's exposed taproot and the
  // inspection grate. Its authored palette follows the exposed sand and roots.
  lamp(-30.9,63.7,'bunker-inspection');
@@ -264,6 +272,12 @@ export async function createUnderGreenScene(canvas,onProgress=()=>{},{captureBuf
  box('iron',10.7,(3.04+4.69)/2,-middleLampY,.045,4.69-3.04,.045);
  box('steel',10.7,4.69,-middleLampY,.25,.07,.23);
  box('steel',10.7,3.06,-middleLampY,.19,.08,.19);
+ // A hanging lantern at the bunker corridor's south turn: the visible
+ // destination of that walk. Its lowest point is 2.6 m, above every route.
+ const bunkerLantern={x:-30,y:52.95,height:2.78};
+ box('iron',bunkerLantern.x,3.76,-bunkerLantern.y,.04,1.58,.04);box('iron',bunkerLantern.x,2.96,-bunkerLantern.y,.3,.05,.3);box('iron',bunkerLantern.x,2.62,-bunkerLantern.y,.26,.04,.26);
+ for(const dx of [-.12,.12])for(const dz of [-.12,.12])box('iron',bunkerLantern.x+dx,2.79,-bunkerLantern.y+dz,.025,.32,.025);
+ box('lamp',bunkerLantern.x,bunkerLantern.height,-bunkerLantern.y,.15,.24,.15);
  const pipeNetwork=buildDrainPipeNetwork({put,box});
  const pipeValves=PUMP_KNOCKS.map(source=>{
   const root=new THREE.Group();root.position.set(source.x,3.65,-source.y);root.rotation.y=source.id==='junction'?0:Math.PI/2;scene.add(root);
@@ -285,7 +299,7 @@ export async function createUnderGreenScene(canvas,onProgress=()=>{},{captureBuf
  for(const y of [57,67]){box('sand',-34,1.9,-y,3,.3,7);put(cyl,'white',-34,5.9,-y,.035,4,.035);box('red',-33.6,7.5,-y,.8,.45,.025);}
  for(let y=14;y<35;y+=5){box('wood',23.2,3.3,-rangeY(y),.18,6.6,.18);box('wood',23.2,6.5,-rangeY(y+2.5),.15,.12,5*RANGE_SCALE);box('grass',24,.02,-rangeY(y),1.6,.04,2.4*RANGE_SCALE);}
  for(const {x,y}of galleryBallPositions(FLOORS,OBSTACLES))put(ball,'white',x,.05,-y,.047,.047,.047);
- const signalBank=createSignalBank(),waterObjects=[],drainWater=createDrainWater(scene,WATERS,camera,{software,renderHeight:()=>canvas.height,sediment:crafted.sets.mud}),wetGround=createDrainWetGround(scene,WATERS);
+ const signalBank=createSignalBank(),signalPoints=[],signalPoint=new THREE.Vector3(),waterObjects=[],drainWater=createDrainWater(scene,WATERS,camera,{software,renderHeight:()=>canvas.height,sediment:crafted.sets.mud,isOccluded:box=>solidOcclusion.hidden(box)}),wetGround=createDrainWetGround(scene,WATERS);
  for(const w of WATERS){
   const group=new THREE.Group();group.position.set(w.x,0,-w.y);group.rotation.y=w.axis==='x'?-Math.PI/2:0;scene.add(group);
   box('iron',0,-.035,0,w.width,.06,w.depth,group);
@@ -305,6 +319,7 @@ export async function createUnderGreenScene(canvas,onProgress=()=>{},{captureBuf
    // portrait display. Mounts attach to a roof or the actual bank boundary,
    // with all overhead pieces above 2.2m and no post in a walking route.
    const {z,postX,ceiling,gateHousing,supportZ}=bankSignalMount(w,end),signal=new THREE.Group();signal.position.set(0,2.5,z);group.add(signal);
+   group.updateMatrixWorld(true);signalPoint.set(0,2.28,z).applyMatrix4(group.matrixWorld);signalPoints.push({water:waterObjects.length,x:signalPoint.x,y:-signalPoint.z,height:signalPoint.y});
    box('iron',0,0,0,1.08,.34,.22,signal);
    finishSignalHousing({signal,box,put,cyl});
    if(gateHousing){
@@ -387,6 +402,7 @@ export async function createUnderGreenScene(canvas,onProgress=()=>{},{captureBuf
 
  for(const [text,x,y,yaw=0,scale=.65]of [['DRY WALKWAY →',0,54,0,.75],['BUNKER / PUMP ←',0,73],['WEST WALK / RECORD',-20,71,Math.PI],['PUMP HOUSE',-20,52,Math.PI],['SERVICE PASSAGE / PUMP',-7,40,Math.PI/2],['RANGE / KEEPER →',1.2,38],['CLUBHOUSE IRRIGATION\nSECTOR 18 · MAINTENANCE ONLY',0,8,0,.7]]){const sign=makeSign(text);sign.scale.setScalar(scale);sign.position.set(x,3.05,-y);sign.rotation.y=yaw;scene.add(sign);services.sign(x,y,yaw,scale);}
  const pumpControl=createPumpControl({scene,box,put,cyl,materials,makeSign}),pump=pumpControl.root;
+ const headworksControl=createHeadworksScene({scene,box,put,cyl,materials,makeSign,services}),headworks=headworksControl.root;
  const noteRoot=new THREE.Group();noteRoot.position.set(NOTE.x,0,-NOTE.y);noteRoot.rotation.y=Math.PI/2;scene.add(noteRoot);
  // Face the record toward the corridor, above its supported stand.
  box('white',0,NOTE.height,0,.48,.38,.025,noteRoot);box('brass',0,NOTE.height,-.02,.54,.44,.025,noteRoot);
@@ -403,7 +419,7 @@ export async function createUnderGreenScene(canvas,onProgress=()=>{},{captureBuf
  districtDetails.groundFinish=groundFinish.stats;
  districtDetails.vaults=buildDrainVaults({materials,put,box});
  districtDetails.lampFinish=finishDrainLamps({lamps,box,put,cyl});
- const atmosphere=buildDampAtmosphere({scene,layout,materials,put,lamps,barkTexture:crafted.sets.bark.map,mudTexture:crafted.sets.mud.map,barkRelief:crafted.sets.bark.bump,barkWet:crafted.sets.bark.wet,mudRelief:crafted.sets.mud.bump,mudWet:crafted.sets.mud.wet,lowDetail:software,contactShade});contactShade.finish();
+ const atmosphere=buildDampAtmosphere({scene,layout,materials,put,lamps,barkTexture:crafted.sets.bark.map,mudTexture:crafted.sets.mud.map,barkRelief:crafted.sets.bark.bump,barkWet:crafted.sets.bark.wet,mudRelief:crafted.sets.mud.bump,mudWet:crafted.sets.mud.wet,lowDetail:software,contactShade,isOccluded:box=>solidOcclusion.hidden(box)});contactShade.finish();
  districtDetails.channelEdges=buildDrainChannelEdges({waters:WATERS,put});
  districtDetails.channelCorners=buildDrainChannelCorners({waters:WATERS,put});
  districtDetails.galleryRootGround=buildGalleryRootGround({put});
@@ -424,13 +440,15 @@ export async function createUnderGreenScene(canvas,onProgress=()=>{},{captureBuf
  const structureDetails=buildUnderGreenStructure({layout,box});
  structureDetails.bunkerRetaining=buildBunkerRetainingFinish({layout,materials,box,put});
  structureDetails.courseOverhead=buildCourseOverhead({box,put,cyl,ball});
+ structureDetails.vignettes=buildDrainVignettes({box,put,cyl,ball,unit});
  const floodReceivers=[];scene.traverse(o=>{if(o.isMesh)floodReceivers.push(o);});
  onProgress('Preparing Joe and the grass scythe…');const joe=await createTrimmerJoe(scene,materials);joe.prepare(renderer);
  const joeCastShadow=createJoeCastShadow({scene,joe,lamps});
  const strikeDebris=createStrikeDebris(scene);
+ const wetDressing=createDrainWetDressing({scene,waters:WATERS,software});
  // Screen finish, lamp moths, scythe trail and camera reactions (presentation only).
  const polish=createDrainPolish({scene,camera,renderer,lamps,software,reduced,filmGrain});
- let feel={},photoPose=null,qualityResolution=1,qualityName='high';
+ let feel={},breachDirector=null,photoPose=null,qualityResolution=1,qualityName='high';
  structureDetails.bunkerRetaining.backingTrim=trimBunkerBacking(batches,structureDetails.bunkerRetaining.bankFaces);
  const staticLightMeshes=[],staticLightBounds=new Map();
  const renderBatches=software?groupDrainSurfaceLights(batches.values(),lamps):batches.values();
@@ -440,10 +458,37 @@ export async function createUnderGreenScene(canvas,onProgress=()=>{},{captureBuf
  flood.bindReceivers([...floodReceivers,...structureMeshes]);
  const practicalShadows=await createDrainPracticalShadows({renderer,meshes:[...staticLightMeshes,...wallShadowProxies],lamps});
  wallShadowProxies.forEach(m=>m.geometry.dispose());wallShadowProxies.length=0;
- const practicalLighting=createDrainPracticalLighting({scene,renderer,lamps,staticMeshes:staticLightMeshes,staticLightBounds,additionalMaterials:Object.values(materials),shadows:practicalShadows,opaqueLightBlockers});
+ const skyWells=[...DISTRICT_WELLS.map(w=>({...w,bottom:w.district==='bunker'?4.8:4.69})),...COURSE_SHAFTS.map(s=>({id:s.id,x:s.x,y:s.y,w:s.w,d:s.d,bottom:s.bottom}))];
+ const accents=createDrainAccents({waters:WATERS,signalPoints,extra:[
+  ...drainMoonPools(skyWells).map(p=>({id:'moon-'+p.id,role:'moonlight through a course grate',color:0x7fa3d6,power:.4,x:p.x,y:p.y,height:3.1,reach:5})),
+  {id:'bunker-lantern',role:'warm destination at the bunker turn',color:0xf0b56e,power:.62,x:bunkerLantern.x,y:bunkerLantern.y,height:bunkerLantern.height-.05,reach:7.5}
+ ]});accents.bind(null,lamps.length);
+ const practicalLighting=createDrainPracticalLighting({scene,renderer,lamps:software?lamps:[...lamps,...accents.lamps],staticMeshes:staticLightMeshes,staticLightBounds,additionalMaterials:Object.values(materials),shadows:practicalShadows,opaqueLightBlockers,actorRoot:joe.root});
  staticLightBounds.clear();
+ if(!software)accents.bind(practicalLighting,lamps.length);
+ const ambience=createDrainAmbience({scene,lamps,waters:WATERS,wells:skyWells,software,
+  valves:PUMP_KNOCKS.map(v=>({x:v.x,y:v.y,height:3.42})),
+  sand:[{x:-30.72,y:60.9,height:4.82,fall:4.8,count:44,spread:.07},{x:-29.32,y:62.5,height:4.82,fall:4.8,count:30,spread:.06},{x:-32.1,y:58.3,height:2.78,fall:.84,count:22,spread:.05},{x:-32.1,y:66.4,height:2.74,fall:.8,count:20,spread:.05},{x:-27.9,y:63.4,height:2.76,fall:.82,count:20,spread:.05}],
+  drips:[12,20,28].flatMap(y=>[{x:-1.8,y,height:3.2},{x:y===20?1.25:.7,y,height:3.2}])});
  const tonalGrade=createDrainTonalGrade(scene,Object.values(materials));
  const fogMaterials=createDrainFogMaterials(scene,structureMeshes);
+ // Hardware whole-object frustum & solid-wall occlusion culling (restored immediately after render so QA raycasts see the full scene).
+ const hardwareCullEntries=[],hardwareHidden=[],hwFrustum=new THREE.Frustum(),hwProj=new THREE.Matrix4();
+ if(!software){
+  scene.updateMatrixWorld(true);
+  const addCull=(object,pad=.01,maxDist=Infinity,minThick=.1)=>{
+   const box=new THREE.Box3().setFromObject(object);if(box.isEmpty())return;
+   box.expandByScalar(pad);
+   const solidOk=Math.min(box.max.x-box.min.x,box.max.y-box.min.y,box.max.z-box.min.z)>=minThick;
+   hardwareCullEntries.push({object,bounds:box,maxDist,solidOk});
+  };
+  for(const m of structureMeshes)addCull(m,.002,Infinity,.1);
+  for(const v of waterObjects)addCull(v.group,.15,48,.1);
+  for(const g of [pump,headworks,keeperRelease.root,noteRoot,entryGate,...signGroups,...pipeValves.map(v=>v.root)])addCull(g,.35,52,.05);
+  {const gb=new THREE.Box3().setFromObject(gate);if(!gb.isEmpty()){gb.min.y=0;gb.max.y=6.6;gb.expandByScalar(.25);hardwareCullEntries.push({object:gate,bounds:gb,maxDist:52,solidOk:true});}}
+  {const hb=new THREE.Box3(new THREE.Vector3(doorX-2.7,0,-doorY-1.9),new THREE.Vector3(doorX+1.2,3.1,-doorY+1.9));hardwareCullEntries.push({object:hatch,bounds:hb,maxDist:52,solidOk:true});}
+  scene.traverse(o=>{if(o.parent?.name==='Drain flood'||o.parent?.name==='Shallow runoff pools')addCull(o,.45,52,.1);});
+ }
  unit.dispose();cyl.dispose();ball.dispose();let frames=0,prevTime=0;
  let resolutionScale=1,canvasClientW=Math.max(1,canvas.clientWidth||1280),canvasClientH=Math.max(1,canvas.clientHeight||720);
  const syncCanvasClientSize=()=>{if(canvas.clientWidth>0&&canvas.clientHeight>0){canvasClientW=canvas.clientWidth;canvasClientH=canvas.clientHeight;}};
@@ -456,12 +501,14 @@ export async function createUnderGreenScene(canvas,onProgress=()=>{},{captureBuf
   // Deterministic QA can explicitly request a new image. Ordinary gameplay
   // never replaces an in-flight frame or advances simulation from a GPU wake.
   if(fence){gl.deleteSync(fence);fence=null;}
-  resolutionScale=Number.isFinite(prefs.resolution)?Math.min(1,Math.max(.5,prefs.resolution)):1;resize(false);const p=r.player,yaw=p.yaw+(p.rearAngle||0),bob=panicCameraMotion(p,r.joe,prefs.cameraBob,prefs.reduced);if(camera.fov!==prefs.fov){camera.fov=prefs.fov;camera.updateProjectionMatrix();}camera.position.set(p.x,(p.eyeHeight??1.65)+bob.height,-p.y);camera.rotation.set(p.pitch+bob.pitch,-yaw,bob.roll,'YXZ');if(photoPose){camera.position.set(photoPose.x,photoPose.height,-photoPose.y);camera.rotation.set(photoPose.pitch,-photoPose.yaw,0,'YXZ');camera.fov=photoPose.fov;camera.updateProjectionMatrix();}else drainTransitions.apply(camera,r,performance.now(),prefs.fov);polish.update(r,prefs,feel,!!photoPose);drainDraught.value=r.time;
+  const breachState=breachDirector?.isActive?.()?breachDirector.state:null;
+  resolutionScale=Number.isFinite(prefs.resolution)?Math.min(1,Math.max(.5,prefs.resolution)):1;resize(false);const p=r.player,yaw=p.yaw+(p.rearAngle||0),bob=panicCameraMotion(p,r.joe,prefs.cameraBob,prefs.reduced);if(camera.fov!==prefs.fov){camera.fov=prefs.fov;camera.updateProjectionMatrix();}camera.position.set(p.x,(p.eyeHeight??1.65)+bob.height,-p.y);camera.rotation.set(p.pitch+bob.pitch,-yaw,bob.roll,'YXZ');if(photoPose){camera.position.set(photoPose.x,photoPose.height,-photoPose.y);camera.rotation.set(photoPose.pitch,-photoPose.yaw,0,'YXZ');camera.fov=photoPose.fov;camera.updateProjectionMatrix();}else if(!breachDirector?.applyCamera?.(camera,r,prefs.fov,prefs.reduced))drainTransitions.apply(camera,r,performance.now(),prefs.fov);polish.update(r,prefs,feel,!!photoPose);drainDraught.value=r.time;
   batchCulling?.update(camera);contactShade.update(camera);flood.update(r,false);const apparition=haunting.sample(r,prefs.reduced);ghost.show(apparition?{x:apparition.x,y:0,z:-apparition.y,yaw:apparition.yaw}:null,apparition?.alpha||0,apparition?.motion);
-  practicalLighting.update(camera,r.time,prefs.reduced);atmosphere.update(r.time,prefs.reduced);playerLight.position.copy(camera.position);joe.update(r,prefs.reduced);joeCastShadow.update(r,prefs.reduced);const waterStates=WATERS.map(w=>waterState(w,r.time,r.bypass,r.bypassAt));drainWater.update(r,waterStates,false,joe.stats());wetGround.update(r,waterStates,false);humidity.update(r,prefs.reduced);strikeDebris.update(r,prefs.reduced);
+  const doorLampScale=breachState?.lampScale??1;
+  practicalLighting.update(camera,r.time,prefs.reduced,doorLampScale);atmosphere.update(r.time,prefs.reduced,camera,doorLampScale);playerLight.position.copy(camera.position);joe.update(r,prefs.reduced);joeCastShadow.update(r,prefs.reduced);const waterStates=WATERS.map(w=>waterState(w,r.time,r.bypass,r.bypassAt));accents.update(waterStates);drainWater.update(r,waterStates,false,joe.contacts);wetGround.update(r,waterStates,false);humidity.update(r,prefs.reduced);ambience.update(r.time,prefs.reduced);strikeDebris.update(r,prefs.reduced,breachState?.contacts,breachState?.age??0);
   signalBank.update(waterStates.map(state=>state.danger?0:state.phase==='warning'?1:2));
   for(const valve of pipeValves){const age=r.time-r.bypassAt-valve.source.age,progress=r.bypass?Math.min(1,Math.max(0,(age+.35)/.35)):0;valve.spindle.rotation.y=progress*Math.PI/2;valve.status.material=materials[progress>=1?(valve.source.id==='return'?'redSignal':'greenSignal'):'amberSignal'];}
-  hatch.rotation.y=arrivalDoorAngle(r.joe.phase,r.joe.age,ARRIVAL.doorSeconds,prefs.reduced);pumpControl.update(r);noteRoot.visible=!r.evidence;keeperGate.update(r.gate);keeperRelease.update(r);
+  if(breachState){const dm=breachDoorMotion(breachState,r.joe.phase,r.joe.age,ARRIVAL.doorSeconds,prefs.reduced);hatch.rotation.set(0,dm.angle,dm.rollZ);hatch.position.set(doorX-.85,0,-doorY+dm.flexZ);}else{hatch.rotation.set(0,arrivalDoorAngle(r.joe.phase,r.joe.age,ARRIVAL.doorSeconds,prefs.reduced),0);hatch.position.set(doorX-.85,0,-doorY);}headworksControl.update(r);pumpControl.update(r);noteRoot.visible=!r.evidence;keeperGate.update(r.gate);keeperRelease.update(r);
   renderStarted=performance.now();renderer.autoClear=false;renderer.clear();
   drawCalls=0;triangles=0;
   const actorVisible=joe.root.visible;actorCulled=false;
@@ -471,8 +518,22 @@ export async function createUnderGreenScene(canvas,onProgress=()=>{},{captureBuf
    actorCulled=!actorFrustum.intersectsSphere(actorEnvelope);joe.root.visible=!actorCulled;
   }
   // Render visibility must not suppress footsteps, animation, or geometry QA.
+  if(hardwareCullEntries.length){
+   camera.updateMatrixWorld();hwProj.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);hwFrustum.setFromProjectionMatrix(hwProj);
+   solidOcclusion.update(camera);const camPos=camera.position;
+   for(let i=0;i<hardwareCullEntries.length;i++){
+    const e=hardwareCullEntries[i],obj=e.object;if(!obj.visible)continue;
+    if(!hwFrustum.intersectsBox(e.bounds)||(e.maxDist<Infinity&&e.bounds.distanceToPoint(camPos)>e.maxDist)||(e.solidOk&&solidOcclusion.hidden(e.bounds))){
+     hardwareHidden.push(obj);obj.visible=false;
+    }
+   }
+  }
   fogMaterials.apply(camera);
-  try{renderer.render(scene,camera);}finally{fogMaterials.restore();joe.root.visible=actorVisible;}
+  try{renderer.render(scene,camera);}finally{
+   fogMaterials.restore();
+   for(let i=0;i<hardwareHidden.length;i++)hardwareHidden[i].visible=true;hardwareHidden.length=0;
+   joe.root.visible=actorVisible;
+  }
   renderer.autoClear=true;
   drawCalls+=renderer.info.render.calls;triangles+=renderer.info.render.triangles;prevTime=r.time;frames++;
   // Bloom, grade, vignette and grain over the finished frame; adds no scene draws.
@@ -484,7 +545,46 @@ export async function createUnderGreenScene(canvas,onProgress=()=>{},{captureBuf
  // Initialize the same absent pose used by the first ordinary draw, including
  // Joe's wear attributes, before preparing its GPU resources. No time advances.
  joe.update(initialRun,reduced);
- onProgress('Warming the underground course…');const preparation=await prepareDrainRendering(renderer,scene,camera,{extraMaterials:[...fogMaterials.warmMaterials(),materials.redSignal,materials.greenSignal]});
+ onProgress('Warming the underground course…');const preparation=await prepareDrainRendering(renderer,scene,camera,{extraMaterials:[...fogMaterials.warmMaterials(),materials.redSignal,materials.greenSignal],software,onProgress:p=>onProgress('Warming the underground course…',p),warmViews:async stepGpu=>{
+  const savedCam={pos:camera.position.clone(),rot:camera.rotation.clone(),fov:camera.fov};
+  const handMesh=scene.getObjectByName('PlayerInteractionHand'),trailMesh=scene.getObjectByName('Scythe cutting trail'),debrisMesh=scene.getObjectByName('Scythe masonry contact flecks'),floodRoot=scene.getObjectByName('Drain flood');
+  const savedJoeVis=joe.root.visible,savedJoePos=joe.root.position.clone(),savedGhostVis=ghost.root.visible,savedGhostPos=ghost.root.position.clone();
+  const savedHandVis=handMesh?.visible,savedTrailVis=trailMesh?.visible,savedDebrisVis=debrisMesh?.visible,savedDebrisCount=debrisMesh?.count||0;
+  const savedFloodVis=floodRoot?.visible;
+  try{
+   const views=[
+    [0,8,0,false],[0,38,0,true],[-22,42,-Math.PI/2,false],[-22,62,0,true],[-10,82,0,false],[12,32,Math.PI,false],[15,8,Math.PI,false]
+   ];
+   for(const [vx,vy,vyaw,withActors]of views){
+    camera.position.set(vx,1.65,-vy);camera.rotation.set(0,-vyaw,0,'YXZ');camera.updateProjectionMatrix();camera.updateMatrixWorld();
+    const fwdX=Math.sin(vyaw)*2.4,fwdZ=-Math.cos(vyaw)*2.4;
+    if(withActors){
+     joe.root.visible=true;joe.root.position.set(vx+fwdX,0,-vy+fwdZ);joe.root.updateMatrixWorld(true);
+     joeCastShadow.update({...initialRun,time:.5,player:{...initialRun.player,x:vx,y:vy,yaw:vyaw,rearAngle:0},joe:{...initialRun.joe,x:vx+fwdX,y:vy-fwdZ,yaw:vyaw,phase:'walk'}},false);
+     ghost.show({x:vx+fwdX*.8,y:0,z:-vy+fwdZ*.8,yaw:vyaw},.5,{walk:.3});ghost.root.updateMatrixWorld(true);
+     if(floodRoot)floodRoot.visible=true;
+     if(handMesh){handMesh.visible=true;handMesh.position.set(vx+fwdX*.25,1.4,-vy+fwdZ*.25);handMesh.updateMatrixWorld(true);}
+     if(trailMesh)trailMesh.visible=true;
+     if(debrisMesh){debrisMesh.visible=true;debrisMesh.count=1;}
+    }else{
+     joe.root.visible=false;joeCastShadow.update(initialRun,reduced);ghost.show(null,0,null);
+    }
+    practicalLighting.update(camera,0,reduced,1);
+    fogMaterials.apply(camera);
+    try{renderer.render(scene,camera);}finally{fogMaterials.restore();}
+    await stepGpu();
+   }
+  }finally{
+   camera.position.copy(savedCam.pos);camera.rotation.copy(savedCam.rot);camera.fov=savedCam.fov;camera.updateProjectionMatrix();camera.updateMatrixWorld();
+   joe.root.visible=savedJoeVis;joe.root.position.copy(savedJoePos);joe.root.updateMatrixWorld(true);
+   joeCastShadow.update(initialRun,reduced);
+   ghost.show(null,0,null);ghost.root.visible=savedGhostVis;ghost.root.position.copy(savedGhostPos);
+   if(floodRoot&&savedFloodVis!==undefined)floodRoot.visible=savedFloodVis;
+   if(handMesh&&savedHandVis!==undefined)handMesh.visible=savedHandVis;
+   if(trailMesh&&savedTrailVis!==undefined)trailMesh.visible=savedTrailVis;
+   if(debrisMesh){debrisMesh.visible=!!savedDebrisVis;debrisMesh.count=savedDebrisCount;}
+  }
+ }});
  if(!software)await polish.finish.warmAsync(canvas.width,canvas.height);
  const actorSubmission=software?separateSoftwareActorDraws(renderer,joe.root):null;
  function inspectClearance(points){batchCulling?.restore();scene.updateMatrixWorld(true);const ray=new THREE.Raycaster(),hits=[],dirs=[new THREE.Vector3(1,0,0),new THREE.Vector3(-1,0,0),new THREE.Vector3(0,1,0),new THREE.Vector3(0,-1,0),new THREE.Vector3(0,0,1),new THREE.Vector3(0,0,-1)];ray.far=.17;const sides=structureMeshes.map(m=>m.material.side);for(const m of structureMeshes)m.material.side=THREE.DoubleSide;
@@ -495,11 +595,11 @@ export async function createUnderGreenScene(canvas,onProgress=()=>{},{captureBuf
   batchCulling?.restore();
   scene.updateMatrixWorld(true);
   const meshes=[...structureMeshes];
-  for(const [name,group]of [['release',keeperRelease.root],['pump',pump],['gate',gate],['arrival',hatch],['record',noteRoot],['entry',entryGate],['joe',joe.root],...signGroups.map(group=>['sign',group]),...pipeValves.map(v=>['valve',v.root]),...waterObjects.map(v=>[v.w.id,v.group]),['signal',signalBank.root]])group.traverse(o=>{if(o.isMesh){if(!o.name)o.name=name;meshes.push(o);}});
+  for(const [name,group]of [['release',keeperRelease.root],['headworks',headworks],['pump',pump],['gate',gate],['arrival',hatch],['record',noteRoot],['entry',entryGate],['joe',joe.root],...signGroups.map(group=>['sign',group]),...pipeValves.map(v=>['valve',v.root]),...waterObjects.map(v=>[v.w.id,v.group]),['signal',signalBank.root]])group.traverse(o=>{if(o.isMesh){if(!o.name)o.name=name;meshes.push(o);}});
   const inspect=createCameraClearanceAudit(meshes),probe=camera.clone();
   return poses.map(p=>{probe.position.set(p.x,p.height,-p.y);probe.rotation.set(p.pitch||0,-(p.yaw||0),0,'YXZ');probe.fov=p.fov??camera.fov;probe.aspect=p.aspect??camera.aspect;probe.updateProjectionMatrix();return {pose:p,hits:inspect(probe)};});
  }
- function inspectJoeGeometry(){batchCulling?.restore();const meshes=[...structureMeshes];for(const group of [keeperRelease.root,pump,gate,hatch,noteRoot,entryGate,...signGroups,...pipeValves.map(v=>v.root),...waterObjects.map(v=>v.group)])group.traverseVisible(o=>{if(o.isMesh)meshes.push(o);});const points=joe.inspectMeshPoints().filter(p=>p.height>.035);return {points:points.length,hits:inspectGeometrySpheres(meshes,points)};}
+ function inspectJoeGeometry(){batchCulling?.restore();const meshes=[...structureMeshes];for(const group of [keeperRelease.root,headworks,pump,gate,hatch,noteRoot,entryGate,...signGroups,...pipeValves.map(v=>v.root),...waterObjects.map(v=>v.group)])group.traverseVisible(o=>{if(o.isMesh)meshes.push(o);});const points=joe.inspectMeshPoints().filter(p=>p.height>.035);return {points:points.length,hits:inspectGeometrySpheres(meshes,points)};}
  function inspectGateTravel(){
   batchCulling?.restore();scene.updateMatrixWorld(true);const points=[];
   // Inspect the moving panel inside its guides; edge insertion into the
@@ -514,7 +614,7 @@ export async function createUnderGreenScene(canvas,onProgress=()=>{},{captureBuf
   for(const height of [.2,1.5,2.8])boxes.push({id:'crossbar-'+height,box:new THREE.Box3(new THREE.Vector3(GATE.x-4.75,lift+height-.05,-GATE.y-.07),new THREE.Vector3(GATE.x+4.75,lift+height+.05,-GATE.y+.07))});
   return {samples:points.length,hits:inspectGeometrySpheres(meshes,points),boxes:boxes.length,boxHits:inspectGeometryBoxes(meshes,boxes),...keeperGate.stats()};
  }
- function inspectView(points){batchCulling?.restore();scene.updateMatrixWorld(true);camera.updateMatrixWorld(true);const meshes=[...structureMeshes];pump.traverse(o=>{if(o.isMesh)meshes.push(o);});const ray=new THREE.Raycaster();return points.map(p=>{const target=new THREE.Vector3(p.x,p.height??1.2,-p.y),direction=target.clone().sub(camera.position),distance=direction.length(),screen=target.clone().project(camera);ray.set(camera.position,direction.normalize());ray.far=Math.max(0,distance-.1);const hit=ray.intersectObjects(meshes,false)[0];return {id:p.id,clear:!hit,obstructionDistance:hit?.distance,distance,inView:Math.abs(screen.x)<=1&&Math.abs(screen.y)<=1&&screen.z>=-1&&screen.z<=1,screen:{x:screen.x,y:screen.y}};});}
+ function inspectView(points){batchCulling?.restore();scene.updateMatrixWorld(true);camera.updateMatrixWorld(true);const meshes=[...structureMeshes];pump.traverse(o=>{if(o.isMesh)meshes.push(o);});headworks.traverse(o=>{if(o.isMesh)meshes.push(o);});const ray=new THREE.Raycaster();return points.map(p=>{const target=new THREE.Vector3(p.x,p.height??1.2,-p.y),direction=target.clone().sub(camera.position),distance=direction.length(),screen=target.clone().project(camera);ray.set(camera.position,direction.normalize());ray.far=Math.max(0,distance-.1);const hit=ray.intersectObjects(meshes,false)[0];return {id:p.id,clear:!hit,obstructionDistance:hit?.distance,distance,inView:Math.abs(screen.x)<=1&&Math.abs(screen.y)<=1&&screen.z>=-1&&screen.z<=1,screen:{x:screen.x,y:screen.y}};});}
  function inspectOverhead(points){
   batchCulling?.restore();scene.updateMatrixWorld(true);const ray=new THREE.Raycaster(),up=new THREE.Vector3(0,1,0);
   return points.map(p=>{ray.set(new THREE.Vector3(p.x,p.height??1.65,-p.y),up);ray.far=9;const hit=ray.intersectObjects(structureMeshes,false)[0];return {point:p,hit:hit?{height:hit.point.y,name:hit.object.name,opaque:!hit.object.material.transparent&&hit.object.material.opacity===1}:null};});
@@ -524,8 +624,8 @@ export async function createUnderGreenScene(canvas,onProgress=()=>{},{captureBuf
  function setQuality(preset){
   qualityName=preset.name;qualityResolution=preset.resolution;polish.setQuality(preset);
   scene.fog.far=43*(.5+.5*preset.viewScale);
-  practicalShadows.setEnabled(preset.shadows);joeCastShadow.setEnabled(preset.shadows);humidity.setEnabled(preset.effects);
+  practicalShadows.setEnabled(preset.shadows);joeCastShadow.setEnabled(preset.shadows);humidity.setEnabled(preset.effects);ambience.setEnabled(preset.effects);
  }
- return {draw,setQuality,setFeel(value){feel=value||{};},setPhoto(pose){photoPose=pose?{...pose}:null;},setFilmGrain:on=>polish.setFilmGrain(on),cameraPose:()=>({x:camera.position.x,y:-camera.position.z,height:camera.position.y,yaw:-camera.rotation.y,pitch:camera.rotation.x,fov:camera.fov}),inspectCastShadow:()=>joeCastShadow.inspect(),drainJoeFootsteps:()=>joe.drainFootsteps(),inspectGateTravel,resize,poll,whenPresented,presentationDelay,inspectClearance,inspectCameraClearance,inspectJoeGeometry,inspectJoeFooting:()=>{const points=joe.inspectMeshPoints().filter(p=>p.kind==='body');return {minHeight:Math.min(...points.map(p=>p.height)),belowFloor:points.filter(p=>p.height<-.002).length};},inspectView,inspectOverhead,stats:()=>{const lighting=practicalLighting.stats();return {preparation,camera:{fov:camera.fov,height:camera.position.y,pitch:camera.rotation.x,roll:camera.rotation.z,far:camera.far},actorCulled,frames,gpu,software,captureBuffer,resolutionScale,budget:budget.stats(),pendingFrame:!!fence,completionSamples:completionTimes.length,completionAverage:completionTimes.length?completionTimes.reduce((a,b)=>a+b,0)/completionTimes.length:0,completionP95:[...completionTimes].sort((a,b)=>a-b)[Math.floor(completionTimes.length*.95)]||0,draws:drawCalls,triangles,finish:polish.stats(),quality:qualityName,backdrop:{kind:'opaque-underground',outdoorTrees:false},flood:flood.stats(),ghost:{...ghost.stats(),...haunting.stats()},textures:renderer.info.memory.textures,programs:renderer.info.programs.length,resolution:[canvas.width,canvas.height],lights:lighting.lights,practicalLighting:lighting,fillLighting:fillLights.stats(),tonalGrade:tonalGrade.stats(),fogMaterials:fogMaterials.stats(),signArt:signArt.stats(),contactShade:contactShade.stats(),humidity:humidity.stats(),atmosphere:atmosphere.stats,craftedSurfaces:crafted.stats(),machinerySurfaces:machinerySurfaces.stats(),water:drainWater.stats(),strikeDebris:strikeDebris.stats(),signalBank:signalBank.stats(),joeCastShadow:joeCastShadow.stats(),wetGround:wetGround.stats(),districtDetails,structureDetails,serviceSupports:services.stats(),pipeNetwork,pipeFinish:pipeFinish.stats(),hardwareFinish:hardwareFinish.stats(),timberFinish:timberFinish.stats(),dampFinish:dampFinish.stats(),pump:{...pumpControl.stats(),valves:pipeValves.map(v=>({id:v.source.id,angle:v.spindle.rotation.y}))},release:keeperRelease.stats(),actor:joe.stats(),layout:{tiles:layout.tiles.length,walls:layout.walls.length,minOverhead:2.2}};},dispose(){removeEventListener('resize',syncCanvasClientSize);canvasObserver?.disconnect();actorSubmission?.dispose();if(fence){gl.deleteSync(fence);fence=null;}fogMaterials.dispose();tonalGrade.dispose();practicalLighting.dispose();practicalShadows.dispose();signArt.dispose();contactShade.dispose();humidity.dispose();atmosphere.dispose();signalGlass.dispose();groundFinish.dispose();wetGround.dispose();crafted.dispose();machinerySurfaces.dispose();pipeFinish.dispose();districtDetails.dispose();districtDetails.galleryPlaster.dispose();districtDetails.galleryRender.dispose();districtDetails.keeperTileDamage.dispose();structureDetails.bunkerRetaining.dispose();timberFinish.dispose();dampFinish.dispose();pumpControl.dispose();keeperGate.dispose?.();keeperRelease.dispose();surfaces.dispose();courseSurfaces.dispose();ghost.dispose();flood.dispose();joe.dispose();drainWater.dispose();strikeDebris.dispose();joeCastShadow.dispose();polish.dispose();signalBank.dispose();scene.traverse(o=>o.geometry?.dispose());renderer.dispose();}};
+ return {draw,setQuality,setFeel(value){feel=value||{};},setBreach(director){breachDirector=director;},setPhoto(pose){photoPose=pose?{...pose}:null;},setFilmGrain:on=>polish.setFilmGrain(on),cameraPose:()=>({x:camera.position.x,y:-camera.position.z,height:camera.position.y,yaw:-camera.rotation.y,pitch:camera.rotation.x,fov:camera.fov}),inspectCastShadow:()=>joeCastShadow.inspect(),drainJoeFootsteps:()=>joe.drainFootsteps(),inspectGateTravel,resize,poll,whenPresented,presentationDelay,inspectClearance,inspectCameraClearance,inspectJoeGeometry,inspectJoeFooting:()=>{const points=joe.inspectMeshPoints().filter(p=>p.kind==='body');return {minHeight:Math.min(...points.map(p=>p.height)),belowFloor:points.filter(p=>p.height<-.002).length};},inspectView,inspectOverhead,stats:()=>{const lighting=practicalLighting.stats();return {preparation,camera:{fov:camera.fov,height:camera.position.y,pitch:camera.rotation.x,roll:camera.rotation.z,far:camera.far},actorCulled,frames,gpu,software,captureBuffer,resolutionScale,budget:budget.stats(),pendingFrame:!!fence,completionSamples:completionTimes.length,completionAverage:completionTimes.length?completionTimes.reduce((a,b)=>a+b,0)/completionTimes.length:0,completionP95:[...completionTimes].sort((a,b)=>a-b)[Math.floor(completionTimes.length*.95)]||0,draws:drawCalls,triangles,finish:polish.stats(),quality:qualityName,backdrop:{kind:'opaque-underground',outdoorTrees:false},flood:flood.stats(),ghost:{...ghost.stats(),...haunting.stats()},textures:renderer.info.memory.textures,programs:renderer.info.programs.length,resolution:[canvas.width,canvas.height],lights:lighting.lights,practicalLighting:lighting,fillLighting:fillLights.stats(),accentLighting:accents.stats(),ambience:ambience.stats(),wetDressing:wetDressing.stats(),tonalGrade:tonalGrade.stats(),fogMaterials:fogMaterials.stats(),signArt:signArt.stats(),contactShade:contactShade.stats(),humidity:humidity.stats(),atmosphere:atmosphere.stats,craftedSurfaces:crafted.stats(),machinerySurfaces:machinerySurfaces.stats(),water:drainWater.stats(),strikeDebris:strikeDebris.stats(),signalBank:signalBank.stats(),joeCastShadow:joeCastShadow.stats(),wetGround:wetGround.stats(),districtDetails,structureDetails,serviceSupports:services.stats(),pipeNetwork,pipeFinish:pipeFinish.stats(),hardwareFinish:hardwareFinish.stats(),timberFinish:timberFinish.stats(),dampFinish:dampFinish.stats(),headworks:headworksControl.stats(),pump:{...pumpControl.stats(),valves:pipeValves.map(v=>({id:v.source.id,angle:v.spindle.rotation.y}))},release:keeperRelease.stats(),actor:joe.stats(),layout:{tiles:layout.tiles.length,walls:layout.walls.length,minOverhead:2.2}};},dispose(){removeEventListener('resize',syncCanvasClientSize);canvasObserver?.disconnect();actorSubmission?.dispose();if(fence){gl.deleteSync(fence);fence=null;}fogMaterials.dispose();tonalGrade.dispose();practicalLighting.dispose();practicalShadows.dispose();signArt.dispose();contactShade.dispose();humidity.dispose();ambience.dispose();wetDressing.dispose();atmosphere.dispose();signalGlass.dispose();groundFinish.dispose();wetGround.dispose();crafted.dispose();machinerySurfaces.dispose();pipeFinish.dispose();districtDetails.dispose();districtDetails.galleryPlaster.dispose();districtDetails.galleryRender.dispose();districtDetails.keeperTileDamage.dispose();structureDetails.bunkerRetaining.dispose();timberFinish.dispose();dampFinish.dispose();headworksControl.dispose();pumpControl.dispose();keeperGate.dispose?.();keeperRelease.dispose();surfaces.dispose();courseSurfaces.dispose();ghost.dispose();flood.dispose();joe.dispose();drainWater.dispose();strikeDebris.dispose();joeCastShadow.dispose();polish.dispose();signalBank.dispose();scene.traverse(o=>o.geometry?.dispose());renderer.dispose();}};
 }
 

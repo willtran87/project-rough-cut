@@ -10,11 +10,11 @@ export function bakeShadowAppearance(nodes){
   const ctx=c.getContext('2d',{willReadFrequently:true});ctx.drawImage(image,0,0);
   const result={width:c.width,height:c.height,data:ctx.getImageData(0,0,c.width,c.height).data};pixels.set(map,result);return result;
  }
- const palette={Sweater:[.024,.035,.031],Collar:[.042,.047,.038],Skin:[.044,.053,.048],Face:[.044,.053,.048],Trousers:[.028,.032,.025],Leather:[.018,.022,.019],Hair:[.011,.015,.013],Rubber:[.014,.019,.016],Seam:[.019,.026,.022]};
+ const palette={Sweater:[.055,.088,.082],SweaterRib:[.048,.078,.073],Collar:[.135,.175,.162],CollarEdge:[.135,.175,.162],ShirtCollar:[.138,.178,.165],Skin:[.125,.168,.156],Face:[.142,.188,.175],Trousers:[.046,.072,.068],Leather:[.032,.052,.049],BeltLeather:[.030,.048,.045],Brass:[.155,.198,.182],BadgeCard:[.150,.192,.180],BadgeInk:[.028,.045,.042],Hair:[.022,.036,.034],Rubber:[.026,.042,.04],Seam:[.038,.062,.058]};
  for(const node of nodes){
   const geometry=node.geometry,m=Array.isArray(node.material)?node.material[0]:node.material,source=imagePixels(m.map),uv=geometry.attributes.uv;
-  const metal=node.name==='Scythe blade'||node.name==='Scythe edge';
-  const base=palette[m.name]||(node.name==='Scythe edge'?[.10,.12,.104]:metal?[.062,.077,.066]:[.025,.031,.028]);
+  const metal=node.name==='Scythe blade'||node.name==='Scythe edge'||m.name==='Brass';
+  const base=palette[m.name]||(node.name==='Scythe edge'?[.26,.34,.32]:metal?[.165,.225,.21]:[.062,.096,.09]);
   const colors=new Float32Array(geometry.attributes.position.count*3),metals=new Float32Array(geometry.attributes.position.count);
   for(let i=0;i<metals.length;i++){
    let grain=1;
@@ -43,12 +43,18 @@ export function createShadowMaterial(){
    vec3 shadowPixel=floor(shadowSurface*128.0)/128.0;
    float shadowPatch=clamp(.5+.24*sin(shadowPixel.x*4.1+shadowPixel.y*5.7)+.16*cos(shadowPixel.z*6.3-shadowPixel.y*2.4),0.,1.);
    float shadowReveal=clamp(opacity/.46,0.,1.);
-   float shadowDissolve=smoothstep(shadowPatch*.58,shadowPatch*.58+.34,shadowReveal);
+   float shadowDissolve=smoothstep(shadowPatch*.54,shadowPatch*.54+.32,shadowReveal);
    diffuseColor.a*=shadowDissolve;
-   diffuseColor.rgb*=.58+.42*shadowPatch;
+   diffuseColor.rgb*=.68+.32*shadowPatch;
   `);
   shader.fragmentShader=shader.fragmentShader.replace('#include <specularmap_fragment>','#include <specularmap_fragment>\nspecularStrength*=shadowMetal;');
+  shader.fragmentShader=shader.fragmentShader.replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
+   float shadowRim=pow(1.0-clamp(dot(geometryNormal,geometryViewDir),0.0,1.0),2.05);
+   float shadowMist=clamp(.35+.65*shadowSurface.y*.52,0.0,1.0);
+   reflectedLight.indirectDiffuse+=diffuseColor.rgb*(1.15+1.35*shadowRim)+vec3(.034,.068,.066)*(.32+.95*shadowRim)*shadowMist+shadowMetal*vec3(.065,.105,.098)*(.38+.92*shadowRim);
+   diffuseColor.a=clamp(diffuseColor.a*(1.36+.32*shadowRim),0.0,.88);
+  `);
  };
- material.customProgramCacheKey=()=> 'ug-shadow-surface-fade-v1';
+ material.customProgramCacheKey=()=> 'ug-shadow-surface-fade-v2';
  return material;
 }

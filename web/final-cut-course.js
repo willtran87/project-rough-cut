@@ -2,9 +2,10 @@
 import {ARRIVAL_WALLS,ARRIVAL_SPAWNS,OVERLOOK_ACCESS,ACCESS_FENCE,ACCESS_GATE,POT_BUNKERS,potBunkerAt,inPotBunker} from './final-cut-arrival-layout.js';
 export {POT_BUNKERS,potBunkerAt,inPotBunker};
 import {ROUTE_WALLS,FORK_BASKET,FORK_SIGN} from './final-cut-route-layout.js';
-import {rigHit,CUT_HALF_WIDTH,RIG_BODY,RIG_WHEELS} from './final-cut-rig.js?v=20261201-review';
+import {rigHit,CUT_HALF_WIDTH,RIG_BODY,RIG_WHEELS} from './final-cut-rig.js?v=20261204-transitions';
 import {refugeFurniture,refugeFurnitureSolids} from './final-cut-refuge-layout.js';
-import {VALVES,BREAKER} from './final-cut-basin-layout.js';
+import {VALVES,BREAKER,NORTH_BREAKER,BREAKERS,WING_WRECKS} from './final-cut-basin-layout.js';
+export {NORTH_BREAKER,BREAKERS,WING_WRECKS};
 export const SAVE_KEY='rough-cut.final-cut.v1';
 export const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
@@ -40,14 +41,18 @@ export const PUMP={id:'pump',x:8,y:14,label:'Prime the irrigation pump'};
 // ringing it means leaving stone.
 export const BELL={id:'bell',x:-6,y:80.4,label:'Ring the groundskeeping bell'};
 export const NOTE={id:'record',x:11.5,y:11.5,label:'Take the load-limit record'};
-export const TELEMETRY_STAKES=[];
+export const TELEMETRY_STAKES=[
+ {id:'telemetry-0',lane:0,x:-20.5,y:28.5,label:'Spoof south strip moisture stake'},
+ {id:'telemetry-1',lane:1,x:20.5,y:51.5,label:'Spoof middle strip moisture stake'},
+ {id:'telemetry-2',lane:2,x:-20.5,y:67.8,label:'Spoof north strip moisture stake'},
+];
 export const PAVILION_OVERRIDE={id:'scoreboard-override',x:-3.35,y:91.8,label:'Broadcast recovered records to the championship scoreboard'};
 export const DISPATCH_FILE={id:'dispatch-file',x:-3.4,y:100.5,label:'Lock recovered records in the insurer night-drop box'};
 export const DISPATCH_KEEP={id:'dispatch-keep',x:3.4,y:100.5,label:'Seal the records in your own coat · keep them out of insurer hands'};
 export const BALL_BASKETS=[{id:'balls-bunker',x:-13,y:13},{id:'balls-pump',x:12.5,y:14.5},{id:'balls-pavilion',x:-23.5,y:83.5},FORK_BASKET].map(b=>({...b,label:'Refill golf balls'}));
 export const SWALE={x:8,y:74,w:12,d:12};
 export const GATE={x:0,y:94,w:4,d:.1,h:2.6};
-export const FIXTURES=[...REFUGE_TIMBER_POSTS,...REFUGE_FURNITURE_SOLIDS,{id:'pump-machine',...PUMP,w:1,d:.6,h:1.6},{id:'record-stand',...NOTE,w:.9,d:.55,h:1.4},{...OVERLOOK_ACCESS,id:'overlook-control',w:.46,d:.46,h:1.58},FORK_SIGN,...BALL_BASKETS.map(b=>({...b,w:.6,d:.6,h:.55})),...VALVES,BREAKER];
+export const FIXTURES=[...REFUGE_TIMBER_POSTS,...REFUGE_FURNITURE_SOLIDS,{id:'pump-machine',...PUMP,w:1,d:.6,h:1.6},{id:'record-stand',...NOTE,w:.9,d:.55,h:1.4},{...OVERLOOK_ACCESS,id:'overlook-control',w:.46,d:.46,h:1.58},FORK_SIGN,...BALL_BASKETS.map(b=>({...b,w:.6,d:.6,h:.55})),...VALVES,...BREAKERS];
 export const ROAD_FENCE=[{x:-13.5,y:94,w:23,d:.1,h:2.6},{x:13.5,y:94,w:23,d:.1,h:2.6}];
 export const BREAKABLES=[
  {id:'hospitality-table',kind:'table',x:8,y:26,w:2.4,d:1.6,h:1},
@@ -68,6 +73,13 @@ export const BREAKABLES=[
 // The final central patch leaves a clear approach to the nursery's west edge.
 // Art, crouch concealment and removal all use these same authored extents.
 export const SECTORS=LANES.flatMap((y,i)=>[-17,0,17].map((x,j)=>({id:`rough-${i}-${j}`,lane:i,x:i===2&&j===1?-2:x,y,w:i===2&&j===1?8:13,d:9,h:1.9})));
+// Flanking fescue pockets give mid-approach and greenside crouch cover until Joe shears them down.
+export const ROUGH_ISLANDS=[
+ {id:'island-sw',x:-16.5,y:37.5,w:7.2,d:5.2,h:1.78,island:true},
+ {id:'island-se',x:15.5,y:36.2,w:6.8,d:5.0,h:1.78,island:true},
+ {id:'island-nw',x:-15.8,y:59.0,w:7.0,d:5.0,h:1.78,island:true},
+ {id:'island-green',x:-15.5,y:76.5,w:6.8,d:5.2,h:1.78,island:true},
+];
 export const CHECKPOINTS=[ARRIVAL_SPAWNS.direct,{x:10,y:13,yaw:0},{x:-6,y:86,yaw:0}];
 export function inside(p,b,pad=0){return Math.abs(p.x-b.x)<b.w/2+pad&&Math.abs(p.y-b.y)<b.d/2+pad;}
 export function inPlayableBounds(p,pad=0){
@@ -92,13 +104,17 @@ export function segmentBox(a,b,box,pad=0){
 }
 export const lineClear=(a,b,height=1.5)=>!SIGHT_OBSTACLES.some(w=>w.h>=height&&(w.bottom||0)<=height&&segmentBox(a,b,w));
 export const breakableOccludes=(r,a,b,height=1.45)=>BREAKABLES.some(w=>w.cover&&w.h>=height&&!(r.broken&&r.broken.includes(w.id))&&segmentBox(a,b,w));
+export const wingWreckOccludes=(r,a,b)=>!!r?.player?.crouch&&WING_WRECKS.some(w=>r.basins?.[w.hydrant]?.state==='spent'&&segmentBox(a,b,w,.15));
 function cutSegHit(p,a,w){
  const dx=a.bx-a.ax,dy=a.by-a.ay,len2=dx*dx+dy*dy;if(len2<1e-9)return false;
  const t=clamp(((p.x-a.ax)*dx+(p.y-a.ay)*dy)/len2,0,1);
  return Math.hypot(p.x-(a.ax+dx*t),p.y-(a.ay+dy*t))<=w;
 }
-export function isCut(r,p){return SECTORS.some(s=>r.cut.includes(s.id)&&inside(p,s))||(r.cutAreas||[]).some(a=>a.axis==='seg'?cutSegHit(p,a,RIG.halfWidth):a.axis==='y'?p.y>=a.lo&&p.y<=a.hi&&Math.abs(p.x-a.x)<=RIG.halfWidth:p.x>=a.lo&&p.x<=a.hi&&Math.abs(p.y-a.y)<=RIG.halfWidth);}
-export function concealed(r){return r.player.crouch&&SECTORS.some(s=>inside(r.player,s))&&!isCut(r,r.player);}
+export function isCut(r,p){
+ const allScheduledCut=(r.cut?.length||0)>=SECTORS.length;
+ return (allScheduledCut&&ROUGH_ISLANDS.some(s=>inside(p,s)))||SECTORS.some(s=>r.cut.includes(s.id)&&inside(p,s))||(r.cutAreas||[]).some(a=>a.axis==='seg'?cutSegHit(p,a,RIG.halfWidth):a.axis==='y'?p.y>=a.lo&&p.y<=a.hi&&Math.abs(p.x-a.x)<=RIG.halfWidth:p.x>=a.lo&&p.x<=a.hi&&Math.abs(p.y-a.y)<=RIG.halfWidth);
+}
+export function concealed(r){return r.player.crouch&&(SECTORS.some(s=>inside(r.player,s))||ROUGH_ISLANDS.some(s=>inside(r.player,s)))&&!isCut(r,r.player);}
 export function refuge(p){return REFUGES.find(s=>inside(p,{...s,w:s.w-.9,d:s.d-.9}));}
 export function laneFor(p){return LANES.reduce((best,y,i)=>Math.abs(y-p.y)<Math.abs(LANES[best]-p.y)?i:best,0);}
 export const RIG={halfWidth:CUT_HALF_WIDTH,halfLength:Math.max(...RIG_BODY.map(b=>Math.abs(b.forward)+b.d/2),...RIG_WHEELS.map(w=>Math.abs(w.forward)+w.treadRadius)),bodyHalfWidth:Math.max(...RIG_BODY.map(b=>Math.abs(b.side)+b.w/2),...RIG_WHEELS.map(w=>Math.abs(w.side)+w.width/2+.02)),speed:12.2,headland:30};

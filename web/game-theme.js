@@ -115,8 +115,20 @@
    }else for(const {node,marker}of moved.splice(0).reverse()){marker.replaceWith(node);}
   };
  }
- let nightLoss=null;
+ let nightLoss=null,activePauseDossier=null;
  function resultLoss(active){nightLoss?.(active);}
+ function pauseDossier(data){activePauseDossier?.(data);}
+ const PAUSE_DOSSIERS={
+  'back-nine':'./assets/optimized/back-nine-pause-dossier-v1.webp',
+  'under-green':'./assets/optimized/under-green-pause-dossier-v1.webp',
+  'final-cut':'./assets/optimized/final-cut-pause-dossier-v1.webp'
+ };
+ const PAUSE_DOSSIER_ALT={
+  'back-nine':'The Back Nine clipboard assignment: restore 1. Maintenance Relay and 2. Night-Range Relay, then unjam and seal 3. Service Garage.',
+  'under-green':'Under the Green clipboard assignment: open 1. Headgate Valve, pull 2. Pump Bypass lever, and seal 3. Keeper’s Sluice.',
+  'final-cut':'The Final Cut clipboard assignment: 1. Prime Pump Shelter, 2. Smash 2 Hydrants to shear both wings, and lure Joe into 3. Flooded Swale Trap.'
+ };
+ const PIXEL_CHECK_SVG='<svg viewBox="0 0 16 16" aria-hidden="true" shape-rendering="crispEdges"><path fill="#58100b" d="M13 2h2v2h-2zM11 4h2v2h-2zM9 6h2v2H9zM2 7h2v2H2zM7 8h2v2H7zM4 9h2v2H4zM5 11h2v2H5z"/><path fill="#b62a1d" d="M12 2h2v2h-2zM10 4h2v2h-2zM8 6h2v2H8zM3 7h2v2H3zM6 8h2v2H6zM4 9h3v2H4zM5 11h2v1H5z"/></svg>';
  function mount(panel,id){
   panel.dataset.chapter=id;
   if(id==='back-nine'){const shell=document.getElementById('game-shell');const identity=document.createElement('div');identity.className='rc-drive-identity';identity.innerHTML='<small>02 / SHED ROUTE</small><strong>The Back Nine</strong>';const note=document.createElement('p');note.className='rc-drive-note';note.textContent='Steer across the grounds. Brake before tight turns. Rear checks the pursuit behind you.';shell.append(identity,note);}
@@ -160,40 +172,74 @@
   if(id==='final-cut'){
    for(const [selector,view]of [['#final-credits','credits'],['#post-credits','notice']]){const actions=panel.querySelector(selector+' .actions');actions.classList.add('rc-closing-actions');actions.dataset.view=view;actions.hidden=true;panel.querySelector('.rc-brief-footer').prepend(actions);}
   }
+  const prewarmedChapters=new Set();
+  function prewarmNextChapter(href,boot){
+   if(prewarmedChapters.has(href)||typeof document==='undefined')return;
+   prewarmedChapters.add(href);
+   for(const [rel,url]of [['prefetch',href],['modulepreload',boot],['modulepreload','./vendor/three/three.module.js']]){const l=document.createElement('link');l.rel=rel;l.href=url;document.head.append(l);}
+  }
   const presentWin=winStage(panel,native,{
    '.rc-win-image':['.rc-win-art'],
    '.rc-win-header':id==='back-nine'?['.bn-heading']:['.eyebrow','#title','#tagline'],
    '.rc-win-body':id==='back-nine'?['#story','#escape-record','#run-summary']:id==='under-green'?['#result','#retry-progress','#retry-advice','#run-summary','#best-run']:['#record-choice','#result','#retained','#round-plan','#completion-details'],
    '.rc-win-extras':id==='back-nine'?['.rc-record','#chase-comfort','#controls']:['#journal','#comfort']
-  },active=>{if(ownsWinArt&&winArt)winArt.hidden=!active;});
-  const pauseAside=document.createElement('aside');pauseAside.className='rc-pause-aside';pauseAside.hidden=true;pauseAside.setAttribute('aria-label','Current chapter status');
-  const bp=window.RCLaunchScreens?.blueprint?.(id);
-  pauseAside.innerHTML=`<small class="rc-pause-kicker">CURRENT ASSIGNMENT</small><strong class="rc-pause-objective"></strong><dl class="rc-pause-facts"></dl>${bp?`<figure class="rc-pause-blueprint" aria-hidden="true"><svg viewBox="0 0 200 116" fill="none" stroke="currentColor" stroke-width="2">${bp[1]}</svg><figcaption>${bp[0]}</figcaption></figure>`:''}`;
+  },active=>{if(ownsWinArt&&winArt)winArt.hidden=!active;if(active&&(id==='back-nine'||id==='under-green'))prewarmNextChapter('./final-cut.html','./final-cut-boot.js');});
+  const pauseAside=document.createElement('aside');pauseAside.className='rc-pause-aside rc-pause-dossier-aside';pauseAside.hidden=true;pauseAside.dataset.dossierChapter=id;pauseAside.setAttribute('aria-label','Current chapter status');
+  const dossierSrc=PAUSE_DOSSIERS[id]||'',dossierAlt=PAUSE_DOSSIER_ALT[id]||'Current chapter assignment';
+  pauseAside.innerHTML=`<figure class="course-pause-dossier"><div class="course-pause-dossier-stage"><img class="course-pause-dossier-art" src="${dossierSrc}" width="1376" height="768" alt="${dossierAlt}"><div class="course-pause-dossier-marks" aria-hidden="true"><span class="dossier-check" data-dossier-check="0">${PIXEL_CHECK_SVG}<i class="dossier-stamp"></i><b class="dossier-beats"></b></span><span class="dossier-check" data-dossier-check="1">${PIXEL_CHECK_SVG}<i class="dossier-stamp"></i><b class="dossier-beats"></b></span><span class="dossier-check" data-dossier-check="2">${PIXEL_CHECK_SVG}<i class="dossier-stamp"></i><b class="dossier-beats"></b></span><span class="dossier-exit" data-dossier-exit="right"><i class="dossier-exit-stamp"></i></span><span class="dossier-balls" data-dossier-balls></span></div></div><figcaption class="course-pause-telemetry"><strong class="rc-pause-objective"></strong><span class="rc-pause-telemetry-summary"></span><span class="rc-pause-threat"></span></figcaption></figure>`;
+  const dossierImg=pauseAside.querySelector('.course-pause-dossier-art');dossierImg.onerror=()=>{pauseAside.querySelector('.course-pause-dossier').dataset.failed='true';};dossierImg.decode?.().catch(()=>{});
   if(native)native.append(pauseAside);
+  let lastDossierKey='';
+  activePauseDossier=data=>{
+   if(!data)return;
+   const key=JSON.stringify(data);if(key===lastDossierKey)return;lastDossierKey=key;
+   (data.checks||[]).forEach((c,idx)=>{
+    const node=pauseAside.querySelector(`[data-dossier-check="${idx}"]`);if(!node)return;
+    node.dataset.done=String(Boolean(c.done));
+    node.dataset.active=String(Boolean(c.active&&!c.done));
+    const stampEl=node.querySelector('.dossier-stamp'),badgeEl=node.querySelector('.dossier-beats');
+    if(stampEl)stampEl.textContent=c.stamp||'DONE';
+    const badge=!c.done&&c.badge?c.badge:'';
+    if(badgeEl&&badgeEl.textContent!==badge)badgeEl.textContent=badge;
+   });
+   const rightCard=pauseAside.querySelector('[data-dossier-exit="right"]');
+   if(rightCard){
+    const rc=data.cardRight||{};
+    rightCard.dataset.unlocked=String(Boolean(rc.active));
+    rightCard.dataset.ready=String(Boolean(rc.active));
+    rightCard.querySelector('.dossier-exit-stamp').textContent=rc.stamp||'';
+   }
+   const propEl=pauseAside.querySelector('[data-dossier-balls]');
+   if(propEl){
+    const pt=data.propTag||{};
+    propEl.hidden=!pt.text;
+    propEl.dataset.empty=String(Boolean(pt.warn));
+    if(pt.text&&propEl.textContent!==pt.text)propEl.textContent=pt.text;
+   }
+   if(data.objective){const el=pauseAside.querySelector('.rc-pause-objective');if(el&&el.textContent!==data.objective)el.textContent=data.objective;}
+   if(data.status){const el=pauseAside.querySelector('.rc-pause-telemetry-summary');if(el&&el.textContent!==data.status)el.textContent=data.status;}
+   if(data.threat!==undefined){const el=pauseAside.querySelector('.rc-pause-threat');if(el){el.hidden=!data.threat;if(el.textContent!==data.threat)el.textContent=data.threat;}}
+  };
   function syncPause(){
    if(!native)return;
    const txt=sel=>document.querySelector(sel)?.textContent?.trim()||'';
-   let obj='',rows=[];
+   let obj='',parts=[];
    if(id==='back-nine'){
     obj=txt('#objective')||'Restore both relays and reach the clubhouse service garage.';
     const dist=txt('#distance'),area=txt('#district'),hull=(txt('#integrity-label')||'CART')+' · '+(txt('#health-value')||'100%'),logs=txt('#crew-count');
-    if(area)rows.push(['District',area]);
-    if(dist)rows.push(['Route status',dist]);
-    rows.push(['Vehicle',hull]);
-    if(logs)rows.push(['Records',logs.replace(/\s*·\s*optional/i,'')]);
+    if(area)parts.push(area);if(dist)parts.push(dist);parts.push(hull);if(logs)parts.push(logs.replace(/\s*·\s*optional/i,''));
    }else if(id==='under-green'){
-    obj=txt('#paused-objective')||txt('#objective')||'Redirect the pump-house bypass and reach the keeper’s sluice.';
-    const area=txt('#district')||'Sub-surface irrigation vaults',rec=!document.getElementById('journal')?.hidden?'Recovered ✓':'Still below';
-    rows.push(['Sector',area],['Maintenance record',rec],['Water surges','Paused while in menu']);
+    obj=txt('#paused-objective')||txt('#objective')||'Open the north headgate valve, redirect the pump-house bypass, and seal the keeper’s sluice.';
+    const prog=txt('#objective-progress'),area=txt('#district')||'Sub-surface irrigation vaults',rec=!document.getElementById('journal')?.hidden?'Record recovered ✓':'Record optional';
+    if(prog)parts.push(prog);parts.push(area,rec);
    }else{
     obj=txt('#objective')||'Prime the pump, bait Joe into both Fairway Hydrants, and sink his tractor in the Nursery Swale.';
-    const stage=txt('#checkpoint')||'18th Championship Hole',balls=txt('#ball-status')||'Golf ball lures ready',plan=txt('#round-plan');
-    rows.push(['Phase',stage],['Pocket kit',balls.split('·')[0].trim()||'3/3 balls']);
-    if(plan)rows.push(['Round',plan.split('·')[0].trim()]);
+    const stage=txt('#checkpoint')||'18th Championship Hole',balls=(txt('#ball-status')||'').split('·')[0].trim();
+    parts.push(stage);if(balls)parts.push(balls);
    }
-   pauseAside.querySelector('.rc-pause-objective').textContent=obj;
-   const dl=pauseAside.querySelector('.rc-pause-facts');dl.replaceChildren();
-   for(const [k,v]of rows){const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=k;dd.textContent=v;dl.append(dt,dd);}
+   const objEl=pauseAside.querySelector('.rc-pause-objective'),sumEl=pauseAside.querySelector('.rc-pause-telemetry-summary');
+   if(objEl&&!objEl.textContent)objEl.textContent=obj;
+   if(sumEl&&!sumEl.textContent)sumEl.textContent=parts.filter(Boolean).join(' · ');
   }
   let previous='',currentMode='';
   function syncWin(){
@@ -201,7 +247,7 @@
    presentWin(currentMode==='complete'&&!closingSubView);
   }
   panel._syncWin=syncWin;
-  return {update(mode){if(mode===previous)return;previous=mode;currentMode=mode;if(mode==='paused')syncPause();
+  return {update(mode){if(mode===previous)return;previous=mode;currentMode=mode;if(mode==='paused'){syncPause();queueMicrotask(syncPause);}
    pauseAside.hidden=mode!=='paused';
    if(mode!=='complete'){delete panel.dataset.closing;for(const actions of panel.querySelectorAll('.rc-closing-actions'))actions.hidden=true;}
    if(mode!=='caught')presentLoss(false);
@@ -237,5 +283,5 @@
    if(!new URLSearchParams(location.search).has('playtest'))study.classList.add('rc-journal-only');
   }
  }
- window.RCGameTheme={mount,night,settings,recordText,closing,resultLoss};
+ window.RCGameTheme={mount,night,settings,recordText,closing,resultLoss,pauseDossier};
 })();

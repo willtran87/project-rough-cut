@@ -86,6 +86,12 @@ export function blocked(p,r=0){
  if(Math.abs(p.x)>COURSE.width-r||p.y<r||p.y>COURSE.length-r)return true;
  return obstacleIndex.blocked(p,r);
 }
+// Once Joe has sheared the garage bollards they stop nothing.
+const breachedIndex=createCourseObstacleIndex(COURSE.obstacles.filter(o=>o.kind!=='garage-bollard'));
+export function blockedGarageBreached(p,r=0){
+ if(Math.abs(p.x)>COURSE.width-r||p.y<r||p.y>COURSE.length-r)return true;
+ return breachedIndex.blocked(p,r);
+}
 export function lineClear(a,b,r=1.65){const n=Math.ceil(distance(a,b)/1.5);for(let i=1;i<=n;i++)if(blocked({x:a.x+(b.x-a.x)*i/n,y:a.y+(b.y-a.y)*i/n},r))return false;return true;}
 function mowerBlocked(p){return blocked(p,1.85)||featureIndex.blocked(p,2.55);}
 export function mowerLineClear(a,b){

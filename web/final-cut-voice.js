@@ -1,7 +1,7 @@
 import {JOE_LINES} from './final-cut-dialogue-lines.js';
 export async function loadJoeAssets(extra=[]){
  const clips=new Map(),errors=[];
- await Promise.all([...JOE_LINES,...extra].map(async line=>{try{const response=await fetch(line.url);if(!response.ok)throw Error(`HTTP ${response.status}`);clips.set(line.id,await response.arrayBuffer());}catch(error){errors.push(`${line.id}: ${error.message}`);}}));
+ await Promise.all([...JOE_LINES,...extra].map(async line=>{try{const response=await fetch(line.url,{cache:'no-cache'});if(!response.ok)throw Error(`HTTP ${response.status}`);clips.set(line.id,await response.arrayBuffer());}catch(error){errors.push(`${line.id}: ${error.message}`);}}));
  return {clips,errors};
 }
 // One transient voice at most. Simulation time owns offsets; pause stops the

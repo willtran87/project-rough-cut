@@ -1,4 +1,5 @@
 /* Static chapter chrome, scoped away from the pre-menu reveal and lead-in. */
+html{background-color:#030b08}
 :is(.rc-launch,#course-loading,#opening-story,#final-cut-story){
  --rc-ink:#eee5cb;--rc-muted:#b9c5b5;--rc-edge:#8b8057;--rc-brass:#ccb580;
  --rc-grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='256' height='256'%3E%3Cpath fill='%23d6c797' fill-opacity='.032' d='M11 17h1v1h-1zM53 9h2v1h-2zM97 26h1v1h-1zM142 13h1v2h-1zM189 31h2v1h-2zM234 19h1v1h-1zM27 58h2v1h-2zM74 47h1v1h-1zM121 66h1v1h-1zM167 52h2v1h-2zM213 71h1v2h-1zM247 44h1v1h-1zM16 103h1v2h-1zM62 91h1v1h-1zM108 114h2v1h-2zM154 98h1v1h-1zM199 121h1v1h-1zM238 106h2v1h-2zM38 149h1v1h-1zM85 138h2v1h-2zM133 161h1v2h-1zM179 146h1v1h-1zM224 167h2v1h-2zM19 197h2v1h-2zM69 214h1v1h-1zM116 193h1v1h-1zM163 226h2v1h-2zM209 208h1v2h-1zM46 243h1v1h-1z'/%3E%3C/svg%3E");

@@ -5,7 +5,11 @@ import {WATERS,waterState,gateBlocks,move,LEVER,SLUICE,GATE} from '../web/under-
 import {crossingAdvice} from '../web/under-green-guidance.js';
 import {actionBindings,keyLabel} from '../web/control-profiles.js';
 const checks=[],tick=(r,n,input={})=>{for(let i=0;i<n;i++)step(r,input);};
-let r=createRun(1,true);r.mode='playing';Object.assign(r.player,{x:LEVER.x,y:LEVER.y+1,yaw:Math.PI});step(r,{use:true});assert(r.bypass);
+let r=createRun(1,true);r.mode='playing';Object.assign(r.player,{x:LEVER.x,y:LEVER.y+1,yaw:Math.PI});
+// Holding Use works across 3 saved beats (4.2s total, 1.4s/beat); releasing keeps completed beats.
+tick(r,95,{use:true,useHeld:true});assert(!r.bypass);assert.equal(r.work?.beats,1);
+step(r,{});assert(!r.bypass);assert.equal(r.work,null);assert.equal(r.stationBeats.bypass,1);
+tick(r,175,{use:true,useHeld:true});assert(r.bypass);assert.equal(r.stationBeats.bypass,undefined);
 // Saves record chapter completion and preferences only, never an in-progress
 // attempt (under-green-sim.js snapshot, dfbb6e5/1d36a4c).
 {const ret=WATERS.find(w=>w.id==='return');assert.equal(waterState(ret,r.time,r.bypass,r.bypassAt).phase,'warning');assert(waterState(ret,r.bypassAt+30,r.bypass,r.bypassAt).danger);}
@@ -48,7 +52,7 @@ step(r,{use:true});assert(r.closing);step(r,{use:true});assert(r.closing);
 const fraction=r.gate;r.mode='paused';tick(r,60);assert.equal(r.gate,fraction);r.mode='playing';
 Object.assign(r.player,{x:GATE.x,y:GATE.y+1});tick(r,1);assert(!r.closing);assert.equal(r.mode,'playing');
 tick(r,120);assert.equal(r.gate,0);assert(!r.finished);
-Object.assign(r.player,{x:SLUICE.x,y:SLUICE.y+1,yaw:Math.PI});step(r,{use:true});tick(r,90);assert.equal(r.mode,'aftermath');tick(r,280);assert.equal(r.mode,'complete');
+Object.assign(r.player,{x:SLUICE.x,y:SLUICE.y+1,yaw:Math.PI});step(r,{use:true});assert(r.closing);tick(r,90);assert.equal(r.mode,'aftermath');tick(r,280);assert.equal(r.mode,'complete');
 checks.push('Visible console reach/facing, repeated use, pause, unsafe-side cancellation, reopening and safe completion');
 
 r=createRun(3);r.mode='playing';r.closing=true;r.gate=.7;

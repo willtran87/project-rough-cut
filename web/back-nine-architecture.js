@@ -15,65 +15,7 @@ export function buildBackNineArchitecture({THREE,box,put,cylinder,COURSE}){
   // Short irregular overflow stains are attached to the wall, below a joint.
   for(let n=0;n<4;n++)b('rubber',x+.08+n*.055,top-1.3-n*.21,z-.075,.028,1.2-n*.19,.012);
  }
- function window(x,h,z,width=2.5){
-  // The existing glass remains behind projecting jambs/reveal shadows.
-  for(const side of [-1,1]){
-   b('stone',x+side*(width/2+.045),h,z,.13,2.64,.26);
-   b('wood',x+side*(width/2-.15),h,z+.03,.07,2.2,.18);
-   b('iron',x+side*.9,h-.97,z+.18,.035,.035,.025);
-  }
-  b('stone',x,h+1.31,z+.025,width+.35,.16,.32);
-  b('stone',x,h-1.24,z+.1,width+.4,.14,.46);
-  // Individual chipped corners catch light without noisy marks on the glass.
-  b('masonry',x-width/2+.18,h-1.33,z+.32,.19,.035,.05);
- }
- const front=-781.72;
- for(let x=-8;x<19;x+=5)for(const h of [3.5,7.1])window(x,h,front);
- // The west elevation faces the garage approach and needs the same depth.
- for(const z of [-787,-795,-803])for(const h of [3.5,7.1]){
-  b('iron',-12.04,h,z,.09,2.5,2.5);b('wet',-12.095,h,z,.025,1.95,1.95);
-  for(const side of [-1,1]){
-   b('stone',-12.16,h,z+side*1.3,.27,2.63,.14);
-   b('cloth',-12.12,h,z+side*.74,.03,1.93,.4);
-  }
-  b('wood',-12.16,h,z,.06,2.1,.07);b('wood',-12.17,h,z,.06,.07,2.1);
-  b('stone',-12.18,h+1.31,z,.32,.16,2.85);b('stone',-12.25,h-1.24,z,.46,.14,2.9);
- }
- // Stone corner quoins and a raised cornice give the flat facade thickness.
- for(const x of [-11.91,19.91])for(let row=0;row<15;row++){
-  const width=row%2?.5:.78;b('stone',x,2.45+row*.46,front-.035,width,.4,.24);
- }
- for(const h of [2.22,5.38,9.45]){
-  b('stone',4,h,front-.02,32.3,.15,.34);
-  b('weatherboard',4,h+.11,front-.06,32.15,.06,.2);
- }
- // Gutters have a dark trough, metal rim, brackets and connected downpipes.
- for(const z of [-780.49,-809.51]){
-  b('iron',4,9.78,z,35.05,.15,.18);b('rubber',4,9.86,z,34.8,.025,.1);
-  for(let x=-12;x<21;x+=2.8)b('iron',x,9.68,z-.04,.05,.2,.22);
- }
- for(const x of [-11.5,19.5]){
-  beam('iron',[x,9.78,-780.49],[x,9.32,front+.08],.11);
-  pipe(x,front+.08,9.32,.42,x<4?-1:1);
- }
- // Two chimney stacks with stepped flashing and open, dark pots.
- for(const x of [-6.4,14.2]){
-  b('iron',x,12.19,-795,1.55,.12,2.05);
-  b('masonry',x,12.82,-795,1.12,1.55,1.5);
-  for(let n=0;n<4;n++)b('stone',x,12.18+n*.35,-794.23,1.17,.055,.04);
-  b('stone',x,13.66,-795,1.4,.16,1.8);
-  for(const dz of [-.43,.43]){p(cylinder,'rust',x,13.95,-795+dz,.19,.48,.19);p(cylinder,'rubber',x,14.196,-795+dz,.13,.012,.13);}
- }
- // Modest front-door pediment; its brackets attach above head clearance.
- for(const side of [-1,1]){
-  beam('weatherboard',[4+side*2.35,3.74,-781.35],[4,4.45,-781.35],.14,.32);
-  beam('iron',[4+side*2.1,3.18,front],[4+side*2.1,3.65,-781.27],.075);
- }
- for(const x of [1.8,6.2]){
-  b('iron',x,2.55,front+.12,.21,.47,.13);b('windowLamp',x,2.55,front+.2,.13,.29,.06);
-  for(const side of [-1,1])b('iron',x+side*.075,2.55,front+.24,.025,.35,.025);
-  b('iron',x,2.8,front+.21,.25,.06,.21);
- }
+ // The clubhouse elevations, roof and chimneys live in back-nine-clubhouse.js.
  // Garage roller mechanism stays above/alongside the existing opening.
  const shaft=new THREE.CylinderGeometry(.14,.14,11.4,12);shaft.rotateZ(Math.PI/2);p(shaft,'iron',-23,5.04,-800);shaft.dispose();
  // Garage roller mechanism, safety bollards and concrete threshold curb frame the open bay.
@@ -98,7 +40,8 @@ export function buildBackNineArchitecture({THREE,box,put,cylinder,COURSE}){
  }
  for(const z of [-802,-807,-812]){
   b('weatherboard',-23,4.7,z,11,.2,.18);
-  b('iron',-23,4.58,z,1.8,.11,.32);b('lamp',-23,4.51,z,1.55,.035,.18);
+  // Twin fluorescent battens in a pressed-steel tray. The rear one is failing.
+  b('iron',-23,4.58,z,2.7,.09,.36);for(const side of [-1,1]){b('iron',-23+side*1.33,4.53,z,.05,.1,.34);b(z===-812?'garageTube':'lamp',-23,4.515,z+side*.085,2.5,.045,.05);}
   for(const side of [-1,1])beam('weatherboard',[-23+side*5.3,3.85,z],[-23+side*4.45,4.7,z],.12);
  }
  // The side-wall service panel leaves the existing back-wall staff record
@@ -176,7 +119,8 @@ export function buildBackNineArchitecture({THREE,box,put,cylinder,COURSE}){
   // Stay strictly inside each immovable maintenance store's 5.0 x 6.4 footprint.
   b('masonry',o.x,.08,-o.y,4.96,.16,6.36);
   b('stone',o.x,.17,-o.y,4.98,.04,6.38);
-  b('roof',o.x,2.82,-o.y,4.98,.06,6.38);
+  // A rusted sheet lid with a real overhang caps each grounds store.
+  b('corrugated',o.x,2.86,-o.y,5.5,.07,6.9);b('iron',o.x,2.8,-o.y,5.3,.05,6.7);
   for(const side of [-1,1]){
    b('paint',o.x+side*2.47,2.755,-o.y,.04,.075,6.34);
    b('paint',o.x,2.755,-o.y+side*3.17,4.94,.075,.04);
@@ -194,5 +138,5 @@ export function buildBackNineArchitecture({THREE,box,put,cylinder,COURSE}){
   for(const side of [-1,1])b('paint',m.x,1.87,-m.y+side*.71,2.12,.045,.04);
   b('faultLamp0',m.x+.48,1.56,-m.y-.56,.26,.035,.018);
  }
- return {pieces,clubhouseWindows:18,chimneys:2,garageFittings:true,wiredShelters:COURSE.checkpoints.length,shelterBoards,shelterRafters};
+ return {pieces,garageFittings:true,wiredShelters:COURSE.checkpoints.length,shelterBoards,shelterRafters};
 }

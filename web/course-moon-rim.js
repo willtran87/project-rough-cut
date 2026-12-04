@@ -19,7 +19,7 @@ export function createCourseMoonRim(moon,{strength=4.4}={}){
   let slot=SLOTS.get(material);
   if(slot){slot.direction=direction;slot.color=color;material.needsUpdate=true;materials.add(material);return;}
   slot={direction,color};SLOTS.set(material,slot);
-  const compile=material.onBeforeCompile,key=material.customProgramCacheKey(),rimScale=material.userData?.courseVergeTuft?'.18':'1.0';
+  const compile=material.onBeforeCompile,key=material.customProgramCacheKey(),rimScale=material.userData?.courseVergeTuft?'.45':'1.0';
   material.onBeforeCompile=function(shader,renderer){
    compile.call(this,shader,renderer);shader.uniforms.courseMoonRimDirection=slot.direction;shader.uniforms.courseMoonRimColor=slot.color;
    if(!shader.fragmentShader.includes('#include <lights_fragment_end>'))return;
@@ -29,11 +29,17 @@ export function createCourseMoonRim(moon,{strength=4.4}={}){
     float moonRimEdge=1.0-saturate(dot(geometryNormal,geometryViewDir));
     float moonRimLit=saturate(dot(geometryNormal,moonRimToward)*.75+.4);
     float moonRimBehind=saturate(dot(-geometryViewDir,moonRimToward)*.6+.55);
-    reflectedLight.directDiffuse+=courseMoonRimColor*(${rimScale})*(moonRimEdge*moonRimEdge*moonRimEdge)*moonRimLit*moonRimBehind*(diffuseColor.rgb*.75+.012);
+    // A squared falloff with a small unmultiplied floor: the cubed edge on dark
+    // foliage albedo stayed below one display step, so silhouettes never read.
+    reflectedLight.directDiffuse+=courseMoonRimColor*(${rimScale})*(moonRimEdge*moonRimEdge*(.4+.6*moonRimEdge))*moonRimLit*moonRimBehind*(diffuseColor.rgb*1.05+.026);
+    // Crowns, roof pitches and open turf also hold a little of the sky's light,
+    // scaled by their own colour so the dark stays dark and textured.
+    float moonRimTop=saturate(dot(geometryNormal,normalize(mat3(viewMatrix)*vec3(0.0,1.0,0.0))));
+    reflectedLight.directDiffuse+=courseMoonRimColor*(${rimScale})*(moonRimTop*moonRimTop*.2)*moonRimLit*diffuseColor.rgb;
    }
    #include <lights_fragment_end>`);
   };
-  material.customProgramCacheKey=()=>key+'-course-moon-rim-v2-'+rimScale;material.needsUpdate=true;materials.add(material);
+  material.customProgramCacheKey=()=>key+'-course-moon-rim-v4-'+rimScale;material.needsUpdate=true;materials.add(material);
  }
  function update(){color.value.copy(moon.color).multiplyScalar(moon.intensity*strength);}
  update();

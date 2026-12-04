@@ -1,27 +1,27 @@
 import {createEngineMotion,advanceEngineMotion} from './final-cut-engine-motion.js';
-import {clamp,wrap,distance,LANES,SECTORS,WALLS,BREAKABLES,PUMP,BELL,NOTE,TELEMETRY_STAKES,PAVILION_OVERRIDE,DISPATCH_FILE,DISPATCH_KEEP,BALL_BASKETS,SWALE,CHECKPOINTS,RIG,MOVEMENT,inside,isCut,move,lineClear,concealed,refuge,laneFor,rigContact,inPotBunker} from './final-cut-course.js';
+import {clamp,wrap,distance,LANES,SECTORS,WALLS,BREAKABLES,BREAKERS,PUMP,BELL,NOTE,TELEMETRY_STAKES,PAVILION_OVERRIDE,DISPATCH_FILE,DISPATCH_KEEP,BALL_BASKETS,SWALE,CHECKPOINTS,RIG,MOVEMENT,inside,isCut,move,lineClear,concealed,refuge,laneFor,rigContact,inPotBunker} from './final-cut-course.js';
 import {restoreCrossings,advanceCrossings,crossingState} from './final-cut-crossings.js';
 import {movementStartScale} from './movement-response.js';
 import {capturePresentation} from './final-cut-defeat.js';
-import {RIG_WHEELS,sweptRigHit,rigWallHit} from './final-cut-rig.js?v=20261201-review';
+import {RIG_WHEELS,sweptRigHit,rigWallHit} from './final-cut-rig.js?v=20261204-transitions';
 import {planHeadland,advanceHeadland} from './final-cut-headland.js';
 import {cuttingMotion} from './final-cut-drive.js';
-import {FIELD_EDGE_X,AMBUSH,planAmbush,ambushPath,advanceAmbushTravel,ambushMotion,attackWarning,ambushTell,findHydrantTarget,rememberNoise,heardPlayer,wetFooting,seesPlayer,observedPlayer} from './final-cut-ambush.js?v=20261201-review';
+import {FIELD_EDGE_X,AMBUSH,planAmbush,ambushPath,advanceAmbushTravel,ambushMotion,attackWarning,ambushTell,findHydrantTarget,rememberNoise,heardPlayer,wetFooting,seesPlayer,observedPlayer} from './final-cut-ambush.js?v=20261204-transitions';
 import {createDrama,dramaSnapshot,queueJoeLine,advanceDrama} from './final-cut-drama.js';
 import {createSchedule,scheduleSnapshot,nextScheduledStrip,consumeScheduledStrip,cutPlan} from './final-cut-schedule.js';
 import {normalizeStationReceipt} from './night-order-receipt.js';
 import {createAnnouncement,announcementSnapshot,advanceAnnouncement,championshipBoard} from './final-cut-announcement.js';
 import {createUnease,uneaseSnapshot,advanceUnease} from './final-cut-unease.js';
-import {BALL_CAPACITY,restoreBallState,ballSnapshot,ballAction,advanceBalls,freshAim} from './final-cut-balls.js?v=20261201-review';
+import {BALL_CAPACITY,restoreBallState,ballSnapshot,ballAction,advanceBalls,freshAim} from './final-cut-balls.js?v=20261204-transitions';
 import {mow,restoreCutAreas} from './final-cut-mowing.js';
-import {recordPlantTravel} from './final-cut-plant-contact.js?v=20261129-nowalls1';
+import {recordPlantTravel} from './final-cut-plant-contact.js?v=20261204-transitions';
 import {advanceWheelTravel,advanceWheelFilm} from './final-cut-wheel-travel.js';
 import {evidenceFields,restoreFacts,runFacts} from './final-cut-outcome.js';
 import {createArrival,arrivalSpawn,advanceArrival,arrivalSnapshot,upgradeArrivalMotion,openingSequenceActive} from './final-cut-arrival.js';
 import {OVERLOOK_ACCESS,OPENING_RIG,groundHeight} from './final-cut-arrival-layout.js';
 import {BASINS,FAIRWAY_HYDRANTS,BASIN_TIMING,BREAKER} from './final-cut-basin-layout.js';
 import {createBasins,basinSnapshot,stageOf,swaleArmed,ruptureHydrant,advanceValveCrank,advanceBasins,basinUnder,valveActions,createBlackout,throwBreaker,breakerReady,blackedOut} from './final-cut-basins.js';
-import {ROAD_EXIT,EXIT_END,upgradeEndingMotion,createEnding,advanceEnding,restoreEnding,endingSnapshot,wreckFromSave,collapsePose} from './final-cut-ending.js';
+import {FINISH_HITS,finisherActive,finisherPending,ROAD_EXIT,EXIT_END,upgradeEndingMotion,createEnding,advanceEnding,restoreEnding,endingSnapshot,wreckFromSave,collapsePose} from './final-cut-ending.js';
 export {MOVEMENT} from './final-cut-course.js';
 import {difficultyOf,shiftModeOf,tuning} from './final-cut-difficulty.js';
 
@@ -60,6 +60,15 @@ function event(r,type,data={}){r.events.push({type,time:r.time,...data});if(r.ev
 function say(r,text,t=4,descriptive=false){r.message=text;r.messageTime=t;r.messageDescriptive=descriptive?text:'';}
 function phase(r,name){if(name==='disengage'&&r.rig.phase==='pass'&&r.rig.evidence==='observed player')queueJoeLine(r,'missed');r.rig.phase=name;r.rig.age=0;event(r,'phase',{phase:name});}
 
+// Until Joe is down the usual ball rules still apply: carry three, recover
+// landed balls from the ground, refill at a shelter basket.
+function finisherBallAction(r,view){
+ if(!finisherPending(r)||r.ballAim.active)return null;
+ return (r.ballCount<BALL_CAPACITY?BALL_BASKETS:[]).find(a=>{
+  const d=distance(r.player,a),angle=wrap(Math.atan2(a.x-r.player.x,a.y-r.player.y)-view);
+  return d<=2.3&&(d<.5||Math.abs(angle)<1.05)&&lineClear(r.player,a);
+ })||ballAction(r);
+}
 export function nearbyAction(r){
  const view=r.player.yaw+r.player.rearAngle;
  if(r.won){
@@ -71,11 +80,12 @@ export function nearbyAction(r){
   return [canOverride&&PAVILION_OVERRIDE,canDispatch&&DISPATCH_FILE,canDispatch&&DISPATCH_KEEP].filter(Boolean).find(a=>{
    const d=distance(r.player,a),angle=wrap(Math.atan2(a.x-r.player.x,a.y-r.player.y)-view);
    return d<=2.4&&(d<.6||Math.abs(angle)<1.1);
-  })||null;
+  })||finisherBallAction(r,view);
  }
  if(r.mode!=='playing'||r.ballAim.active)return null;
  const stakes=r.arrival.open?TELEMETRY_STAKES.filter(s=>(r.telemetryCooldown?.[s.lane]||0)<=r.time):[];
- return [!r.arrival.requested&&groundHeight(r.player)>=3.6&&OVERLOOK_ACCESS,!r.pump&&PUMP,!r.loadLimit&&NOTE,BELL,...(r.arrival.open?valveActions(r):[]),r.arrival.open&&breakerReady(r)&&BREAKER,...stakes,...(r.ballCount<BALL_CAPACITY?BALL_BASKETS:[])].filter(Boolean).find(a=>{
+ const breakers=r.arrival.open&&breakerReady(r)?BREAKERS:[];
+ return [!r.arrival.requested&&groundHeight(r.player)>=3.6&&OVERLOOK_ACCESS,!r.pump&&PUMP,!r.loadLimit&&NOTE,BELL,...(r.arrival.open?valveActions(r):[]),...breakers,...stakes,...(r.ballCount<BALL_CAPACITY?BALL_BASKETS:[])].filter(Boolean).find(a=>{
   const d=distance(r.player,a),angle=wrap(Math.atan2(a.x-r.player.x,a.y-r.player.y)-view);
   return d<=2.3&&(d<.5||Math.abs(angle)<1.05)&&lineClear(r.player,a);
  })||ballAction(r);
@@ -110,11 +120,11 @@ function interact(r){
   r.dialogue='Joe: “Keep your copies, then. See you at stand-up.”';r.dialogueTime=4;
   say(r,'Records sealed in your coat. Follow the road sign to leave.',5);return;
  }
- if(a.id.startsWith('balls-')){r.ballCount=BALL_CAPACITY;r.saveSerial++;say(r,'Three practice balls. Hold Chip to aim; hit hydrants, the bell, or Joe’s cab.',4);event(r,'ball-refill',{id:a.id});return;}
+ if(a.id.startsWith('balls-')){r.ballCount=BALL_CAPACITY;r.saveSerial++;say(r,'Three practice balls. Hold Chip to aim; hit hydrants, the bell, stakes, breakers, or Joe’s cab.',4);event(r,'ball-refill',{id:a.id});return;}
  if(a.id==='recover-ball'){r.balls=r.balls.filter(b=>b.id!==a.ballId);r.ballCount++;r.saveSerial++;say(r,'Golf ball recovered.',2);event(r,'ball-recovered');return;}
  if(a.id==='course-access'){r.arrival.requested=true;r.saveSerial++;event(r,'course-access-request',{x:a.x,y:a.y});say(r,'Out in the dark across the 18th, an engine turns over…',4);return;}
  if(a.id.startsWith('valve-'))return;
- if(a.id==='breaker'){throwBreaker(r);event(r,'blackout');queueJoeLine(r,'blackout');say(r,'Every floodlight drops. He heard the breaker. Move while it is dark.',5);return;}
+ if(a.id==='breaker'||a.id==='breaker-north'){throwBreaker(r,a);event(r,'blackout',{id:a.id,x:a.x,y:a.y});queueJoeLine(r,'blackout');say(r,'Every floodlight drops! He heard the breaker — relocate while the stadium is dark.',5);return;}
  if(a.id==='road'){r.completed=true;r.mode='complete';r.saveSerial++;event(r,'complete');return;}
  if(a.id==='pump'){
   r.pump=true;r.checkpoint=Math.max(r.checkpoint,1);r.saveSerial++;event(r,'pump');
@@ -181,7 +191,7 @@ function select(r){
    say(r,`Joe locked onto the ${lockedHydrant.shortName}! Slide clear or duck into the adjacent sand bunker!`,4.5);
   }
   j.direction=j.attack.axis==='y'?Math.sign(j.attack.to.y-j.attack.from.y):Math.sign(j.attack.to.x-j.attack.from.x);
-  if(j.attack.reedStalk){j.stalkStageMask=(j.stalkStageMask||0)|(1<<r.stage);j.reedStalk=true;}
+  if(j.attack.reedStalk){j.stalkStageMask=(j.stalkStageMask||0)|(1<<r.stage);j.lastStalkAt=r.time;j.reedStalk=true;}
   else j.reedStalk=false;
   j.path=ambushPath(j,j.attack);j.turnPlan=null;j.arenaTurn=null;j.travel=null;j.travelSpeed=0;
   phase(r,'turn');return;
@@ -222,7 +232,9 @@ function smashBreakables(r){
   if(rigWallHit(j,singleWall)){
    r.broken.push(b.id);r.breakTimes[b.id]=r.time;
    event(r,'break-prop',{id:b.id,kind:b.kind,cover:!!b.cover,x:b.x,y:b.y});
-   if(b.cover&&distance(r.player,b)<16&&!openingSequenceActive(r)){
+   if(openingSequenceActive(r)&&b.id==='hospitality-table'){
+    say(r,'Timber splinters under his reels — wooden furniture shatters, only stone holds!',3.4,true);
+   }else if(b.cover&&distance(r.player,b)<16&&!openingSequenceActive(r)){
     say(r,`CRASH! Joe plows straight through the ${b.name||'wooden cover'} — only stone stops him!`,4);
    }
   }
@@ -344,6 +356,16 @@ function updateRig(r,dt){
    r.saveSerial++;phase(r,'bogged');r.mode='aftermath';event(r,'victory');queueJoeLine(r,'bogging');
    say(r,'The flooded swale swallows the tractor! You did it.',5);return;
   }
+  // Phase 3 Mid-Fairway Brake-Check: if Joe thunders close past you in the open fairway, he slams the brakes and reverses!
+  if(!motion.done&&!r.won&&r.stage>=2&&!j.reversedThisPass&&!j.trapApproach&&Math.abs(j.x)<19.5&&!refuge(r.player)&&!inPotBunker(r.player)){
+   const pdx=r.player.x-j.x,pdy=r.player.y-j.y,sn=Math.sin(j.yaw),cs=Math.cos(j.yaw);
+   const fwd=pdx*sn+pdy*cs,lat=pdx*cs-pdy*sn;
+   if(fwd<-2.4&&fwd>-8.5&&Math.abs(lat)<2.6){
+    j.reversedThisPass=true;phase(r,'reverse-warn');
+    event(r,'reverse-alarm',{x:j.x,y:j.y,midFairway:true});
+    say(r,'Brake check! Backup alarm in the fairway — get off his track!',2.5);return;
+   }
+  }
   if(motion.done){
    if(!j.attack)j.x=openingApron?-FIELD_EDGE_X:j.direction*RIG.headland;
    r.saveSerial++;
@@ -439,7 +461,28 @@ function stepFixed(r,i,dt){
   }
  }
  if(contact&&!WALLS.some(w=>inside(p,w,.05))&&lineClear(p,r.rig))capture(r,contact);
- if(r.won){const spin=collapsePose(r.ending.age).wheelSpin;advanceEnding(r,dt);if(r.ending.secured&&r.ending.joe.phase==='fence'&&!r.ending.spoke){r.ending.spoke=true;queueJoeLine(r,'fence');}const churn=collapsePose(r.ending.age).wheelSpin-spin;advanceWheelFilm(r,RIG_WHEELS.map(w=>churn*w.radius),dt);}
+ if(r.won){
+  const spin=collapsePose(r.ending.age).wheelSpin;advanceEnding(r,dt);
+  const e=r.ending;e.announced??=e.hits;
+  if(e.hits>e.announced){
+   e.announced=e.hits;queueJoeLine(r,'struck-'+e.hits);
+   if(e.hits>=FINISH_HITS)say(r,'Third ball, square in the chest. Joe folds onto the grass and the road gate unlatches.',6);
+   else say(r,`Direct hit! ${FINISH_HITS-e.hits} more to finish him.`,3.5);
+  }
+  if(finisherActive(r)){
+   // He never moves or attacks: he just stands there and manages the player.
+   if(!e.taunt.started){e.taunt.started=true;say(r,'Joe is out of the machine and still talking. Hold Chip to aim and hit him with three golf balls.',6);}
+   e.taunt.timer-=dt;
+   if(e.taunt.timer<=0&&!r.drama.active&&!r.drama.pending){queueJoeLine(r,'taunt-'+(e.taunt.index%TAUNT_LINES+1));e.taunt.index++;e.taunt.timer=5.5;}
+  }
+  if(e.secured&&!e.spoke){
+   e.spoke=true;
+   if(r.broadcastOverride)say(r,'Behind you, Joe’s own safety violations blaze across the 18th scoreboard, above the grass where he fell.',5.5);
+   else if(r.recordChoice==='filed')say(r,'Nobody behind the gate is left to stop the insurer lockbox being opened.',4.5);
+   else if(r.recordChoice==='kept')say(r,'You button the originals into your coat. Nobody behind the gate is watching.',4.5);
+  }
+  const churn=collapsePose(r.ending.age).wheelSpin-spin;advanceWheelFilm(r,RIG_WHEELS.map(w=>churn*w.radius),dt);
+ }
  advanceEngineMotion(r,dt);
  advanceDrama(r,dt);
  const hasAction=!!nearbyAction(r);
@@ -454,15 +497,22 @@ export function step(r,input={},dt=1/60){
  for(let k=0;k<n&&['playing','aftermath'].includes(r.mode);k++)stepFixed(r,{...input,motionScale,lookX:(input.lookX||0)/n,lookY:(input.lookY||0)/n,use:k===0&&input.use,useHeld:input.useHeld??input.use,chipStart:k===0&&input.chipStart,chipRelease:k===n-1&&input.chipRelease},delta);
 }
 
+const TAUNT_LINES=10;
 export function objective(r){
  if(r.won){
+  if(finisherPending(r)){
+   if(r.ending.age<EXIT_END)return 'The tractor is sinking. Keep back while Joe is climbing out of the cab.';
+   if(!finisherActive(r))return 'Joe is on foot. He is walking to the road gate, so get your golf balls ready.';
+   if(!r.ballCount&&r.balls.every(b=>b.landed))return `Finish Joe at the road gate. Recover a golf ball from the ground or refill at a shelter basket. Hits: ${r.ending.hits} of ${FINISH_HITS}.`;
+   return `Finish Joe at the road gate. Hold Chip to aim and hit him with golf balls. Hits: ${r.ending.hits} of ${FINISH_HITS}.`;
+  }
   const hasRecords=!!(r.loadLimit||r.groundskeeper||r.crewLogs||r.legacyCrew||r.priorEvidence);
-  if(r.ending.secured)return hasRecords&&!r.recordChoice?'You are safe on the public side. Lock your records in the insurer box (left), seal them in your coat (right), or walk to the road sign.':'You are safe. Follow the road sign to leave, or look back.';
+  if(r.ending.secured)return hasRecords&&!r.recordChoice?'You are safe on the public side. Lock your records in the insurer box on the left, seal them in your coat on the right, or follow the road sign.':'You are safe. Follow the road sign to leave, or look back.';
   const canOverride=hasRecords&&!r.broadcastOverride&&(r.loadLimit||r.groundskeeper)&&(r.priorEvidence>0||r.crewLogs>0||r.legacyCrew);
-  return canOverride?'Reach the public road — or key the scoreboard override beside the exit gate first.':'Reach the public road';
+  return canOverride?'Reach the public road. You can key the scoreboard override beside the exit gate first.':'Reach the public road.';
  }
  if(!r.arrival.reached)return 'Follow the service walk up to the protected overlook.';
- if(!r.arrival.requested)return r.player.y>6.5?'Return up the ramp to the overlook and use the ROUND post (amber lamp) to start the final round.':'When ready, use the ROUND post (amber lamp) on the overlook to start the final round.';
+ if(!r.arrival.requested)return r.player.y>6.5?'Return up the ramp to the overlook. Use the amber ROUND post to start the final round.':'Start the final round when ready. Use the amber ROUND post on the overlook.';
  if(!r.arrival.open)return 'Stay behind the rail. It opens after the first pass clears the walk.';
  if(!r.pump)return 'Cross behind the mower. Reach the pump shelter and prime the pump.';
  return hydrantObjective(r);
@@ -470,23 +520,25 @@ export function objective(r){
 
 function hydrantObjective(r){
  const j=r.rig;
- if(j.phase==='mired')return r.stage>=2?'Second wing sheared! Nursery Swale is flooded — get to the west bank by the 18th green!':'Left wing sheared off! Relocate toward the North Hydrant while he wrenches free.';
- if(j.trapApproach&&['turn','align','announce','pass'].includes(j.phase))return 'His final pass crosses the flooded Nursery Swale! Stay clear on the west bank.';
+ if(j.phase==='mired')return r.stage>=2?'The Nursery Swale is flooded. Get to its west bank by the 18th green while Joe wrenches free.':'The left wing is gone. Move toward the North Hydrant while Joe wrenches free.';
+ if(j.trapApproach&&['turn','align','announce','pass'].includes(j.phase))return 'Stay on the west bank of the Nursery Swale. Joe’s final pass crosses the flooded ground.';
  if(r.stage===0){
-  if(j.attack?.hydrant)return 'He locked onto the hydrant! Slide clear or duck into the sand bunker!';
-  return 'Bait Joe into smashing a glowing cyan Fairway Hydrant (stand in line, tap Use to clang it, or chip a ball). Wings broken: 0 of 2.';
+  return 'Bait Joe into smashing a glowing Fairway Hydrant. Stand in line with it, tap Use to clang it, or chip a ball at it. Wings broken: 0 of 2.';
  }
  if(r.stage===1){
   const left=FAIRWAY_HYDRANTS.find(h=>r.basins[h.id]?.state!=='spent');
-  if(j.attack?.hydrant)return `He locked onto the ${left?.shortName||'hydrant'}! Dodge to his broken left side or duck into sand!`;
-  return `Left wing gone — Swale at 50%! Bait his remaining right wing into the ${left?.shortName||'remaining hydrant'}. Wings broken: 1 of 2.`;
+  return `Bait Joe’s right wing into the ${left?.shortName||'remaining hydrant'}. Dodge to his broken left side when he charges. Wings broken: 1 of 2.`;
  }
- return 'Both wings gone — Nursery Swale is FLOODED! Stand on its west bank or ring the Grounds Bell to sink his tractor.';
+ return 'Sink the tractor in the flooded Nursery Swale. Stand on its west bank or ring the Grounds Bell.';
 }
 
 export function threat(r){
  const j=r.rig,relative=j.x-r.player.x,side=relative<0?'left':'right';
- if(r.won)return j.phase==='bogged'?'THE TRACTOR IS SINKING':'THE ENGINE HAS DIED';
+ if(r.won){
+  if(finisherActive(r))return `JOE IS ON FOOT · STANDING AT THE ROAD GATE · HITS ${r.ending.hits}/${FINISH_HITS}`;
+  if(!finisherPending(r))return 'JOE IS DOWN · THE ROAD GATE IS OPEN';
+  return j.phase==='bogged'?'THE TRACTOR IS SINKING':'THE ENGINE HAS DIED · JOE IS CLIMBING OUT';
+ }
  if(j.phase==='mired')return r.stage>=2?'SECOND WING SHEARED · SWALE FLOODED':'WING SHEARED · GEYSER ERUPTING';
  if(j.phase==='reverse-warn'||j.phase==='reverse')return 'BACKUP ALARM · REVERSING BEHIND TRACTOR';
  if(blackedOut(r)&&!['announce','pass'].includes(j.phase))return 'FLOODLIGHTS DOWN · HE SEES ONLY WHAT IS CLOSE';
@@ -494,8 +546,8 @@ export function threat(r){
  if(j.attack?.hydrant&&['announce','pass'].includes(j.phase))return `${j.phase==='announce'?'LOCKED ON HYDRANT':'CHARGING HYDRANT'} · DODGE CLEAR (${side.toUpperCase()})`;
  if(j.trapApproach&&['announce','pass'].includes(j.phase))return `${j.phase==='announce'?'LOCKED ON':'CHARGING'} · FLOODED SWALE · ${side.toUpperCase()}`;
  if(j.attack&&j.phase==='pass')return `${r.stage>=2?'TRACTOR CHARGE':r.stage===1?'ONE-WING CHARGE':'MOWING SWEEP'} FROM ${j.attack.entry.toUpperCase()}`;
- if(j.phase==='stalk')return 'HEADLAMPS OFF IN REEDS · LISTEN OR CHIP A BALL TO FLUSH HIM';
- if(j.reedStalk&&['turn','align'].includes(j.phase))return 'JOE VANISHED INTO THE REEDS · WATCH AND LISTEN';
+ if(j.phase==='stalk')return r.player.focus&&j.attack?.entry?`ENGINE IDLING BEHIND ${j.attack.entry.toUpperCase()} REEDS · CHIP BALL OR SLIDE CLEAR`:'HEADLAMPS OFF IN REEDS · HOLD LISTEN OR CHIP A BALL TO FLUSH HIM';
+ if(j.reedStalk&&['turn','align'].includes(j.phase))return r.player.focus&&j.attack?.entry?`PROWLING TOWARD ${j.attack.entry.toUpperCase()} REED BANK · WATCH THAT GAP`:'JOE VANISHED INTO THE REEDS · WATCH AND LISTEN';
  if(j.clearanceWarning)return j.speed?'CUTTERS INACTIVE · JOE IS BACKING CLEAR':'CUTTERS INACTIVE · JOE IS HOLDING THE RIG';
  if(j.phase==='disengage')return j.wingsBroken>=2?'TRACTOR BRAKING':'WINGS LIFTING · SAFE WAKE';
  if(j.phase==='align')return 'LINING UP ON APRON · WATCH HIS HEADLIGHTS';
@@ -506,8 +558,8 @@ export function threat(r){
 }
 
 export function threatEssential(r){
- const j=r.rig;if(r.won)return false;
+ const j=r.rig;if(r.won)return finisherActive(r);
  return j.phase==='waiting'||j.phase==='align'||j.phase==='announce'||j.phase==='stalk'||j.phase==='mired'||j.phase==='reverse-warn'||j.phase==='reverse'||blackedOut(r)||!!j.clearanceWarning||!!ambushTell(r)||!!j.reedStalk||!!j.attack?.hydrant||(!!j.trapApproach&&['announce','pass'].includes(j.phase));
 }
 
-export function diagnostics(r){return {mode:'final_cut_'+r.mode,coordinates:'metres; x east, y towards road; yaw 0 north',seconds:+r.time.toFixed(2),engine:{...r.engine},player:{...r.player,inBunker:inPotBunker(r.player)?.id||null},arrival:{...r.arrival,joe:{...r.arrival.joe}},rig:{...r.rig,travel:r.rig.travel?{time:r.rig.travel.time,distance:r.rig.travel.distance,duration:r.rig.travel.route.duration,length:r.rig.travel.route.length}:null,arenaTurn:r.rig.arenaTurn?{time:r.rig.arenaTurn.time,duration:r.rig.arenaTurn.duration,length:r.rig.arenaTurn.length}:null,turnPlan:r.rig.turnPlan?{segment:r.rig.turnPlan.index,segments:r.rig.turnPlan.segments.length,at:r.rig.turnPlan.at,speed:r.rig.turnPlan.speed,shift:r.rig.turnPlan.shift}:null,path:r.rig.path.map(p=>({...p}))},ambush:{tell:ambushTell(r),noise:heardPlayer(r),wetFooting:wetFooting(r)},objective:objective(r),action:nearbyAction(r),shelter:refuge(r.player)?.name||null,cut:[...r.cut],cutAreas:r.cutAreas,broken:r.broken,opening:r.opening,crossings:crossingState(r),openingSeen:r.openingSeen,pump:r.pump,water:r.water,stage:r.stage,valveCranking:null,basins:Object.fromEntries(BASINS.map(b=>[b.id,{...r.basins[b.id]}])),blackout:{...r.blackout,active:blackedOut(r)},won:r.won,completed:r.completed,broadcastOverride:!!r.broadcastOverride,shiftMode:r.shiftMode||'standard',ending:r.ending,checkpoint:r.checkpoint,route:r.route,cutPlan:{...cutPlan(r),...r.schedule},...evidenceFields(r),priorEvidence:r.priorEvidence,runFacts:runFacts(r),balls:r.ballCount,ballAim:{active:r.ballAim.active,power:r.ballAim.power,target:r.ballAim.plan?.target,blocked:r.ballAim.plan?.blocked,bellHit:!!r.ballAim.plan?.bellHit,hydrantHit:r.ballAim.plan?.hydrantHit||null,cabAim:!!r.ballAim.plan?.cabAim,ricochet:!!r.ballAim.plan?.ricochet,rolled:!!r.ballAim.plan?.rolled,reason:r.ballAim.plan?.reason},worldBalls:r.balls.map(b=>({id:b.id,x:b.x,y:b.y,z:b.z,age:b.age,landed:b.landed})),failure:r.failure,stationReceipt:r.stationReceipt,announcement:{...r.announcement,board:championshipBoard(r)},unease:{...r.unease},drama:{phase:r.drama.phase,pressure:r.drama.pressure,heard:r.drama.heard,active:r.drama.active,pending:r.drama.pending},stats:r.stats};}
+export function diagnostics(r){return {mode:'final_cut_'+r.mode,coordinates:'metres; x east, y towards road; yaw 0 north',seconds:+r.time.toFixed(2),engine:{...r.engine},player:{...r.player,inBunker:inPotBunker(r.player)?.id||null},arrival:{...r.arrival,joe:{...r.arrival.joe}},rig:{...r.rig,travel:r.rig.travel?{time:r.rig.travel.time,distance:r.rig.travel.distance,duration:r.rig.travel.route.duration,length:r.rig.travel.route.length}:null,arenaTurn:r.rig.arenaTurn?{time:r.rig.arenaTurn.time,duration:r.rig.arenaTurn.duration,length:r.rig.arenaTurn.length}:null,turnPlan:r.rig.turnPlan?{segment:r.rig.turnPlan.index,segments:r.rig.turnPlan.segments.length,at:r.rig.turnPlan.at,speed:r.rig.turnPlan.speed,shift:r.rig.turnPlan.shift}:null,path:r.rig.path.map(p=>({...p}))},ambush:{tell:ambushTell(r),noise:heardPlayer(r),wetFooting:wetFooting(r)},objective:objective(r),action:nearbyAction(r),shelter:refuge(r.player)?.name||null,cut:[...r.cut],cutAreas:r.cutAreas,broken:r.broken,opening:r.opening,crossings:crossingState(r),openingSeen:r.openingSeen,pump:r.pump,water:r.water,stage:r.stage,valveCranking:null,basins:Object.fromEntries(BASINS.map(b=>[b.id,{...r.basins[b.id]}])),blackout:{...r.blackout,active:blackedOut(r)},won:r.won,completed:r.completed,broadcastOverride:!!r.broadcastOverride,shiftMode:r.shiftMode||'standard',ending:r.ending,checkpoint:r.checkpoint,route:r.route,cutPlan:{...cutPlan(r),...r.schedule},...evidenceFields(r),priorEvidence:r.priorEvidence,runFacts:runFacts(r),balls:r.ballCount,ballAim:{active:r.ballAim.active,power:r.ballAim.power,target:r.ballAim.plan?.target,blocked:r.ballAim.plan?.blocked,bellHit:!!r.ballAim.plan?.bellHit,hydrantHit:r.ballAim.plan?.hydrantHit||null,stakeHit:r.ballAim.plan?.stakeHit??null,breakerHit:r.ballAim.plan?.breakerHit||null,cabAim:!!r.ballAim.plan?.cabAim,ricochet:!!r.ballAim.plan?.ricochet,rolled:!!r.ballAim.plan?.rolled,reason:r.ballAim.plan?.reason},worldBalls:r.balls.map(b=>({id:b.id,x:b.x,y:b.y,z:b.z,age:b.age,landed:b.landed})),failure:r.failure,stationReceipt:r.stationReceipt,announcement:{...r.announcement,board:championshipBoard(r)},unease:{...r.unease},drama:{phase:r.drama.phase,pressure:r.drama.pressure,heard:r.drama.heard,active:r.drama.active,pending:r.drama.pending},stats:r.stats};}

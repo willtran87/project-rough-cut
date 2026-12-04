@@ -28,17 +28,17 @@ const bufferCache=new Map();
 function clipIndex(){
  // One small text file lists the clips that exist, so a line without a
  // recording never causes a failed request.
- return available??=fetch(new URL('index.txt',BASE)).then(response=>response.ok?response.text():'').then(text=>new Set(text.split(/\s+/).filter(Boolean))).catch(()=>new Set());
+ return available??=fetch(new URL('index.txt',BASE),{cache:'no-cache'}).then(response=>response.ok?response.text():'').then(text=>new Set(text.split(/\s+/).filter(Boolean))).catch(()=>new Set());
 }
 
 function whisperedIndex(){
  // Clips recorded as intimate whispered takes vs. synthesized intercom takes.
- return whisperedIds??=fetch(new URL('whispered.txt',BASE)).then(response=>response.ok?response.text():'').then(text=>new Set(text.split(/\s+/).filter(Boolean))).catch(()=>new Set());
+ return whisperedIds??=fetch(new URL('whispered.txt',BASE),{cache:'no-cache'}).then(response=>response.ok?response.text():'').then(text=>new Set(text.split(/\s+/).filter(Boolean))).catch(()=>new Set());
 }
 
 function fetchClipBuffer(id){
  if(bufferCache.has(id))return bufferCache.get(id);
- const pending=fetch(new URL(id+'.ogg',BASE)).then(r=>r.ok?r.arrayBuffer():null).catch(()=>null);
+ const pending=fetch(new URL(id+'.ogg',BASE),{cache:'no-cache'}).then(r=>r.ok?r.arrayBuffer():null).catch(()=>null);
  bufferCache.set(id,pending);
  return pending;
 }
@@ -64,6 +64,20 @@ function getSharedContext(){
  if(!Ctor)return null;
  try{sharedCtx=new Ctor();bindGestureUnlock();}catch{sharedCtx=null;}
  return sharedCtx;
+}
+
+// One loudness for Joe in every chapter, set by how he sounds on Night Order.
+// Position is carried by stereo pan and the occlusion filter; range only eases
+// him down to RANGE_FLOOR, so a far-off line is never quieter than that.
+export const JOE_VOICE_VOLUME=.9;
+const RANGE_FALLOFF=.012,RANGE_FLOOR=.85,PAN_LIMIT=.85;
+/** Gain and pan for a line heard `distance` metres away at stereo `pan`. */
+export function joeVoiceMix(meta={},{volume=JOE_VOICE_VOLUME,intercom=false}={}){
+ const distance=Math.max(0,Number(meta?.distance)||0);
+ return {
+  gain:clamp(volume*(intercom?.94:1.04)*Math.max(RANGE_FLOOR,1/(1+distance*RANGE_FALLOFF)),0,1.5),
+  pan:clamp(Number(meta?.pan)||0,-PAN_LIMIT,PAN_LIMIT),
+ };
 }
 
 function normalizeMeta(meta={}){
@@ -158,11 +172,11 @@ export function createJoeVoice({muted=()=>false,volume=.9,context=null,destinati
   if(!g)return;
   g.intercom=intercom;
   const t=g.ctx.currentTime||0;
-  const atten=1/(1+meta.distance*(intercom?.032:.045));
+  const mix=joeVoiceMix(meta,{volume,intercom});
   const hpHz=intercom?430:135;
   const peakDb=intercom?4.2:0;
   const targetHz=intercom?(meta.occluded?1250:2550):(meta.occluded?1450:4600);
-  const targetGain=clamp(volume*atten*(intercom?.94:1.04),0,1.5);
+  const targetGain=mix.gain;
   const delaySec=meta.cavern?.132:(intercom?.148:.112);
   const echoHz=meta.cavern?1200:(intercom?1650:1400);
   const fbGain=meta.cavern?.21:(intercom?.18:.13);
@@ -176,7 +190,7 @@ export function createJoeVoice({muted=()=>false,volume=.9,context=null,destinati
   setParam(g.hornPeak.gain,peakDb,.03);
   setParam(g.filter.frequency,targetHz,.04);
   setParam(g.gain.gain,targetGain,.03);
-  if(g.panner.pan)setParam(g.panner.pan,meta.pan,.03);
+  if(g.panner.pan)setParam(g.panner.pan,mix.pan,.03);
   setParam(g.delay.delayTime,delaySec,.03);
   setParam(g.echoFilter.frequency,echoHz,.04);
   setParam(g.feedback.gain,fbGain,.04);
@@ -220,14 +234,20 @@ export function createJoeVoice({muted=()=>false,volume=.9,context=null,destinati
   const flat=(Array.isArray(lines)?lines.flat(3):[lines]).map(spokenText).filter(Boolean);
   if(!flat.length)return 0;
   const index=await clipIndex();
-  let count=0;
-  await Promise.allSettled(flat.map(text=>{
+  const ids=[];
+  const seenIds=new Set();
+  for(const text of flat){
    const id=voiceClipId(text);
-   if(!index.has(id))return Promise.resolve();
-   count++;
-   return fetchClipBuffer(id);
-  }));
-  return count;
+   if(index.has(id)&&!seenIds.has(id)){seenIds.add(id);ids.push(id);}
+  }
+  const queueIds=[...ids];
+  const workers=Array.from({length:Math.min(4,queueIds.length)},async()=>{
+   while(queueIds.length&&!disposed){
+    await fetchClipBuffer(queueIds.shift());
+   }
+  });
+  await Promise.allSettled(workers);
+  return ids.length;
  }
 
  if(preloadLines&&typeof window!=='undefined'){
@@ -261,7 +281,7 @@ export function createJoeVoice({muted=()=>false,volume=.9,context=null,destinati
   if(mine!==token||muted()||!buffer)return false;
   const intercom=whispers.size>0&&!whispers.has(id);
   lastDelivery=intercom?'intercom':'whisper';
-  applySpatial(g,meta,intercom);
+  applySpatial(g,currentMeta,intercom);
   if(intercom&&isFirstInUtterance&&!meta.cavern)playIntercomKeyClick(g,.016);
   const src=ctx.createBufferSource();
   src.buffer=buffer;
@@ -281,9 +301,8 @@ export function createJoeVoice({muted=()=>false,volume=.9,context=null,destinati
 
  async function playHtmlAudio(id,meta,mine){
   if(typeof Audio!=='function'||mine!==token||muted())return false;
-  const atten=1/(1+meta.distance*.045);
   const clip=new Audio(new URL(id+'.ogg',BASE).href);
-  clip.volume=clamp(volume*atten*(meta.occluded?.72:1),0,1);
+  clip.volume=clamp(joeVoiceMix(meta,{volume}).gain,0,1);
   audio=clip;
   await new Promise(resolve=>{clip.onended=clip.onerror=resolve;clip.play().then(()=>{spoken++;},resolve);});
   if(audio===clip)audio=null;
@@ -317,7 +336,13 @@ export function createJoeVoice({muted=()=>false,volume=.9,context=null,destinati
    next(token);
   },
   updateSpatial(meta){
-   currentMeta=normalizeMeta({...currentMeta,...meta});
+   // Safe to call every frame: it only reschedules while a line is playing
+   // and the source has audibly moved.
+   if(!activeSource)return;
+   const next=normalizeMeta({...currentMeta,...meta});
+   const moved=Math.abs(next.pan-currentMeta.pan)>.02||Math.abs(next.distance-currentMeta.distance)>.5||next.occluded!==currentMeta.occluded||next.cavern!==currentMeta.cavern;
+   if(!moved)return;
+   currentMeta=next;
    if(graph)applySpatial(graph,currentMeta);
   },
   preload,

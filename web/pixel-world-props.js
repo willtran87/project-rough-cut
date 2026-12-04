@@ -3,8 +3,8 @@ import {createLanternGlassTexture} from './course-lantern-glass.js';
 import {createHedgeGrowth} from './course-hedge-growth.js';
 import {createHedgeSurface,hedgeSurfaceNormals} from './course-hedge-surface.js';
 import {createVegetationContact,VEGETATION_PADDING} from './course-vegetation-contact.js';
-import {drainageFootprints,clearDrainageFootprints} from './course-building-drainage.js?v=20261114-drainage-ground';
-import {createStoneCourses} from './course-stone-courses.js?v=20261114-stone-finish';
+import {drainageFootprints,clearDrainageFootprints} from './course-building-drainage.js?v=20261204-transitions';
+import {createStoneCourses} from './course-stone-courses.js?v=20261204-transitions';
 import {createStoneFinishTexture} from './course-stone-finish.js';
 import {tintCourseHabitatGeometry} from './course-habitat-palette.js';
 import {DRAIN_LAYOUT} from './drain-collision.js';
@@ -15,21 +15,22 @@ import * as THREE from './vendor/three/three.module.js';
 import * as Art from './pixel-art.js';
 import {createCraftedCourseSurfaces} from './course-crafted-surfaces.js';
 import {createAuditBellBody} from './course-audit-bell.js';
+import {buildCourseCart} from './course-cart-craft.js?v=20261204-transitions';
 import {createStationPaperFace,createStationInkGeometry} from './course-station-paper.js';
 import {bindTreeWind,TREE_WIND_PADDING} from './course-tree-wind.js';
 import {buildCourseFloodlight,detailFloodlightLens} from './course-floodlight-craft.js';
 import {createPondBankGeometry,pondBankSeed} from './course-pond-bank.js';
 import {buildPondRunoff,runoffLayout} from './course-pond-runoff.js';
 import {shapeVergeNormals,shadeVergeNormals} from './course-verge-material.js';
-import { createBuildings } from './pixel-buildings.js?v=20261114-landmark-light';
+import { createBuildings } from './pixel-buildings.js?v=20261204-transitions';
 import { createTrees } from './pixel-trees.js';
 import { createLandscape } from './pixel-landscape.js';
 import { createSolidOcclusion } from './solid-occlusion.js';
 import { createIndexArray, compactVisibleIndices } from './visible-indices.js';
-import { createLocalLightCulling } from './local-light-culling.js?v=20261112-stable-material-order';
+import { createLocalLightCulling } from './local-light-culling.js?v=20261204-transitions';
 import { frustumBoxMask, intersectsFrustumMask } from './frustum-box.js';
 import { yieldCpuPreparation } from './render-preparation.js';
-import { lanternFlickerGLSL } from './lantern-layout.js?v=20261113-symmetric-28';
+import { lanternFlickerGLSL } from './lantern-layout.js?v=20261204-transitions';
 
 // The original illustrations inform surfaces, colors and craftsmanship. Solid
 // gameplay objects have fixed geometry, never a camera-facing picture of a prop.
@@ -158,6 +159,21 @@ export function createPixelWorld(parent, { label, glow, economy=false,wind=null 
         const m=mesh(r,tuft,'leaf',i%3===0?0x7f9a82:0x93ad96,Math.sin(a)*rx*rad,sy*.78+.02,Math.cos(a)*rz*rad);
         m.rotation.y=a+random(seed+i)*.6;
       }
+      // Uneven crown: mounds of new growth the shears have not reached break the
+      // flat clipped top line. They sit on the crown, inside the footprint.
+      if(!economy){
+        const crownCount=Math.max(5,Math.min(12,Math.round((rx+rz)*2.4)));
+        for(let i=0;i<crownCount;i++){
+          const sx=.20+random(seed*41+i+2)*.26,sy=.08+random(seed*43+i+3)*.15,sz=.18+random(seed*47+i+4)*.22;
+          const a=(i+random(seed*31+i)*.8)/crownCount*Math.PI*2,rad=Math.min(.30+random(seed*37+i+1)*.52,1-(Math.max(sx,sz)+.06)/Math.min(rx,rz));
+          if(rad<.05)continue;
+          const clump=new THREE.IcosahedronGeometry(1,1),cp=clump.attributes.position;
+          for(let j=0;j<cp.count;j++){const n=1+.16*Math.sin(cp.getX(j)*7+cp.getZ(j)*5+seed+i);cp.setXYZ(j,cp.getX(j)*sx*n,cp.getY(j)*sy*n,cp.getZ(j)*sz*n);}
+          clump.computeVertexNormals();
+          const crownY=rad<=.6?2.08-rad/.6*.02:2.06-(rad-.6)/.28*.18;
+          mesh(r,clump,'leaf',i%3?0xa3baa4:0x93ad96,Math.sin(a)*rx*rad,crownY+sy*.3,Math.cos(a)*rz*rad).rotation.y=a;
+        }
+      }
       r.userData.hedgeGrowth={shoots:growth.shoots,leaves:growth.leaves};
     }
     return r;
@@ -180,6 +196,7 @@ export function createPixelWorld(parent, { label, glow, economy=false,wind=null 
   }
   function cart(x,z,length,width){
     const r=root('cart',x,z,{shape:'box',width:length,depth:width}),L=length,W=width;
+    if(!economy)return buildCourseCart(r,L,W,{box,cylinder,torus,mesh});
     box(r,'iron',0,.31,0,L*.88,.15,W*.68,0x76877d);
     box(r,'cart-enamel',0,.51,0,L*.93,.25,W*.82,0xc0c8ca,.07);
     box(r,'cart-enamel',-L*.34,.83,0,L*.25,.48,W*.83,0xb8c1c4,.1);

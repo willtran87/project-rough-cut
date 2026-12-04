@@ -2,13 +2,14 @@ import * as THREE from './vendor/three/three.module.js';
 import { GLTFLoader } from './vendor/three/addons/loaders/GLTFLoader.js';
 import { waitForPreparationTurn } from './render-preparation.js';
 import { decodeBitmapOffThread } from './bitmap-decoder.js';
-import { createCourseMowerCraft } from './course-mower-craft.js?v=20261113-large-mower';
+import { createCourseMowerCraft } from './course-mower-craft.js?v=20261204-transitions';
 import { COURSE_MOWER_SIZE, enlargeMowerBody } from './course-mower-size.js';
 import { createCoursePushPose } from './course-push-pose.js';
-import {createCourseFootwork} from './course-footwork.js?v=20261112-first-step';
+import {createCourseFootwork} from './course-footwork.js?v=20261204-transitions';
 import {mowerSurfaceKind,mowerSurfaceLight,finishMowerSurface} from './course-mower-finish.js';
 import {JOE_GARMENT_VERTEX,JOE_GARMENT_POSITION,JOE_GARMENT_FRAGMENT,joeGarmentFinish} from './final-cut-joe-garments.js';
 import {preloadJoeExpressions,createJoeExpressionRig,nightOrderJoeExpression} from './joe-expression-maps.js';
+import {contourUnderGreenJoe,attachJoeDetails} from './under-green-joe-craft.js';
 
 // One real skinned actor. Its pose follows travel and turning, never the viewer.
 export function createJoeModel(parent, invalidate=()=>{}, prepare=async()=>{}) {
@@ -46,13 +47,16 @@ export function createJoeModel(parent, invalidate=()=>{}, prepare=async()=>{}) {
   loader.load('./assets/models/joe-pixel-rig.glb?v=20261201-organic-rig',async gltf=>{
     if(disposed){release(gltf.scene);return;}
     asset=gltf.scene;asset.visible=false;root.add(asset);state.preparing=true;
+    contourUnderGreenJoe(asset);
+    asset.traverse(o=>{if(o.isBone)bones.set(o.name,o);});
+    attachJoeDetails(asset,bones,(name,hex)=>new THREE.MeshLambertMaterial({name,color:hex,side:THREE.DoubleSide}));
     let skinMap=null,faceMap=null;
     asset.traverse(o=>{for(const m of o.material?(Array.isArray(o.material)?o.material:[o.material]):[]){if(m.name==='Skin'&&m.map)skinMap=m.map;if(m.name==='Face'&&m.map)faceMap=m.map;}});
     expressionRig=await createJoeExpressionRig(faceMap,preloadedExpressions);
     if(disposed){expressionRig.dispose();release(gltf.scene);return;}
     let warmedExpressions=false;
     asset.traverse(o=>{
-      if(o.isBone){bones.set(o.name,o);state.bones++;if(o.name==='Head'){head=o;bindHead.copy(o.quaternion);}if(/^Hand[LR]$/.test(o.name))hands.push(o);if(/^Foot[LR]$/.test(o.name))feet.push(o);}
+      if(o.isBone){state.bones++;if(o.name==='Head'){head=o;bindHead.copy(o.quaternion);}if(/^Hand[LR]$/.test(o.name))hands.push(o);if(/^Foot[LR]$/.test(o.name))feet.push(o);}
       if((o.parent?.name==='MowerRigidBody'||/^MowerRigidBody(?:_|$)/.test(o.name))&&o.geometry)enlargeMowerBody(o.geometry);
       if(o.name.startsWith('Wheel')&&o.userData.wheelRadius){
         const s=COURSE_MOWER_SIZE;
@@ -118,6 +122,7 @@ export function createJoeModel(parent, invalidate=()=>{}, prepare=async()=>{}) {
       try{
         const lod=await loader.loadAsync('./assets/models/joe-pixel-rig-lod.glb?v=20261201-organic-rig');
         if(disposed){release(lod.scene);return;}
+        contourUnderGreenJoe(lod.scene);
         const nodes=new Map();lod.scene.traverse(o=>{if(o.isMesh)nodes.set(o.name,o);});
         asset.traverse(o=>{const low=nodes.get(o.name);if(!o.isMesh||!low)return;
           const g=low.geometry.clone();

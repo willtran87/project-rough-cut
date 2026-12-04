@@ -100,19 +100,20 @@ export async function finishFinalCutJoe(actor){
  }));
  if(loaded.some(result=>result.status==='rejected')){for(const t of textures)t.dispose();throw new Error('Joe artwork failed to load',{cause:loaded.find(result=>result.status==='rejected').reason});}
  textures.delete(skinMap);skinMap.dispose();skinMap=surfaceMaps.skin;
- const expressionFrom={value:expressionMaps.search},expressionTo={value:expressionMaps.search},expressionBlend={value:1};
+ const expressionFrom={value:expressionMaps.search},expressionTo={value:expressionMaps.search},expressionBlend={value:1},joeWeathering={value:.24};
  for(const map of textures){map.magFilter=THREE.NearestFilter;map.minFilter=THREE.NearestMipmapLinearFilter;map.generateMipmaps=true;map.needsUpdate=true;}
  actor.traverse(o=>{
   if(!o.isMesh)return;
   const original=Array.isArray(o.material)?o.material:[o.material];
   const next=original.map(m=>{
-   const face=m.name==='Face'&&!!o.geometry.attributes.color&&!!skinMap,skin=m.name==='Skin',collar=m.name==='Collar',garment=joeGarmentFinish(m.name);
+   const face=m.name==='Face'&&!!o.geometry.attributes.color&&!!skinMap,skin=m.name==='Skin',collar=m.name==='Collar',garment=joeGarmentFinish(m.name,{weathering:true});
    const material=new THREE.MeshLambertMaterial({name:m.name,color:m.color,map:skin?skinMap:collar?surfaceMaps.collar:m.map,side:THREE.DoubleSide});
    if(face)faceMeshes++;
    material.onBeforeCompile=shader=>{
+    shader.uniforms.uJoeWeathering=joeWeathering;
     shader.vertexShader=JOE_GARMENT_VERTEX+shader.vertexShader;
     shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n'+JOE_GARMENT_POSITION);
-    shader.fragmentShader=JOE_GARMENT_FRAGMENT+shader.fragmentShader;
+    shader.fragmentShader='uniform float uJoeWeathering;\n'+JOE_GARMENT_FRAGMENT+shader.fragmentShader;
     if(face){
      shader.uniforms.joeSkinMap={value:skinMap};
      shader.uniforms.joeExpressionFrom=expressionFrom;shader.uniforms.joeExpressionTo=expressionTo;shader.uniforms.joeExpressionBlend=expressionBlend;
@@ -135,7 +136,7 @@ export async function finishFinalCutJoe(actor){
      #include <opaque_fragment>`);
     optimizeShaderLightLoops(shader);
    };
-   material.customProgramCacheKey=()=>`final-cut-joe-finish-5-lc-${face?'face':skin?'skin':garment?m.name:'body'}`;
+   material.customProgramCacheKey=()=>`final-cut-joe-finish-6-lc-${face?'face':skin?'skin':garment?m.name:'body'}`;
    materials.add(material);return material;
   });
   o.material=Array.isArray(o.material)?next:next[0];
@@ -144,8 +145,8 @@ export async function finishFinalCutJoe(actor){
  return {
   // Upload every variant during startup, avoiding allocation on first attack.
   prepare(renderer){for(const map of textures)renderer.initTexture(map);},
-  update(run){expression=joeExpression(run);expressionFrom.value=expressionMaps[expression.from];expressionTo.value=expressionMaps[expression.to];expressionBlend.value=expression.blend;},
-  stats:()=>({reference:'Level 1 palette / authored skin and checked cotton',materials:materials.size,textures:textures.size,faceMeshes,shadeSteps:48,emissive:false,expression:{...expression},expressionMaps:5,expressionSize:1254,garments:{surfaceSize:1254,skinTileMetres:.25,checkedCollar:true,wear:['elbows','ribbed cuffs','knit hem','knees','trouser hems','shoe toes','shoe heels']}}),
+  update(run){expression=joeExpression(run);expressionFrom.value=expressionMaps[expression.from];expressionTo.value=expressionMaps[expression.to];expressionBlend.value=expression.blend;const st=run?.stage||0;joeWeathering.value=run?.won||run?.rig?.phase==='mired'?1:st>=2?.82:st>=1?.54:.24;},
+  stats:()=>({reference:'Level 1 palette / authored skin and checked cotton',materials:materials.size,textures:textures.size,faceMeshes,shadeSteps:48,emissive:false,weathering:joeWeathering.value,expression:{...expression},expressionMaps:5,expressionSize:1254,garments:{surfaceSize:1254,skinTileMetres:.25,checkedCollar:true,wear:['elbows','ribbed cuffs','knit hem','knees','trouser hems','shoe toes','shoe heels']}}),
   dispose(){for(const m of materials)m.dispose();for(const t of textures)t.dispose();for(const s of skeletons)s.dispose();}
  };
 }

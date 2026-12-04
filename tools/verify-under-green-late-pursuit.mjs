@@ -4,7 +4,7 @@ import {createRun,step} from '../web/under-green-sim.js';
 import {distance,solid} from '../web/under-green-course.js';
 import {rangeY} from '../web/under-green-layout.js';
 import {RANGE_INSPECTION} from '../web/under-green-encounters.js';
-import {floodState} from '../web/under-green-flood.js';
+import {floodFor,joeFloodPace} from '../web/under-green-flood.js';
 import {traverse} from './probe-under-green-folded.mjs';
 
 const out='output/under-green/late-pursuit';
@@ -22,9 +22,9 @@ function hidden(r,position={x:-24,y:37},frames=120){
   const previous={...r.joe};step(r);
   assert.equal(r.joe.seen,false);
   // Ordinary standard walking pace, scaled only by the unseen catch-up pace
-  // (under-green-unseen.js, up to 2.6x while hidden and far) and flood drag.
+  // (under-green-unseen.js, up to 2.6x while hidden and far) and his reduced flood drag.
   assert(r.joe.paceScale>=1&&r.joe.paceScale<=2.6+1e-9);
-  assert(distance(previous,r.joe)<=2.1*r.joe.paceScale*floodState(r.elapsed).speedScale/60+.00001);
+  assert(distance(previous,r.joe)<=2.1*r.joe.paceScale*joeFloodPace(floodFor(r))/60+.00001);
   assert(!solid(r.joe,.72));
  }
  return r;

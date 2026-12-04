@@ -16,5 +16,9 @@ const {chromium}=require('playwright');
  function pack(a){const bytes=Buffer.from(a.buffer,a.byteOffset,a.byteLength),descriptor={offset,length:a.length,type:a.constructor.name};chunks.push(bytes);offset+=bytes.length;const padding=(4-offset%4)%4;if(padding){chunks.push(Buffer.alloc(padding));offset+=padding;}return descriptor;}
  for(const job of jobs){const key=JSON.stringify(job);if(trees[key])continue;builder.tree(...job);await builder.prepareTrees();const parts=[];root.traverse(o=>{if(!o.isMesh)return;const attributes={};for(const [name,a]of Object.entries(o.geometry.attributes))attributes[name]={...pack(a.array),itemSize:a.itemSize};parts.push({attributes,index:o.geometry.index?pack(o.geometry.index.array):null,needle:o.material.userData.needleIndex,position:o.position.toArray(),quaternion:o.quaternion.toArray()});});trees[key]={form:root.userData.treeForm,parts};}
  const dir='web/assets/baked';fs.mkdirSync(dir,{recursive:true});const binary=gzipSync(Buffer.concat(chunks),{level:9});fs.writeFileSync(dir+'/trees.bin.gz',binary);
- fs.writeFileSync(dir+'/trees.json',JSON.stringify({sourceHash:createHash('sha256').update(fs.readFileSync('web/pixel-trees.js','utf8').replace(/\r\n/g,'\n')).digest('hex'),bytes:offset,trees}));console.log({trees:Object.keys(trees).length,rawBytes:offset,compressedBytes:binary.length});
+ const manifestJson=JSON.stringify({sourceHash:createHash('sha256').update(fs.readFileSync('web/pixel-trees.js','utf8').replace(/\r\n/g,'\n')).digest('hex'),bytes:offset,trees});
+ const manifestGz=gzipSync(Buffer.from(manifestJson,'utf8'),{level:9});
+ fs.writeFileSync(dir+'/trees.json.gz',manifestGz);
+ if(fs.existsSync(dir+'/trees.json'))fs.unlinkSync(dir+'/trees.json');
+ console.log({trees:Object.keys(trees).length,rawBytes:offset,compressedBytes:binary.length,manifestGzBytes:manifestGz.length});
 })().catch(e=>{console.error(e);process.exitCode=1;});

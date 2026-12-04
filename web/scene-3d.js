@@ -1,5 +1,5 @@
 import {COURSE_MOON_OFFSET} from './course-moon-direction.js';
-import {createCourseLanternLightField} from './course-lantern-light-field.js?v=20261127-perf';
+import {createCourseLanternLightField} from './course-lantern-light-field.js?v=20261204-transitions';
 import {createCourseLanternLightField as createPackedLanternLightField} from './course-lantern-light-field-packed.js';
 import {createCourseGroundLighting} from './course-ground-lighting.js';
 import {courseHabitatTint,tintCourseHabitatGround} from './course-habitat-palette.js';
@@ -7,7 +7,7 @@ let groundLighting=null;
 let practicalLighting=null;
 import {createVegetationContact,VEGETATION_PADDING} from './course-vegetation-contact.js';
 import {createCourseVergeSurface} from './course-verge-material.js';
-import {createCourseVisualDetail} from './course-visual-detail.js?v=20261114-landmark-light';
+import {createCourseVisualDetail} from './course-visual-detail.js?v=20261204-transitions';
 import {createCourseWind} from './course-wind.js';
 let courseWind=null;
 let courseVisualDetail=null;
@@ -20,59 +20,61 @@ import {DRAIN_LAYOUT} from './drain-collision.js';
 import {createCourseExitMechanisms} from './course-exit-mechanisms.js';
 import {courseExitRelease} from './course-exit-release.js';
 let exitMechanisms=null;
-import {createCoursePlayerCraft} from './course-player-craft.js?v=20261201-victory';
+import {createCoursePlayerCraft} from './course-player-craft.js?v=20261204-transitions';
 let playerCraft=null;
 import {auditResponseBellPose} from './audit-response.js';
 import {createNoiseHazardScene} from './noise-hazard-scene.js';
 let noiseHazardScene=null;
-import { sprinklerLayout, createSprinklerSpray } from './sprinkler-system.js?v=20261116-soft-spray';
-import { createNightAir } from './course-night-air.js?v=20261117-work-lamp';
-import { createCourseMoonRim } from './course-moon-rim.js?v=20261121-fixes';
-import { createWetGround } from './wet-ground.js?v=20261113-visual-pass';
+import { sprinklerLayout, createSprinklerSpray } from './sprinkler-system.js?v=20261204-transitions';
+import { createNightAir } from './course-night-air.js?v=20261204-transitions';
+import { createCourseMoonRim } from './course-moon-rim.js?v=20261204-transitions';
+import { createLanternPlants } from './course-lantern-plants.js?v=20261204-transitions';
+import { createLanternShadows } from './course-lantern-shadows.js?v=20261204-transitions';
+import { createWetGround } from './wet-ground.js?v=20261204-transitions';
 let wetGround=null;
 let sprinklerSpray=null;
 let nightAir=null,treeSites=[],moonRim=null;
 import { practiceStatus, stationImpulse, stationMechanismPose } from './station-feedback.js';
 import { createCourseEntryGate } from './course-entry-gate.js';
 let courseEntryGate=null;
-import { createArrivalPhone } from './course-arrival-phone.js?v=20261114-hand-finish';
+import { createArrivalPhone } from './course-arrival-phone.js?v=20261204-transitions';
 let arrivalPhone=null;
 import {onDeadGreen} from './dead-green-refuge.js';
-import {createDeadGreenRefuge} from './dead-green-refuge-scene.js?v=20261130-night-order';
+import {createDeadGreenRefuge} from './dead-green-refuge-scene.js?v=20261204-transitions';
 import {createStaticInstanceCulling} from './static-instance-culling.js';
-import {stableLightMaterialSort} from './local-light-culling.js?v=20261112-stable-material-order';
+import {stableLightMaterialSort} from './local-light-culling.js?v=20261204-transitions';
 let understoryCulling=null;
-import {createDeadGreenScene} from './dead-green-scene.js?v=20261130-night-order';
+import {createDeadGreenScene} from './dead-green-scene.js?v=20261204-transitions';
 let deadGreenScene=null,deadGreenRefuge=null;
 import { createTeeAnomaly } from './course-tee-anomaly.js';
 let teeAnomaly=null;
-import { createObjectiveCues } from './objective-cues.js?v=20261201-victory';
-import { createEnvironmentGuidance } from './environment-guidance.js?v=20261130-night-order';
+import { createObjectiveCues } from './objective-cues.js?v=20261204-transitions';
+import { createEnvironmentGuidance } from './environment-guidance.js?v=20261204-transitions';
 let objectiveCues=null,environmentGuidance=null;
-import { createSoftwareFrameBudget } from './software-frame-budget.js?v=20261112-stable-budget';
-import { courseLanternPairs, lanternPhase, lanternFlicker } from './lantern-layout.js?v=20261113-symmetric-28';
-import {lanternBlackout,siteBrightness} from './lantern-blackout.js?v=20261118-dread';
+import { createSoftwareFrameBudget } from './software-frame-budget.js?v=20261204-transitions';
+import { courseLanternPairs, lanternPhase, lanternFlicker } from './lantern-layout.js?v=20261204-transitions';
+import {lanternBlackout,siteBrightness} from './lantern-blackout.js?v=20261204-transitions';
 import * as THREE from './vendor/three/three.module.js';
 import {stationFacing} from './station-facing.js';
 import * as PixelArt from './pixel-art.js';
-import { createParallax } from './parallax-scene.js?v=20261201-unified-sky';
+import { createParallax } from './parallax-scene.js?v=20261204-transitions';
 import { createIllustratedProps } from './illustrated-props.js';
-import { detailedGroundMaterial, finishPaths, paintApproachWear } from './terrain-finish.js?v=20261114-approach-wear';
-import { createPixelWorld } from './pixel-world-props.js?v=20261201-review';
+import { detailedGroundMaterial, finishPaths, paintApproachWear } from './terrain-finish.js?v=20261204-transitions';
+import { createPixelWorld } from './pixel-world-props.js?v=20261204-transitions';
 import { woodlandHeight } from './pixel-landscape.js';
 import {courseWoodlandPose} from './course-woodland-composition.js';
-import { createJoeModel } from './joe-model.js?v=20261113-mower-finish';
+import { createJoeModel } from './joe-model.js?v=20261204-transitions';
 import { prepareRendering, yieldPreparation, waitForGPU, preparationStats, prepareStaticBuffers } from './render-preparation.js';
-import { createPixelEffects, createImpactMask } from './pixel-effects.js?v=20261130-night-order';
-import { createPixelWater } from './pixel-water.js?v=20261113-runoff-contact';
+import { createPixelEffects, createImpactMask } from './pixel-effects.js?v=20261204-transitions';
+import { createPixelWater } from './pixel-water.js?v=20261204-transitions';
 import { updateFloodlight } from './floodlight-response.js';
-import { loadBakedTerrain } from './baked-terrain.js?v=20261114-approach-wear';
+import { loadBakedTerrain } from './baked-terrain.js?v=20261204-transitions';
 import { bitmapDecodeStats } from './bitmap-decoder.js';
 import { createScreenFracture, drawCopyFracture } from './screen-fracture.js';
-import { createNightPicture } from './night-order/picture.js?v=20261122-fixes';
-import { createNightWildlife } from './night-order/wildlife.js?v=20261127-perf';
-import { createShadowCasterMerge } from './night-order/shadow-casters.js?v=20261127-perf';
-import { createStaticMerge } from './night-order/static-merge.js?v=20261127-perf';
+import { createNightPicture } from './night-order/picture.js?v=20261204-transitions';
+import { createNightWildlife } from './night-order/wildlife.js?v=20261204-transitions';
+import { createShadowCasterMerge } from './night-order/shadow-casters.js?v=20261204-transitions';
+import { createStaticMerge } from './night-order/static-merge.js?v=20261204-transitions';
 // Shared quality preset and screen finish; see night-order/picture.js.
 const picture=createNightPicture(THREE);let polishFrame=null,wildlife=null;
 let screenFracture=null;
@@ -81,7 +83,7 @@ let impactMask=null;
 let pixelEffects=null;
 let joeModel=null;
 let pixelWorld=null;
-let moonShadow=null,nearLamp=null,shadowCasters=null,staticMerge=null;
+let moonShadow=null,nearLamp=null,shadowCasters=null,staticMerge=null,lanternPlants=null,lanternShadows=null;
 let softwareRenderer=false,lastShadowTime=-Infinity,lastShadowX=Infinity,lastShadowZ=Infinity,lastShadowMechanisms="",hadParticles=false,domClientW=1280,domClientH=720;
 const lampFxCache=[],MOON_SHADOW_STEP=44/2048;
 let coursePointLights=[];
@@ -260,7 +262,7 @@ function updateGlows(frame){
   if(!glowBillboards)return;
   const time=frame?.time||0,steady=!frame||frame.reducedMotion;
   const out=lanternSites.length&&frame?.fx?.lanternsOut?lanternBlackout(lanternSites,frame.fx.lanternsOut,time,steady):null;
-  pixelWorld?.updateLanterns(time,steady,lanternSites,out);
+  pixelWorld?.updateLanterns(time,steady,lanternSites,out);lanternShadows?.update(out);
   for(let i=0;i<glowAnchors.length;i++){const a=glowAnchors[i];a.intensity=lanternFlicker(time,a.phase,steady)*(out&&a.siteIndex>=0?out[a.siteIndex]:1);const shimmer=.97+.03*a.intensity;matrix.compose(a.position,camera.quaternion,particleScale.copy(a.scale).multiplyScalar(shimmer));glowBillboards.setMatrixAt(i,matrix);glowBillboards.setColorAt(i,particleColor.setRGB(a.intensity,a.intensity,a.intensity));}
   glowBillboards.instanceMatrix.needsUpdate=true;glowBillboards.instanceColor.needsUpdate=true;
   if(glowFloor){for(let i=0;i<glowFloorPhases.length;i++){const siteIdx=glowFloorSites[i].siteIndex,value=lanternFlicker(time,glowFloorPhases[i],steady)*(out&&siteIdx>=0?out[siteIdx]:1);glowFloor.setColorAt(i,particleColor.setRGB(value,value,value));}glowFloor.instanceColor.needsUpdate=true;}
@@ -411,7 +413,7 @@ async function buildTerrain(data,calibration,cancelled=()=>false){
   addTerrain(t,calibration,data);
 }
 function addTerrain(t,calibration,data){
-  const ground=new THREE.Mesh(new THREE.PlaneGeometry(48,130),pixelStyle&&!calibration?detailedGroundMaterial(t):new THREE.MeshLambertMaterial({map:t}));if(pixelStyle&&!calibration)wetGround=createWetGround(ground.material,data,SCALE,X_SCALE);ground.userData.lanternGround=pixelVolume;ground.receiveShadow=pixelVolume;ground.rotation.x=-Math.PI/2;ground.position.z=-55;staticRoot.add(ground);const outer=new THREE.Mesh(new THREE.PlaneGeometry(300,300),material(0x3c5147));outer.rotation.x=-Math.PI/2;outer.position.set(0,-.025,-55);staticRoot.add(outer);
+  const ground=new THREE.Mesh(new THREE.PlaneGeometry(48,130),pixelStyle&&!calibration?detailedGroundMaterial(t,!softwareRenderer):new THREE.MeshLambertMaterial({map:t}));if(pixelStyle&&!calibration)wetGround=createWetGround(ground.material,data,SCALE,X_SCALE);ground.userData.lanternGround=pixelVolume;ground.receiveShadow=pixelVolume;ground.rotation.x=-Math.PI/2;ground.position.z=-55;staticRoot.add(ground);const outer=new THREE.Mesh(new THREE.PlaneGeometry(300,300),material(0x3c5147));outer.rotation.x=-Math.PI/2;outer.position.set(0,-.025,-55);staticRoot.add(outer);
 }
 function buildObstacle(o,calibration){
   // These footprints belong to separately constructed art, not generic cover.
@@ -590,7 +592,7 @@ async function buildLandmarks(data,cancelled=()=>false){
   stats.entryGate=courseEntryGate.stats();
   if(pixelVolume)for(const side of [-1,1])for(let i=0;i<44;i++){pixelWorld.boundaryRope(side*13.1,1-i*2.7);if(i%8===7){await yieldPreparation(cancelled);if(cancelled())return;}}
 }
-function disposeWorld(){courseWind=null;courseVisualDetail?.dispose();courseVisualDetail=null;vegetationContact=null;ballPresentation=null;coursePointLights=[];groundLighting?.dispose();groundLighting=null;if(practicalLighting){practicalLighting.dispose();for(const m of materials.values())if(m.isMeshLambertMaterial||m.isMeshPhongMaterial)m.dispose();}practicalLighting=null;exitMechanisms?.dispose();exitMechanisms=null;understoryCulling=null;playerCraft?.dispose();playerCraft=null;noiseHazardScene=null;wetGround?.dispose();wetGround=null;sprinklerSpray=null;nightAir=null;treeSites=[];moonRim=null;objectiveCues?.dispose?.();objectiveCues=null;environmentGuidance=null;impactMask?.dispose();impactMask=null;waterSurfaces=[];pixelEffects?.dispose();pixelEffects=null;glowBillboards=null;glowFloor=null;glowAnchors=[];glowFloorPhases=[];glowFloorSites=[];lanternSites=[];pixelWorld?.dispose();joeModel?.dispose();joeModel=null;shadowCasters=null;staticMerge?.dispose();staticMerge=null;parallax?.dispose();parallax=null;if(!world)return;world.traverse(o=>{if(o.isLight)o.shadow?.dispose();o.customDepthMaterial?.dispose();if(o.isInstancedMesh)o.dispose();if(o.geometry&&!Object.values(geometries).includes(o.geometry))o.geometry.dispose();if(o.material){const ms=Array.isArray(o.material)?o.material:[o.material];for(const m of ms)if(![...materials.values()].includes(m)){if(!m.map?.userData.sharedPixelArt)m.map?.dispose();m.dispose();}}});}
+function disposeWorld(){lanternShadows?.dispose();lanternShadows=null;lanternPlants=null;courseWind=null;courseVisualDetail?.dispose();courseVisualDetail=null;vegetationContact=null;ballPresentation=null;coursePointLights=[];groundLighting?.dispose();groundLighting=null;if(practicalLighting){practicalLighting.dispose();for(const m of materials.values())if(m.isMeshLambertMaterial||m.isMeshPhongMaterial)m.dispose();}practicalLighting=null;exitMechanisms?.dispose();exitMechanisms=null;understoryCulling=null;playerCraft?.dispose();playerCraft=null;noiseHazardScene=null;wetGround?.dispose();wetGround=null;sprinklerSpray=null;nightAir=null;treeSites=[];moonRim=null;objectiveCues?.dispose?.();objectiveCues=null;environmentGuidance=null;impactMask?.dispose();impactMask=null;waterSurfaces=[];pixelEffects?.dispose();pixelEffects=null;glowBillboards=null;glowFloor=null;glowAnchors=[];glowFloorPhases=[];glowFloorSites=[];lanternSites=[];pixelWorld?.dispose();joeModel?.dispose();joeModel=null;shadowCasters=null;staticMerge?.dispose();staticMerge=null;parallax?.dispose();parallax=null;if(!world)return;world.traverse(o=>{if(o.isLight)o.shadow?.dispose();o.customDepthMaterial?.dispose();if(o.isInstancedMesh)o.dispose();if(o.geometry&&!Object.values(geometries).includes(o.geometry))o.geometry.dispose();if(o.material){const ms=Array.isArray(o.material)?o.material:[o.material];for(const m of ms)if(![...materials.values()].includes(m)){if(!m.map?.userData.sharedPixelArt)m.map?.dispose();m.dispose();}}});}
 function build(data){
   courseEntryGate=null;stats.entryGate=null;
   arrivalPhone=null;
@@ -641,6 +643,13 @@ function build(data){
       if(pixelVolume){pixelWorld.lantern(p.x,p.z);}else if(pixelStyle){illustrated.add(staticRoot,'rough-cut-path-lantern-atlas-v1',[135,35,345,555],p.x,p.z,.35,.6,{kind:'guide-lantern'});}else{baked('box',0x5c6751,p.x,.25,p.z,.07,.5,.07);baked('box',0xc7d7aa,p.x,.5,p.z,.15,.1,.15);}
       if(!pixelVolume)lanternGlow(staticRoot,p.x,.36,p.z,.32);
       if(performance.now()-lampSlice>5){await yieldPreparation(cancelled);if(cancelled())return;lampSlice=performance.now();}
+    }
+    // Hero plants behind each lantern and the shadows its pool of light throws.
+    if(pixelVolume&&!softwareRenderer){
+      lanternPlants=createLanternPlants(staticRoot,lanternSites,pathSegments,{clear:(x,z,r)=>clearLamp({x,z})&&!onDeadGreen(x,z)&&pixelWorld.groundDetailClearance(x,z,r),wind:courseWind,contact:vegetationContact,tint:courseHabitatTint,padding:VEGETATION_PADDING});
+      const casters=data.obstacles.filter(o=>o.blocks&&(o.kind==='zone-sign'||o.kind==='station-plinth'||o.id.includes('board')||o.id.includes('sign'))).map(o=>({x:o.x*X_SCALE,z:-o.y*SCALE,radius:Math.min(.22,Math.min(o.radiusX||o.radius,o.radiusY||o.radius)*SCALE),tall:true}));
+      for(const p of lanternPlants.placements)casters.push({x:p.x,z:p.z,radius:p.h*.3,soft:true});
+      lanternShadows=createLanternShadows(world,lanternSites,casters);
     }
     for(const a of data.reviews)stations.set(a.id,station({...a,label:'SUPPLY LOCKER'},'supply',data));
     for(const a of data.notes){const p=point(a),plate=label(a.title,Math.min(1.72,(a.radiusX||7)*SCALE*1.72));plate.position.set(p.x,pixelVolume?1.48:1.7,p.z+(pixelVolume?.076:.106));staticRoot.add(plate);}
@@ -700,6 +709,7 @@ function build(data){
       scene.traverse(o=>{for(const m of Array.isArray(o.material)?o.material:[o.material]){if(m!==groundMaterial)practicalLighting.apply(m);moonRim?.apply(m);}});
       for(const m of pixelWorld?.localLighting?.allMaterials()||[]){practicalLighting.apply(m);moonRim?.apply(m);}
       for(const texture of practicalLighting.textures)renderer.initTexture(texture);
+      if(!softwareRenderer)for(const water of waterSurfaces)water.setGlints([...glowAnchors,...coursePointLights.map(light=>({position:light.getWorldPosition(new THREE.Vector3()),get intensity(){return light.visible&&light.intensity>0?1:0;}}))],moon);
     }
     // Static scenery that shares a material draws as one mesh per ground cell.
     await yieldPreparation(cancelled);if(cancelled())return;

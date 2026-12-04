@@ -12,7 +12,10 @@ export function createWalkingSupports(){
  }
  function update({time,moving,rootPosition,raw,heights}){
   if(lastTime!==null&&(time<lastTime||time-lastTime>.25||rootPosition.distanceTo(lastRoot)>.75))reset();
-  const dt=lastTime===null?0:Math.max(0,Math.min(.1,time-lastTime)),travel=lastRoot?rootPosition.distanceTo(lastRoot):0;lastTime=time;lastRoot=rootPosition.clone();
+  const dt=lastTime===null?0:Math.max(0,Math.min(.1,time-lastTime)),travel=lastRoot?rootPosition.distanceTo(lastRoot):0;
+  // Duplicate renders at the exact same timestamp (`dt === 0`, unchanged motion & root) must be strictly idempotent.
+  if(lastTime!==null&&dt===0&&travel<=1e-9&&wasMoving===moving&&previous)return previous.map(f=>({...f,position:f.position.clone()}));
+  lastTime=time;lastRoot=rootPosition.clone();
   if(!moving){
    // Preserve grounded supports; airborne legs follow the current idle blend
    // so a rising hip cannot leave a long forward step beyond the leg's reach.
