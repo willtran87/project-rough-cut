@@ -8,6 +8,7 @@
      RCTransitions.dip(work,{caption})     fade to black, run work() unseen, lift
      RCTransitions.cover()/lift()          the two halves of a dip
      RCTransitions.conceal(el)             fade an element out; resolves when gone
+     RCTransitions.swap(work)              change a card's contents in place with a crossfade
      RCTransitions.mode()                  'full' | 'reduced' | 'off'
 
    'off' makes every change an immediate cut. It is used under browser
@@ -141,6 +142,13 @@
   return wait(time).then(()=>{delete element.dataset.rcLeaving;element.style.removeProperty('--rc-leave-t');});
  }
 
+ /** Change what a card shows in place (summary to credits, say) with a crossfade where the browser can snapshot the page. */
+ function swap(work){
+  if(off||busy||down||typeof document.startViewTransition!=='function'){work();return Promise.resolve();}
+  let ran=false;const once=()=>{if(!ran){ran=true;work();}};
+  try{return document.startViewTransition(once).finished.catch(()=>{}).then(once);}catch{once();return Promise.resolve();}
+ }
+
  /* ---- Arrival ---- */
  if(!off){
   let mark=null;try{mark=JSON.parse(sessionStorage.getItem(MARK));sessionStorage.removeItem(MARK);}catch{/* no mark */}
@@ -160,5 +168,5 @@
   });
  }else if(curtain){curtain.dataset.state='up';delete curtain.dataset.arrival;}
 
- window.RCTransitions={mode,ready,leave,announce,reveal,sound:()=>[...buses].map(([context,bus])=>({state:context.state,gain:+bus.gain.value.toFixed(3)})),dip,cover,lift,conceal,fadeSound,get busy(){return busy;},get covered(){return down;}};
+ window.RCTransitions={mode,ready,leave,announce,reveal,sound:()=>[...buses].map(([context,bus])=>({state:context.state,gain:+bus.gain.value.toFixed(3)})),dip,cover,lift,conceal,swap,fadeSound,get busy(){return busy;},get covered(){return down;}};
 })();

@@ -7,12 +7,12 @@ const hook=`window.__contourAudit=()=>{
  const bad=[],ray=new THREE.Raycaster();let probes=0,maxHeightError=0;
  for(let x=-23.683;x<24;x++)for(let y=4.213;y<100;y++){
   ray.set(new THREE.Vector3(x,1,-y),new THREE.Vector3(0,-1,0));ray.far=2;const hits=ray.intersectObject(o,false);probes++;
-  if(hits.length!==1)bad.push({x,y,hits:hits.length});else maxHeightError=Math.max(maxHeightError,Math.abs(hits[0].point.y-.006));
+  if(hits.length!==1)bad.push({x,y,hits:hits.length});else{const kind=o.geometry.attributes.turfSmoothness.getX(hits[0].face.a);/* Pot bunkers are sculpted (sand -1, sod wall -.5, berm .1, shoulder .12); everything else is flat. */if(kind>=0&&Math.abs(kind-.1)>1e-5&&Math.abs(kind-.12)>1e-5)maxHeightError=Math.max(maxHeightError,Math.abs(hits[0].point.y-.006));}
  }
  // Independent spatial contract: maintained fairway cannot run through these
- // existing shelter/wall footprints or the low swale. Inspect the built faces,
+ // the two start shelters or the low swale (footprints from final-cut-course.js). Inspect the built faces,
  // not the profile interpolation used to construct them.
- const excluded=[['bunker',-14.5,-5.5,11,19],['pump',5.5,14.5,34,42],['bank',-6,10,58.1,58.7],['swale',2,14,68,80],['pavilion approach',-20,-9,74.2,74.8]],intrusions=[];
+ const excluded=[['bunker',-15.5,-6.5,9,17.35],['pump',5.5,14.5,9,17.35],['swale',2,14,68,80]],intrusions=[];
  let footprintProbes=0;const smooth=o.geometry.attributes.turfSmoothness;
  for(const [name,x0,x1,y0,y1]of excluded)for(let x=x0+.071;x<x1;x+=.2)for(let y=y0+.093;y<y1;y+=.2){
   ray.set(new THREE.Vector3(x,1,-y),new THREE.Vector3(0,-1,0));const hits=ray.intersectObject(o,false);footprintProbes++;

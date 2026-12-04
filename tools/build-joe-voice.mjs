@@ -37,6 +37,7 @@ function strings(value, out = []) {
 async function allLines() {
   const backNine = await load('back-nine-dialogue.js');
   const defeat = await load('defeat-dialogue.js');
+  const underGreen = await load('under-green-joe-lines.js');
   const sandbox = {window: {}};
   vm.runInNewContext(fs.readFileSync(path.join(web, 'joe-dialogue.js'), 'utf8'), sandbox);
   const nightOrder = sandbox.window.ROUGH_CUT_JOE_DIALOGUE;
@@ -54,6 +55,8 @@ async function allLines() {
     defeat: strings(defeat.DEFEAT_LINES),
     chapterDefeat: strings(defeat.CHAPTER_DEFEAT_LINES),
     underGreenTaunts: Array.isArray(defeat.UNDER_GREEN_TAUNTS) ? defeat.UNDER_GREEN_TAUNTS.flatMap(entry => entry.lines) : [],
+    // Said in person in the tunnels, so voiced close rather than over the horn.
+    underGreenHunt: strings(underGreen.UNDER_GREEN_JOE_LINES),
     backNineStory: strings(backNine.JOE_STORY_CUES),
     baseCapture: base.capture.flatMap(entry => entry.lines),
     backNineLines: strings(backNine.JOE_LINES),
@@ -166,7 +169,7 @@ async function revoice() {
   if (odd.length) console.log('Worth a listen:\n' + odd.join('\n'));
   console.log(JSON.stringify({revoiced: done.size, of: lines.size, credits: spent}));
 }
-const CLOSE_GROUPS = new Set(['dread', 'defeat', 'chapterDefeat', 'baseCapture', 'nightCapture']);
+const CLOSE_GROUPS = new Set(['dread', 'defeat', 'chapterDefeat', 'underGreenHunt', 'baseCapture', 'nightCapture']);
 const KOKORO_AF = 'asetrate=24000*0.82,aresample=48000,highpass=f=85,equalizer=f=140:width_type=o:width=1.1:g=3.2,equalizer=f=2550:width_type=o:width=1.2:g=1.2,lowpass=f=5600,apad=pad_dur=0.05,loudnorm=I=-18.5:TP=-2.5:LRA=9,alimiter=limit=0.78:attack=4:release=45:level=disabled';
 
 const existing = () => new Set(fs.existsSync(outDir) ? fs.readdirSync(outDir).filter(f => f.endsWith('.ogg')).map(f => f.slice(0, -4)) : []);

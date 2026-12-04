@@ -1,4 +1,5 @@
 import {createGamepadSession} from './gamepad-session.js';
+import {createSlideStage} from './story-slides.js?v=20261204-polish';
 
 const art=name=>'./assets/optimized/final-cut-story/'+name+'.webp';
 export const FINAL_CUT_ART={splash:art('01-final-review'),loss:art('04-caught'),win:art('06-public-road')};
@@ -23,27 +24,10 @@ export function createFinalCutStory({root,reduced,captions=()=>false,onOpen,onCl
  root.append(dialog);
  window.RCLaunchScreens?.story(dialog,'final-cut');
  const image=dialog.querySelector('.fc-story-image'),loading=dialog.querySelector('.fc-story-loading'),retry=dialog.querySelector('.fc-story-retry'),next=dialog.querySelector('[data-story=next]'),back=dialog.querySelector('[data-story=back]'),check=dialog.querySelector('input'),sound=dialog.querySelector('.fc-story-sound');
- const under=document.createElement('div');under.className='fc-story-under';under.setAttribute('aria-hidden','true');
- under.style.cssText='position:absolute;inset:0;display:grid;place-items:center;pointer-events:none';
- image.style.position='relative';image.before(under);
- let kind='intro',index=0,generation=0,ready=false,finish=null,lastOutcome=null,fade=null,holdTimer=0;const images=new Map();
- const still=()=>dialog.dataset.reduced==='true'||matchMedia('(prefers-reduced-motion:reduce)').matches;
- function dropHeld(){clearTimeout(holdTimer);holdTimer=0;fade?.cancel();fade=null;under.replaceChildren();loading.style.visibility='';}
- function hold(token){
-  const current=image.querySelector('img'),style=current&&getComputedStyle(current),transform=style?.transform,opacity=style?.opacity;
-  dropHeld();image.replaceChildren();
-  if(!current||still())return;
-  under.append(current);current.alt='';
-  current.style.cssText=`display:block;width:100%;height:100%;object-fit:contain;image-rendering:pixelated;animation:none;transform:${transform};opacity:${opacity}`;
-  loading.style.visibility='hidden';holdTimer=setTimeout(()=>{if(token===generation&&!ready)dropHeld();},700);
- }
- function releaseHeld(){
-  clearTimeout(holdTimer);holdTimer=0;loading.style.visibility='';
-  const old=under.firstElementChild;if(!old)return;
-  const mine=fade=old.animate([{opacity:old.style.opacity||1},{opacity:0}],{duration:500,delay:450,fill:'forwards',easing:'ease-in'});
-  if(dialog.dataset.paused==='true')mine.pause();
-  mine.finished.then(()=>{if(fade===mine){fade=null;under.replaceChildren();}},()=>{});
- }
+ let kind='intro',index=0,generation=0,ready=false,finish=null,lastOutcome=null;
+ // Picture loading and the crossfade between pictures are shared with the other chapters' stories (story-slides.js).
+ const stage=createSlideStage({dialog,art:image,loading,underClass:'fc-story-under',heldStyle:'display:block;width:100%;height:100%',source:i=>slides()[i]&&{src:art(slides()[i].id),alt:slides()[i].alt}});
+ const {hold,load}=stage,dropHeld=stage.drop,releaseHeld=stage.release;
  const padSession=createGamepadSession();let prevButtons=[],prevLeft=false,prevRight=false;
  function updateStoryPad(pad,active){
   const frame=padSession.update(pad,active);
@@ -58,10 +42,9 @@ export function createFinalCutStory({root,reduced,captions=()=>false,onOpen,onCl
   prevButtons=b;prevLeft=left;prevRight=right;return active;
  }
  const slides=()=>FINAL_CUT_STORIES[kind];
- function load(i){if(!slides()[i])return Promise.resolve(null);if(images.has(i))return images.get(i);const img=new Image();img.alt=slides()[i].alt;img.decoding='async';const task=new Promise((resolve,reject)=>{img.onload=async()=>{try{await img.decode();resolve(img);}catch(e){reject(e);}};img.onerror=()=>reject(Error('Illustration unavailable'));img.src=art(slides()[i].id);});images.set(i,task);return task;}
  async function show(i){
-  if(!dialog.open)return;index=Math.max(0,Math.min(slides().length-1,i));const token=++generation,s=slides()[index];ready=false;next.disabled=true;back.disabled=index===0;hold(token);loading.hidden=false;retry.hidden=true;loading.textContent='Loading illustration…';
-  for(const n of images.keys())if(n!==index&&n!==index+1)images.delete(n);
+  if(!dialog.open)return;index=Math.max(0,Math.min(slides().length-1,i));const token=++generation,s=slides()[index];ready=false;next.disabled=true;back.disabled=index===0;hold(()=>token===generation&&!ready);loading.hidden=false;retry.hidden=true;loading.textContent='Loading illustration…';
+  stage.keep(index);
   dialog.dataset.kind=kind;dialog.dataset.slide=String(index);dialog.dataset.loading='true';
   dialog.style.setProperty('--rc-story-bg',`url("${art(s.id)}")`);dialog.querySelector('[data-story-kicker]').textContent=s.kicker;dialog.querySelector('h2').textContent=s.title;dialog.querySelectorAll('.fc-story-copy p').forEach((p,n)=>p.textContent=s.lines[n]);dialog.querySelector('.fc-story-count').textContent=`${index+1} / ${slides().length}`;next.textContent=index===slides().length-1?(kind==='intro'?'Review chapter →':'View your ending →'):'Next →';
   if(sound){sound.textContent=`[${s.sound}]`;sound.hidden=!captions();}
@@ -69,15 +52,11 @@ export function createFinalCutStory({root,reduced,captions=()=>false,onOpen,onCl
   dialog.focus({preventScroll:true});
   try{const img=await load(index);if(token!==generation||!dialog.open)return;img.removeAttribute('style');img.alt=s.alt;image.replaceChildren(img);loading.hidden=true;dialog.dataset.loading='false';ready=true;next.disabled=false;if(document.activeElement===dialog)next.focus({preventScroll:true});releaseHeld();load(index+1).catch(()=>{});}catch{if(token!==generation||!dialog.open)return;dropHeld();loading.textContent='Illustration unavailable. Retry, or continue with the story.';retry.hidden=false;next.disabled=false;}
  }
- function close(outcome='skipped',notify=true){if(!dialog.open)return;lastOutcome=outcome;generation++;dialog.close();dropHeld();image.replaceChildren();images.clear();ready=false;onSlide?.(null,-1,null);const callback=finish;finish=null;if(notify){onClose();callback?.();}}
+ function close(outcome='skipped',notify=true){if(!dialog.open)return;lastOutcome=outcome;generation++;dialog.close();dropHeld();image.replaceChildren();stage.clear();ready=false;onSlide?.(null,-1,null);const callback=finish;finish=null;if(notify){onClose();callback?.();}}
  function action(name){if(!dialog.open)return;onGesture();if(name==='skip')close();else if(name==='back'&&index>0)show(index-1);else if(name==='next'&&!next.disabled){if(index===slides().length-1)close('completed');else show(index+1);}}
  for(const b of dialog.querySelectorAll('[data-story]'))b.onclick=()=>action(b.dataset.story);
- retry.onclick=()=>{images.delete(index);show(index);};check.onchange=()=>{try{localStorage.setItem(key,JSON.stringify({...read(),skipIntro:check.checked}));}catch{}};
+ retry.onclick=()=>{stage.forget(index);show(index);};check.onchange=()=>{try{localStorage.setItem(key,JSON.stringify({...read(),skipIntro:check.checked}));}catch{}};
  dialog.addEventListener('cancel',e=>{e.preventDefault();action('skip');});
  dialog.addEventListener('keydown',e=>{e.stopPropagation();if(e.repeat&&[useKey(),'Enter','Space','ArrowLeft','ArrowRight','Escape'].includes(e.code)){e.preventDefault();return;}if(e.code==='ArrowRight'){e.preventDefault();action('next');}else if(e.code==='ArrowLeft'){e.preventDefault();action('back');}else if(e.code==='Escape'){e.preventDefault();action('skip');}else if(e.code==='KeyF'){e.preventDefault();fullscreen();}else if(e.code===useKey()&&!e.repeat&&!e.target.closest('input')||['Enter','Space'].includes(e.code)&&!e.target.closest('button,input')){e.preventDefault();action('next');}});
- const pausePresentation=()=>{dialog.dataset.paused=String(document.hidden||!document.hasFocus());if(dialog.dataset.paused==='true')fade?.pause();else fade?.play();};
- document.addEventListener('visibilitychange',pausePresentation);
- window.addEventListener('blur',()=>{dialog.dataset.paused='true';fade?.pause();});
- window.addEventListener('focus',pausePresentation);
- return {get active(){return dialog.open;},shouldSkip:()=>Boolean(read().skipIntro),open(name,done){if(dialog.open)return;kind=name;finish=done;images.clear();check.checked=Boolean(read().skipIntro);dialog.querySelector('.fc-story-preference').hidden=kind!=='intro';dialog.querySelector('.fc-story-ending-note').hidden=kind!=='win';dialog.querySelector('[data-story-kind]').textContent=kind==='intro'?'THE FINAL CUT':'BEYOND THE BOUNDARY';dialog.dataset.reduced=String(reduced()||matchMedia('(prefers-reduced-motion:reduce)').matches);dialog.dataset.paused=String(document.hidden);onOpen();dialog.showModal();show(0);},action,close,updatePad:(pad)=>updateStoryPad(pad,dialog.open),snapshot:()=>({active:dialog.open,kind,slide:index+1,total:slides().length,title:slides()[index].title,ready,manualAdvance:true,retainedImages:images.size,lastOutcome,reducedMotion:dialog.dataset.reduced==='true'})};
+ return {get active(){return dialog.open;},shouldSkip:()=>Boolean(read().skipIntro),open(name,done){if(dialog.open)return;kind=name;finish=done;stage.clear();check.checked=Boolean(read().skipIntro);dialog.querySelector('.fc-story-preference').hidden=kind!=='intro';dialog.querySelector('.fc-story-ending-note').hidden=kind!=='win';dialog.querySelector('[data-story-kind]').textContent=kind==='intro'?'THE FINAL CUT':'BEYOND THE BOUNDARY';dialog.dataset.reduced=String(reduced()||matchMedia('(prefers-reduced-motion:reduce)').matches);dialog.dataset.paused=String(document.hidden);onOpen();dialog.showModal();show(0);},action,close,updatePad:(pad)=>updateStoryPad(pad,dialog.open),snapshot:()=>({active:dialog.open,kind,slide:index+1,total:slides().length,title:slides()[index].title,ready,manualAdvance:true,retainedImages:stage.size,lastOutcome,reducedMotion:dialog.dataset.reduced==='true'})};
 }

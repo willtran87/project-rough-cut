@@ -44,7 +44,8 @@ export const SEARCH_POINTS=freezeAuthored([{x:-18,y:40},{x:0,y:40},{x:12,y:38},{
 // Having actually seen someone take the west bunker loop, the groundskeeper
 // can inspect its known service exit after losing the trail. He must walk there.
 export const BUNKER_INSPECTION=freezeAuthored({
- minimumY:70,maximumX:-1,afterSeconds:3.5,target:{x:-8,y:40},
+ // maximumY keeps the north headworks (y>76) out of it: walking west in there is not the bunker loop.
+ minimumY:70,maximumY:76,maximumX:-1,afterSeconds:3.5,target:{x:-8,y:40},
 });
 // The east maintenance walkway visibly rejoins at the south range landing.
 // Observing southward movement into it can justify inspecting that fixed exit.

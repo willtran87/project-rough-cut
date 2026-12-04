@@ -19,7 +19,7 @@ export const POT_BUNKERS=[
  {id:'bunker-south',name:'south pot bunker',x:-4.2,y:35.5,rx:2.65,ry:2.15,depth:.95},
  {id:'bunker-mid',name:'central pot bunker',x:8.5,y:41.8,rx:2.65,ry:2.15,depth:.95},
  {id:'bunker-north',name:'north pot bunker',x:1.5,y:58.2,rx:2.65,ry:2.15,depth:.95},
- {id:'bunker-approach',name:'east approach bunker',x:13.2,y:68.0,rx:2.55,ry:2.05,depth:.95},
+ {id:'bunker-approach',name:'east approach bunker',x:12.3,y:57.6,rx:2.55,ry:2.05,depth:.95},
  {id:'bunker-green',name:'greenside pot bunker',x:-8.8,y:76.2,rx:2.55,ry:2.05,depth:.95},
 ];
 export function potBunkerAt(p){

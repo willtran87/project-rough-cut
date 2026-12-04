@@ -91,7 +91,7 @@ function perceive(r){
     // justify anticipation. Lost sight discards this motion immediately.
     if(Math.hypot(velocity.x,velocity.y)<=MOVEMENT.sprint+.1){j.approachVelocity=velocity;if(Math.hypot(velocity.x,velocity.y)>.2){j.trailHeading=Math.atan2(velocity.x,velocity.y);j.trailAt=r.time;}}
    }
-   if(Math.abs(p.x-previous.x)>.005&&p.y>BUNKER_INSPECTION.minimumY&&p.x<BUNKER_INSPECTION.maximumX){
+   if(Math.abs(p.x-previous.x)>.005&&p.y>BUNKER_INSPECTION.minimumY&&p.y<BUNKER_INSPECTION.maximumY&&p.x<BUNKER_INSPECTION.maximumX){
     const observed=p.x<previous.x;
     j.sawBunkerRoute=observed;
     // Route memory belongs to this attempt. A witnessed retreat cancels the
