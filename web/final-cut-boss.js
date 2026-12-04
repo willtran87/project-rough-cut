@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three/three.module.js';
 import {mergeGeometries} from './vendor/three/addons/utils/BufferGeometryUtils.js';
 import {rigLampState} from './final-cut-reveal.js';
-import {RIG_WHEELS} from './final-cut-rig.js?v=20261204-polish';
+import {RIG_WHEELS} from './final-cut-rig.js?v=20261204-docs';
 import {createMachineFinishMaterial,tagMachineSurface} from './final-cut-machine-finish.js';
 
 export function createFinalCutBoss(body,wings,wheels,sharedMaterial=null){
