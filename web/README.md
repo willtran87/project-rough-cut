@@ -51,7 +51,7 @@ Controllers use left-stick movement and right-stick look on foot, A for Use/conf
 
 ## Screen transitions
 
-Page changes, retries, cards, dialogs and the HUD fade through one shared curtain instead of cutting, and sound fades with the picture. Reduced Motion (the game setting or the system preference) shortens every fade and removes movement. Under browser automation transitions are off; set `localStorage['rough-cut.transitions']='on'` to see them there, or `'off'` to disable them in an ordinary browser.
+Page changes, retries, cards, dialogs and the HUD fade through one shared curtain instead of cutting, and sound fades with the picture. Reduced Motion (the game setting or the system preference) shortens every fade and removes movement. Under browser automation transitions are off; set `localStorage['rough-cut.transitions']='on'` to see them there, or `'off'` to disable them in an ordinary browser. The opening animation can still be skipped then; it cuts straight to the menu.
 
 ## Settings, saves and local playtests
 

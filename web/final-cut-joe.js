@@ -1,8 +1,8 @@
 import * as THREE from './vendor/three/three.module.js';
-import {solveTwoBoneGrip} from './two-bone-ik.js?v=20261204-docs';
+import {solveTwoBoneGrip} from './two-bone-ik.js?v=20261205-imports';
 import {clamp} from './final-cut-course.js';
 import {CAB,cabPerformance} from './final-cut-cab.js';
-import {transferPose} from './final-cut-transfer.js?v=20261204-docs';
+import {transferPose} from './final-cut-transfer.js?v=20261205-imports';
 import {EXIT_START,EXIT_DURATION,EXIT_END} from './final-cut-ending.js';
 
 const _v0=new THREE.Vector3(),_v1=new THREE.Vector3(),_v2=new THREE.Vector3(),_v3=new THREE.Vector3(),_v4=new THREE.Vector3(),_v5=new THREE.Vector3(),_v6=new THREE.Vector3(),_v7=new THREE.Vector3();

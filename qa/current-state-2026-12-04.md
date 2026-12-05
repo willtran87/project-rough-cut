@@ -26,7 +26,7 @@ This report does **not** itemise the releases between November 21 and December 2
 
 - `tools/serve-local.py`: local server that forbids caching and tells the browser to drop cached scripts on each page load. Use it instead of `python -m http.server`.
 - `tools/run-suite.mjs` with `tools/suites.json`: grouped regression suites (`fast`, `render`, `audio`, `ui`, `all`).
-- `tools/stamp-versions.mjs <stamp>`: rewrites every `?v=` cache-busting stamp. Current stamp: `20261204-docs`.
+- `tools/stamp-versions.mjs <stamp>`: rewrites every `?v=` cache-busting stamp and, since December 5, regenerates each page's import map so unstamped imports also load the current stamped file (one copy per module). Current stamp: `20261205-imports`.
 - New checks: `verify-back-nine-garage-siege.mjs`, `verify-final-cut-finisher.mjs`, `verify-joe-obstacle-jams.cjs`, `verify-screen-transitions.cjs`, `verify-under-green-joe-lines.mjs`.
 
 ## Checks
@@ -57,6 +57,16 @@ The check pilot for Under the Green (`tools/probe-under-green-folded.mjs`) chang
 - Whether the wind sound under the arrival curtain plays depends on the browser's autoplay rules; not checked.
 - Frame rate was not re-measured after the transition and visual work.
 - The opening animation's skip is keyboard only (Enter, Space or Escape); there is no pointer, touch or controller skip.
+
+## Follow-up on December 5
+
+A review of the documentation release found three small problems, now fixed:
+
+- With transitions switched off by the player, the opening could no longer be skipped; it now cuts straight to the menu. Under browser automation it stays unskippable, as checks expect.
+- Some modules were loaded twice per page (once stamped, once not), and unstamped files could be served from an old cache. Each page's import map now covers every module it can reach, and the last unstamped classic scripts and preloads carry stamps. A load of all four pages found no module loaded twice and no unstamped first-party script.
+- `docs/rough-cut-game-quality-checklist.md` still said the opening could not be skipped.
+
+`verify-intro-style.cjs` fails before and after this change: it waits for a `window.__intro` hook that the game no longer has.
 
 ## Known oddities left alone
 

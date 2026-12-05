@@ -2,7 +2,7 @@
 
 > **Scope update — November 15, 2026:** The checklist below preserves the July 29 vertical-slice baseline and full-game design targets. Its checked boxes and “current” headings are historical assertions, not a fresh acceptance audit of the local four-chapter game. Use the [current overview](../README.md), [documentation index](README.md), and chapter-specific QA evidence for implementation status.
 >
-> Since that baseline, the browser game gained fixed 3D presentation, The Back Nine, Under the Green and The Final Cut. Night Order now has one playable layout, and the animated opening cannot be skipped. Shared controls and chapter selection have also changed. These changes do not automatically satisfy the remaining full-game or human/device acceptance items below.
+> Since that baseline, the browser game gained fixed 3D presentation, The Back Nine, Under the Green and The Final Cut. Night Order now has one playable layout, and the animated opening can be skipped from the keyboard (Enter, Space or Escape) after its first 1.2 seconds. Shared controls and chapter selection have also changed. These changes do not automatically satisfy the remaining full-game or human/device acceptance items below.
 
 ## Status Legend and Use
 
