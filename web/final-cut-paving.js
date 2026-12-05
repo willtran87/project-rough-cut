@@ -1,7 +1,6 @@
 // Stone flags laid in a half bond. Coordinates are in world metres, including
 // on the sloped overlook ramps, so separate structural batches share joints.
 // This is surface finish only: the existing slabs remain the walking geometry.
-export const PAVING_FINISH={width:.72,depth:.48,joint:.014,pixel:.003};
 export const pavingShader=`
 varying vec3 vPavingPoint;
 varying float vPavingTop;

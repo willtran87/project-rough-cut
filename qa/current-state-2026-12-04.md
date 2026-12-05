@@ -68,6 +68,10 @@ A review of the documentation release found three small problems, now fixed:
 
 `verify-intro-style.cjs` fails before and after this change: it waits for a `window.__intro` hook that the game no longer has.
 
+### Dead code removed
+
+An audit of what the four pages can reach found little unused code and no unused art or audio. Removed: `course-mower-beacon.js`, `under-green-lighting.js` and `back-nine-playtest.html` (nothing loaded them), three helper functions nothing called, and 13 exports nothing imported (mostly leftovers of the Final Cut's hollow-flooding design). The 90 scripted action fixtures moved from `web/test-actions/` to `tools/fixtures/actions/`. Kept: `mower-tracks.js`, `course-program-preparation.js` and `joe-model-preview.html`, which checks still load, and exports used only by checks. `verify-gameplay-polish.cjs` fails on `main` before and after this change.
+
 ## Known oddities left alone
 
 - The Final Cut refuses a chip that would land in a pot bunker ("Raised ground blocks the shot").

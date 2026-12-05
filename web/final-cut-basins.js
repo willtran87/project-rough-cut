@@ -1,9 +1,7 @@
 import {BASINS,FAIRWAY_HYDRANTS,VALVES,BASIN_TIMING as T,BREAKER,BLACKOUT} from './final-cut-basin-layout.js';
 
 const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
-export const VALVE_CRANK_SECONDS=0;
 export const basinById=id=>BASINS.find(b=>b.id===id)||null;
-export const SWALE_BASIN=basinById('swale');
 export {FAIRWAY_HYDRANTS};
 
 // Earned wing-shearing hydrant ruptures persist across checkpoint retries.
@@ -64,12 +62,6 @@ export function ruptureHydrant(r,b,event){
  return true;
 }
 
-/** Compatibility helper for deterministic fixtures setting up flooded state. */
-export function openValve(r,b){
- if(!b)return;
- if(b.final){r.basins.swale.state='full';r.basins.swale.level=1;r.water=1;return;}
- ruptureHydrant(r,b,null);
-}
 
 export function advanceValveCrank(r,basinId,holding,justPressed,dt,event){
  r.valveCranking=null;
@@ -106,11 +98,6 @@ export function advanceBasins(r,dt,event){
  }
  r.water=sw.level;
  r.gauge=r.won?1:Math.max(stage/2,sw.level);
-}
-
-export function holdRemaining(r,b){
- const s=r.basins[b.id];
- return s&&(s.state==='full'||s.state==='spent')?99:0;
 }
 
 /** True 2D spatial overlap under the machine's chassis on any heading/angle. */

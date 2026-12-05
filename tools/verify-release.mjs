@@ -529,7 +529,8 @@ requireCondition(
   `Unreferenced images remain in the runtime bundle: ${unreferencedRuntimeAssets.join(", ")}`,
 );
 
-const actionDirectory = path.join(webRoot, "test-actions");
+// Scripted action fixtures for the browser checks. They live with the tools so they are not published.
+const actionDirectory = path.join(repositoryRoot, "tools", "fixtures", "actions");
 const actionFiles = fs.readdirSync(actionDirectory).filter((name) => name.endsWith(".json"));
 requireCondition(
   actionFiles.includes("release-hardening-collision-route-handoff.json"),
