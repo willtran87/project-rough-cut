@@ -37,7 +37,9 @@
   prewarmed.add(chapter.id);
   const addLink=(rel,href)=>{const l=document.createElement('link');l.rel=rel;l.href=href;document.head.append(l);};
   addLink('prefetch',chapter.href);
-  addLink('modulepreload',`./${chapter.id}-boot.js`);
+  // Written out with their stamps (tools/stamp-versions.mjs keeps them current) so the preload matches what the page loads.
+  const boot={'back-nine':'./back-nine-boot.js?v=20261205-imports','under-green':'./under-green-boot.js?v=20261205-imports','final-cut':'./final-cut-boot.js?v=20261205-imports'}[chapter.id];
+  if(boot)addLink('modulepreload',boot);
   addLink('modulepreload','./vendor/three/three.module.js');
  }
  let index=0;const listeners=new Set(),buttons=[],nav=document.createElement('nav');nav.id='chapter-links';nav.hidden=true;nav.setAttribute('aria-label','Select a chapter');
