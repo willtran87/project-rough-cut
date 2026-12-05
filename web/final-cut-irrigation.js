@@ -1,6 +1,6 @@
 import * as THREE from './vendor/three/three.module.js';
 import {SWALE,clamp} from './final-cut-course.js';
-import {RIG_WHEELS,worldPart} from './final-cut-rig.js?v=20261205-imports';
+import {RIG_WHEELS,worldPart} from './final-cut-rig.js?v=20261205-cleanup';
 import {burstSeat,burstPoint} from './final-cut-irrigation-layout.js';
 import {WATER_SHEEN_GLSL} from './final-cut-water-sheen.js';
 
@@ -11,7 +11,6 @@ export function createFinalCutIrrigation(scene,{materials,software=false}){
  const owned=[],geometries=[],dummy=new THREE.Object3D(),up=new THREE.Vector3(0,1,0),delta=new THREE.Vector3(),mid=new THREE.Vector3(),jetA=new THREE.Vector3(),jetB=new THREE.Vector3(),jetDrop=new THREE.Vector3();
  const box=new THREE.BoxGeometry(),pipe=new THREE.CylinderGeometry(1,1,1,6,1,true),drop=new THREE.TetrahedronGeometry(1,0);geometries.push(box,pipe,drop);
  const wet=new THREE.MeshLambertMaterial({color:'#426c6a'}),flow=new THREE.MeshLambertMaterial({color:'#8ba9a2'}),mud=new THREE.MeshLambertMaterial({color:'#37382b'}),glint=new THREE.MeshBasicMaterial({color:'#b6d1c7'});owned.push(wet,flow,mud,glint);
- function piece(g,m,x,y,z,sx,sy,sz,parent=root){const o=new THREE.Mesh(g,m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);parent.add(o);return o;}
  const uniforms={flood:{value:1},water:{value:0},clock:{value:0},damage:{value:0},heading:{value:new THREE.Vector2(1,0)},wheels:{value:RIG_WHEELS.map(()=>new THREE.Vector2())}};
  const soilFunctions=`float soilNoise(vec2 p){vec3 a=fract(vec3(p.xyx)*.1031);a+=dot(a,a.yzx+33.33);return fract((a.x+a.y)*a.z);}
   float sodHeight(vec2 p){float edge=clamp((6.0-max(abs(p.x),abs(p.y)))*2.0,0.0,1.0);return .018+edge*(.025+.065*soilNoise(floor((p+6.0)*1.3)))*(1.0-swaleWater*.25);}

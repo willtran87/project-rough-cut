@@ -65,7 +65,7 @@ node tools/verify-release.mjs
 node tools/verify-campaign-preferences.mjs
 ```
 
-The release verifier checks static contracts, selected script syntax, discovered runtime images and action fixtures. It does not execute every chapter or qualify gameplay/performance. The November 15 publication preparation fixed dynamic-image collection: recursive JS/HTML/CSS/JSON scanning is supplemented by `tools/runtime-dynamic-images.json` for computed URLs. All declared images must exist and pass image-header checks. Eight unused images are preserved under `assets/archive/runtime-20261115/` instead of shipped. The current gate passes with 137 referenced images and 90 validated action fixtures; see [publication notes](../qa/campaign-publication-2026-11-15.md).
+The release verifier checks static contracts, selected script syntax, discovered runtime images and the scripted action fixtures in `tools/fixtures/actions/` (moved out of `web/` on December 5 so they are no longer published). It does not execute every chapter or qualify gameplay/performance. The November 15 publication preparation fixed dynamic-image collection: recursive JS/HTML/CSS/JSON scanning is supplemented by `tools/runtime-dynamic-images.json` for computed URLs. All declared images must exist and pass image-header checks. Eight unused images are preserved under `assets/archive/runtime-20261115/` instead of shipped. The current gate passes with 137 referenced images and 90 validated action fixtures; see [publication notes](../qa/campaign-publication-2026-11-15.md).
 
 Simulation suites (no browser server required):
 

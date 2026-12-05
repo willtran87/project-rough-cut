@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three/three.module.js';
 import * as Art from './pixel-art.js';
 import {SECTORS,inside} from './final-cut-course.js';
-import {createPlantContacts,plantContactGLSL} from './final-cut-plant-contact.js?v=20261205-imports';
+import {createPlantContacts,plantContactGLSL} from './final-cut-plant-contact.js?v=20261205-cleanup';
 import {foundationPlantLayout,FOUNDATION_BEDS} from './final-cut-foundation-layout.js';
 import {optimizeShaderLightLoops} from './final-cut-light-cull.js';
 

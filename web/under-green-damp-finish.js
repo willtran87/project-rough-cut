@@ -10,7 +10,6 @@ const profiles={
  steel:{threshold:[.11,.32],strength:[.17,.76],shine:72},
  rust:{threshold:[.11,.32],strength:[.018,.24],shine:30},
 };
-export const DRAIN_DAMP_PROFILES=Object.freeze(profiles);
 
 export function finishDrainDampResponse(materials){
  const hooks=[],entries=[];

@@ -8,13 +8,6 @@ export function buildBackNineArchitecture({THREE,box,put,cylinder,COURSE}){
   g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),delta.normalize()));
   const mid=start.add(end).multiplyScalar(.5);p(g,type,mid.x,mid.y,mid.z);g.dispose();
  }
- function pipe(x,z,top,bottom,side){
-  p(cylinder,'iron',x,(top+bottom)/2,z,.055,top-bottom,.055);
-  for(let h=bottom+.4;h<top;h+=1.7){b('iron',x,h,z-.055,.22,.065,.16);b('brass',x+.08,h,z+.035,.025,.025,.025);}
-  beam('iron',[x,bottom,z],[x+side*.28,bottom-.2,z+.18],.105);
-  // Short irregular overflow stains are attached to the wall, below a joint.
-  for(let n=0;n<4;n++)b('rubber',x+.08+n*.055,top-1.3-n*.21,z-.075,.028,1.2-n*.19,.012);
- }
  // The clubhouse elevations, roof and chimneys live in back-nine-clubhouse.js.
  // Garage roller mechanism stays above/alongside the existing opening.
  const shaft=new THREE.CylinderGeometry(.14,.14,11.4,12);shaft.rotateZ(Math.PI/2);p(shaft,'iron',-23,5.04,-800);shaft.dispose();

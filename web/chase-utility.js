@@ -1,5 +1,5 @@
 // Shelters retain repair reserves. The former bell diversion is retired.
-export const UTILITY_HOLD=.85,UTILITY_SECONDS=7,UTILITY_DANGER_DISTANCE=6;
+export const UTILITY_DANGER_DISTANCE=6;
 export const UTILITY_STATIONS=[];
 export function createUtility(collected=0,record=null){return {
  choices:[0,1].map(i=>record?.[i]==='repair'||collected&(1<<i)?'repair':''),

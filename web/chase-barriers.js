@@ -1,6 +1,5 @@
 // Loose timber becomes passable after Joe smashes it; gate posts and masonry
 // remain in the course's permanent collision/navigation data.
-export const BARRIER_PUSH_SECONDS=.7;
 export const barrierHalfWidth=gate=>gate.shortcut===undefined?1.4:1.75;
 export const gateSwing=state=>(state?.open||0)*(state?.swingDirection||-1)*Math.PI*.56;
 export function barrierFootprint(gate,state=null,out={}){
