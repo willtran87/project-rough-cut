@@ -1,6 +1,6 @@
 import * as THREE from './vendor/three/three.module.js';
 import {SWALE,clamp} from './final-cut-course.js';
-import {RIG_WHEELS,worldPart} from './final-cut-rig.js?v=20261204-polish';
+import {RIG_WHEELS,worldPart} from './final-cut-rig.js?v=20261204-docs';
 import {burstSeat,burstPoint} from './final-cut-irrigation-layout.js';
 import {WATER_SHEEN_GLSL} from './final-cut-water-sheen.js';
 

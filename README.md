@@ -4,28 +4,30 @@
 
 A first-person golf-course horror game about Joe, a software Product Owner at an insurance company, whose final after-hours action item becomes a lethal course inspection. The browser game uses fixed 3D environments and animated characters with detailed pixel-art surfaces.
 
-**Play it:** [willtran87.github.io/project-rough-cut](https://willtran87.github.io/project-rough-cut/). This guide describes the build published on **November 19, 2026**; see the [current state report](qa/current-state-2026-11-19.md) for what changed since November 17, how it was checked and what remains open (the [November 17 report](qa/current-state-2026-11-17.md) covers the changes before that).
+**Play it:** [willtran87.github.io/project-rough-cut](https://willtran87.github.io/project-rough-cut/). This guide describes the build published on **December 4, 2026**; see the [current state report](qa/current-state-2026-12-04.md) for what changed, how it was checked and what remains open. Earlier reports cover [November 20](qa/current-state-2026-11-20.md), [November 19](qa/current-state-2026-11-19.md) and [November 17](qa/current-state-2026-11-17.md).
 
 ## Play locally
 
 From the repository root, with Python 3 installed:
 
 ```powershell
-python -m http.server 4187 --bind 127.0.0.1 --directory web
+python tools/serve-local.py
 ```
 
-Open [Rough Cut locally](http://127.0.0.1:4187/). The static browser build needs no package installation or bundling step. The animated Joe opening finishes automatically and cannot be skipped. The separate illustrated chapter stories retain their own skip controls.
+This serves `web/` on port 4187 and forbids browser caching, so an edit always shows on the next reload. Plain `python -m http.server 4187 --bind 127.0.0.1 --directory web` also works, but a browser can keep serving scripts it fetched earlier.
+
+Open [Rough Cut locally](http://127.0.0.1:4187/). The static browser build needs no package installation or bundling step. The animated Joe opening finishes automatically; after its first moment Enter, Space or Escape skips it. The separate illustrated chapter stories retain their own skip controls.
 
 Use the main menu's Chapters view to select an earned chapter. New players begin with Night Order; each later route unlocks only after completing its prerequisite and continuing into it. Wins lead forward, losses retain retry, and earned chapters can be replayed from the menu. Continuing into a chapter you have already cleared starts it fresh. Direct entry pages enforce the same progression rules:
 
 | Chapter | Local page | Objective and continuation |
 | --- | --- | --- |
 | Night Order | [index.html](http://127.0.0.1:4187/index.html) | Work three field checks at their stations while Joe closes in, then escape through the shed or drain. |
-| The Back Nine | [back-nine.html](http://127.0.0.1:4187/back-nine.html) | Shed branch: reconnect both relays and reach the service garage; continue to The Final Cut. |
-| Under the Green | [under-green.html](http://127.0.0.1:4187/under-green.html) | Drain branch: cross the water channels, operate the pump bypass and close the keeper's sluice; continue to The Final Cut. |
-| The Final Cut | [final-cut.html](http://127.0.0.1:4187/final-cut.html) | Prime the pump, flood the hollow on the strip Joe commits to, hold him twice, then bait him into the nursery swale and reach the public road. |
+| The Back Nine | [back-nine.html](http://127.0.0.1:4187/back-nine.html) | Shed branch: reconnect both relays, reach the service garage and lock its shutter before Joe breaks the bollards; continue to The Final Cut. |
+| Under the Green | [under-green.html](http://127.0.0.1:4187/under-green.html) | Drain branch: cross the water channels, open the north headgate, operate the pump bypass and close the keeper's sluice while the drain floods; continue to The Final Cut. |
+| The Final Cut | [final-cut.html](http://127.0.0.1:4187/final-cut.html) | Prime the pump, bait Joe into smashing both Fairway Hydrants, sink his tractor in the flooded Nursery Swale, finish him on foot with three golf balls at the road gate and reach the public road. |
 
-Night Order is one playable layout; the former rotating layouts and Overtime mode are retired and old records remain preserved. Playable implementation is separate from human acceptance and device qualification: none of the November 17–19 changes has been played by a person yet.
+Night Order is one playable layout; the former rotating layouts and Overtime mode are retired and old records remain preserved. Playable implementation is separate from human acceptance and device qualification: none of the changes since November 17 has been played by a person yet.
 
 On foot, defaults are WASD/arrows to move, mouse/drag to look, Shift to run, C to crouch, **Q for rear glance, R to Listen**, E to Use (also in The Back Nine, where Space only brakes), Escape to pause and F for fullscreen. Controllers pause with Start in every chapter. Illustrated story screens advance with your Use key. Controls can be remapped. Settings include a Brightness slider for dark scenes, and adding `?fps` to any page address shows the frame rate. Driving and chapter-specific actions are described in the [browser guide](web/README.md).
 
@@ -33,13 +35,13 @@ For Windows software-rendered Back Nine, run `Play Back Nine (Software).cmd` wit
 
 ## Joe's voice
 
-Many of Joe's lines are whispered takes generated with [ElevenLabs](https://elevenlabs.io/) (free plan); the rest still use Windows speech synthesis. The free plan requires crediting ElevenLabs and does not include a commercial licence; the game does not carry that credit yet. See the [development guide](docs/development.md#joes-recorded-voice) to rebuild them.
+Every line Joe speaks is one synthesized voice: [Kokoro](https://github.com/hexgrad/kokoro) v1.0 `am_puck`, slowed and pitched down. ElevenLabs and Windows speech synthesis are no longer used. See the [development guide](docs/development.md#joes-recorded-voice) to rebuild the clips.
 
 ## Development and verification
 
 Start with the [development guide](docs/development.md) for source ownership, test commands, tool dependencies and deployment. The [documentation index](docs/README.md) separates current references from dated designs, test reports and historical notes.
 
-The static release verifier passes and gates every deploy, and a PR workflow runs 14 check suites on every pull request. Of 330 simulation and contract checks, 320 pass on their own; the rest are listed with their causes in the [current state report](qa/current-state-2026-11-19.md#checks).
+The static release verifier passes and gates every deploy, and a PR workflow runs 14 checks on every pull request; all pass. Some older focused checks outside that workflow fail; they are listed in the [current state report](qa/current-state-2026-12-04.md#checks).
 
 ## Repository map
 

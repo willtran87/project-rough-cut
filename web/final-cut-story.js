@@ -1,5 +1,5 @@
 import {createGamepadSession} from './gamepad-session.js';
-import {createSlideStage} from './story-slides.js?v=20261204-polish';
+import {createSlideStage} from './story-slides.js?v=20261204-docs';
 
 const art=name=>'./assets/optimized/final-cut-story/'+name+'.webp';
 export const FINAL_CUT_ART={splash:art('01-final-review'),loss:art('04-caught'),win:art('06-public-road')};
