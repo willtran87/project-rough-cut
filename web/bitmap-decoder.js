@@ -12,7 +12,7 @@ async function decode(url,options,cancelled,slices){
   if(!await waitForPreparationTurn(cancelled))throw Error('Bitmap decode cancelled');
   if(disabled||typeof Worker==='undefined')throw Error('Bitmap worker unavailable');
   if(!worker){
-    try{worker=new Worker(new URL('./bitmap-decode-worker.js?v=20261204-docs',import.meta.url),{type:'module'});}catch(error){fail(error);throw error;}
+    try{worker=new Worker(new URL('./bitmap-decode-worker.js?v=20261205-imports',import.meta.url),{type:'module'});}catch(error){fail(error);throw error;}
     worker.onerror=event=>{event.preventDefault();fail(Error('Bitmap worker failed'));};
     worker.onmessageerror=()=>fail(Error('Bitmap transfer failed'));
     worker.onmessage=({data})=>{

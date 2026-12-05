@@ -5,7 +5,7 @@ import {BASINS} from './final-cut-basin-layout.js';
 import {FLOOD_MASTS} from './final-cut-atmosphere.js';
 import {footstepSurface} from './final-cut-footsteps.js';
 import {groundHeight} from './final-cut-arrival-layout.js';
-import {RIG_WHEELS} from './final-cut-rig.js?v=20261204-docs';
+import {RIG_WHEELS} from './final-cut-rig.js?v=20261205-imports';
 import {createPlayerViewAtlas,buildSingleDrawGlovedReachGeometry,attachReachArticulationShader,buildSingleDrawGlovedClubGeometry} from './player-hand-craft.js';
 
 // Decorative life for the final round, all in ONE instanced draw: moths at the

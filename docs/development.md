@@ -38,11 +38,13 @@ The browser guide documents current defaults. Avoid copying old key assignments 
 
 ## Cache-busting stamps
 
-Pages and modules load each other with a `?v=` stamp. After changing files under `web/`, give every reference one new stamp so no browser mixes old and new modules:
+Pages and modules load each other with a `?v=` stamp. After changing files under `web/`, give every reference one new stamp:
 
 ```powershell
 node tools/stamp-versions.mjs 20261205-example   # use a new stamp each time
 ```
+
+Many modules still import each other without a stamp (`import ... from './run-records.js'`). The tool therefore also rewrites the import map in each of the four pages so that every first-party module the page can reach resolves to its stamped URL. A stamped and an unstamped import of the same file then load one copy, and it is the current one. Two gaps remain: under `?test`, Night Order, Under the Green and The Final Cut skip their import maps on purpose (checks intercept unstamped URLs), and the tree-geometry worker imports `./pixel-trees.js` unstamped because workers do not use the page's import map.
 
 ## Screen transitions
 
