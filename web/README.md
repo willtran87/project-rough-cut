@@ -1,18 +1,18 @@
 # Rough Cut browser game
 
-Current guide, checked against source on November 19, 2026. The same build is published at [willtran87.github.io/project-rough-cut](https://willtran87.github.io/project-rough-cut/). See the [project overview](../README.md), [documentation index](../docs/README.md) and [development guide](../docs/development.md).
+Current guide, checked against source on December 4, 2026. The same build is published at [willtran87.github.io/project-rough-cut](https://willtran87.github.io/project-rough-cut/). See the [project overview](../README.md), [documentation index](../docs/README.md) and [development guide](../docs/development.md).
 
 ## Start locally
 
 From this `web/` directory:
 
 ```powershell
-python -m http.server 4187 --bind 127.0.0.1
+python ../tools/serve-local.py
 ```
 
-From the repository root, use `python -m http.server 4187 --bind 127.0.0.1 --directory web` instead. Open [the local game](http://127.0.0.1:4187/). Serve the files over HTTP; opening the HTML directly does not provide the module/asset-loading environment the game expects. Three.js and runtime assets are included locally; there is no npm build step for play.
+From the repository root, use `python tools/serve-local.py`. It serves this folder on port 4187 with browser caching forbidden, so edits always show on reload; plain `python -m http.server 4187 --bind 127.0.0.1` works too but can serve stale scripts. Open [the local game](http://127.0.0.1:4187/). Serve the files over HTTP; opening the HTML directly does not provide the module/asset-loading environment the game expects. Three.js and runtime assets are included locally; there is no npm build step for play.
 
-The animated grass-cutting/Joe reveal is unskippable and hands off to the main menu automatically. Reduced Motion still applies. This animation is separate from the illustrated chapter stories, whose next/back/skip controls and saved skip preferences remain available.
+The animated grass-cutting/Joe reveal hands off to the main menu automatically; after its first 1.2 seconds Enter, Space or Escape skips it (keyboard only). Reduced Motion still applies. This animation is separate from the illustrated chapter stories, whose next/back/skip controls and saved skip preferences remain available.
 
 Use **Chapters** to browse earned chapters. New players can start only Night Order. Each Chapter 2 route unlocks after escaping Night Order through its corresponding exit and continuing into that route; the finale unlocks after completing either Chapter 2 route and continuing into The Final Cut. Locked cards cannot be selected, and direct URLs enforce the same qualifications. Settings return preserves the selection.
 
@@ -23,9 +23,9 @@ Win screens lead forward without replay actions; loss screens retain retry. **Co
 | Chapter | Entry page | Current flow |
 | --- | --- | --- |
 | Night Order | `index.html` | Three mandatory field checks, each worked at its station for several seconds in three audible beats (walk away to abandon; finished beats are kept), then key/shed or valve/drain escape. Joe answers the bell, lanterns go out as checks complete, his engine sometimes dies, and after the second check he goes ahead to wait. Running with the shed key jingles. Only the original Night Order layout is playable; historical alternate-layout records survive. |
-| The Back Nine | `back-nine.html` | Cart pursuit from the shed, two relay shelters, optional service stops and a garage escape. Cart destruction leads to an on-foot escape attempt. New attempts and defeat retries start from the shed; there are no in-run resume checkpoints. |
-| Under the Green | `under-green.html` | Timed water crossings and dry alternatives, Joe's scythe pursuit, required pump bypass, optional keeper record and closing sluice. New attempts and defeat retries start at the drain entrance; there are no in-run resume checkpoints. |
-| The Final Cut | `final-cut.html` | Safe overlook, committed mowing passes and permanent refuges. Prime the pump, then open the valve of the hollow on the strip Joe commits to: water fills in 5 s and drains after 14 s, a full hollow holds him for a few seconds, and each hollow works once. After two holds the nursery swale's valve gets pressure; bait him across it with the bell on the open bank or by being seen. A breaker by the pump shelter drops the floodlights. Records carried out can be filed or kept at the end. Defeat retries from the last hold. |
+| The Back Nine | `back-nine.html` | Cart pursuit from the shed, two relay shelters, optional service stops and a garage escape. Cart destruction leads to an on-foot escape attempt. Waiting in the garage is not safe: Joe rams the two entrance bollards and shears them on the second hit unless the shutter is locked. New attempts start from the shed. Defeat retries start from the shed on Standard and Hard, and from the last relay reconnected on Relaxed. |
+| Under the Green | `under-green.html` | Timed water crossings and dry alternatives, Joe's scythe pursuit, a headgate in the north headworks and the pump bypass (both cranked by holding Use; each one raises the standing flood), optional keeper record and closing sluice. Joe speaks while he hunts. New attempts start at the drain entrance. Defeat retries start there on Standard and Hard, and at the last area reached on Relaxed. |
+| The Final Cut | `final-cut.html` | Open arena. Prime the pump in the Pump Shelter, then bait Joe into smashing the two glowing Fairway Hydrants (stand in line with one, tap Use to clang it, or chip a ball at it); each breaks one of his cutting wings. Then sink the tractor in the flooded Nursery Swale by standing on its west bank or ringing the Grounds Bell. Joe climbs out and walks to the road gate: hit him with three golf balls (carry three, recover them from the ground, refill at a shelter basket) to open the way to the public road. Records carried out can be filed or kept at the end. Defeat retries from the last checkpoint. |
 
 A Night Order shed result offers The Back Nine; a drain result offers Under the Green. Both completed second-act routes offer The Final Cut. Reaching one route does not unlock the other. These chapters are locally implemented; dated plans and QA reports describe the extent and limits of their individual verification. See the [campaign flow checks](../qa/campaign-flow-2026-11-15.md).
 
@@ -49,9 +49,13 @@ Night Order and The Final Cut support golf-ball distractions; use the displayed 
 
 Controllers use left-stick movement and right-stick look on foot, A for Use/confirm, R3 for rear glance and Start for pause in every chapter. B goes back in menus and cancels an aimed ball, but does not pause. On-foot chapters use RT to run, LB to crouch and LT to Listen; Night Order and The Final Cut use X for chip shots. The Back Nine uses RT/LT to drive, B to brake and A to use; the D-pad also moves in The Final Cut. Illustrated story screens advance with the Use key (E by default, or a rebound key), Enter, Space or controller A. Touch provides movement, scene dragging and labeled action buttons. Audio starts after a user gesture.
 
+## Screen transitions
+
+Page changes, retries, cards, dialogs and the HUD fade through one shared curtain instead of cutting, and sound fades with the picture. Reduced Motion (the game setting or the system preference) shortens every fade and removes movement. Under browser automation transitions are off; set `localStorage['rough-cut.transitions']='on'` to see them there, or `'off'` to disable them in an ordinary browser.
+
 ## Settings, saves and local playtests
 
-Settings and Controls & comfort expose shared audio, subtitles, motion, input, camera and Brightness preferences, plus chapter-specific options. Brightness (80–160%, default 100%) lightens only the 3D view, not menus, HUD or captions; it is under Settings → Atmosphere in Night Order and Settings & controls → Camera in the other chapters, and carries across chapters. Shared preferences live in the browser's local storage; chapter records are stored separately. Back Nine and Under the Green retain completion credit but start new attempts from their entrances; The Final Cut restores checkpoint/preparation progress. Saves belong to the browser profile and origin: changing port, switching between `localhost` and `127.0.0.1`, or using the isolated software launcher gives a different save context. Local saves do not sync to the published site.
+Settings and Controls & comfort expose shared audio, subtitles, motion, input, camera and Brightness preferences, plus chapter-specific options. Brightness (80–160%, default 100%) lightens only the 3D view, not menus, HUD or captions; it is under Settings → Atmosphere in Night Order and Settings & controls → Camera in the other chapters, and carries across chapters. Shared preferences live in the browser's local storage; chapter records are stored separately. Back Nine and Under the Green retain completion credit but start new attempts from their entrances (Relaxed difficulty alone restarts a defeat from the last relay or area); The Final Cut restores checkpoint/preparation progress. Saves belong to the browser profile and origin: changing port, switching between `localhost` and `127.0.0.1`, or using the isolated software launcher gives a different save context. Local saves do not sync to the published site.
 
 For Under the Green, open [under-green.html?playtest](http://127.0.0.1:4187/under-green.html?playtest). Pause or finish, open Local playtest report, add optional observations and download the JSON before leaving/reloading. The recorder is page-local, keeps the latest 12 attempts and uploads nothing. See the [session guide](../qa/under-green-human-playtest.md). Back Nine has a separate [human-playtest guide](../qa/back-nine-human-playtest.md).
 

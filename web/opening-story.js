@@ -1,6 +1,6 @@
 // Illustrated prologue. DOM presentation only: no game simulation, WebGL textures
 // or new audio voices. Retain at most the current and next decoded illustrations.
-import {createSlideStage} from './story-slides.js?v=20261204-polish';
+import {createSlideStage} from './story-slides.js?v=20261204-docs';
 export const OPENING_SLIDES = [
   {id:'01-last-shift',src:'./assets/optimized/level-one-opening/01-last-shift.webp',title:'The last shift',kicker:'5:47 PM · RELEASE NIGHT',
     lines:['You were ready to clock out when Joe assigned one last action item.', 'Carry the signed Night Order across the insurer’s executive golf course. Five minutes, he said.'],

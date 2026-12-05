@@ -1,14 +1,16 @@
 # Development and verification
 
-Checked against the local source on November 19, 2026. All commands below run from the repository root unless explicitly stated otherwise.
+Checked against the local source on December 4, 2026. All commands below run from the repository root unless explicitly stated otherwise.
 
 ## Local runtime and dependencies
 
 The browser game is static HTML/CSS/JavaScript with a vendored [Three.js tree](../web/vendor/three/). It has no root npm manifest or required bundling step. Python 3 can serve it:
 
 ```powershell
-python -m http.server 4187 --bind 127.0.0.1 --directory web
+python tools/serve-local.py        # port 4187; pass another port as the first argument
 ```
+
+`tools/serve-local.py` sends `Cache-Control: no-store` and, on each page load, tells the browser to drop cached files for the origin. Plain `python -m http.server 4187 --bind 127.0.0.1 --directory web` also serves the game, but sends no cache header, so a browser can keep running a script it fetched before an edit (the usual symptom is a module that "does not provide an export").
 
 Open [the local menu](http://127.0.0.1:4187/). Reuse an existing server only if it serves this checkout's `web/` directory. Most browser verifiers expect this exact origin and port. Serving the repository root instead changes chapter URLs and does not match those tools.
 
@@ -27,14 +29,34 @@ Tool dependencies (Playwright and sharp) are pinned in `tools/package.json`. Ins
 | Final Cut | `web/final-cut.html`, `web/final-cut.js`, `web/final-cut-sim.js`, `web/final-cut-scene.js` |
 | Bindings and storage | `web/control-profiles.js`, `web/preference-store.js`, `web/keyboard-binding-settings.js` |
 | Shared screen presentation | `web/game-theme.js`, `web/game-theme.css`, `web/launch-screens.js`, `web/launch-screens.css` |
-| Opening versus chapter stories | `web/intro-presentation.js` / `web/game.js` versus `web/opening-story.js` / `web/final-cut-story.js` |
+| Screen transitions | `web/rc-transitions.js` (the curtain, sound fades, `window.RCTransitions`), `web/rc-transitions.css` (timings and every fade) |
+| Opening versus chapter stories | `web/intro-presentation.js` / `web/game.js` versus `web/opening-story.js` / `web/final-cut-story.js`, which share the picture stage in `web/story-slides.js` |
+| Joe's speech | `web/joe-voice.js` (clip lookup and placement), line tables in `web/joe-dialogue.js`, `web/back-nine-dialogue.js`, `web/under-green-joe-lines.js`, `web/defeat-dialogue.js` |
 | Deployment | `.github/workflows/deploy-pages.yml` |
 
 The browser guide documents current defaults. Avoid copying old key assignments from QA fixtures or work logs: those can describe a previous binding version.
 
+## Cache-busting stamps
+
+Pages and modules load each other with a `?v=` stamp. After changing files under `web/`, give every reference one new stamp so no browser mixes old and new modules:
+
+```powershell
+node tools/stamp-versions.mjs 20261205-example   # use a new stamp each time
+```
+
+## Screen transitions
+
+Every page carries `<div id="rc-curtain">` as its first body element and loads `rc-transitions.js` straight after it. A chapter calls `RCTransitions.ready()` once its first screen is built, `leave(url)` to change page, `dip(work,{caption})` for a retry or restart, `conceal(element)` to fade a card out and `swap(work)` to change a card in place. `RCTransitions.mode()` is `full`, `reduced` or `off`. It is `off` under browser automation, where each call runs its work immediately, so existing checks need no changes; `tools/verify-screen-transitions.cjs` turns it on with `localStorage['rough-cut.transitions']='on'`.
+
 ## Verification commands
 
-Start with the relevant check; the repository contains many focused tools, not one exhaustive test runner.
+Start with the relevant check. Grouped suites run through one command (it starts its own server when none is running on port 4187):
+
+```powershell
+node tools/run-suite.mjs fast      # also: render, audio, ui, all
+```
+
+The groups are listed in `tools/suites.json`. Beyond them the repository contains many focused tools, not one exhaustive test runner.
 
 ```powershell
 node tools/verify-release.mjs
@@ -52,7 +74,7 @@ node tools/verify-final-cut-hollows.mjs
 node tools/verify-final-cut.mjs
 ```
 
-These exercise rules and scripted routes, not human input or perceived difficulty. `verify-final-cut-hollows.mjs` covers the Final Cut's flood-and-bait rules. The PR workflow (`.github/workflows/checks.yml`) runs 14 suites on every pull request. The few checks that still fail, and why, are listed in the [current state report](../qa/current-state-2026-11-19.md#checks).
+These exercise rules and scripted routes, not human input or perceived difficulty. `verify-final-cut-hollows.mjs` covers the Final Cut's flood-and-bait rules. The PR workflow (`.github/workflows/checks.yml`) runs 14 checks on every pull request and on `main`; all pass. The older focused checks that still fail are listed in the [current state report](../qa/current-state-2026-12-04.md#checks).
 
 Representative browser checks, after starting the server and satisfying the dependencies above:
 
@@ -67,7 +89,7 @@ node tools/verify-under-green-transition.cjs
 node tools/verify-final-cut-transition.cjs
 ```
 
-Run browser/performance checks sequentially so competing browser workloads do not distort results. The Back Nine and Under the Green browser scripts accept `--software` for forced SwiftShader; inspect each tool before assuming it supports a flag. `verify-intro-style.cjs` checks the unskippable animated opening separately from chapter-story skipping. Older focused scripts may contain stale assumptions; a failure requires investigation rather than automatic weakening of the check.
+Run browser/performance checks sequentially so competing browser workloads do not distort results. The Back Nine and Under the Green browser scripts accept `--software` for forced SwiftShader; inspect each tool before assuming it supports a flag. `verify-intro-style.cjs` checks the animated opening separately from chapter-story skipping; under automation transitions are off, so the opening cannot be skipped there. Older focused scripts may contain stale assumptions; a failure requires investigation rather than automatic weakening of the check.
 
 Tools generally write evidence under `output/`. Consult the relevant QA report for exact commands, image comparisons, measurements and limitations. Browser hooks such as `?test`, deterministic time stepping and placement fixtures are test instrumentation and must be identified when reporting results.
 
@@ -79,24 +101,19 @@ Source art lives in `assets/` and `art-source/`; deployed runtime assets live in
 
 Joe's spoken lines are generated from the text the game already shows. `web/joe-voice.js` looks a clip up by the line's text, so a line with no clip is silent and captions cannot drift from audio. The Final Cut's scripted in-round lines live in `assets/audio/final-cut-joe/script.json`; PA announcements keep their own builder (`tools/build-final-cut-pa.ps1`).
 
-```powershell
-node tools/build-joe-voice.mjs           # build clips for lines that have none
-node tools/build-joe-voice.mjs --check   # fail if any line has no clip
-node tools/build-joe-voice.mjs --prune   # also delete clips whose line was removed
-```
-
-The build needs Windows (System.Speech, "Microsoft David Desktop") and `ffmpeg` on PATH. It reads `web/joe-dialogue.js`, `web/back-nine-dialogue.js`, `web/defeat-dialogue.js` and the base and dread lines in `web/game.js`, and writes `web/assets/audio/joe-voice/<id>.ogg` plus `index.txt`. Rerun it after adding or editing a line.
-
-Many lines are instead whispered takes from ElevenLabs (built-in voice "Daniel", slowed and pitched down). The `--elevenlabs` mode revoices whole groups of lines within a credit budget and records what is done in `assets/audio/joe-voice/elevenlabs.txt`; `--final-cut` voices the Final Cut's scripted lines and rewrites `web/final-cut-dialogue-lines.js` with their lengths.
+Every clip is one voice: Kokoro v1.0 `am_puck`, with no accent treatment, slowed and pitched down by a fixed ffmpeg filter in the build tool.
 
 ```powershell
-$env:ELEVENLABS_API_KEY = "..."
-node tools/build-joe-voice.mjs --elevenlabs --budget 9500              # next groups that fit
-node tools/build-joe-voice.mjs --elevenlabs --groups dread --budget 200
-node tools/build-joe-voice.mjs --elevenlabs --final-cut                # lines with no clip; --all redoes them
+node tools/build-joe-voice.mjs --kokoro               # build clips for lines that have none
+node tools/build-joe-voice.mjs --kokoro --all         # rebuild every clip
+node tools/build-joe-voice.mjs --kokoro --final-cut   # the Final Cut's scripted lines; add --all to redo them
+node tools/build-joe-voice.mjs --check                # fail if any line has no clip
+node tools/build-joe-voice.mjs --list                 # line and character counts
 ```
 
-These clips come from ElevenLabs' free plan, which requires crediting ElevenLabs when published and does not include a commercial licence.
+The Kokoro build needs `ffmpeg` and `ffprobe` on PATH, and a Python with `kokoro_onnx` plus the model files `kokoro-v1.0.onnx` and `voices-v1.0.bin`. It looks under `~/.cache/kokoro` (`venv/Scripts/python.exe` and the two files); override with `KOKORO_PYTHON`, `KOKORO_MODEL` and `KOKORO_VOICES`. It reads `web/joe-dialogue.js`, `web/back-nine-dialogue.js`, `web/under-green-joe-lines.js`, `web/defeat-dialogue.js` and the base and dread lines in `web/game.js`, and writes `web/assets/audio/joe-voice/<id>.ogg`, `index.txt` and `whispered.txt`. `whispered.txt` lists the lines said in person (dread, defeat, capture and the Under the Green hunt lines), which the game plays close instead of over the horn. Rerun the build after adding or editing a line; 1,407 lines have clips today.
+
+The tool still contains the earlier Windows speech and ElevenLabs modes, and `assets/audio/joe-voice/elevenlabs.txt` still records which lines once had ElevenLabs takes. No shipped clip comes from either any more.
 
 - `python tools/optimize-runtime-art.py` prepares optimized runtime artwork; inspect its Pillow dependency and input/output mapping before rebuilding.
 - `node tools/bake-course-navigation.mjs` rebuilds baked course navigation after relevant course/clearance edits. Its fingerprint includes function source text, so a stale bake is silently ignored and Back Nine recomputes navigation at load; `navigationStats().baked` in `web/back-nine-course.js` tells you which.
