@@ -1,12 +1,12 @@
 import * as THREE from './vendor/three/three.module.js';
 import * as Art from './pixel-art.js';
 import { woodlandHeight } from './pixel-landscape.js';
-import { createGhostJoe } from './ghost-joe.js?v=20261205-imports';
-import {createCourseGhostMotion,createGhostDissolve} from './course-ghost-motion.js?v=20261205-imports';
-import { createGhostSightings, createGhostFeedback } from './ghost-motion.js?v=20261205-imports';
-import { createOriginalFeatures } from './original-features.js?v=20261205-imports';
+import { createGhostJoe } from './ghost-joe.js?v=20261205-cleanup';
+import {createCourseGhostMotion,createGhostDissolve} from './course-ghost-motion.js?v=20261205-cleanup';
+import { createGhostSightings, createGhostFeedback } from './ghost-motion.js?v=20261205-cleanup';
+import { createOriginalFeatures } from './original-features.js?v=20261205-cleanup';
 import { courseLook } from './course-atmosphere.js';
-import { courseMistHabitat, mistDistanceFade } from './course-mist-field.js?v=20261205-imports';
+import { courseMistHabitat, mistDistanceFade } from './course-mist-field.js?v=20261205-cleanup';
 import {lightHazeAlpha,lightHazeFade} from './course-light-haze.js';
 
 const clamp=THREE.MathUtils.clamp,random=n=>{const v=Math.sin(n*127.1+311.7)*43758.5453;return v-Math.floor(v);};

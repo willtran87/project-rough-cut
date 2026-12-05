@@ -1,5 +1,5 @@
 import {WALLS,BELL,LANES,SECTORS,ROUGH_ISLANDS,clamp,wrap,refuge,inside,isCut,lineClear,breakableOccludes,wingWreckOccludes,concealed,segmentBox,inPotBunker} from './final-cut-course.js';
-import {rigWallHit} from './final-cut-rig.js?v=20261205-imports';
+import {rigWallHit} from './final-cut-rig.js?v=20261205-cleanup';
 import {AMBUSH_CORRIDOR_X} from './final-cut-route-layout.js';
 import {advanceRollingTravel} from './final-cut-travel.js';
 import {BLACKOUT,VALVES,FAIRWAY_HYDRANTS} from './final-cut-basin-layout.js';
@@ -75,10 +75,6 @@ function lineDistance(p,a,b){
  const dx=b.x-a.x,dy=b.y-a.y,len2=dx*dx+dy*dy;
  const t=clamp(((p.x-a.x)*dx+(p.y-a.y)*dy)/len2,0,1);
  return Math.hypot(p.x-(a.x+dx*t),p.y-(a.y+dy*t));
-}
-function sweepAttack(spec,fromEast,edge=FIELD_EDGE_X){
- const scale=edge/FIELD_EDGE_X,e={x:spec.east.x*scale,y:spec.east.y},w={x:spec.west.x*scale,y:spec.west.y};
- return fromEast?{entry:'east',from:e,to:w}:{entry:'west',from:w,to:e};
 }
 export function clearAttack(a,r=null){
  const length=Math.hypot(a.to.x-a.from.x,a.to.y-a.from.y),yaw=Math.atan2(a.to.x-a.from.x,a.to.y-a.from.y),solids=FIELD_SOLIDS(r);

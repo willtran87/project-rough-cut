@@ -68,7 +68,7 @@ const keyNames = {up:'ArrowUp',down:'ArrowDown',left:'ArrowLeft',right:'ArrowRig
     await shot('briefing');
     await press('Enter');
     await page.waitForFunction(()=>RCScene3D.stats().ready||(window.advanceTime(16),false),null,{timeout:120000,polling:250});/* the course builds after the briefing and holds simulation until ready */
-    const fixture=JSON.parse(fs.readFileSync(path.join(root,'web/test-actions/release-hardening-deep-route.json'),'utf8'));
+    const fixture=JSON.parse(fs.readFileSync(path.join(root,'tools/fixtures/actions/release-hardening-deep-route.json'),'utf8'));
     for(let i=5;i<fixture.steps.length;i++) {
       const step=fixture.steps[i];
       for(const b of step.buttons) await page.keyboard.down(keyNames[b]);
