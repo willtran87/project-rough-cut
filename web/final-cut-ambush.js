@@ -1,5 +1,5 @@
 import {WALLS,BELL,LANES,SECTORS,ROUGH_ISLANDS,clamp,wrap,refuge,inside,isCut,lineClear,breakableOccludes,wingWreckOccludes,concealed,segmentBox,inPotBunker} from './final-cut-course.js';
-import {rigWallHit} from './final-cut-rig.js?v=20261204-docs';
+import {rigWallHit} from './final-cut-rig.js?v=20261205-imports';
 import {AMBUSH_CORRIDOR_X} from './final-cut-route-layout.js';
 import {advanceRollingTravel} from './final-cut-travel.js';
 import {BLACKOUT,VALVES,FAIRWAY_HYDRANTS} from './final-cut-basin-layout.js';
