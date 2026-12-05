@@ -1,7 +1,7 @@
 import {clamp,distance,wrap,WALLS,FIXTURES,BREAKABLES,REFUGES,ROAD_FENCE,BOUNDS,inPlayableBounds,BELL,TELEMETRY_STAKES,BREAKERS,LANES,isCut,solid,lineClear} from './final-cut-course.js';
 import {groundHeight,ACCESS_FENCE,ACCESS_GATE} from './final-cut-arrival-layout.js';
 import {refugeRoofEnvelopes} from './final-cut-architecture-layout.js';
-import {rigHit} from './final-cut-rig.js?v=20261205-imports';
+import {rigHit} from './final-cut-rig.js?v=20261205-cleanup';
 import {ballsLive,finisherActive,strikeJoe} from './final-cut-ending.js';
 import {swaleArmed,FAIRWAY_HYDRANTS,ringHydrant,basinById,breakerReady,throwBreaker} from './final-cut-basins.js';
 

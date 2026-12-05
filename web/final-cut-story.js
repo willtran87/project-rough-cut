@@ -1,8 +1,7 @@
 import {createGamepadSession} from './gamepad-session.js';
-import {createSlideStage} from './story-slides.js?v=20261205-imports';
+import {createSlideStage} from './story-slides.js?v=20261205-cleanup';
 
 const art=name=>'./assets/optimized/final-cut-story/'+name+'.webp';
-export const FINAL_CUT_ART={splash:art('01-final-review'),loss:art('04-caught'),win:art('06-public-road')};
 export const FINAL_CUT_STORIES={
  intro:[
   {id:'01-final-review',kicker:'CHAMPIONSHIP GROUNDS · THE EIGHTEENTH',title:'One final review',lines:['You made it through Joe’s pilot. Beyond this last hole, the public road is open.','The stands are empty and the floodlight towers stand dark above the eighteenth. Out on the east apron, Joe is already seated in the tournament machine.'],alt:'Joe waits in the darkened cab of an enormous industrial reel mower on the eighteenth fairway.',sound:'Cold night wind crosses the dark stadium. Metal ticks across the quiet fairway.'},

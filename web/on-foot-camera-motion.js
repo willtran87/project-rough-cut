@@ -19,4 +19,3 @@ export function onFootCameraMotion(player,threat,amount=0,reduced=false){
  return {height:Math.max(-limit,Math.min(limit,(Math.sin(phase)+Math.sin(phase*1.7)*.12)*intensity*.085)),pitch:Math.sin(phase*.5)*intensity*.008,roll:Math.sin(phase*.5+.3)*base*(run?2.4:1)*.012};
 }
 // The default Movement bob for a player who has never changed the setting.
-export const DEFAULT_CAMERA_BOB=.25;

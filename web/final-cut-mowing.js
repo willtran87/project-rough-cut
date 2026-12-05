@@ -1,5 +1,5 @@
-import {LANES,SWALE,SECTORS,RIG,clamp,isCut} from './final-cut-course.js';
-import {RIG_BANK} from './final-cut-rig.js?v=20261205-imports';
+import {LANES,SWALE,SECTORS,RIG,clamp} from './final-cut-course.js';
+import {RIG_BANK} from './final-cut-rig.js?v=20261205-cleanup';
 import {AMBUSH_CORRIDOR_X} from './final-cut-route-layout.js';
 
 const bands=[...LANES,SWALE.y];
@@ -43,7 +43,4 @@ export function mow(r,previousX,previousY=r.rig.y){
  const completed=[];
  for(const s of SECTORS)if(!r.cut.includes(s.id)&&r.cutAreas.some(a=>a.axis!=='seg'&&a.axis!=='y'&&Math.abs(a.y-s.y)+s.d/2<=RIG.halfWidth&&a.lo<=s.x-s.w/2&&a.hi>=s.x+s.w/2)){r.cut.push(s.id);completed.push(s.id);}
  return completed;
-}
-export function roughRemaining(r){
- return SECTORS.map(s=>({id:s.id,standing:!r.cut.includes(s.id),cutAtCenter:isCut(r,s)}));
 }
