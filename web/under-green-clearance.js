@@ -37,63 +37,98 @@ export function settleWeapon(run,dt){
   const ahead={...j,x:j.x+sy*.65,y:j.y+cy*.65};
   const corridorClear=pose=>weaponClear(j,run.gate,pose)&&weaponClear(near,run.gate,pose)&&weaponClear(ahead,run.gate,pose);
   if(j.tightTurn||j.walkBlocked||(j.walkStall||0)>0||Math.abs(j.turnRate||0)>.3||!corridorClear(desired)){
-   desired={...desired,pitch:1.25};
+   desired={...desired,pitch:1.45};
    // A transverse scythe also needs to turn edge-on beside a close wall or corner.
+   // Because lifting `pitch` from -0.25 passes through the horizontal max-reach arc (~+0.53 rad),
+   // also test axis-separated paths (swing `angle` parallel to the wall first, then lift `pitch`).
    if(!corridorClear(desired)){
-    const angles=[current.angle,0,.4,-.4,.8,-.8,1.2,-1.2,1.6,-1.6].sort((a,b)=>Math.abs(a-current.angle)-Math.abs(b-current.angle));
-    const reachable=pose=>{
-     const da=pose.angle-current.angle,dp=pose.pitch-current.pitch,m=Math.max(Math.abs(da),Math.abs(dp));
-     if(m<1e-4)return true;
+    const angles=[current.angle,0,.4,-.4,.8,-.8,1.2,-1.2,1.6,-1.6,2.0,-2.0,2.4,-2.4].sort((a,b)=>Math.abs(a-current.angle)-Math.abs(b-current.angle));
+    const pitches=[1.55,1.35,1.15,.9,.6,.3,0,-.25];
+    const stepToward=(a,p)=>{
+     const da=a-current.angle,dp=p-current.pitch,m=Math.max(Math.abs(da),Math.abs(dp));
+     if(m<1e-4)return {angle:a,pitch:p};
      const s=Math.min(1,.05/m);
-     return weaponClear(j,run.gate,{...current,angle:current.angle+da*s,pitch:current.pitch+dp*s});
+     const diag={...current,angle:current.angle+da*s,pitch:current.pitch+dp*s};
+     if(weaponClear(j,run.gate,diag))return {angle:a,pitch:p};
+     if(Math.abs(da)>1e-4){
+      const angOnly={...current,angle:current.angle+Math.sign(da)*Math.min(Math.abs(da),.05)};
+      if(weaponClear(j,run.gate,angOnly))return {angle:a,pitch:current.pitch};
+     }
+     if(Math.abs(dp)>1e-4){
+      const pitchOnly={...current,pitch:current.pitch+Math.sign(dp)*Math.min(Math.abs(dp),.05)};
+      if(weaponClear(j,run.gate,pitchOnly))return {angle:current.angle,pitch:p};
+     }
+     return null;
     };
     let found=false;
-    outer:for(const pitch of [1.25,.95,.6,.3,0,-.25])for(const angle of angles){
-     const pose={...desired,pitch,angle};if(corridorClear(pose)&&reachable(pose)){desired=pose;found=true;break outer;}
+    outer:for(const pitch of pitches)for(const angle of angles){
+     const pose={...desired,pitch,angle};if(!corridorClear(pose))continue;
+     const via=stepToward(angle,pitch);if(via){desired={...desired,...via};found=true;break outer;}
     }
     if(!found&&j.tightTurn){
      const turnClear=pose=>weaponClear(j,run.gate,pose)&&(weaponClear({...j,yaw:wrap(j.yaw+.18)},run.gate,pose)||weaponClear({...j,yaw:wrap(j.yaw-.18)},run.gate,pose));
-     outer2:for(const pitch of [1.25,.95,.6,.3,0,-.25])for(const angle of angles){
-      const pose={...desired,pitch,angle};if(turnClear(pose)&&reachable(pose)){desired=pose;found=true;break outer2;}
+     outer2:for(const pitch of pitches)for(const angle of angles){
+      const pose={...desired,pitch,angle};if(!turnClear(pose))continue;
+      const via=stepToward(angle,pitch);if(via){desired={...desired,...via};found=true;break outer2;}
      }
     }
     if(!found){
-     outer3:for(const pitch of [1.25,.95,.6,.3,0,-.25])for(const angle of angles){
-      const pose={...desired,pitch,angle};if(weaponClear(j,run.gate,pose)&&weaponClear(near,run.gate,pose)&&reachable(pose)){desired=pose;found=true;break outer3;}
+     outer3:for(const pitch of pitches)for(const angle of angles){
+      const pose={...desired,pitch,angle};if(!weaponClear(j,run.gate,pose)||!weaponClear(near,run.gate,pose))continue;
+      const via=stepToward(angle,pitch);if(via){desired={...desired,...via};found=true;break outer3;}
      }
     }
-    if(!found&&!reachable(desired))desired={...current,pitch:weaponClear(j,run.gate,{...current,pitch:1.25})?1.25:current.pitch};
+    if(!found){
+     outer4:for(const pitch of pitches)for(const angle of angles){
+      const pose={...desired,pitch,angle};if(!weaponClear(j,run.gate,pose))continue;
+      const via=stepToward(angle,pitch);if(via){desired={...desired,...via};found=true;break outer4;}
+     }
+    }
    }
   }
  }
  const approach=(from,to,rate)=>from+clamp(to-from,-rate*dt,rate*dt);
  const tucking=!attacking&&(j.tightTurn||j.walkBlocked||(j.walkStall||0)>0);
- const candidate={angle:approach(current.angle,desired.angle,j.phase==='sweep'?24:tucking?6.5:5),pitch:approach(current.pitch,desired.pitch,tucking?5.5:3.2),height:approach(current.height,desired.height,.5),raised:desired.raised};
- const delta=Math.max(Math.abs(candidate.angle-current.angle),Math.abs(candidate.pitch-current.pitch));
+ const candidate={angle:approach(current.angle,desired.angle,j.phase==='sweep'?24:tucking?7.5:5),pitch:approach(current.pitch,desired.pitch,tucking?6.5:3.5),height:approach(current.height,desired.height,.5),raised:desired.raised};
  // Navigation keeps its broad capsule. A planted strike uses the visible
  // forged perimeter, allowing steel to reach masonry before it recoils.
  const physical=attacking||j.strikeRetraction,query=physical?strikeQuery(j,run.gate):pose=>weaponClear(j,run.gate,pose)?null:{blocked:true};
  let safe=current,blocked=false,contact=null;
- for(let i=1,n=Math.max(1,Math.ceil(delta/(physical?.012:.025)));i<=n;i++){
-  const t=i/n,pose={angle:current.angle+(candidate.angle-current.angle)*t,pitch:current.pitch+(candidate.pitch-current.pitch)*t,height:current.height+(candidate.height-current.height)*t,raised:desired.raised};
-  const hit=query(pose);
-  if(hit){
-   blocked=true;contact=hit;
-   if(physical&&!query(safe)){
-    // Resolve the last safe fraction, rather than leaving a frame-rate-sized
-    // gap between the edge and the wall. Player contact samples this too.
-    let lo=safe,hi=pose;
-    for(let k=0;k<9;k++){
-     const mid=Object.fromEntries(['angle','pitch','height','raised'].map(key=>[key,(lo[key]+hi[key])*.5])),h=query(mid);
-     if(h){hi=mid;contact=h;}else lo=mid;
-    }
-    safe=lo;
-    if(j.phase==='sweep'&&run.player&&trimmerContact({...j,weaponPose:safe,weaponBlocked:false},run.player))j.sweepContact=true;
+ const sweepPose=targetCand=>{
+  let lastSafe=current,hitAny=null;
+  const d=Math.max(Math.abs(targetCand.angle-current.angle),Math.abs(targetCand.pitch-current.pitch));
+  for(let i=1,n=Math.max(1,Math.ceil(d/(physical?.012:.025)));i<=n;i++){
+   const t=i/n,pose={angle:current.angle+(targetCand.angle-current.angle)*t,pitch:current.pitch+(targetCand.pitch-current.pitch)*t,height:current.height+(targetCand.height-current.height)*t,raised:desired.raised};
+   const hit=query(pose);
+   if(hit){hitAny={hit,pose,lastSafe};break;}
+   lastSafe=pose;
+   if(j.phase==='sweep'&&run.player&&trimmerContact({...j,weaponPose:pose,weaponBlocked:false},run.player))j.sweepContact=true;
+  }
+  return {lastSafe,hitAny};
+ };
+ const primary=sweepPose(candidate);
+ safe=primary.lastSafe;
+ if(primary.hitAny){
+  blocked=true;contact=primary.hitAny.hit;
+  if(physical&&!query(safe)){
+   // Resolve the last safe fraction, rather than leaving a frame-rate-sized
+   // gap between the edge and the wall. Player contact samples this too.
+   let lo=safe,hi=primary.hitAny.pose;
+   for(let k=0;k<9;k++){
+    const mid=Object.fromEntries(['angle','pitch','height','raised'].map(key=>[key,(lo[key]+hi[key])*.5])),h=query(mid);
+    if(h){hi=mid;contact=h;}else lo=mid;
    }
-   break;
-  }safe=pose;
-  // Fast cuts sample the same continuous arc for scenery and player contact.
-  if(j.phase==='sweep'&&run.player&&trimmerContact({...j,weaponPose:pose,weaponBlocked:false},run.player))j.sweepContact=true;
+   safe=lo;
+   if(j.phase==='sweep'&&run.player&&trimmerContact({...j,weaponPose:safe,weaponBlocked:false},run.player))j.sweepContact=true;
+  }else if(!physical&&safe===current){
+   // Non-attacking carry tuck: if diagonal (angle+pitch) clipped a wall, slide along angle-only or pitch-only.
+   const angTry=Math.abs(candidate.angle-current.angle)>1e-5?sweepPose({...current,angle:candidate.angle,height:candidate.height,raised:desired.raised}):null;
+   if(angTry&&angTry.lastSafe!==current){safe=angTry.lastSafe;blocked=Boolean(angTry.hitAny);}
+   else{
+    const pitchTry=Math.abs(candidate.pitch-current.pitch)>1e-5?sweepPose({...current,pitch:candidate.pitch,height:candidate.height,raised:desired.raised}):null;
+    if(pitchTry&&pitchTry.lastSafe!==current){safe=pitchTry.lastSafe;blocked=Boolean(pitchTry.hitAny);}
+   }
+  }
  }
  // A fresh authored spawn may face a wall; choose a clear upright carry before
  // it becomes visible. During play the movement/turn sweep preserves clearance.

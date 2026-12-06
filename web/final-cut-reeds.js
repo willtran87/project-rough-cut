@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three/three.module.js';
 import * as Art from './pixel-art.js';
-import {AMBUSH_REEDS,ambushTell} from './final-cut-ambush.js?v=20261205-cleanup';
-import {createPlantContacts,plantContactGLSL} from './final-cut-plant-contact.js?v=20261205-cleanup';
+import {AMBUSH_REEDS,ambushTell} from './final-cut-ambush.js?v=20261206-joe-pathing';
+import {createPlantContacts,plantContactGLSL} from './final-cut-plant-contact.js?v=20261206-joe-pathing';
 import {createReedCulling} from './final-cut-reed-culling.js';
 import {optimizeShaderLightLoops} from './final-cut-light-cull.js';
 

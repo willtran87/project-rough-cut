@@ -12,18 +12,20 @@ const clamp=(v,lo=0,hi=1)=>Math.max(lo,Math.min(hi,v));
 //   roll   chest tipped toward the blade
 export function swingTarget(joe,pose){
  const side=clamp(pose.angle/TRIMMER.arc,-1,1),raised=clamp(pose.raised);
- // The lunge builds through the sweep and is released as the blade lowers.
- let lunge=0;
- if(joe.phase==='sweep'){const t=clamp(joe.age/TRIMMER.sweepSeconds);lunge=t*t*(3-2*t);}
- else if(joe.phase==='recover')lunge=raised;
+ // Progressive rear-hip coil in windup -> pelvis-first lunge whip in sweep -> heavy follow-through settle.
+ let lunge=0,whip=0;
+ if(joe.phase==='sweep'){
+  const t=clamp(joe.age/TRIMMER.sweepSeconds),s=t*t*(3-2*t);
+  lunge=s;whip=Math.sin(Math.PI*t);
+ }else if(joe.phase==='recover')lunge=raised;
  const coil=raised*Math.max(0,-side)*(joe.phase==='windup'?1:0);
  return {
-  turn:-pose.angle*.24*raised,
-  shift:.075*side*raised,
-  reach:.11*lunge-.035*coil,
-  drop:.03*raised+.02*lunge,
-  pitch:-.085*lunge+.05*coil,
-  roll:-.06*side*raised
+  turn:-pose.angle*.27*raised-.045*whip,
+  shift:.085*side*raised-.022*coil,
+  reach:.125*lunge-.045*coil,
+  drop:.034*raised+.024*lunge+.012*coil,
+  pitch:-.095*lunge+.058*coil,
+  roll:-.068*side*raised+.018*coil
  };
 }
 const KEYS=['turn','shift','reach','drop','pitch','roll'];
