@@ -1,5 +1,5 @@
 import {BOARD_READY,BOARD_STARTUP} from './final-cut-arrival.js';
-import {attackWarning} from './final-cut-ambush.js?v=20261205-cleanup';
+import {attackWarning} from './final-cut-ambush.js?v=20261206-joe-pathing';
 import {lightsDown} from './final-cut-basins.js';
 
 const smooth=value=>{const t=Math.max(0,Math.min(1,value));return t*t*(3-2*t);};

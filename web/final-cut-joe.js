@@ -1,8 +1,8 @@
 import * as THREE from './vendor/three/three.module.js';
-import {solveTwoBoneGrip} from './two-bone-ik.js?v=20261205-cleanup';
+import {solveTwoBoneGrip} from './two-bone-ik.js?v=20261206-joe-pathing';
 import {clamp} from './final-cut-course.js';
 import {CAB,cabPerformance} from './final-cut-cab.js';
-import {transferPose} from './final-cut-transfer.js?v=20261205-cleanup';
+import {transferPose} from './final-cut-transfer.js?v=20261206-joe-pathing';
 import {EXIT_START,EXIT_DURATION,EXIT_END} from './final-cut-ending.js';
 
 const _v0=new THREE.Vector3(),_v1=new THREE.Vector3(),_v2=new THREE.Vector3(),_v3=new THREE.Vector3(),_v4=new THREE.Vector3(),_v5=new THREE.Vector3(),_v6=new THREE.Vector3(),_v7=new THREE.Vector3();
@@ -13,7 +13,7 @@ const _worldUp=new THREE.Vector3(0,1,0);
 // cab. The existing gait is sampled by applied distance, so pause is exact.
 export function createFinalCutJoe(actor,clips,scene,body,steering,cutControl){
  const bones=new Map();actor.traverse(o=>{if(o.isBone)bones.set(o.name,o);});
- const hips=bones.get('Hips'),chest=bones.get('Chest'),head=bones.get('Head');
+ const hips=bones.get('Hips'),spine=bones.get('Spine'),chest=bones.get('Chest'),head=bones.get('Head');
  const base=[...bones.values()].map(b=>({b,p:b.position.clone(),q:b.quaternion.clone(),s:b.scale.clone()})),cabPose=base.map(v=>({...v,p:v.p.clone(),q:v.q.clone(),s:v.s.clone()}));
  const mixer=new THREE.AnimationMixer(actor),walkClip=clips.find(c=>c.name.includes('PushWalk')),idleClip=clips.find(c=>c.name.includes('PlantedIdle'));
  const walk=walkClip&&mixer.clipAction(walkClip),idle=idleClip&&mixer.clipAction(idleClip);walk?.play();idle?.play();
@@ -82,7 +82,9 @@ export function createFinalCutJoe(actor,clips,scene,body,steering,cutControl){
   // rotate a planted hand around the rim with the shoulder.
   actor.updateWorldMatrix(true,true);
   arms[0].hand?.getWorldQuaternion(_handFrames[0]);arms[1].hand?.getWorldQuaternion(_handFrames[1]);
-  chest?.rotateY(pose.chestYaw*blend);chest?.rotateX((pose.chestPitch+pose.strain)*blend);head?.rotateY(pose.headYaw*blend);head?.rotateX(pose.headPitch*blend);
+  spine?.rotateZ((pose.chestRoll||0)*.4*blend);
+  chest?.rotateY(pose.chestYaw*blend);chest?.rotateX((pose.chestPitch+pose.strain)*blend);chest?.rotateZ((pose.chestRoll||0)*.6*blend);
+  head?.rotateY(pose.headYaw*blend);head?.rotateX(pose.headPitch*blend);head?.rotateZ(-(pose.chestRoll||0)*.45*blend);
   actor.updateWorldMatrix(true,true);steering.updateWorldMatrix(true,false);cutControl.updateWorldMatrix(true,false);
   for(const a of arms){
    if(!a.upper||!a.lower||!a.hand)continue;
@@ -136,19 +138,29 @@ export function createFinalCutJoe(actor,clips,scene,body,steering,cutControl){
   }
   handCount=0;action=j.phase;
   const walkCycle=j.walk*2*Math.PI/(.46/.62);
-  if(chest&&gait>0){
-   chest.rotateY(-Math.cos(walkCycle)*.032*gait);
-   chest.rotateZ(Math.sin(walkCycle)*.018*gait);
-   chest.rotateX(.035*gait);
+  const idleBreath=!reduced&&gait<.99?Math.sin(r.time*1.65-.2*Math.cos(r.time*1.65))*.012*(1-gait):0;
+  if(spine&&gait>0){
+   spine.rotateY(-Math.cos(walkCycle)*.022*gait);
+   spine.rotateZ(Math.sin(walkCycle)*.016*gait);
+   spine.rotateX((.020+.014*Math.cos(walkCycle*2-.25))*gait);
   }
-  if(head&&gait>0){
-   head.rotateY(Math.cos(walkCycle)*.018*gait);
-   head.rotateX(-.02*gait);
+  if(chest&&(gait>0||idleBreath)){
+   chest.rotateY(-Math.cos(walkCycle-.28)*.038*gait);
+   chest.rotateZ(Math.sin(walkCycle-.24)*.022*gait);
+   chest.rotateX(.038*gait+idleBreath);
+  }
+  if(head&&(gait>0||idleBreath)){
+   head.rotateY(Math.cos(walkCycle-.12)*.024*gait);
+   head.rotateZ(-Math.sin(walkCycle-.18)*.014*gait);
+   head.rotateX(-.022*gait-idleBreath*.4);
   }
   actor.updateMatrixWorld(true);
   for(const a of arms){
-   if(!a.upper||!a.lower||!a.hand)continue;const swing=Math.sin(walkCycle)*a.side*.14*gait,lift=Math.max(0,Math.sin(walkCycle)*a.side)*.035*gait;
-   actor.localToWorld(_v0.set(a.side*.275,.87+lift,.27+swing));_v1.set(a.side,-.7,.2).transformDirection(actor.matrixWorld);
+   if(!a.upper||!a.lower||!a.hand)continue;
+   const armPhase=Math.sin(walkCycle-.18)*a.side;
+   const swing=armPhase*.165*gait,lift=Math.max(0,armPhase)*.044*gait;
+   actor.localToWorld(_v0.set(a.side*(.272-.008*Math.abs(armPhase)*gait),.87+lift,.27+swing));
+   _v1.set(a.side*(.92+.06*armPhase*gait),-.68,.22-armPhase*.10*gait).transformDirection(actor.matrixWorld);
    a.hand.getWorldQuaternion(_q0);
    handError=Math.max(handError,solveTwoBoneGrip(a.upper,a.lower,a.hand,_v0,_v1,_q0));
    recordHand(a.side,_v0,a.hand);

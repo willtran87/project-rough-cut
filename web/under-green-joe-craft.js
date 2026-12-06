@@ -44,43 +44,115 @@ export function contourUnderGreenJoe(actor,{armReach=1}={}){
   });
 
   let changed=false;
+  const colAttr=g.attributes.color;
   for(let i=0;i<pos.count;i++){
    v.fromBufferAttribute(pos,i);
    const matName=mats[vMat[i]]?.name||'';
 
-   // Natural athletic upper-body V-taper, pectoral/ribcage depth, and subtle sweater blouson over the waist belt.
-   if(matName==='Sweater'&&v.y>.955&&v.y<1.47&&Math.abs(v.x)<.245){
+   // Sculptural facial bone structure (brow, cheekbones, jawline) & seamless 3D ears on the unmasked side-head skin.
+   if(matName==='Face'&&v.y>1.465&&v.y<1.76){
+    const faceMask=colAttr?colAttr.getX(i):0;
+    const unmasked=1-smooth(faceMask/.22);
+    // Subtle brow arch & malar cheekbone volume (pure Z/X normal relief; UVs remain 100% untouched)
+    const browY=(v.y-1.636)/.017,browX=Math.abs(v.x)/.058;
+    const brow=v.z<.045&&browX<1.35?-.0042*Math.exp(-browY*browY)*Math.exp(-browX*browX*.55):0;
+    const malarY=(v.y-1.588)/.022,malarX=(Math.abs(v.x)-.056)/.024;
+    const malar=v.z<.065?.0032*Math.exp(-malarY*malarY)*Math.exp(-malarX*malarX):0;
+    // Defined mandible / jaw angle & chin projection
+    const jawY=(v.y-1.522)/.028,jawZ=(v.z-.062)/.045;
+    const jawWidth=1+.034*Math.exp(-jawY*jawY)*Math.exp(-jawZ*jawZ);
+    const chinY=(v.y-1.504)/.018,chinX=v.x/.026;
+    const chin=v.z<.035?-.0034*Math.exp(-chinY*chinY)*Math.exp(-chinX*chinX):0;
+    // Seamless 3D anatomical auricle (outer ear helix + inner concha hollow) on unmasked temple skin
+    let earOut=0,earBack=0;
+    if(unmasked>.01&&Math.abs(v.x)>.068&&v.y>1.546&&v.y<1.628&&v.z>.068&&v.z<.138){
+     const ey=(v.y-1.588)/.034,ez=(v.z-.102)/.024;
+     const r2=ey*ey+ez*ez;
+     if(r2<1.35){
+      const rim=Math.exp(-Math.pow(Math.sqrt(r2)-.74,2)/.095);
+      const concha=Math.exp(-r2/.22);
+      const lobe=ey<-.45?Math.exp(-Math.pow(ey+.72,2)/.08)*Math.exp(-ez*ez/.45):0;
+      earOut=unmasked*(.0125*rim-.0032*concha+.0065*lobe+.0045*Math.exp(-r2/.85));
+      earBack=unmasked*(.0042*rim*Math.max(0,ez));
+     }
+    }
+    v.x=v.x*jawWidth+Math.sign(v.x)*(earOut+malar*.65);
+    v.z+=brow+chin-malar*.45+earBack;
+    pos.setXYZ(i,v.x,v.y,v.z);
+    changed=true;
+   }
+
+   // Natural athletic upper-body V-taper, pectoral/ribcage depth, posterior scapula/spine relief,
+   // sloped trapezius ramp, and subtle sweater blouson fold over the leather belt.
+   if(matName==='Sweater'&&v.y>.955&&v.y<1.47&&Math.abs(v.x)<.255){
     const torsoU=clamp((v.y-.975)/.44);
     const blousonD=(v.y-1.005)/.028;
-    const blouson=.018*Math.exp(-blousonD*blousonD);
-    const waistTaper=1-.042*(1-torsoU)+.056*smooth(torsoU)+blouson;
+    const blouson=.019*Math.exp(-blousonD*blousonD);
+    const trapRamp=v.y>1.36?.014*smooth((v.y-1.36)/.10)*(1-smooth((Math.abs(v.x)-.08)/.13)):0;
+    const waistTaper=1-.044*(1-torsoU)+.060*smooth(torsoU)+blouson;
     const cz=.28-.14*torsoU;
-    const chestDepth=1+.048*Math.sin(torsoU*Math.PI)+blouson*.8;
+    const chestDepth=1+.052*Math.sin(torsoU*Math.PI)+blouson*.82;
+    // Upper-back shoulder blades (scapulae) & central thoracic spinal furrow (`v.z > cz`)
+    let backRelief=0;
+    if(v.z>cz+.03&&v.y>1.08&&v.y<1.41){
+     const scapY=(v.y-1.275)/.085,scapX=(Math.abs(v.x)-.082)/.048;
+     const spineFurrow=Math.exp(-Math.pow(v.x/.022,2))*smooth((v.y-1.08)/.08)*(1-smooth((v.y-1.37)/.05));
+     backRelief=.011*Math.exp(-scapY*scapY)*Math.exp(-scapX*scapX)-.0065*spineFurrow;
+    }
+    // Front pectoral definition & subtle sternum valley (`v.z < cz`)
+    let frontRelief=0;
+    if(v.z<cz-.03&&v.y>1.16&&v.y<1.36){
+     const pecY=(v.y-1.255)/.062,pecX=(Math.abs(v.x)-.068)/.046;
+     const sternum=Math.exp(-Math.pow(v.x/.018,2));
+     frontRelief=-.0085*Math.exp(-pecY*pecY)*Math.exp(-pecX*pecX)+.0038*sternum*Math.exp(-pecY*pecY);
+    }
     v.x*=waistTaper;
-    v.z=cz+(v.z-cz)*chestDepth;
+    v.y+=trapRamp;
+    v.z=cz+(v.z-cz)*chestDepth+backRelief+frontRelief;
     pos.setXYZ(i,v.x,v.y,v.z);
     changed=true;
    }
 
-   // Organic quadriceps, knee taper, and gastrocnemius calf curvature on trousers.
-   if(matName==='Trousers'&&v.y>.15&&v.y<.91){
-    const legU=clamp((v.y-.16)/.72);
-    const calfD=(legU-.34)/.15,kneeD=(legU-.53)/.10,quadD=(legU-.76)/.17;
-    const legShape=1+.044*Math.exp(-calfD*calfD)-.024*Math.exp(-kneeD*kneeD)+.032*Math.exp(-quadD*quadD)-.028*(1-smooth(legU/.16));
+   // Organic quadriceps, articulated kneecap & popliteal hollow, gastrocnemius calf, and boot-top trouser cuff break.
+   if(matName==='Trousers'&&v.y>.15&&v.y<.93){
+    const legU=clamp((v.y-.16)/.74);
+    const calfD=(legU-.34)/.15,kneeD=(legU-.53)/.10,quadD=(legU-.76)/.17,gluteD=(legU-.92)/.11;
+    const bootBreakD=(v.y-.188)/.022;
+    const bootBreak=.011*Math.exp(-bootBreakD*bootBreakD);
+    const legShape=1+.048*Math.exp(-calfD*calfD)-.026*Math.exp(-kneeD*kneeD)+.036*Math.exp(-quadD*quadD)-.028*(1-smooth(legU/.15));
     const cx=Math.sign(v.x)*.108,cz=.355;
-    v.x=cx+(v.x-cx)*legShape;
-    v.z=cz+(v.z-cz)*(1+.038*Math.exp(-calfD*calfD)+.026*Math.exp(-quadD*quadD));
+    const isRear=v.z>cz;
+    const kneeCap=!isRear?.0075*Math.exp(-kneeD*kneeD)*Math.exp(-Math.pow((Math.abs(v.x)-.108)/.035,2)):0;
+    const kneeHollow=isRear?-.0085*Math.exp(-kneeD*kneeD):0;
+    const glute=isRear?.012*Math.exp(-gluteD*gluteD):0;
+    v.x=cx+(v.x-cx)*legShape+Math.sign(v.x)*bootBreak*.65;
+    v.z=cz+(v.z-cz)*(1+.042*Math.exp(-calfD*calfD)+.030*Math.exp(-quadD*quadD))-kneeCap+kneeHollow+glute+(v.z<cz?-bootBreak*.55:bootBreak*.45);
     pos.setXYZ(i,v.x,v.y,v.z);
     changed=true;
    }
 
-   // Subtle crown fullness on hair without periodic ripples so pixel texture stays clean.
-   if(matName==='Hair'&&v.y>1.63){
-    const hu=clamp((v.y-1.63)/.15);
-    const swell=1+.018*hu;
+   // Structured reinforced work-boot toe cap dome & heel counter (strictly above `y = 0.048` so ground soles stay exact).
+   if((matName==='Leather'||matName==='Seam')&&v.y>.048&&v.y<.142){
+    const toeZ=clamp((.245-v.z)/.075);
+    if(toeZ>0&&v.y<.098){
+     const dome=Math.sin(toeZ*Math.PI)*.0055*smooth((v.y-.048)/.022);
+     v.y+=dome;
+     v.z-=dome*.35;
+     pos.setXYZ(i,v.x,v.y,v.z);
+     changed=true;
+    }
+   }
+
+   // Crown fullness, brow sweep & natural tapered barbered nape neckline on the back of the head.
+   if(matName==='Hair'&&v.y>1.60){
+    const hu=clamp((v.y-1.62)/.16);
+    const swell=1+.022*hu+.008*Math.sin(hu*Math.PI);
+    const browSweep=v.z<.03&&v.y<1.69?-.0045*smooth((1.69-v.y)/.06):0;
+    const napeMask=v.z>.135&&v.y<1.665&&Math.abs(v.x)<.088?(1-smooth((v.y-1.615)/.048))*smooth((v.z-.135)/.045)*(1-Math.pow(v.x/.088,2)):0;
     const cz=.082;
-    v.x*=swell;
-    v.z=cz+(v.z-cz)*swell;
+    v.x*=swell*(1-.04*napeMask);
+    v.y-=.026*napeMask;
+    v.z=cz+(v.z-cz)*swell+browSweep-.006*napeMask;
     pos.setXYZ(i,v.x,v.y,v.z);
     changed=true;
    }
@@ -95,12 +167,14 @@ export function contourUnderGreenJoe(actor,{armReach=1}={}){
      else if(bi===seg.fIdx)fW+=bw;
      else if(bi===seg.hIdx)hW+=bw;
     }
-    // Smooth shoulder-cap skinning & silhouette: gently share acromion Sweater weights onto Chest
-    // and round the outer deltoid/bicep curve without any sharp corner pinch.
-    if(matName==='Sweater'&&uW>.15&&seg.uPt){
-     if(cIdx>=0&&v.y>1.27&&Math.abs(v.x)<.245){
-      const share=.36*smooth((v.y-1.27)/.14)*(1-smooth((Math.abs(v.x)-.175)/.065));
-      if(share>.02){
+    // Natural sloped human clavicles/trapezius/deltoid cap: share upper-acromion weights onto Chest out to |x|=0.305
+    // so raising the arms forward never hinges a boxy "shoulder pad" hump above the collarbone!
+    if(matName==='Sweater'&&uW>.08&&seg.uPt){
+     if(cIdx>=0&&v.y>1.25&&Math.abs(v.x)<.308){
+      const topBias=smooth((v.y-1.26)/.15);
+      const xFade=1-smooth((Math.abs(v.x)-.205)/.098);
+      const share=.62*topBias*xFade;
+      if(share>.015){
        let moved=0,chestSlot=-1,zeroSlot=-1;
        for(let k=0;k<4;k++){
         const bi=si.getComponent(i,k),bw=sw.getComponent(i,k);
@@ -116,14 +190,32 @@ export function contourUnderGreenJoe(actor,{armReach=1}={}){
        }
       }
      }
+     // Slope outer shoulder acromion smoothly downward & round the deltoid cap
+     if(v.y>1.24&&Math.abs(v.x)>.185){
+      const slope=smooth((v.y-1.24)/.13)*smooth((Math.abs(v.x)-.185)/.095);
+      v.y-=.028*slope;
+     }
      const dx=v.x-seg.uPt.x,dy=v.y-seg.uPt.y,dz=v.z-seg.uPt.z;
      const dist=Math.hypot(dx,dy,dz);
-     if(dist>.082&&dy>-.03){
-      const soft=.082+(dist-.082)*.72;
+     if(dist>.074&&dy>-.035){
+      const soft=.074+(dist-.074)*.62;
       const s=soft/dist;
-      v.set(seg.uPt.x+dx*s,seg.uPt.y+dy*s*.94,seg.uPt.z+dz*s);
+      v.set(seg.uPt.x+dx*s,seg.uPt.y+dy*s*.86,seg.uPt.z+dz*s);
       pos.setXYZ(i,v.x,v.y,v.z);
       changed=true;
+     }else pos.setXYZ(i,v.x,v.y,v.z);
+     // Athletic bicep/tricep muscle belly along mid-humerus (`uPt -> a`)
+     const hAxis=seg.a.clone().sub(seg.uPt),hLenSq=Math.max(1e-6,hAxis.lengthSq());
+     const hs=clamp(v.clone().sub(seg.uPt).dot(hAxis)/hLenSq,0,1);
+     if(hs>.18&&hs<.88){
+      const hProj=seg.uPt.clone().addScaledVector(hAxis,hs);
+      const hRad=v.clone().sub(hProj),hr=hRad.length();
+      if(hr>.015&&hr<.085){
+       const bicep=1+.055*Math.sin((hs-.18)/.70*Math.PI)*uW;
+       v.copy(hProj).addScaledVector(hRad,bicep);
+       pos.setXYZ(i,v.x,v.y,v.z);
+       changed=true;
+      }
      }
     }
     axis.subVectors(seg.b,seg.a);rel.subVectors(v,seg.a);
@@ -137,8 +229,12 @@ export function contourUnderGreenJoe(actor,{armReach=1}={}){
       for(let k=0;k<4;k++)if(si.getComponent(i,k)===seg.hIdx){if(!merged){si.setComponent(i,k,seg.fIdx);merged=true;}else sw.setComponent(i,k,0);}
       sw.needsUpdate=true;si.needsUpdate=true;
      }
-     // Smooth continuous sleeve taper on lower forearm toward rolled wrist cuff (`t = 0.38..0.93`).
-     if(t>.38&&t<1.25){
+     // Brachioradialis upper-forearm fullness (`t = 0.08..0.38`) tapering smoothly into rolled wrist cuff (`t = 0.38..0.93`).
+     if(t>.08&&t<=.38&&r>.015&&r<.075){
+      const swell=1+.042*Math.sin((t-.08)/.30*Math.PI)*Math.min(1,fW+hW+.2);
+      pos.setXYZ(i,proj.x+radial.x*swell,proj.y+radial.y*swell,proj.z+radial.z*swell);
+      changed=true;
+     }else if(t>.38&&t<1.25){
       const tc=Math.min(t,.93),u=clamp((tc-.38)/.55);
       const maxR=.054-.015*smooth(u);
       proj.copy(seg.a).addScaledVector(axis,tc);
@@ -406,9 +502,14 @@ export function attachJoeDetails(actor,bones,finishOrFactory){
   addBox(brassParts,toBone,.0085,.046,.011,wCx-.021,wCy,bz);
   addBox(brassParts,toBone,.0085,.046,.011,wCx+.021,wCy,bz);
   addBox(brassParts,toBone,.006,.042,.009,wCx+.003,wCy,bz+.001);
-  // Brass prong & tucked leather belt end
+  // Brass prong, punched belt eyelets & tucked leather belt end
   addBox(brassParts,toBone,.024,.0055,.008,wCx-.009,wCy+.001,bz-.004,0,.12,.06);
-  addBox(leatherParts,toBone,.034,.032,.008,wCx-.042,wCy,bz+.003,0,-.22,0);
+  addBox(leatherParts,toBone,.038,.032,.008,wCx-.044,wCy,bz+.003,0,-.22,0);
+  for(let hole=0;hole<3;hole++){
+   const eyelet=new THREE.CylinderGeometry(.0024,.0024,.009,6);
+   eyelet.rotateX(Math.PI/2);eyelet.translate(wCx+.034+hole*.012,wCy,bz+.003+hole*.002);
+   addPart(brassParts,eyelet,toBone);
+  }
 
   // Right-hip stitched leather whetstone / tool holster (`+x` side, `ang = Math.PI * 0.56`)
   const hAng=Math.PI*.56,hR=waistRadiusAt(hAng)+.018;
@@ -422,6 +523,22 @@ export function attachJoeDetails(actor,bones,finishOrFactory){
   const stone=new THREE.CylinderGeometry(.012,.013,.046,8);
   stone.scale(.72,1,1.15);stone.rotateZ(-.11);stone.rotateX(.10);
   stone.translate(hx+.004,wCy+.038,hz-.005);addPart(stoneParts,stone,toBone);
+
+  // Left-hip brass groundskeeper keyring + 3 notched locker/gate master keys (`-x` side)
+  const kAng=-Math.PI*.58,kR=waistRadiusAt(kAng)+.013;
+  const kx=wCx+Math.sin(kAng)*kR,kz=wCz+Math.cos(kAng)*kR;
+  addBox(leatherParts,toBone,.013,.032,.009,kx,wCy-.010,kz,0,kAng,0);
+  const keyRing=new THREE.TorusGeometry(.0135,.0026,6,14);
+  keyRing.rotateY(kAng+Math.PI/2);keyRing.translate(kx-.003,wCy-.031,kz);
+  addPart(brassParts,keyRing,toBone);
+  for(const [ki,splay,len]of [[-1,-.20,.038],[0,.03,.044],[1,.24,.034]]){
+   const kdZ=ki*.0065,ky=wCy-.044-len*.5;
+   const bow=new THREE.TorusGeometry(.0058,.0018,5,10);
+   bow.rotateY(kAng+splay);bow.translate(kx-.005,wCy-.043,kz+kdZ);
+   addPart(brassParts,bow,toBone);
+   addBox(brassParts,toBone,.0025,len,.0045,kx-.005+ki*.002,ky,kz+kdZ,splay*.4,kAng,.08);
+   addBox(brassParts,toBone,.0025,.0065,.0075,kx-.005+ki*.002,ky-len*.36,kz+kdZ+.002,splay*.4,kAng,.08);
+  }
 
   emitBatches(hips,[
    [leatherMat,leatherParts,'Joe belt leather'],
@@ -453,19 +570,28 @@ export function attachJoeDetails(actor,bones,finishOrFactory){
   ];
   addTube(ribParts,toBone,vNeckPts,.0068,18,6,false);
 
-  // Curved folded dress-shirt collar wings framing the V-neck
+  // Curved folded dress-shirt collar wings framing the V-neck + continuous rear collar stand
   for(const side of [-1,1]){
    const wing=buildCurvedPatch(6,4,(u,v)=>{
     // u: 0 (rear/upper neck stand) -> 1 (front collar point tip)
     // v: 0 (inner neck fold crease) -> 1 (outer turned-down collar leaf edge)
-    const x=side*(.052-.018*u+.019*v*(1-.25*u));
-    const y=1.438-.048*u-.028*v*(.55+.45*u)+.006*Math.sin(u*Math.PI);
+    const x=side*(.055-.020*u+.024*v*(1-.20*u));
+    const y=1.440-.050*u-.032*v*(.55+.45*u)+.006*Math.sin(u*Math.PI);
     const zBase=zNeckSide+.024-.030*u;
-    const z=zBase-.009*v-.005*Math.sin(u*Math.PI);
+    const z=zBase-.010*v-.005*Math.sin(u*Math.PI);
     return [x,y,z];
    },side<0);
    addPart(collarParts,wing,toBone);
   }
+  const rearCollar=buildCurvedPatch(10,3,(u,v)=>{
+   const ang=(u-.5)*Math.PI*1.05;
+   const r=.056+.010*v;
+   const x=Math.sin(ang)*r;
+   const z=(zNeckSide+.098)+Math.cos(ang)*(r*1.12);
+   const y=1.448-.022*v+.004*Math.cos(ang);
+   return [x,y,z];
+  });
+  addPart(collarParts,rearCollar,toBone);
 
   // Two small horn work-shirt placket buttons inside the V-neck opening
   for(const by of [1.362,1.322]){
@@ -475,7 +601,7 @@ export function attachJoeDetails(actor,bones,finishOrFactory){
    addPart(badgeCardParts,btn,toBone);
   }
 
-  // Clipped corporate ID badge on left sweater chest (`-x` is Joe's left)
+  // Clipped corporate ID badge + brass tally pen on left sweater chest (`-x` is Joe's left)
   const bx=-.078,by=1.242;
   const bz=(frontZAt(bx,by,.028,.028,['Sweater'])??.076)-.0055;
   const tiltX=-.16,tiltY=-.18,tiltZ=.095;
@@ -486,7 +612,7 @@ export function attachJoeDetails(actor,bones,finishOrFactory){
    bg.translate(bx,by,bz);
    bg.applyMatrix4(toBone);parts.push(bg);
   };
-  // Slate holder backing + cream laminated badge face + green header stripe + photo silhouette + text lines + brass clip
+  // Slate holder backing + cream laminated badge face + green header stripe + photo silhouette + text lines + brass clip + pocket pen
   placeOnBadge(badgeInkParts,.040,.056,.0035,0,0,.0015);
   placeOnBadge(badgeCardParts,.036,.052,.0032,0,-.0005,-.0008);
   placeOnBadge(sweaterRibPartsOrInk(ribParts),.035,.010,.0025,0,.019,-.0022);
@@ -495,6 +621,8 @@ export function attachJoeDetails(actor,bones,finishOrFactory){
   placeOnBadge(badgeInkParts,.015,.0030,.0025,.008,.001,-.0022);
   placeOnBadge(badgeInkParts,.028,.0028,.0025,0,-.014,-.0022);
   placeOnBadge(brassParts,.010,.016,.0065,0,.030,-.001);
+  placeOnBadge(brassParts,.0055,.026,.0055,-.026,.020,.001);
+  placeOnBadge(brassParts,.0022,.022,.0035,-.026,.017,-.0025);
 
   emitBatches(chest,[
    [collarMat,collarParts,'Joe shirt collar'],
@@ -505,14 +633,14 @@ export function attachJoeDetails(actor,bones,finishOrFactory){
   ]);
  }
 
- // 3. FOREARMS: Rolled Ribbed Sweater Cuffs + Left-Wrist Groundskeeper Field Watch
+ // 3. FOREARMS: Oval Suede Elbow Patches, Rolled Ribbed Sweater Cuffs, Peeking Shirt Cuffs + Left-Wrist Field Watch
  for(const side of ['L','R']){
   const fInfo=boneInv('Forearm'+side),hand=bones.get('Hand'+side);
   if(!fInfo||!hand)continue;
-  const {bone:forearm,toBone}=fInfo;
+  const {bone:forearm,lightSign=side==='L'?-1:1}=fInfo;
   // In Forearm local space, `(0, 0, 0)` is the elbow and `hand.position` is the exact bind-pose wrist!
   const wristY=Math.max(.22,hand.position.y);
-  const cuffParts=[];
+  const cuffParts=[],shirtCuffParts=[],elbowPatchParts=[];
   const cuff=new THREE.TorusGeometry(.0395,.0075,7,16);
   cuff.rotateX(Math.PI/2);cuff.scale(1.04,1,.92);
   cuff.translate(0,wristY*.895,.002);
@@ -521,40 +649,68 @@ export function attachJoeDetails(actor,bones,finishOrFactory){
   cuffRidge.rotateX(Math.PI/2);cuffRidge.scale(1.04,1,.92);
   cuffRidge.translate(0,wristY*.855,.002);
   cuffParts.push(cuffRidge);
-  emitBatches(forearm,[[sweaterRibMat,cuffParts,'Joe cuff '+side]]);
+  // Peeking rolled blue-grey work-shirt cuff edge just below the ribbed sweater cuff
+  const shirtRoll=new THREE.TorusGeometry(.0372,.0034,6,16);
+  shirtRoll.rotateX(Math.PI/2);shirtRoll.scale(1.04,1,.90);
+  shirtRoll.translate(0,wristY*.924,.0015);
+  shirtCuffParts.push(shirtRoll);
+  // Stitched oval leather reinforcement patch wrapping the rear olecranon elbow (`-z` posterior in Forearm local space)
+  const patch=buildCurvedPatch(6,6,(u,v)=>{
+   const ang=(u-.5)*1.38,vy=(v-.5)*2;
+   const mask=Math.sqrt(Math.max(0,1-.22*vy*vy));
+   const a=ang*mask,r=.0585+.002*(1-vy*vy);
+   return [Math.sin(a)*r*lightSign,.034+.044*vy,-Math.cos(a)*r*.96];
+  },side==='R');
+  elbowPatchParts.push(patch);
+  emitBatches(forearm,[
+   [sweaterRibMat,cuffParts,'Joe cuff '+side],
+   [collarMat,shirtCuffParts,'Joe shirt cuff '+side],
+   [leatherMat,elbowPatchParts,'Joe elbow patch '+side],
+  ]);
 
   if(side==='L'){
-   const watchStrap=[],watchCase=[],watchDial=[];
+   const watchStrap=[],watchCase=[],watchDial=[],watchHands=[];
    const wy=wristY*.962;
-   const strap=new THREE.CylinderGeometry(.0365,.0375,.015,16,1,true);
-   strap.scale(1.05,1,.88);strap.translate(0,wy,0);
-   // Solid thin leather band torus for clean two-sided silhouette
    const band=new THREE.TorusGeometry(.0355,.0042,6,16);
    band.rotateX(Math.PI/2);band.scale(1.06,1,.88);band.translate(0,wy,.001);
-   strap.dispose();watchStrap.push(band);
+   watchStrap.push(band);
 
-   // Watch bezel & cream dial on dorsal top-outer wrist (`+z` is dorsal up, `-x` is outer left in ForearmL)
-   const bezel=new THREE.CylinderGeometry(.0135,.0145,.0065,12);
+   // Watch bezel, lugs, knurled crown & cream dial with minute/hour hands on dorsal wrist
+   const bezel=new THREE.CylinderGeometry(.0138,.0148,.0065,14);
    bezel.rotateX(Math.PI/2);bezel.rotateY(-.22);bezel.translate(-.008,wy,.0345);
    watchCase.push(bezel);
-   const dial=new THREE.CylinderGeometry(.0105,.0105,.0025,12);
+   for(const ly of [-.013,.013]){
+    const lug=new THREE.BoxGeometry(.014,.0045,.0045);
+    lug.rotateY(-.22);lug.translate(-.008,wy+ly,.0325);
+    watchCase.push(lug);
+   }
+   const crown=new THREE.CylinderGeometry(.0024,.0024,.0038,8);
+   crown.rotateZ(Math.PI/2);crown.translate(-.008,wy+.016,.0345);
+   watchCase.push(crown);
+   const dial=new THREE.CylinderGeometry(.0108,.0108,.0025,14);
    dial.rotateX(Math.PI/2);dial.rotateY(-.22);dial.translate(-.0088,wy,.0378);
    watchDial.push(dial);
+   const hHand=new THREE.BoxGeometry(.0062,.0016,.0014);
+   hHand.rotateZ(.55);hHand.rotateY(-.22);hHand.translate(-.0072,wy+.0014,.0392);
+   watchHands.push(hHand);
+   const mHand=new THREE.BoxGeometry(.0088,.0013,.0014);
+   mHand.rotateZ(-1.15);mHand.rotateY(-.22);mHand.translate(-.0098,wy-.0028,.0393);
+   watchHands.push(mHand);
 
    emitBatches(forearm,[
     [leatherMat,watchStrap,'Joe watch strap'],
     [brassMat,watchCase,'Joe watch case'],
     [badgeCardMat,watchDial,'Joe watch dial'],
+    [badgeInkMat,watchHands,'Joe watch hands'],
    ]);
   }
  }
 
- // 4. BOOTS: Crossed Leather Boot Laces & Brass Speed-Hooks on `FootL` and `FootR` (strictly above y = 0.065m in bind space)
+ // 4. BOOTS: Padded Ankle Collar, Achilles Pull-Loop, Crossed Laces, Brass Eyelets & Speed-Hooks (strictly above y = 0.065m!)
  for(const [side,sign]of [['L',-1],['R',1]]){
   const footInfo=boneInv('Foot'+side);
   if(!footInfo)continue;
   const {bone:foot,toBone}=footInfo;
-  // Measure instep front Z (`Seam` tongue area) in bind space at `y = 0.075..0.120`
   let cx=sign*.11,sumX=0,nX=0;
   for(let i=0;i<pos.count;i++){
    if(mats[vMat[i]]?.name!=='Seam')continue;
@@ -563,22 +719,38 @@ export function attachJoeDetails(actor,bones,finishOrFactory){
   }
   if(nX>0)cx=sumX/nX;
   const laceParts=[],hookParts=[];
+  // Padded leather top ankle collar & rear Achilles pull-loop
+  const ankleCollar=new THREE.TorusGeometry(.044,.0065,6,16);
+  ankleCollar.rotateX(Math.PI/2);ankleCollar.scale(.94,1.22,1);
+  ankleCollar.translate(cx,.135,.378);
+  addPart(leatherPartsForFoot(laceParts),ankleCollar,toBone);
+  const pullLoop=new THREE.TorusGeometry(.0095,.0024,5,10);
+  pullLoop.rotateY(Math.PI/2);pullLoop.translate(cx,.134,.438);
+  addPart(laceParts,pullLoop,toBone);
+
   for(let r=0;r<4;r++){
-   const ly=.076+r*.0125;
+   const ly=.076+r*.0135;
    const lz=(frontZAt(cx,ly,.035,.010,['Seam','Leather'])??.268)-.003;
-   const slant=(r%2===0?1:-1)*.0045;
+   const slant=(r%2===0?1:-1)*.0048;
    addTube(laceParts,toBone,[
     [cx-.018,ly-slant,lz+.005],
-    [cx,ly,lz-.0025],
+    [cx,ly,lz-.0028],
     [cx+.018,ly+slant,lz+.005],
    ],.0024,6,5,false);
-   if(r>=2){
-    for(const hs of [-1,1]){
-     const hk=new THREE.SphereGeometry(.0032,6,5);
-     hk.translate(cx+hs*.019,ly,lz+.005);
-     addPart(hookParts,hk,toBone);
-    }
+   for(const hs of [-1,1]){
+    const hk=r>=2?new THREE.SphereGeometry(.0033,6,5):new THREE.CylinderGeometry(.0028,.0028,.0022,6);
+    if(r<2)hk.rotateX(Math.PI/2-.3);
+    hk.translate(cx+hs*.019,ly,lz+.005);
+    addPart(hookParts,hk,toBone);
    }
+  }
+  // Tied leather lace bow loops at top of boot tongue (`y = 0.124`)
+  const topLz=(frontZAt(cx,.122,.035,.012,['Seam','Leather'])??.308)-.004;
+  for(const bs of [-1,1]){
+   const bow=new THREE.TorusGeometry(.0085,.0020,5,10);
+   bow.scale(1.35,.75,1);bow.rotateZ(bs*.38);bow.rotateX(-.25);
+   bow.translate(cx+bs*.011,.124,topLz);
+   addPart(laceParts,bow,toBone);
   }
   emitBatches(foot,[
    [leatherMat,laceParts,'Joe boot laces '+side],
@@ -596,6 +768,7 @@ export function attachJoeDetails(actor,bones,finishOrFactory){
 }
 
 function sweaterRibPartsOrInk(parts){return parts;}
+function leatherPartsForFoot(parts){return parts;}
 
 // Heavy front door-kick animation for Joe's dramatic doorway breach (`phase === 'enter'`, `age: 0..0.52s`).
 // At age = 0 (exact moment the steel door explodes open), Joe's right boot is extended high at latch
