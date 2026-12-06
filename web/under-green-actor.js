@@ -11,6 +11,8 @@ import {createPlantedFootwork,createWalkingSupports} from './under-green-footwor
 import {createFootContactEvents} from './foot-contact-events.js';
 import { preloadJoeExpressions,createJoeExpressionRig,underGreenJoeExpression } from './joe-expression-maps.js';
 import {contourUnderGreenJoe,attachJoeDetails,computeDoorKickPose} from './under-green-joe-craft.js';
+import {floodFor} from './under-green-flood.js';
+import {WATERS,inWater} from './under-green-course.js';
 import * as THREE from './vendor/three/three.module.js';
 import {GLTFLoader} from './vendor/three/addons/loaders/GLTFLoader.js';
 
@@ -132,7 +134,7 @@ export async function createTrimmerJoe(scene,materials,{lod=false}={}){
  const tool=new THREE.Group();root.add(tool);const body=new THREE.Group();body.position.set(0,-TRIMMER.pivotHeight,TRIMMER.pivotForward);tool.add(body);
  let lastRun=null,lastTime=0,blend=0,idleTime=0;
  // Authoritative `dt`-smoothed inertial state (zero update when `dt === 0` on Pause or duplicate render).
- let smoothTurn=0,smoothSpeed=0,gazeYaw=0,gazePitch=0,toolLagA=0,toolLagP=0;
+ let smoothTurn=0,smoothSpeed=0,smoothWade=0,gazeYaw=0,gazePitch=0,toolLagA=0,toolLagP=0;
  const state={handError:0,handPositions:[],grips:[],footPositions:[],blade:null,pose:'carry'};
  const scythe=buildGrassScythe(body,materials);
  const footShadows=['FootL','FootR'].map(name=>{const mesh=new THREE.Mesh(featheredContactGeometry(),contactShadeMaterial(.36));mesh.name='Joe contact shade '+name;mesh.rotation.x=-Math.PI/2;mesh.scale.set(.22,.32,1);mesh.renderOrder=-3;root.add(mesh);return mesh;});
@@ -153,7 +155,7 @@ export async function createTrimmerJoe(scene,materials,{lod=false}={}){
   root.visible=j.phase!=='absent';root.position.set(j.x,0,-(j.y+enterPull));root.rotation.y=-j.yaw;
   if(lastRun!==r){
    lastRun=r;lastTime=r.time;blend=j.speed>.1?1:0;idleTime=0;
-   smoothTurn=0;smoothSpeed=j.speed||0;gazeYaw=0;gazePitch=0;toolLagA=0;toolLagP=0;
+   smoothTurn=0;smoothSpeed=j.speed||0;smoothWade=0;gazeYaw=0;gazePitch=0;toolLagA=0;toolLagP=0;
    footwork.reset();walkingSupports.reset();footEvents.reset();swingBody.reset();bodyLanguage.reset();
   }
   if(j.phase==='absent'&&initialized){lastTime=r.time;state.pose='absent';footEvents.update({owner:r,time:r.time,body:j,feet:soundFeet,phase:'absent',enabled:false});return;}
@@ -165,25 +167,28 @@ export async function createTrimmerJoe(scene,materials,{lod=false}={}){
   const enteringStride=j.phase==='enter'&&j.age>=.36&&enterU<1;
   const moving=j.speed>.1||enteringStride;blend+=(Number(moving&&!kick)-blend)*(1-Math.exp(-dt*11));if(!reduced)idleTime+=dt;
 
-  // Inertial smoothing on turning, acceleration surge, player gaze tracking, and carried scythe follow-through.
+  // Inertial smoothing on turning, acceleration surge, wading drag, player gaze tracking, and carried scythe follow-through.
   const wave=reduced?0:1,attacking=['windup','sweep','recover'].includes(j.phase);
   if(dt>0){
-   const turnEase=1-Math.exp(-dt*9),speedEase=1-Math.exp(-dt*6),gazeEase=1-Math.exp(-dt*8.5),lagEase=1-Math.exp(-dt*10);
+   const turnEase=1-Math.exp(-dt*9),speedEase=1-Math.exp(-dt*6),wadeEase=1-Math.exp(-dt*5),gazeEase=1-Math.exp(-dt*8.5),lagEase=1-Math.exp(-dt*10);
    smoothTurn+=((reduced?0:(j.turnRate||0))-smoothTurn)*turnEase;
    smoothSpeed+=((j.speed||0)-smoothSpeed)*speedEase;
+   const floodD=floodFor(r).depth,chanD=WATERS.some(w=>inWater(j,w,-.05))?.15:0;
+   const targetWade=reduced?0:clampVal(Math.max(floodD,chanD)/.34,0,1);
+   smoothWade+=(targetWade-smoothWade)*wadeEase;
    let targetGazeYaw=0,targetGazePitch=0;
    if(!reduced&&r.player&&j.seen&&!['absent','enter','blocked','sweep'].includes(j.phase)){
     const dx=r.player.x-j.x,dy=r.player.y-j.y,dist=Math.hypot(dx,dy);
     const rel=wrapAngle(Math.atan2(dx,dy)-j.yaw);
     if(Math.abs(rel)<1.85&&dist>.35){
-     targetGazeYaw=clampVal(-rel,-.52,.52);
+     targetGazeYaw=clampVal(-rel,-.54,.54);
      targetGazePitch=clampVal(((r.player.crouch?.42:.12)/Math.max(2.0,dist)),-.08,.18);
     }
    }
    gazeYaw+=(targetGazeYaw-gazeYaw)*gazeEase;
    gazePitch+=(targetGazePitch-gazePitch)*gazeEase;
-   const targetLagA=(!attacking&&!kick&&!reduced)?clampVal(smoothTurn*.036,-.075,.075):0;
-   const targetLagP=(!attacking&&!kick&&!reduced)?clampVal(((j.speed||0)-smoothSpeed)*.032,-.045,.055):0;
+   const targetLagA=(!attacking&&!kick&&!reduced)?clampVal(smoothTurn*.038,-.08,.08):0;
+   const targetLagP=(!attacking&&!kick&&!reduced)?clampVal(((j.speed||0)-smoothSpeed)*.035,-.048,.058):0;
    toolLagA+=(targetLagA-toolLagA)*lagEase;
    toolLagP+=(targetLagP-toolLagP)*lagEase;
   }
@@ -193,46 +198,54 @@ export async function createTrimmerJoe(scene,materials,{lod=false}={}){
   if(action){action.time=(j.phase==='water-recovery'?1-stepCycle:stepCycle)*clip.duration;action.setEffectiveWeight(idle?blend:1);}
   if(idle){idle.time=reduced?0:idleTime*.25%idleClip.duration;idle.setEffectiveWeight(1-blend);}mixer.update(0);
   for(const base of basePose){base.position.copy(base.bone.position);base.rotation.copy(base.bone.quaternion);base.scale.copy(base.bone.scale);}
+
+  // Asymmetric respiratory rhythm (faster inhale, slower exhale) driving both chest pitch & subtle clavicle heave.
+  const breathRate=j.seen?3.25:1.65,bPhase=r.time*breathRate;
+  const breathWave=wave*Math.sin(bPhase-.24*Math.cos(bPhase));
+  const breath=breathWave*.0135;
+  const clavicleLift=breathWave*.0038;
+
   // Match bind-pose `ARM_REACH` on Forearm & Hand local translations so skinning is 100% tear-free (`M * IBM = I`).
   for(const arm of arms){
-   arm.upper.position.y-=.010;
+   arm.upper.position.y-=.010-clavicleLift;
    arm.upper.position.z-=.032*(1-.3*blend);
    arm.lower.position.multiplyScalar(ARM_REACH);
    arm.hand.position.multiplyScalar(ARM_REACH);
   }
 
-  const strideOrg=blend*wave;
-  const accelLean=wave*clampVal(((j.speed||0)-smoothSpeed)*.052,-.04,.065);
+  const strideOrg=blend*wave,wadeStride=strideOrg*smoothWade;
+  const accelLean=wave*clampVal(((j.speed||0)-smoothSpeed)*.054,-.042,.068);
   const bankScale=clampVal(smoothSpeed/2.2,.25,1);
-  const turnBank=-smoothTurn*.024*bankScale*wave;
-  const turnTwist=-smoothTurn*.028*wave;
+  const turnBank=-smoothTurn*.026*bankScale*wave;
+  const turnTwist=-smoothTurn*.030*wave;
+  // Non-repeating two-frequency postural weight shift while stationary
+  const idleShift=wave*(1-blend)*(.68*Math.sin(idleTime*1.17)+.32*Math.sin(idleTime*1.93+.7));
 
-  // Natural S-curve contrapposto spine, upright predatory posture, acceleration drive, and corner bank.
+  // Vertebral phase-lagged S-curve contrapposto spine (`stepAngle - 0.22`), wading brace, acceleration drive, and corner bank.
   const spine=bones.get('Spine');
   if(spine){
-   const idleSway=wave*(1-blend)*.012*Math.sin(idleTime*1.35);
-   spine.rotateX(STOOP-accelLean+(kick?kick.spinePitch:0)+.024*Math.cos(stepAngle*2)*strideOrg);
-   spine.rotateY(.042*Math.sin(stepAngle)*strideOrg+turnTwist*.55);
-   spine.rotateZ(-.028*Math.sin(stepAngle)*strideOrg+turnBank*.5+idleSway);
-   head?.rotateX(-STOOP*.48+accelLean*.45+(kick?kick.headPitch:0));
+   spine.rotateX(STOOP+.028*wadeStride-accelLean+(kick?kick.spinePitch:0)+.026*Math.cos(stepAngle*2-.28)*strideOrg);
+   spine.rotateY(.046*Math.sin(stepAngle-.22)*strideOrg+turnTwist*.55);
+   spine.rotateZ(-.030*Math.sin(stepAngle-.22)*strideOrg+turnBank*.5+.014*idleShift);
+   head?.rotateX(-STOOP*.48-.014*wadeStride+accelLean*.45+(kick?kick.headPitch:0));
   }
   root.updateMatrixWorld(true);
   root.getWorldQuaternion(qRootFeet);
   vRightWorld.copy(vRight).applyQuaternion(qRootFeet);
 
-  // Compass-gait pelvis biomechanics: full ankle-reach slack (`-HIP_DS_DROP`) at double-support & sudden stops,
-  // vaulting upward (`+HIP_MID_VAULT`) over an extended stance leg at mid-stance (`sin^2 = 1`).
+  // Compass-gait pelvis biomechanics + mid-stance weight-acceptance cushion (`sin2 > 0` preserves exact double-support ankle reach).
   const hips=bones.get('Hips');
   const sinStep=Math.sin(stepAngle),sin2=sinStep*sinStep;
-  const walkHipOffset=(-HIP_DS_DROP+HIP_MID_VAULT*sin2)*blend;
+  const weightAccept=.0055*Math.max(0,Math.cos(stepAngle*2-.55))*sin2*strideOrg;
+  const walkHipOffset=(-HIP_DS_DROP+HIP_MID_VAULT*sin2)*blend-weightAccept;
   const hipVerticalOffset=-HIP_IDLE_DROP*(1-blend)+walkHipOffset-(kick?kick.hipDrop:0);
-  const hipSway=(.026*sinStep+.006*Math.sin(stepAngle*3))*strideOrg+wave*(1-blend)*.008*Math.sin(idleTime*1.35);
+  const hipSway=(.027*sinStep+.009*sinStep*smoothWade+.006*Math.sin(stepAngle*3))*strideOrg+.0095*idleShift;
   const hipZ=-HIP_FORWARD*blend+(kick?kick.hipBack:0);
   vShift.set(hipSway,hipVerticalOffset,hipZ).applyQuaternion(qRootFeet);
   hips.getWorldPosition(vHip).add(vShift);
   hips.position.copy(hips.parent.worldToLocal(vHip));
-  hips.rotateY(-.058*sinStep*strideOrg+(kick?kick.hipYaw:0));
-  hips.rotateZ(.042*sinStep*strideOrg+turnBank*.35);
+  hips.rotateY(-.062*sinStep*strideOrg+(kick?kick.hipYaw:0));
+  hips.rotateZ(.045*sinStep*strideOrg+turnBank*.35-.010*idleShift);
   root.updateMatrixWorld(true);
 
   for(let i=0;i<legs.length;i++){
@@ -261,8 +274,8 @@ export async function createTrimmerJoe(scene,materials,{lod=false}={}){
     if(swingGate>0){
      const relZ=vLocal.z-center;
      const lead=clampVal(-relZ/.26,0,1),trail=clampVal(relZ/.26,0,1);
-     const anklePitch=(.17*lead-.22*trail)*swingGate*strideOrg;
-     vLocal.y+=.018*swingGate*strideOrg;
+     const anklePitch=(.18*lead-(.23+.08*smoothWade)*trail)*swingGate*strideOrg;
+     vLocal.y+=(.019+.034*smoothWade)*swingGate*strideOrg;
      qAnkleRoll.setFromAxisAngle(vRightWorld,anklePitch);
      rf.rotation.premultiply(qAnkleRoll);
     }
@@ -299,26 +312,23 @@ export async function createTrimmerJoe(scene,materials,{lod=false}={}){
   const intent=bodyLanguage.update(j,r.time,dt,reduced);state.intent=kick?'breach-kick':intent.intent;
   if(intent.active){chest?.rotateY(intent.chestYaw);chest?.rotateX(-intent.chestPitch);chest?.rotateZ(intent.chestRoll);head?.rotateY(intent.headYaw);head?.rotateX(intent.headPitch);}
   if(chest){
-   // Asymmetric human respiratory wave (quicker inhale, slower exhale) + cervical/thoracic gaze share.
-   const breathRate=j.seen?3.2:1.65,bPhase=r.time*breathRate;
-   const breath=wave*(Math.sin(bPhase)+.28*Math.sin(bPhase*2))*.012;
-   chest.rotateY(acting.yaw+turnTwist*.45+gazeYaw*.22+(kick?kick.chestYaw:0));
-   chest.rotateX(acting.pitch+swing.pitch+breath+accelLean*.35+(kick?kick.chestPitch:0));
-   chest.rotateZ(acting.roll+swing.roll+turnBank*.5+(kick?kick.chestRoll:0));
+   chest.rotateY(acting.yaw+turnTwist*.45+gazeYaw*.24+.018*Math.sin(stepAngle-.42)*strideOrg+(kick?kick.chestYaw:0));
+   chest.rotateX(acting.pitch+swing.pitch+breath+.016*wadeStride+accelLean*.35+(kick?kick.chestPitch:0));
+   chest.rotateZ(acting.roll+swing.roll+turnBank*.5+.008*idleShift+(kick?kick.chestRoll:0));
   }
   if(head){
-   const turnLead=wave*clampVal(-smoothTurn*.085,-.20,.20);
+   const turnLead=wave*clampVal(-smoothTurn*.09,-.22,.22);
    head.rotateY(-acting.yaw-swing.turn*.9+turnLead+gazeYaw*.78);
-   head.rotateX(pose.raised*.1-(acting.pitch+swing.pitch)*.6+gazePitch);
-   head.rotateZ(-(acting.roll+swing.roll)*.65-turnBank*.35+.018*Math.sin(stepAngle)*strideOrg);
+   head.rotateX(pose.raised*.1-(acting.pitch+swing.pitch)*.6+gazePitch-breath*.35);
+   head.rotateZ(-(acting.roll+swing.roll)*.65-turnBank*.35+.020*Math.sin(stepAngle-.18)*strideOrg-.008*idleShift);
    if(j.phase==='search'&&!reduced)head.rotateY(Math.sin(j.age*.8)*.2);
   }
 
-  // Organic pendulum carry cadence + damped turn/accel follow-through on the scythe (strictly zero during strikes).
+  // Organic pendulum carry cadence + wading lift + damped turn/accel follow-through on the scythe (strictly zero during strikes).
   const freeCarry=!swing.active&&!attacking&&!kick;
-  const carryBob=freeCarry?strideOrg*.016*Math.sin(stepAngle*2-.35):0;
-  const carrySway=freeCarry?(strideOrg*.032*Math.cos(stepAngle-.25)+toolLagA):0;
-  const carryPitch=freeCarry?(strideOrg*.024*Math.sin(stepAngle-.2)+toolLagP):0;
+  const carryBob=freeCarry?(strideOrg*.017*Math.sin(stepAngle*2-.38)+.024*wadeStride+breathWave*.003*(1-blend)):0;
+  const carrySway=freeCarry?(strideOrg*.035*Math.cos(stepAngle-.28)+toolLagA):0;
+  const carryPitch=freeCarry?(strideOrg*.026*Math.sin(stepAngle-.24)+toolLagP):0;
   const toolH=pose.height+carryBob+(kick?kick.toolLift:0);
   const toolP=pose.pitch+carryPitch+(kick?kick.toolPitch:0);
   const toolA=pose.angle+carrySway+(kick?kick.toolAngle:0);
@@ -329,10 +339,10 @@ export async function createTrimmerJoe(scene,materials,{lod=false}={}){
    const arm=arms[ai],g=arm.hold.hand;qTurn.copy(qTool).multiply(arm.align);qRot.copy(qTurn).multiply(arm.rest);
    vPalm.copy(arm.palm).applyQuaternion(qTurn);
    vGrip.set(g[0],g[1],-g[2]);body.localToWorld(vGrip).addScaledVector(vPalm,-PALM);
-   // Natural relaxed elbow hang & subtle breathing/stride micro-compliance on the IK pole vector.
-   const elbowBreath=wave*Math.sin(r.time*(j.seen?3.2:1.65)+ai*.8)*.032;
-   const elbowSwing=strideOrg*Math.sin(stepAngle+(ai===0?0:Math.PI))*.065;
-   vPole.set(arm.side*(.72+elbowBreath),-.46-.035*Math.abs(elbowSwing),.56+elbowSwing).applyQuaternion(qRoot);
+   // Natural relaxed elbow hang, breathing rise & lagged stride pendulum on the IK pole vector.
+   const elbowBreath=wave*Math.sin(bPhase+ai*.75)*.034;
+   const elbowSwing=strideOrg*Math.sin(stepAngle-.22+(ai===0?0:Math.PI))*.072+toolLagA*.35;
+   vPole.set(arm.side*(.72+elbowBreath),-.46-.038*Math.abs(elbowSwing),.56+elbowSwing).applyQuaternion(qRoot);
    state.handError=Math.max(state.handError,solveTwoBoneGrip(arm.upper,arm.lower,arm.hand,vGrip,vPole,qRot));
    gripSaved[ai][0]=vGrip.x;gripSaved[ai][1]=vGrip.y;gripSaved[ai][2]=vGrip.z;
   }

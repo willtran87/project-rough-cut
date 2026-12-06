@@ -1,5 +1,5 @@
 import {LANES,SWALE,SECTORS,RIG,clamp} from './final-cut-course.js';
-import {RIG_BANK} from './final-cut-rig.js?v=20261205-cleanup';
+import {RIG_BANK} from './final-cut-rig.js?v=20261206-joe-pathing';
 import {AMBUSH_CORRIDOR_X} from './final-cut-route-layout.js';
 
 const bands=[...LANES,SWALE.y];

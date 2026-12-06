@@ -2,7 +2,7 @@
 import {ARRIVAL_WALLS,ARRIVAL_SPAWNS,OVERLOOK_ACCESS,ACCESS_FENCE,ACCESS_GATE,POT_BUNKERS,potBunkerAt,inPotBunker} from './final-cut-arrival-layout.js';
 export {POT_BUNKERS,potBunkerAt,inPotBunker};
 import {ROUTE_WALLS,FORK_BASKET,FORK_SIGN} from './final-cut-route-layout.js';
-import {rigHit,CUT_HALF_WIDTH,RIG_BODY,RIG_WHEELS} from './final-cut-rig.js?v=20261205-cleanup';
+import {rigHit,CUT_HALF_WIDTH,RIG_BODY,RIG_WHEELS} from './final-cut-rig.js?v=20261206-joe-pathing';
 import {refugeFurniture,refugeFurnitureSolids} from './final-cut-refuge-layout.js';
 import {VALVES,BREAKER,NORTH_BREAKER,BREAKERS,WING_WRECKS} from './final-cut-basin-layout.js';
 export {NORTH_BREAKER,BREAKERS,WING_WRECKS};

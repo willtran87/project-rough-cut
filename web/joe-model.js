@@ -2,10 +2,10 @@ import * as THREE from './vendor/three/three.module.js';
 import { GLTFLoader } from './vendor/three/addons/loaders/GLTFLoader.js';
 import { waitForPreparationTurn } from './render-preparation.js';
 import { decodeBitmapOffThread } from './bitmap-decoder.js';
-import { createCourseMowerCraft } from './course-mower-craft.js?v=20261205-cleanup';
+import { createCourseMowerCraft } from './course-mower-craft.js?v=20261206-joe-pathing';
 import { COURSE_MOWER_SIZE, enlargeMowerBody } from './course-mower-size.js';
 import { createCoursePushPose } from './course-push-pose.js';
-import {createCourseFootwork} from './course-footwork.js?v=20261205-cleanup';
+import {createCourseFootwork} from './course-footwork.js?v=20261206-joe-pathing';
 import {mowerSurfaceKind,mowerSurfaceLight,finishMowerSurface} from './course-mower-finish.js';
 import {JOE_GARMENT_VERTEX,JOE_GARMENT_POSITION,JOE_GARMENT_FRAGMENT,joeGarmentFinish} from './final-cut-joe-garments.js';
 import {preloadJoeExpressions,createJoeExpressionRig,nightOrderJoeExpression} from './joe-expression-maps.js';
@@ -188,12 +188,23 @@ export function createJoeModel(parent, invalidate=()=>{}, prepare=async()=>{}) {
     state.pose=moving?'push-walk':'planted-idle';state.idleTime=idleTime;
     const reacting=(frame.joe.reactionTimer||0)>0;
     const closePhase=frame.closeEscape?.phase;
-    const targetPitch=closePhase==='warning'?.16:closePhase==='push'?.22:closePhase==='recovery'?-.10:frame.inspecting?-.19:reacting?-.07:frame.joe.mode==='chase'?.085:0;
-    const targetYaw=frame.inspecting&&!frame.reducedMotion?Math.sin(frame.time*1.8)*.16:frame.joe.mode==='search'&&!frame.reducedMotion?Math.sin(frame.time*.8)*.30:0;
+    const wave=frame.reducedMotion?0:1;
+    const stepRad=phase*Math.PI*2;
+    const strideHeadPitch=wave*blend*(.014*Math.cos(stepRad*2-.25));
+    const strideHeadYaw=wave*blend*(-.022*Math.cos(stepRad-.15));
+    const strideHeadRoll=wave*blend*(-.016*Math.sin(stepRad-.18));
+    const idleHeadDrift=wave*(1-blend)*(.012*Math.sin(idleTime*3.4));
+    const sScan=Math.sin(frame.time*.85),heldScan=Math.sign(sScan)*Math.pow(Math.abs(sScan),.72);
+    const targetPitch=(closePhase==='warning'?.16:closePhase==='push'?.22:closePhase==='recovery'?-.10:frame.inspecting?-.19:reacting?-.07:frame.joe.mode==='chase'?.085:0)+strideHeadPitch-idleHeadDrift*.5;
+    const targetYaw=(frame.inspecting&&!frame.reducedMotion?Math.sin(frame.time*1.8)*.17:frame.joe.mode==='search'&&!frame.reducedMotion?heldScan*.32:0)+strideHeadYaw+idleHeadDrift;
     state.intent=closePhase==='warning'?'bracing':closePhase==='push'?'committed-push':closePhase==='recovery'?'recovering':frame.inspecting?'inspecting':reacting?'orienting':frame.joe.mode==='chase'?'pursuing':frame.joe.mode==='search'?'searching':'patrolling';
-    const headEase=1-Math.exp(-elapsed*9);
-    headYaw=THREE.MathUtils.lerp(headYaw,targetYaw,headEase);headPitch=THREE.MathUtils.lerp(headPitch,targetPitch,headEase);
-    if(head){head.rotateX(headPitch);head.rotateY(headYaw);}
+    const headEase=elapsed>0?1-Math.exp(-elapsed*10):0;
+    if(headEase>0){
+      headYaw=THREE.MathUtils.lerp(headYaw,targetYaw,headEase);headPitch=THREE.MathUtils.lerp(headPitch,targetPitch,headEase);
+      if(Math.abs(headYaw)<2e-4&&targetYaw===0)headYaw=0;
+      if(Math.abs(headPitch)<2e-4&&targetPitch===0)headPitch=0;
+    }
+    if(head){head.rotateX(headPitch);head.rotateY(headYaw);if(strideHeadRoll)head.rotateZ(strideHeadRoll);}
     expressionRig?.set(nightOrderJoeExpression(frame));
     state.expression=expressionRig?.stats();
     pushPose.update(frame,elapsed);state.pushPose=pushPose.stats();

@@ -1,4 +1,4 @@
-import {rigParts,worldPart} from './final-cut-rig.js?v=20261205-cleanup';
+import {rigParts,worldPart} from './final-cut-rig.js?v=20261206-joe-pathing';
 import {clamp} from './final-cut-course.js';
 
 export const FEEDBACK_KEY='rough-cut.final-cut-feedback.v1';
