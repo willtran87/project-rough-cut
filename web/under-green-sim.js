@@ -224,7 +224,7 @@ function updateJoe(r,dt){
   j.unstickTarget=null;j.repath=0;
  }
  const boost=huntingBoost(r);
- const direct=!j.unstickTarget&&sees&&!(j.steerPause>r.time)?(boost?visibleInterceptTarget(j,j.last,j.approachVelocity,gateClosed):visibleApproachTarget(j,j.last,gateClosed)):null;
+ const direct=!j.unstickTarget&&sees&&!(j.steerPause>r.time)?(boost?visibleInterceptTarget(j,j.last,j.approachVelocity,gateClosed):visibleApproachTarget(j,j.last,gateClosed,1.02)):null;
  j.repath-=dt;
  if(boost&&sees&&j.plannedFor&&distance(j.plannedFor,j.last)>1.25&&j.repath>.25)j.repath=.25;
  if(direct){j.repath=0;j.route=[];j.investigateAt={...j.last};}
@@ -234,7 +234,7 @@ function updateJoe(r,dt){
  else if(!j.unstickTarget&&j.repath<=0&&!WATERS.some(w=>inWater(j,w,.6)&&(inWater(j,w)||!j.plannedFor||distance(j.plannedFor,j.last)<1.2))){
   j.repath=boost&&sees?.45:.8;
   const smoothMode=r.time<(j.unsmoothedUntil||0)?'grid':'wide';
-  j.route=planJoeRoute(j,j.last,r.time,{speed:walkingSpeed,bypass:r.bypass,bypassAt:r.bypassAt,gate:gateClosed,smoothMode});
+  j.route=planJoeRoute(j,j.last,r.time,{speed:walkingSpeed,bypass:r.bypass,bypassAt:r.bypassAt,gate:gateClosed,smoothMode,avoidWaters:j.blockedCrossings});
   j.investigateAt=j.route.destination;j.plannedFor={...j.last};
  }
  if(!j.unstickTarget&&(distance(j,j.last)<1.2||!sees&&distance(j,j.investigateAt||j.last)<1.2)){
@@ -253,7 +253,8 @@ function updateJoe(r,dt){
    j.search=0;j.repath=0;
   }return;
  }
- let target=j.unstickTarget||direct||j.route[0];while(!j.unstickTarget&&!direct&&target&&distance(j,target)<.4){j.route.shift();target=j.route[0];}
+ let target=j.unstickTarget||direct||j.route[0];
+ while(!j.unstickTarget&&!direct&&target&&distance(j,target)<(j.route[1]?.crossing?.12:.4)){j.route.shift();target=j.route[0];}
  if(!target){j.progressAnchor=null;j.phase=WATERS.some(w=>distance(j,w)<w.depth/2+2&&waterState(w,r.time,r.bypass,r.bypassAt).danger)?'water-wait':'search';return;}
  j.phase='walk';const angle=Math.atan2(target.x-j.x,target.y-j.y);let turned;
  // The shortest turn can swing the carried blade into scenery; then commit to
@@ -261,17 +262,49 @@ function updateJoe(r,dt){
  if(j.walkTurnDirection){const remaining=((angle-j.yaw)*j.walkTurnDirection%(Math.PI*2)+Math.PI*2)%(Math.PI*2);turned=turnJoe(j,j.yaw+j.walkTurnDirection*Math.min(remaining,2.4*dt),dt,r.gate);if(!turned)j.walkTurnDirection=null;}
  else{turned=turnJoe(j,angle,dt,r.gate);if(!turned&&!j.walkLongTurnTried){j.walkLongTurnTried=true;j.walkTurnDirection=-Math.sign(wrap(angle-j.yaw))||1;turned=turnJoe(j,j.yaw+j.walkTurnDirection*2.4*dt,dt,r.gate);if(!turned)j.walkTurnDirection=null;}}
  const alignment=Math.abs(wrap(angle-j.yaw));
- const canArcWalk=!target.crossing&&!j.walkTurnDirection&&turned&&alignment<=.38&&!solid({x:j.x+Math.sin(j.yaw)*.25,y:j.y+Math.cos(j.yaw)*.25},1.05,gateClosed);
+ const arcProbe={x:j.x+Math.sin(j.yaw)*.25,y:j.y+Math.cos(j.yaw)*.25};
+ const canArcWalk=!target.crossing&&!j.walkTurnDirection&&turned&&alignment<=.38&&!solid(arcProbe,1.05,gateClosed)&&weaponClear({...j,...arcProbe},r.gate);
  if(alignment>.22&&!canArcWalk){
   j.phase='turn';
-  if(!turned)walkStalled(r,sees,dt);else j.walkStall=0;
+  if(!turned){
+   // If wedged against a close wall/corner so neither rotation clears, ease a tiny step into open floor while keeping `phase = 'turn'`.
+   j.pinchTime=(j.pinchTime||0)+dt;
+   if(j.pinchTime>.16){
+    const stepLen=Math.min(walkingSpeed*.6*dt,.032);
+    let bestPt=null,bestClear=-1;
+    for(let a=0;a<8;a++){
+     const ang=j.yaw+Math.PI+a*Math.PI/4,pt={x:j.x+Math.sin(ang)*stepLen,y:j.y+Math.cos(ang)*stepLen};
+     if(solid(pt,JOE_RADIUS,gateClosed)||distance(pt,p)<Math.min(.68,d)-1e-6||!weaponClear({...j,...pt},r.gate))continue;
+     if(WATERS.some(w=>waterState(w,r.time,r.bypass,r.bypassAt).danger&&inWater(pt,w,.45)))continue;
+     const canSpin=weaponClear({...j,...pt,yaw:wrap(j.yaw+.12)},r.gate)||weaponClear({...j,...pt,yaw:wrap(j.yaw-.12)},r.gate);
+     const room=(canSpin?4:0)+(!solid(pt,1.1,gateClosed)?2:!solid(pt,.9,gateClosed)?1:0)-distance(pt,target)*.05;
+     if(room>bestClear){bestClear=room;bestPt=pt;}
+    }
+    if(bestPt){j.x=bestPt.x;j.y=bestPt.y;j.turnDistance=(j.turnDistance||0)+stepLen*.65;}
+   }
+   walkStalled(r,sees,dt);
+  }else{j.walkStall=0;j.pinchTime=0;}
   if(!j.progressAnchor||distance(j,j.progressAnchor)>.85)j.progressAnchor={x:j.x,y:j.y,time:r.time};
   else if(r.time-j.progressAnchor.time>1.35){j.progressAnchor={x:j.x,y:j.y,time:r.time};walkStalled(r,sees,.7);}
   return;
  }
+ j.pinchTime=0;
  if(alignment<=.22){j.walkTurnDirection=null;j.walkLongTurnTried=false;}
  const crossing=target.crossing&&WATERS.find(w=>w.id===target.crossing);
- if(crossing&&!inWater(j,crossing,.6)&&crossingWait(crossing,r.time,distance(j,target)/walkingSpeed,r.bypass,r.bypassAt)>0){j.progressAnchor=null;j.phase='water-wait';return;}
+ if(crossing&&!inWater(j,crossing,.55)){
+  // Walk all the way up to the dry bank edge (`inWater(..., .82)`) before evaluating or holding for the cycle.
+  if(inWater(j,crossing,.82)){
+   const wait=crossingWait(crossing,r.time,distance(j,target)/walkingSpeed,r.bypass,r.bypassAt);
+   if(!Number.isFinite(wait)){
+    // At current flood-reduced walking speed this channel's safe window is too short; take the dry detour immediately.
+    (j.blockedCrossings??={})[crossing.id]=r.time+28;
+    j.route=planJoeRoute(j,j.last,r.time,{speed:walkingSpeed,bypass:r.bypass,bypassAt:r.bypassAt,gate:gateClosed,smoothMode:r.time<(j.unsmoothedUntil||0)?'grid':'wide',avoidWaters:j.blockedCrossings});
+    j.investigateAt=j.route.destination;j.plannedFor={...j.last};j.repath=.6;
+    return;
+   }
+   if(wait>0){j.progressAnchor=null;j.phase='water-wait';return;}
+  }
+ }
  const arcScale=alignment>.22?Math.max(.45,Math.cos(alignment)):1;
  let stride=Math.min(distance(j,target),speed*arcScale*dt),next={x:j.x+Math.sin(j.yaw)*stride,y:j.y+Math.cos(j.yaw)*stride};
  if(speed>walkingSpeed&&joeCouldBeSeen(r,next)){

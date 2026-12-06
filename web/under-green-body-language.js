@@ -10,45 +10,65 @@ const KEYS=['chestPitch','chestRoll','chestYaw','headYaw','headPitch'];
 export function bodyLanguageTarget(joe,{seen=false,since=9,lost=false,time=0,reduced=false}={}){
  const t={chestPitch:0,chestRoll:0,chestYaw:0,headYaw:0,headPitch:0,intent:'idle'},wave=reduced?0:1;
  const phase=joe.phase;
- if(phase==='absent'||phase==='enter'||phase==='blocked'||phase==='water-recovery')return t;
+ if(phase==='absent'||phase==='enter'||phase==='blocked')return t;
+ if(phase==='water-recovery'){
+  // Recoiling from a spillway jet: heavy wet head/shoulder shake-off as he regains footing.
+  const u=clamp((joe.age||0)/.85),shake=Math.sin((joe.age||0)*15)*Math.sin(u*Math.PI)*wave;
+  t.chestPitch=.09*(1-u);t.chestRoll=.045*shake;t.headYaw=.16*shake;t.headPitch=.08*(1-u);t.intent='water-recovery';return t;
+ }
  if(phase==='windup'){
-  // Rears back while the blade rises, then drops forward into the cut.
+  // Coils rear shoulder & ribcage back while the blade rises, then drops forward into the cut.
   const a=joe.age,back=smooth(a/.45)*(1-smooth((a-.72)/.2));
-  t.chestPitch=-.09*back;t.headPitch=.06*back;t.intent='windup';return t;
+  t.chestPitch=-.105*back;t.chestYaw=-.065*back;t.chestRoll=.035*back;t.headPitch=.07*back;t.headYaw=.045*back;t.intent='windup';return t;
  }
  if(phase==='sweep'||phase==='recover'){t.intent=phase;return t;}
  if(phase==='guard'){
-  // Weight shifting from foot to foot, head cocked, watching the gap.
-  t.chestPitch=.045;t.chestRoll=.048*Math.sin(time*1.65)*wave;t.headYaw=.08*Math.sin(time*1.65+.55)*wave;t.headPitch=-.045;t.intent='guard';return t;
+  // Restless predator weight shift from boot to boot, head cocked, sizing up the cover gap.
+  const w1=Math.sin(time*1.55),w2=Math.sin(time*2.65+.8);
+  t.chestPitch=.052+.012*w2*wave;t.chestRoll=(.046*w1+.012*w2)*wave;
+  t.headYaw=(.085*Math.sin(time*1.55+.55)+.028*w2)*wave;t.headPitch=-.048+.015*w1*wave;t.intent='guard';return t;
  }
  if(seen){
-  // Spot: sharp upright startle, chin rises. Commit: predator forward drive with fluid shoulder/head counter-rotation.
-  const spot=1-smooth(since/.52),commit=smooth((since-.26)/.58),stride=clamp((joe.speed||0)/2.5)*wave;
+  // Spot: sharp upright startle, chin rises. Commit: heavy forward drive with phase-lagged shoulder/head counter-rotation.
+  const spot=1-smooth(since/.50),commit=smooth((since-.24)/.56),stride=clamp((joe.speed||0)/2.5)*wave;
   const stepPhase=((joe.walk||0)/1.16)*Math.PI*2;
-  t.chestPitch=-.14*spot+.115*commit+.016*Math.sin(time*3.3)*wave*commit;
-  t.headPitch=.13*spot-.085*commit;
-  t.chestRoll=(.014*Math.sin(time*3.7)+.032*Math.sin(stepPhase)*stride)*commit*wave;
-  t.chestYaw=.048*Math.cos(stepPhase)*stride*commit*wave;
-  t.headYaw=-.032*Math.cos(stepPhase)*stride*commit*wave;
+  t.chestPitch=-.15*spot+.122*commit+.018*Math.sin(stepPhase*2-.3)*stride*commit;
+  t.headPitch=.135*spot-.090*commit;
+  t.chestRoll=(.014*Math.sin(time*3.4)+.036*Math.sin(stepPhase-.25)*stride)*commit*wave;
+  t.chestYaw=.054*Math.cos(stepPhase-.25)*stride*commit*wave;
+  t.headYaw=-.038*Math.cos(stepPhase-.1)*stride*commit*wave;
   t.intent=spot>.4?'spot':'commit';return t;
  }
  if(lost&&since<2.4){
-  // Lose: pulls up short, shoulders settle, natural two-beat scan left and right with head leading chest.
+  // Lose: checks stride, head snaps first into a two-beat corridor scan with chest trailing behind.
   const fade=1-smooth((since-1.65)/.75);
-  const scan=Math.sin(since*4.1),heldScan=Math.sign(scan)*smooth(Math.abs(scan)*1.35);
-  t.chestPitch=.075*fade;t.headYaw=.56*heldScan*fade*wave;t.chestYaw=.16*heldScan*fade*wave;t.chestRoll=.026*Math.cos(since*4.1)*fade*wave;t.headPitch=-.03*fade;t.intent='lose';return t;
+  const scanHead=Math.sin(since*4.1+.22),heldHead=Math.sign(scanHead)*smooth(Math.abs(scanHead)*1.42);
+  const scanChest=Math.sin(since*4.1-.18),heldChest=Math.sign(scanChest)*smooth(Math.abs(scanChest)*1.25);
+  t.chestPitch=.078*fade;t.headYaw=.58*heldHead*fade*wave;t.chestYaw=.19*heldChest*fade*wave;
+  t.chestRoll=.030*heldChest*fade*wave;t.headPitch=(-.032+.022*Math.cos(since*4.1))*fade;t.intent='lose';return t;
  }
- if(phase==='search'||phase==='water-wait'){
-  // Search: deliberate sweeping gaze across the passage with natural fixation holds at each extreme.
-  const s=Math.sin(joe.age*1.22),held=Math.sign(s)*smooth(Math.abs(s)*1.55);
-  t.chestPitch=.082+.014*Math.sin(time*1.85)*wave;t.headYaw=.46*held*wave;t.chestYaw=.18*held*wave;t.chestRoll=.028*held*wave;t.headPitch=-.035+.018*Math.cos(joe.age*2.44)*wave;t.intent='search';return t;
+ if(phase==='water-wait'){
+  // Stopped at a surging channel: glares down at the boiling jets, then up across to the far bank.
+  const lookCycle=Math.sin(joe.age*1.75),bankGlance=smooth((lookCycle+.2)/.9);
+  t.chestPitch=.095-.035*bankGlance;t.chestRoll=.036*Math.sin(time*1.35)*wave;
+  t.headPitch=(.115-.145*bankGlance)*wave;t.headYaw=.14*Math.sin(joe.age*.95)*wave;
+  t.chestYaw=.05*Math.sin(joe.age*.95-.3)*wave;t.intent='water-wait';return t;
  }
- // Normal patrolling stride: calm breathing and natural contrapposto shoulder/chest cadence.
+ if(phase==='search'){
+  // Search: saccadic gaze sweep across the tunnel with fixation holds and head-leads-chest lag.
+  const sHead=Math.sin(joe.age*1.22+.18),heldHead=Math.sign(sHead)*smooth(Math.abs(sHead)*1.62);
+  const sChest=Math.sin(joe.age*1.22-.16),heldChest=Math.sign(sChest)*smooth(Math.abs(sChest)*1.35);
+  const microDrift=.024*Math.sin(time*2.9)*wave;
+  t.chestPitch=.084+.015*Math.sin(time*1.75)*wave;
+  t.headYaw=(.48*heldHead+microDrift)*wave;t.chestYaw=.20*heldChest*wave;
+  t.chestRoll=.030*heldChest*wave;t.headPitch=-.036+.022*Math.cos(joe.age*2.44)*wave;t.intent='search';return t;
+ }
+ // Normal patrolling stride: calm asymmetric breathing and phase-lagged contrapposto cadence.
  const patrolStride=clamp((joe.speed||0)/2.0)*wave,step=((joe.walk||0)/1.16)*Math.PI*2;
- t.chestPitch=.026*patrolStride+.013*Math.sin(time*1.65)*wave*(1-.5*patrolStride);
- t.chestYaw=.042*Math.cos(step)*patrolStride;
- t.chestRoll=.028*Math.sin(step)*patrolStride;
- t.headYaw=-.026*Math.cos(step)*patrolStride;
+ t.chestPitch=.028*patrolStride+.014*Math.sin(time*1.65-.2*Math.cos(time*1.65))*wave*(1-.45*patrolStride);
+ t.chestYaw=.046*Math.cos(step-.25)*patrolStride;
+ t.chestRoll=.030*Math.sin(step-.25)*patrolStride;
+ t.headYaw=-.030*Math.cos(step-.08)*patrolStride;
  return t;
 }
 export function createBodyLanguage(){

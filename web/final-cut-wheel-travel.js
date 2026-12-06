@@ -1,4 +1,4 @@
-import {RIG_WHEELS,rigWheelAngle} from './final-cut-rig.js?v=20261205-cleanup';
+import {RIG_WHEELS,rigWheelAngle} from './final-cut-rig.js?v=20261206-joe-pathing';
 import {GROUND_SLABS} from './final-cut-ground-layout.js';
 import {SWALE} from './final-cut-course.js';
 

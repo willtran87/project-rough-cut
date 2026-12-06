@@ -1,6 +1,6 @@
-import {createClubhouseWindows} from './clubhouse-windows.js?v=20261205-cleanup';
+import {createClubhouseWindows} from './clubhouse-windows.js?v=20261206-joe-pathing';
 import * as THREE from './vendor/three/three.module.js';
-import {buildBuildingDrainage,drainageFootprints,clearDrainageFootprints} from './course-building-drainage.js?v=20261205-cleanup';
+import {buildBuildingDrainage,drainageFootprints,clearDrainageFootprints} from './course-building-drainage.js?v=20261206-joe-pathing';
 
 // Architectural parts use the same world-sized pixel surfaces and static
 // batching as the course props. Only the exit door remains articulated.
