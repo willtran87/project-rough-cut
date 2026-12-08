@@ -5,7 +5,7 @@ import {BASINS} from './final-cut-basin-layout.js';
 import {FLOOD_MASTS} from './final-cut-atmosphere.js';
 import {footstepSurface} from './final-cut-footsteps.js';
 import {groundHeight} from './final-cut-arrival-layout.js';
-import {RIG_WHEELS} from './final-cut-rig.js?v=20261207-gate-epilogue';
+import {RIG_WHEELS} from './final-cut-rig.js?v=20261208-botanical-crown';
 import {radioPosition} from './final-cut-ending.js';
 import {createPlayerViewAtlas,buildSingleDrawGlovedReachGeometry,attachReachArticulationShader,buildSingleDrawGlovedClubGeometry} from './player-hand-craft.js';
 
@@ -18,14 +18,14 @@ import {createPlayerViewAtlas,buildSingleDrawGlovedReachGeometry,attachReachArti
 // Everything follows simulation time and events that already happened; nothing
 // here writes to the run, and its random numbers are its own. Paused is a
 // frozen frame. Reduced motion keeps the still elements and drops the bursts.
-const CELLS=4,ROWS=2,CELL=64,POOL=520,FIXED=64,CAPACITY=POOL+FIXED;
+const CELLS=4,ROWS=2,CELL=64,POOL=560,FIXED=64,CAPACITY=POOL+FIXED;
 const SPRITE={puff:0,moth:1,drop:2,spark:3,chunk:4,bird:5,ring:6,streak:7};
 const LAMP_SITES=[...REFUGES.map(s=>({x:s.x,y:2.25,z:-s.y})),{x:-8,y:7.85,z:-4},{x:12,y:8.6,z:-94.5}];
 const MOTHS_PER_LAMP=5;
 // Where low mist gathers: ground-hugging ribbons over each hollow and along the swale.
 const MIST=BASINS.flatMap((b,i)=>[0,1,2].map(k=>({x:b.x+Math.sin(i*5.1+k*2.3)*b.w*.65,z:-b.y+Math.cos(i*3.7+k*1.9)*b.d*.55,size:2.1+((i*3+k*5)%4)*.28,phase:i*1.7+k*2.9})));
 const hex=c=>{const v=new THREE.Color(c);return [v.r,v.g,v.b];};
-const TINT={dust:hex('#8f8a78'),turf:hex('#5d7440'),mud:hex('#3d3626'),water:hex('#a9c9c4'),wood:hex('#7c6a48'),spark:hex('#ffd58a'),moth:hex('#e9dfbd'),bird:hex('#0d1316'),mint:hex('#9be6d1'),lamp:hex('#ffe1a4'),mistNight:hex('#4b6468'),mistLit:hex('#a3b8b1'),bentgrass:hex('#5ca637'),ryegrass:hex('#3c7824'),fescue:hex('#89c74c'),thatch:hex('#a3914e'),clover:hex('#e8f2c9'),sweater:hex('#1f3526'),chaff:hex('#b8d496'),popRing:hex('#a9e86b'),dewSpark:hex('#efffdc'),pollenGold:hex('#ffe680'),petalRose:hex('#f7dce8'),radioAmber:hex('#ff7b36')};
+const TINT={dust:hex('#8f8a78'),turf:hex('#5d7440'),mud:hex('#3d3626'),water:hex('#a9c9c4'),wood:hex('#7c6a48'),spark:hex('#ffd58a'),moth:hex('#e9dfbd'),bird:hex('#0d1316'),mint:hex('#9be6d1'),lamp:hex('#ffe1a4'),mistNight:hex('#4b6468'),mistLit:hex('#a3b8b1'),bentgrass:hex('#5ca637'),ryegrass:hex('#3c7824'),fescue:hex('#89c74c'),thatch:hex('#a3914e'),clover:hex('#e8f2c9'),sweater:hex('#1f3526'),chaff:hex('#b8d496'),popRing:hex('#a9e86b'),dewSpark:hex('#efffdc'),coreIvory:hex('#fffbe0'),pollenGold:hex('#ffe680'),petalRose:hex('#f7dce8'),radioAmber:hex('#ff7b36')};
 
 function paintAtlas(){
  const c=document.createElement('canvas');c.width=CELLS*CELL;c.height=ROWS*CELL;const g=c.getContext('2d');
@@ -77,9 +77,9 @@ export function createFinalCutEffects(scene,camera,{lite=false}={}){
  reach.name='FinalCutReachHand';reach.frustumCulled=false;reach.renderOrder=20;reach.visible=false;reachPivot.add(reach);camera.add(reachPivot);if(!camera.parent)scene.add(camera);
  const particles=[],flushed=new WeakMap();let seed=90217,owner=null,last=0,stride=0,enabled=true,count=0,emitted=0,sprayDebt=0,swing=-1,raise=0,backswing=0,useDip=-1,reachAge=-1,reachDuration=.48,reachKind='';
  const random=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;},spread=v=>(random()-.5)*2*v;
- function emit(sprite,x,y,z,vx,vy,vz,{life=1,size=.1,grow=0,tint=TINT.dust,alpha=1,mode=0,gravity=9.8,drag=.6,spin=0,stretch=1,flap=0,ground=true}={}){
+ function emit(sprite,x,y,z,vx,vy,vz,{life=1,size=.1,grow=0,tint=TINT.dust,alpha=1,mode=0,gravity=9.8,drag=.6,spin=0,stretch=1,flap=0,twinkle=0,ground=true}={}){
   const p=particles.length<POOL?(particles.push({}),particles.at(-1)):particles[emitted%POOL];emitted++;
-  Object.assign(p,{sprite,x,y,z,vx,vy,vz,age:0,life,size,grow,r:tint[0],g:tint[1],b:tint[2],alpha,mode,gravity,drag,rot:spread(3.1),spin,stretch,flap,ground});
+  Object.assign(p,{sprite,x,y,z,vx,vy,vz,age:0,life,size,grow,r:tint[0],g:tint[1],b:tint[2],alpha,mode,gravity,drag,rot:spread(3.1),spin,stretch,flap,twinkle,ground});
  }
  const world=(j,forward,side)=>{const s=Math.sin(j.yaw),c=Math.cos(j.yaw);return {x:j.x+s*forward+c*side,z:-(j.y+c*forward-s*side)};};
  function burst(kind,x,y,z,n,power=1){
@@ -139,57 +139,66 @@ export function createFinalCutEffects(scene,camera,{lite=false}={}){
     burst('turf',x,gh+1.20,z,20,1.35);
     burst('turf',x,gh+.10,z,16,1.25);
    }else if(e.type==='joe-exploded'){
-    const gh=groundHeight({x:e.x??4,y:e.y??89}),cy=gh+.54;
-    // 4-tier concentric ground-parallel botanical shockwave rings (`mode: 3` hugs the 18th putting green!)
-    emit(SPRITE.ring,x,gh+.07,z,0,0,0,{life:.72,size:.38,grow:11.4,tint:TINT.dewSpark,alpha:.92,mode:3,gravity:0,drag:0,ground:false});
-    emit(SPRITE.ring,x,gh+.10,z,0,0,0,{life:.66,size:.35,grow:9.2,tint:TINT.popRing,alpha:.95,mode:3,gravity:0,drag:0,ground:false});
-    emit(SPRITE.ring,x,gh+.18,z,0,0,0,{life:.56,size:.28,grow:6.8,tint:TINT.pollenGold,alpha:.86,mode:3,gravity:0,drag:0,ground:false});
-    emit(SPRITE.ring,x,gh+.14,z,0,0,0,{life:.92,size:.26,grow:5.0,tint:TINT.fescue,alpha:.80,mode:3,gravity:0,drag:0,ground:false});
-    // Luminous sunlit chlorophyll & silver-dew starburst flash catching the post-process bloom
-    emit(SPRITE.spark,x,cy,z,0,.4,0,{life:.30,size:3.1,grow:2.8,tint:TINT.dewSpark,alpha:.95,mode:2,gravity:0,drag:0,ground:false});
-    emit(SPRITE.spark,x,cy+.22,z,0,.6,0,{life:.42,size:2.1,grow:2.2,tint:TINT.popRing,alpha:.78,mode:2,gravity:0,drag:0,ground:false});
-    burst('spark',x,cy,z,26,1.95);
-    // 84 shimmering floodlit dewdrop & golden pollen glints swirling gently in the night air (`mode: 2` bloom sparkles!)
-    for(let k=0;k<84;k++){
-     const ang=random()*Math.PI*2,spd=.8+random()*5.8,up=1.6+random()*6.4;
-     const sparkleTint=k%3===0?TINT.dewSpark:(k%3===1?TINT.pollenGold:TINT.clover);
-     emit(k%4===0?SPRITE.drop:SPRITE.spark,x+spread(.35),cy+random()*.55,z+spread(.35),Math.cos(ang)*spd,up,Math.sin(ang)*spd,{
-      life:1.8+random()*2.4,
-      size:.08+random()*.11,
-      grow:-.02,
-      tint:sparkleTint,
-      alpha:.88,
-      mode:2,
-      gravity:.95+random()*.65,
-      drag:1.75,
-      spin:spread(8),
-      ground:false,
+    const gh=groundHeight({x:e.x??4,y:e.y??89}),cy=gh+.56;
+    // 4-tier staggered translucent botanical shockwave ripples (`mode: 3` hugs the 18th putting green without opaque stacking!)
+    emit(SPRITE.ring,x,gh+.06,z,0,0,0,{life:.72,size:.95,grow:9.6,tint:TINT.dewSpark,alpha:.44,mode:3,gravity:0,drag:0,ground:false});
+    emit(SPRITE.ring,x,gh+.09,z,0,0,0,{life:.64,size:.62,grow:7.4,tint:TINT.popRing,alpha:.38,mode:3,gravity:0,drag:0,ground:false});
+    emit(SPRITE.ring,x,gh+.13,z,0,0,0,{life:.56,size:.36,grow:5.4,tint:TINT.pollenGold,alpha:.46,mode:3,gravity:0,drag:0,ground:false});
+    emit(SPRITE.ring,x,gh+.11,z,0,0,0,{life:.84,size:.22,grow:3.8,tint:TINT.petalRose,alpha:.36,mode:3,gravity:0,drag:0,ground:false});
+    // Crisp warm ivory-gold core flash (fast 0.16s decay — no lingering green blob!) + 16 radial starburst spokes!
+    emit(SPRITE.spark,x,cy+.08,z,0,.35,0,{life:.16,size:2.9,grow:2.4,tint:TINT.coreIvory,alpha:.96,mode:2,gravity:0,drag:0,ground:false});
+    emit(SPRITE.ring,x,cy+.12,z,0,.25,0,{life:.34,size:.45,grow:5.6,tint:TINT.pollenGold,alpha:.85,mode:2,gravity:0,drag:0,ground:false});
+    for(let k=0;k<16;k++){
+     const ang=(k/16)*Math.PI*2+spread(.06),elev=.18+(k%3)*.22,spd=6.8+(k%4)*1.9;
+     const rayTint=k%3===0?TINT.coreIvory:(k%3===1?TINT.dewSpark:TINT.pollenGold);
+     emit(SPRITE.streak,x,cy+.10,z,Math.cos(ang)*spd,spd*elev,Math.sin(ang)*spd,{
+      life:.24+random()*.14,size:.95+random()*.45,grow:.65,tint:rayTint,alpha:.92,mode:2,gravity:2.4,drag:2.8,stretch:.16,ground:false,
      });
     }
-    // Massive non-gore storm of elongated spinning grass clippings, meadow petals, fescue shoots & floating dandelion seed-fluff!
+    burst('spark',x,cy,z,24,1.95);
+    // 96 twinkling floodlit dewdrop & golden pollen fireflies (balanced gravity/drag so they arc smoothly to the turf & never stall in mid-air!)
+    for(let k=0;k<96;k++){
+     const ang=random()*Math.PI*2,spd=1.0+random()*6.0,up=1.9+random()*5.2;
+     const sparkleTint=k%4===0?TINT.dewSpark:(k%4===1?TINT.pollenGold:(k%4===2?TINT.petalRose:TINT.clover));
+     emit(k%5===0?SPRITE.drop:SPRITE.spark,x+spread(.32),cy+random()*.48,z+spread(.32),Math.cos(ang)*spd,up,Math.sin(ang)*spd,{
+      life:1.45+random()*1.55,
+      size:.085+random()*.105,
+      grow:-.025,
+      tint:sparkleTint,
+      alpha:.92,
+      mode:2,
+      gravity:2.85+random()*1.45,
+      drag:.88,
+      spin:spread(7),
+      twinkle:18+random()*16,
+      ground:true,
+     });
+    }
+    // 96 brisk arcing grass clippings & meadow petals (v_term >= 4 m/s -> zero mid-air hovering!)
     const grassTints=[TINT.bentgrass,TINT.fescue,TINT.ryegrass,TINT.thatch,TINT.petalRose,TINT.clover,TINT.pollenGold];
-    for(let k=0;k<112;k++){
-     const ang=random()*Math.PI*2,isFluff=k%4===3,isPetal=k%7===4;
-     const spd=isFluff?(.8+random()*5.0):(1.2+random()*7.0),up=isFluff?(2.0+random()*5.4):(2.2+random()*6.6);
-     const tint=isFluff?TINT.dewSpark:grassTints[k%grassTints.length];
-     emit(SPRITE.chunk,x+spread(.38),cy+random()*.52,z+spread(.38),Math.cos(ang)*spd,up,Math.sin(ang)*spd,{
-      life:isFluff?(3.0+random()*2.6):(1.8+random()*1.6),
-      size:isFluff?(.055+random()*.045):isPetal?(.065+random()*.055):(.085+random()*.10),
-      grow:0,tint,alpha:.96,
-      gravity:isFluff?1.18:4.6,
-      drag:isFluff?2.35:1.50,
-      spin:spread(isFluff?9:21),
-      stretch:isFluff?.94:isPetal?.78:(.21+random()*.14),
+    for(let k=0;k<96;k++){
+     const ang=random()*Math.PI*2,isPetal=k%3===1;
+     const spd=1.2+random()*6.8,up=2.1+random()*5.6;
+     const tint=grassTints[k%grassTints.length];
+     emit(SPRITE.chunk,x+spread(.36),cy+random()*.48,z+spread(.36),Math.cos(ang)*spd,up,Math.sin(ang)*spd,{
+      life:1.35+random()*1.05,
+      size:isPetal?(.068+random()*.052):(.085+random()*.095),
+      grow:0,tint,alpha:.95,
+      gravity:4.2+random()*2.0,
+      drag:1.05,
+      spin:spread(20),
+      stretch:isPetal?.76:(.22+random()*.14),
+      ground:true,
      });
     }
     // Divot turf clods kicked up across the bank
-    burst('turf',x,gh+.14,z,36,2.05);
-    // Expanding sunlit-emerald & golden pollen mist cloud
-    for(let k=0;k<32;k++){
-     const ang=random()*Math.PI*2,spd=.5+random()*3.1;
-     const mistTint=k%4===0?TINT.dewSpark:(k%3===0?TINT.chaff:(k%2?TINT.fescue:TINT.pollenGold));
-     emit(SPRITE.puff,x+spread(.45),cy+random()*.5,z+spread(.45),Math.cos(ang)*spd,.8+random()*2.6,Math.sin(ang)*spd,{
-      life:1.8+random()*1.6,size:.46+random()*.46,grow:1.85,tint:mistTint,alpha:.30,gravity:-.28,drag:1.38,ground:false,
+    burst('turf',x,gh+.14,z,34,2.05);
+    // Brief luminous golden-dew breath of mist at detonation (positive gentle gravity so it settles & clears cleanly in <1.8s!)
+    for(let k=0;k<26;k++){
+     const ang=random()*Math.PI*2,spd=.7+random()*3.2;
+     const mistTint=k%3===0?TINT.dewSpark:(k%3===1?TINT.pollenGold:TINT.chaff);
+     emit(SPRITE.puff,x+spread(.40),cy+random()*.42,z+spread(.40),Math.cos(ang)*spd,.9+random()*2.0,Math.sin(ang)*spd,{
+      life:1.0+random()*.75,size:.42+random()*.38,grow:1.45,tint:mistTint,alpha:.22,gravity:.55,drag:1.45,ground:false,
      });
     }
    }
@@ -256,10 +265,10 @@ export function createFinalCutEffects(scene,camera,{lite=false}={}){
         life:.45+random()*.35,size:.14+u*.12,grow:.45,tint:TINT.dust,alpha:.16+.10*u,gravity:-.15,drag:1.6,ground:false,
        });
       }
-     }else if(dAge>=4.2&&dAge<13.5&&random()<dt*9){
-      const fade=1-(dAge-4.2)/9.3;
-      emit(SPRITE.puff,jx+spread(1.4),gh+.10,jz+spread(1.4),spread(.35),.38+random()*.55,spread(.35),{
-       life:1.6+random()*1.2,size:.26+random()*.24,grow:.85,tint:random()<.3?TINT.dewSpark:(random()<.5?TINT.thatch:TINT.chaff),alpha:.18*fade,gravity:-.12,drag:1.2,ground:false,
+     }else if(dAge>=4.2&&dAge<8.5&&random()<dt*7){
+      const fade=1-(dAge-4.2)/4.3;
+      emit(SPRITE.puff,jx+spread(1.4),gh+.08,jz+spread(1.4),spread(.30),.22+random()*.32,spread(.30),{
+       life:.95+random()*.65,size:.22+random()*.18,grow:.65,tint:random()<.35?TINT.dewSpark:(random()<.5?TINT.thatch:TINT.chaff),alpha:.14*fade,gravity:.22,drag:1.3,ground:false,
       });
      }
      // Eerie transmit glint & faint ground radio-wave ring on the landed Walkie-Talkie while Joe speaks from the clippings!
@@ -278,10 +287,11 @@ export function createFinalCutEffects(scene,camera,{lite=false}={}){
    // Pooled particles.
    for(let i=particles.length-1;i>=0;i--){const q=particles[i];q.age+=dt;if(q.age>=q.life){particles[i]=particles.at(-1);particles.pop();continue;}
     const damp=Math.exp(-q.drag*dt);q.vx*=damp;q.vz*=damp;q.vy=q.vy*damp-q.gravity*dt;q.x+=q.vx*dt;q.y+=q.vy*dt;q.z+=q.vz*dt;q.rot+=q.spin*dt;
-    if(q.ground&&q.y<.04&&q.vy<0){if(q.sprite===SPRITE.drop||q.sprite===SPRITE.spark){q.age=q.life;continue;}q.y=.04;q.vx=q.vy=q.vz=q.spin=0;}
+    if(q.ground&&q.vy<0){const floorY=groundHeight({x:q.x,y:-q.z})+.025;if(q.y<floorY){if(q.sprite===SPRITE.drop||q.sprite===SPRITE.spark){q.age=q.life;continue;}q.y=floorY;q.vx=q.vy=q.vz=q.spin=0;}}
    }
    for(const q of particles){const f=q.age/q.life,fade=Math.min(1,f*12)*(1-f*f),flap=q.flap?.25+.75*Math.abs(Math.sin(q.age*q.flap)):q.stretch;
-    write(n++,q.sprite,q.x,q.y,q.z,q.size+q.grow*f,q.flap?0:q.rot,q.mode,flap,[q.r,q.g,q.b],q.alpha*fade,q.mode>=2||q.sprite===SPRITE.bird?1:lit);}
+    const shimmer=q.twinkle?(.42+.58*(.5+.5*Math.sin(q.age*q.twinkle+q.rot*5))):1;
+    write(n++,q.sprite,q.x,q.y,q.z,q.size+q.grow*f,q.flap?0:q.rot,q.mode,flap,[q.r,q.g,q.b],q.alpha*fade*shimmer,q.mode>=2||q.sprite===SPRITE.bird?1:lit);}
    // Moths circle the shelter lamps.
    camera.getWorldPosition(eye);
    for(let s=0;s<LAMP_SITES.length;s++){const L=LAMP_SITES[s];if((L.x-eye.x)**2+(L.z-eye.z)**2>46*46)continue;

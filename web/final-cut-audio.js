@@ -2,11 +2,11 @@ import {lineClear} from './final-cut-course.js';
 import {scoreFrame} from './final-cut-drama.js';
 import {uneaseFrame} from './final-cut-unease.js';
 import {approachingCut} from './final-cut-messages.js';
-import {createFinalCutVoice,loadJoeAssets} from './final-cut-voice.js?v=20261207-gate-epilogue';
-import {joeVoiceMix} from './joe-voice.js?v=20261207-gate-epilogue';
+import {createFinalCutVoice,loadJoeAssets} from './final-cut-voice.js?v=20261208-botanical-crown';
+import {joeVoiceMix} from './joe-voice.js?v=20261208-botanical-crown';
 import {announcementClip,PA_POSITION} from './final-cut-announcement.js';
 import {createFinalCutFootsteps} from './final-cut-footsteps.js';
-import {ambushTell,reedsOcclude} from './final-cut-ambush.js?v=20261207-gate-epilogue';
+import {ambushTell,reedsOcclude} from './final-cut-ambush.js?v=20261208-botanical-crown';
 import {lightsDown} from './final-cut-basins.js';
 import {radioPosition} from './final-cut-ending.js';
 // Nineteen continuous voices plus at most one decoded cab-speaker line.

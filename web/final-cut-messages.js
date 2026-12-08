@@ -2,8 +2,8 @@ import {RIG,MOVEMENT,lineClear,refuge,inPotBunker} from './final-cut-course.js';
 import {middleCoverWarning} from './final-cut-crossings.js';
 import {selectGameplayMessage} from './message-presentation.js';
 import {announcementCaption} from './final-cut-announcement.js';
-import {ambushTell,wetFooting,AMBUSH} from './final-cut-ambush.js?v=20261207-gate-epilogue';
-import {wingsBrokenCount} from './final-cut-rig.js?v=20261207-gate-epilogue';
+import {ambushTell,wetFooting,AMBUSH} from './final-cut-ambush.js?v=20261208-botanical-crown';
+import {wingsBrokenCount} from './final-cut-rig.js?v=20261208-botanical-crown';
 
 export function cutWarningSeconds(r,side=0){
  const speed=r.player.focus?MOVEMENT.listen:r.player.crouch?MOVEMENT.crouch:MOVEMENT.walk;
