@@ -1,4 +1,4 @@
-import {createSoftSprites,SOFT_GLOW,SOFT_BEAM} from './course-soft-sprites.js?v=20261207-gate-epilogue';
+import {createSoftSprites,SOFT_GLOW,SOFT_BEAM} from './course-soft-sprites.js?v=20261208-botanical-crown';
 
 // Shadows thrown across each lantern's pool of light: the four cage bars as
 // thin spokes, a dark seat under the base, and a widening wedge behind every

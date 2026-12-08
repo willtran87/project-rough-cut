@@ -1,24 +1,24 @@
-import {finishFinalCutGround} from './final-cut-ground-finish.js?v=20261207-gate-epilogue';
-import {createFinalCutFairwayDetail} from './final-cut-fairway-detail.js?v=20261207-gate-epilogue';
-import {paintFinalCutSign,finalCutSignMaterial} from './final-cut-sign-art.js?v=20261207-gate-epilogue';
-import {createFinalCutRough} from './final-cut-rough.js?v=20261207-gate-epilogue';
+import {finishFinalCutGround} from './final-cut-ground-finish.js?v=20261208-botanical-crown';
+import {createFinalCutFairwayDetail} from './final-cut-fairway-detail.js?v=20261208-botanical-crown';
+import {paintFinalCutSign,finalCutSignMaterial} from './final-cut-sign-art.js?v=20261208-botanical-crown';
+import {createFinalCutRough} from './final-cut-rough.js?v=20261208-botanical-crown';
 import {REFUGE_ARCHITECTURE,BUNKER_HATCH} from './final-cut-architecture-layout.js';
-import {createFinalCutVerges} from './final-cut-verges.js?v=20261207-gate-epilogue';
-import {createParallax} from './parallax-scene.js?v=20261207-gate-epilogue';
-import {createFinalCutClubhouse} from './final-cut-clubhouse.js?v=20261207-gate-epilogue';
-import {createFinalCutPathways} from './final-cut-pathways.js?v=20261207-gate-epilogue';
+import {createFinalCutVerges} from './final-cut-verges.js?v=20261208-botanical-crown';
+import {createParallax} from './parallax-scene.js?v=20261208-botanical-crown';
+import {createFinalCutClubhouse} from './final-cut-clubhouse.js?v=20261208-botanical-crown';
+import {createFinalCutPathways} from './final-cut-pathways.js?v=20261208-botanical-crown';
 import {VISUAL_KEY,visualTier,finalCutRenderSize} from './final-cut-visual-settings.js';
 import {readRecord} from './preference-store.js';
 import {waitForGPU,yieldPreparation} from './render-preparation.js';
 import {GROUND_SLABS} from './final-cut-ground-layout.js';
 import * as THREE from './vendor/three/three.module.js';
-import {createScreenFinish,LOOKS} from './screen-finish.js?v=20261207-gate-epilogue';
+import {createScreenFinish,LOOKS} from './screen-finish.js?v=20261208-botanical-crown';
 import {GLTFLoader} from './vendor/three/addons/loaders/GLTFLoader.js';
 import {mergeGeometries} from './vendor/three/addons/utils/BufferGeometryUtils.js';
 import * as Art from './pixel-art.js';
 import {createMachineFinishMaterial} from './final-cut-machine-finish.js';
 import {collapsePose} from './final-cut-ending.js';
-import {createFinalCutJoe} from './final-cut-joe.js?v=20261207-gate-epilogue';
+import {createFinalCutJoe} from './final-cut-joe.js?v=20261208-botanical-crown';
 import {finishFinalCutJoe,preloadFinalCutJoeFinish} from './final-cut-joe-finish.js';
 import {ARRIVAL_WALLS,OVERLOOK,OVERLOOK_RAMPS,BAY,OVERLOOK_ACCESS,ACCESS_GATE,ACCESS_FENCE,groundHeight} from './final-cut-arrival-layout.js';
 import {WALLS,REFUGES,SECTORS,BREAKABLES,PUMP,BELL,NOTE,TELEMETRY_STAKES,PAVILION_OVERRIDE,DISPATCH_FILE,DISPATCH_KEEP,BALL_BASKETS,SWALE,LANES,MOVEMENT,clamp,isCut,inside,distance,lineClear} from './final-cut-course.js';
@@ -35,11 +35,11 @@ export function easedEyeHeight(r,reduced){
  else{const dt=Math.max(0,Math.min(.1,r.time-eye.time));eye.height=target+(eye.height-target)*Math.exp(-dt*(reduced?30:18));}
  eye.time=r.time;return eye.height;
 }
-import {MAX_WORLD_BALLS,flightPoint} from './final-cut-balls.js?v=20261207-gate-epilogue';
+import {MAX_WORLD_BALLS,flightPoint} from './final-cut-balls.js?v=20261208-botanical-crown';
 import {ROUTE_WALLS,FORK_SIGN} from './final-cut-route-layout.js';
 import {CAB,cabPerformance} from './final-cut-cab.js';
 import {defeatView} from './final-cut-defeat.js';
-import {RIG_BODY,RIG_WHEELS,RIG_BANK,RIG_WING_PARTS,wingPartId,wingFoldAngle,rigWheelAngle} from './final-cut-rig.js?v=20261207-gate-epilogue';
+import {RIG_BODY,RIG_WHEELS,RIG_BANK,RIG_WING_PARTS,wingPartId,wingFoldAngle,rigWheelAngle} from './final-cut-rig.js?v=20261208-botanical-crown';
 import {UNEASE_BANNER,uneaseFrame} from './final-cut-unease.js';
 import {championshipBoard,liveNorthBoard} from './final-cut-announcement.js';
 import {finishCourseSurfaces} from './final-cut-surfaces.js';
@@ -52,29 +52,29 @@ import {buildFinalCutGrandstand} from './final-cut-grandstand.js';
 import {paintLeaderboard} from './final-cut-leaderboard-art.js';
 import {createFinalCutCourseContour} from './final-cut-course-contour.js';
 import {createFinalCutMachinery,machineryPose} from './final-cut-machinery.js';
-import {createFinalCutHydraulics} from './final-cut-hydraulics.js?v=20261207-gate-epilogue';
+import {createFinalCutHydraulics} from './final-cut-hydraulics.js?v=20261208-botanical-crown';
 import {createFinalCutBodywork} from './final-cut-bodywork.js';
 import {createFinalCutTires} from './final-cut-tires.js';
 import {createFinalCutLamps} from './final-cut-lamps.js';
 import {rigLampState,courseLightState,openingBankLevels} from './final-cut-reveal.js';
 import {createFinalCutEngine} from './final-cut-engine.js';
-import {createCabLighting} from './final-cut-cab-lighting.js?v=20261207-gate-epilogue';
-import {createMaintenanceLight} from './final-cut-maintenance-light.js?v=20261207-gate-epilogue';
+import {createCabLighting} from './final-cut-cab-lighting.js?v=20261208-botanical-crown';
+import {createMaintenanceLight} from './final-cut-maintenance-light.js?v=20261208-botanical-crown';
 import {createFinalCutHeadlights} from './final-cut-lighting.js';
 import {createFinalCutActorCulling} from './final-cut-actor-culling.js';
-const {createAmbushReeds}=await import(typeof location!=='undefined'&&new URLSearchParams(location.search).has('test')?'./final-cut-reeds.js':'./final-cut-reeds.js?v=20261207-gate-epilogue');
+const {createAmbushReeds}=await import(typeof location!=='undefined'&&new URLSearchParams(location.search).has('test')?'./final-cut-reeds.js':'./final-cut-reeds.js?v=20261208-botanical-crown');
 import {createFinalCutBoss} from './final-cut-boss.js';
 import {buildFinalCutEstateDetail} from './final-cut-estate-detail.js';
 import {buildFinalCutPumpHardware} from './final-cut-pump-hardware.js';
 import {buildFinalCutRefugeInteriors} from './final-cut-refuge-interiors.js';
-import {createRefugeLighting} from './final-cut-refuge-lighting.js?v=20261207-gate-epilogue';
+import {createRefugeLighting} from './final-cut-refuge-lighting.js?v=20261208-botanical-crown';
 import {createFinalCutAtmosphere,FLOOD_MASTS,OVERLOOK_SIGN,BUNTING_POLES,REFUGE_WASHES} from './final-cut-atmosphere.js';
 import {createFinalCutFloodShadows} from './final-cut-flood-shadows.js';
 import {createFinalCutCameraCues} from './final-cut-camera-cues.js';
-import {createFinalCutEffects} from './final-cut-effects.js?v=20261207-gate-epilogue';
-import {FINAL_CUT_LOOK} from './final-cut-polish.js?v=20261207-gate-epilogue';
-import {ambushTell} from './final-cut-ambush.js?v=20261207-gate-epilogue';
-import {createShadowProxies} from './final-cut-shadow-proxies.js?v=20261207-gate-epilogue';
+import {createFinalCutEffects} from './final-cut-effects.js?v=20261208-botanical-crown';
+import {FINAL_CUT_LOOK} from './final-cut-polish.js?v=20261208-botanical-crown';
+import {ambushTell} from './final-cut-ambush.js?v=20261208-botanical-crown';
+import {createShadowProxies} from './final-cut-shadow-proxies.js?v=20261208-botanical-crown';
 
 export async function createFinalCutScene(canvas,onProgress=()=>{},{initialQuality=null,initialResolution=1,initialTier=null}={}){
  onProgress('Preparing the championship grounds…',.02);
@@ -933,9 +933,11 @@ export async function createFinalCutScene(canvas,onProgress=()=>{},{initialQuali
      if(wi===0){if(shadowLights[0])shadowLights[0].shadow.needsUpdate=true;}
      else if(wi===1){for(const light of shadowLights)light.shadow.needsUpdate=true;}
      else if(wi===2){
-      // Warm Joe's 3D grass-clipping explosion color + shadow-depth shaders & VAOs in view of the 18th green so detonation never stalls!
+      // Warm Joe's 3D grass-clipping explosion color + shadow-depth shaders & VAOs (both initial vortex rings & radio LED) in view of the 18th green so detonation never stalls!
       for(const light of shadowLights)light.shadow.needsUpdate=true;
-      joeActor.update({...warmBase,won:true,arrival:{age:17,joe:{phase:'cab'}},ending:{age:24,downAge:6.10,hits:3,joe:{phase:'down',x:4,y:89,yaw:0,walk:12,speed:0,settle:1,feet:warmFeet}}},false);
+      joeActor.update({...warmBase,won:true,arrival:{age:17,joe:{phase:'cab'}},ending:{age:24,downAge:4.45,hits:3,joe:{phase:'down',x:4,y:89,yaw:0,walk:12,speed:0,settle:1,feet:warmFeet}}},false);
+      const expRoot=scene.getObjectByName('FinalCutJoeExplosion');
+      if(expRoot)expRoot.traverse(o=>{if(o.isMesh)o.visible=true;});
       actorCulling.update();
      }
      camera.position.set(wx,4,wz+12);camera.lookAt(wx,1.5,wz-20);camera.updateMatrixWorld();

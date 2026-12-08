@@ -1,5 +1,5 @@
 import {WALLS,BELL,LANES,SECTORS,ROUGH_ISLANDS,clamp,wrap,refuge,inside,isCut,lineClear,breakableOccludes,wingWreckOccludes,concealed,segmentBox,inPotBunker} from './final-cut-course.js';
-import {rigWallHit} from './final-cut-rig.js?v=20261207-gate-epilogue';
+import {rigWallHit} from './final-cut-rig.js?v=20261208-botanical-crown';
 import {AMBUSH_CORRIDOR_X} from './final-cut-route-layout.js';
 import {advanceRollingTravel} from './final-cut-travel.js';
 import {BLACKOUT,VALVES,FAIRWAY_HYDRANTS} from './final-cut-basin-layout.js';

@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three/three.module.js';
 import {mergeGeometries} from './vendor/three/addons/utils/BufferGeometryUtils.js';
 import {createMachineFinishMaterial,tagMachineSurface} from './final-cut-machine-finish.js';
-import {RIG_WHEELS} from './final-cut-rig.js?v=20261207-gate-epilogue';
+import {RIG_WHEELS} from './final-cut-rig.js?v=20261208-botanical-crown';
 import {wheelSupport} from './final-cut-wheel-travel.js';
 
 // One shared tire mesh, attached to each existing steered/rolling wheel parent.

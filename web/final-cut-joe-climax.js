@@ -399,12 +399,14 @@ export function computePostWreckWalkAddons(r,e,j,gait,reduced){
 }
 function wrapAngle(a){return Math.atan2(Math.sin(a),Math.cos(a));}
 
-// Build the high-performance 3D floodlit botanical vortex explosion:
-// - Strictly zero gore: 560 dew-tipped multi-species 3D grass blades, 64 clover & root-crown sod tufts,
-//   96 spinning 3D meadow wildflower & daisy blooms, 144 floating 4-vaned dandelion seed parachutes,
-//   48 unfurling S-curved ribbon-grass & yarn streamers, 64 divot granules/buttons, 52 radial clipping drifts,
-//   24 tattered sweater/canvas scraps, and 11 hero groundskeeper props (with active LED on the landed radio!).
-// - Analytic helical wind-vortex math, light-loop culled & startup pre-warmed for <17 ms frame-1 detonation.
+// Build the high-performance 3D floodlit botanical fireworks & double-helix vortex explosion:
+// - Strictly zero gore: 600 dew-tipped multi-species 3D grass blades, 180 cupped 3D meadow petals & clover leaflets,
+//   112 cupped 3D meadow wildflower/daisy/buttercup blooms, 160 breezy 4-vaned dandelion seed parachutes,
+//   56 unfurling S-curved ribbon-grass & yarn streamers, 64 clover & root-crown sod tufts, 64 divot granules/buttons,
+//   52 radial clipping drifts, 24 tattered sweater/canvas scraps, 3 ground-skimming 3D wind-vortex rings,
+//   and 11 hero groundskeeper props (with active transmit LED on the landed walkie-talkie!).
+// - Precomputed closed-form ballistics guarantee 100% grounded landing (zero mid-air hanging particles),
+//   single-pass subsurface chlorophyll core radiance + dew rim shader (0 dynamic lights), <18 ms detonation frame.
 export function createJoeExplosionDebris(scene){
  const group=new THREE.Group();group.name='FinalCutJoeExplosion';group.visible=false;
  scene.add(group);
@@ -425,16 +427,60 @@ export function createJoeExplosionDebris(scene){
   return g;
  };
 
+ // Shared detonation core radiance uniform: xyz = world blast center, w = core radiance intensity.
+ // Gives every 3D blade, petal, blossom, ribbon & parachute stained-glass subsurface backlight
+ // and wet stadium-floodlight dew sheen with ZERO extra scene lights or shadow maps!
+ const uJoeBlast={value:new THREE.Vector4(4,.65,-89,0)};
+ const uJoeDewRim={value:1};
+ const attachBotanicalSpectacleShader=(material,keyTag,rimBoost=1)=>{
+  material.onBeforeCompile=shader=>{
+   shader.uniforms.uJoeBlast=uJoeBlast;
+   shader.uniforms.uJoeDewRim=uJoeDewRim;
+   shader.vertexShader='varying vec3 vBotWorldPos;\nvarying vec3 vBotWorldNormal;\n'+shader.vertexShader
+    .replace('#include <project_vertex>',`#include <project_vertex>
+     vec4 botWp = vec4( transformed, 1.0 );
+     vec3 botWn = objectNormal;
+     #ifdef USE_INSTANCING
+      botWp = instanceMatrix * botWp;
+      botWn = mat3( instanceMatrix ) * botWn;
+     #endif
+     botWp = modelMatrix * botWp;
+     vBotWorldPos = botWp.xyz;
+     vBotWorldNormal = normalize( mat3( modelMatrix ) * botWn );`);
+   shader.fragmentShader=`uniform vec4 uJoeBlast;\nuniform float uJoeDewRim;\nvarying vec3 vBotWorldPos;\nvarying vec3 vBotWorldNormal;\n`+shader.fragmentShader
+    .replace('#include <opaque_fragment>',`{
+     vec3 bN = normalize( vBotWorldNormal ) * ( gl_FrontFacing ? 1.0 : -1.0 );
+     vec3 bV = normalize( cameraPosition - vBotWorldPos );
+     float bFres = pow( 1.0 - abs( dot( bN, bV ) ), 2.25 );
+     vec3 toCore = vBotWorldPos - uJoeBlast.xyz;
+     float coreDist2 = dot( toCore, toCore );
+     vec3 coreDir = toCore * inversesqrt( max( coreDist2, 0.001 ) );
+     float sss = 0.58 + 0.42 * abs( dot( bN, coreDir ) );
+     float atten = uJoeBlast.w / ( 1.0 + 0.22 * coreDist2 );
+     vec3 coreTint = mix( vec3( 1.08, 1.0, 0.74 ), vec3( 0.56, 1.04, 0.36 ), clamp( sqrt( coreDist2 ) * 0.25, 0.0, 1.0 ) );
+     vec3 floodDir = normalize( vec3( 0.28, 0.88, 0.38 ) );
+     vec3 halfV = normalize( floodDir + bV );
+     float dewSpec = pow( max( abs( dot( bN, halfV ) ), 0.0 ), 20.0 ) * ${(0.32*rimBoost).toFixed(3)};
+     vec3 dewRim = ( diffuseColor.rgb * ( 0.18 + 0.48 * bFres ) + vec3( 0.09, 0.15, 0.08 ) * bFres ) * ( uJoeDewRim * ${(0.44*rimBoost).toFixed(3)} );
+     outgoingLight += dewRim + diffuseColor.rgb * coreTint * ( atten * sss * 1.55 ) + vec3( 0.96, 1.0, 0.88 ) * ( dewSpec * ( 0.38 + 0.62 * min( uJoeBlast.w, 1.0 ) ) * uJoeDewRim );
+    }
+    #include <opaque_fragment>`);
+  };
+  return attachLightLoopOptimization(material,keyTag);
+ };
+
  const mats={
-  mound:attachLightLoopOptimization(new THREE.MeshLambertMaterial({vertexColors:true}),'joe-exp-mound-v2-lc'),
-  blade:attachLightLoopOptimization(new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide}),'joe-exp-blade-v2-lc'),
-  tuft:attachLightLoopOptimization(new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide}),'joe-exp-tuft-v2-lc'),
-  flower:attachLightLoopOptimization(new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide}),'joe-exp-flower-v2-lc'),
-  fluff:attachLightLoopOptimization(new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide}),'joe-exp-fluff-v2-lc'),
-  ribbon:attachLightLoopOptimization(new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide}),'joe-exp-ribbon-v2-lc'),
-  granule:attachLightLoopOptimization(new THREE.MeshLambertMaterial({color:'#ffffff'}),'joe-exp-granule-v2-lc'),
-  shred:attachLightLoopOptimization(new THREE.MeshLambertMaterial({color:'#ffffff',side:THREE.DoubleSide}),'joe-exp-shred-v2-lc'),
-  gear:attachLightLoopOptimization(new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide}),'joe-exp-gear-v2-lc'),
+  mound:attachLightLoopOptimization(new THREE.MeshLambertMaterial({vertexColors:true}),'joe-exp-mound-v3-lc'),
+  blade:attachBotanicalSpectacleShader(new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide}),'joe-exp-blade-v3-sss',1.0),
+  tuft:attachBotanicalSpectacleShader(new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide}),'joe-exp-tuft-v3-sss',.75),
+  flower:attachBotanicalSpectacleShader(new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide}),'joe-exp-flower-v3-sss',1.25),
+  petal:attachBotanicalSpectacleShader(new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide}),'joe-exp-petal-v3-sss',1.30),
+  fluff:attachBotanicalSpectacleShader(new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide}),'joe-exp-fluff-v3-sss',1.35),
+  ribbon:attachBotanicalSpectacleShader(new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide}),'joe-exp-ribbon-v3-sss',1.10),
+  granule:attachLightLoopOptimization(new THREE.MeshLambertMaterial({color:'#ffffff'}),'joe-exp-granule-v3-lc'),
+  shred:attachLightLoopOptimization(new THREE.MeshLambertMaterial({color:'#ffffff',side:THREE.DoubleSide}),'joe-exp-shred-v3-lc'),
+  gear:attachLightLoopOptimization(new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide}),'joe-exp-gear-v3-lc'),
+  vortexRing:new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:.88,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}),
   radioLed:new THREE.MeshBasicMaterial({color:'#ff6a28'}),
  };
 
@@ -463,30 +509,29 @@ export function createJoeExplosionDebris(scene){
  const moundPalette=['#5ca137','#468229','#72b041','#88ba4a','#3b7023','#998e4c','#65a83c'];
  const tmpCol=new THREE.Color();
  const moundSpecs=Array.from({length:MOUND_COUNT},(_,i)=>{
-  const ring=i===0?0:i<11?.33+(i%10)*.14:i<30?1.02+((i*5)%19)*.092:2.02+((i*7)%22)*.102;
+  const ring=i===0?0:i<11?.33+(i%10)*.14:i<30?1.02+((i*5)%19)*.092:2.02+((i*7)%22)*.108;
   const ang=i*2.39996;
-  const rad=i===0?.96:i<11?.38+(i%3)*.11:i<30?.18+(i%5)*.06:.11+(i%4)*.05;
+  const rad=i===0?.98:i<11?.39+(i%3)*.11:i<30?.19+(i%5)*.06:.12+(i%4)*.05;
   const hScale=i===0?2.35:i<11?1.36+(i%3)*.26:.64+(i%4)*.22;
   moundMesh.setColorAt(i,tmpCol.set(moundPalette[i%moundPalette.length]).offsetHSL(0,0,.04*((i%3)-1)));
   return {dx:Math.cos(ang)*ring,dy:Math.sin(ang)*ring,rad,hScale,rot:ang*1.7,delay:ring*.034};
  });
  if(moundMesh.instanceColor)moundMesh.instanceColor.needsUpdate=true;
 
- // 2. 560 Dew-Tipped Multi-Species 3D Curved V-Creased Grass Blades (1 draw call!)
+ // 2. 600 Dew-Tipped Multi-Species 3D Curved V-Creased Grass Blades (1 draw call!)
  const bladeGeo=new THREE.BufferGeometry();
  {
   const pts=[
-   -.023,0,0,       .023,0,0,
-   -.020,.080,.011,  0,.084,-.006,  .020,.080,.011,
-   -.012,.168,.038,  .012,.168,.038,
-    0,.258,.084,
+   -.024,0,0,       .024,0,0,
+   -.021,.082,.011,  0,.086,-.007,  .021,.082,.011,
+   -.013,.170,.038,  .013,.170,.038,
+    0,.262,.085,
   ];
-  // Dew-kissed floodlit sheen gradient from rich emerald base to luminous pale chartreuse-silver tip
   const cols=[
-   .56,.68,.44,  .56,.68,.44,
-   .78,.92,.66,  .68,.84,.58,  .78,.92,.66,
-   .95,1.0,.84,  .95,1.0,.84,
-   1.0,1.0,.96,
+   .54,.68,.42,  .54,.68,.42,
+   .78,.93,.66,  .68,.85,.58,  .78,.93,.66,
+   .95,1.0,.85,  .95,1.0,.85,
+   1.0,1.0,.97,
   ];
   const idx=[0,1,3, 0,3,2, 1,4,3, 2,3,5, 3,6,5, 3,4,6, 5,6,7];
   bladeGeo.setAttribute('position',new THREE.Float32BufferAttribute(pts,3));
@@ -494,33 +539,33 @@ export function createJoeExplosionDebris(scene){
   bladeGeo.setIndex(idx);
   bladeGeo.computeVertexNormals();
  }
- const BLADE_COUNT=560;
+ const BLADE_COUNT=600;
  const bladeMesh=new THREE.InstancedMesh(bladeGeo,mats.blade,BLADE_COUNT);
  bladeMesh.frustumCulled=false;bladeMesh.castShadow=false;group.add(bladeMesh);
- const bladeTones=['#5ab036','#78c445','#387822','#96d453','#bda957','#4e9930','#b2e063','#498a52','#cfa958','#84cc4b'];
+ const bladeTones=['#5ab036','#78c445','#387822','#98d855','#bda957','#4e9930','#b6e466','#498a52','#cfa958','#84cc4b'];
  for(let i=0;i<BLADE_COUNT;i++)bladeMesh.setColorAt(i,tmpCol.set(bladeTones[i%bladeTones.length]));
  if(bladeMesh.instanceColor)bladeMesh.instanceColor.needsUpdate=true;
 
  // 3. 64 Multi-Blade 3D Clover & Root-Crown Sod Tufts (1 draw call!)
  const tuftGeo=(()=>{
   const parts=[];
-  const soil=paintVertexColor(new THREE.CylinderGeometry(.034,.048,.026,6),'#4d3f26');
-  soil.translate(0,.013,0);parts.push(soil);
+  const soil=paintVertexColor(new THREE.CylinderGeometry(.034,.048,.024,6),'#4d3f26');
+  soil.translate(0,.012,0);parts.push(soil);
   const thatch=paintVertexColor(new THREE.CylinderGeometry(.044,.036,.016,6),'#918046');
-  thatch.translate(0,.028,0);parts.push(thatch);
+  thatch.translate(0,.026,0);parts.push(thatch);
   for(let k=0;k<6;k++){
    const b=bladeGeo.clone();
-   const s=.80+(k%3)*.17;
+   const s=.78+(k%3)*.16;
    b.scale(s*1.18,s,s);
-   b.rotateX(.22+(k%3)*.13);
+   b.rotateX(.26+(k%3)*.13);
    b.rotateY(k*Math.PI/3+.25);
-   b.translate(0,.024,0);
+   b.translate(0,.022,0);
    parts.push(b);
   }
-  const stem=paintVertexColor(new THREE.CylinderGeometry(.0035,.0045,.098,4),'#6ca13f');
-  stem.rotateZ(.18);stem.translate(.012,.068,.008);parts.push(stem);
+  const stem=paintVertexColor(new THREE.CylinderGeometry(.0035,.0045,.088,4),'#6ca13f');
+  stem.rotateZ(.18);stem.translate(.012,.062,.008);parts.push(stem);
   const floret=paintVertexColor(new THREE.OctahedronGeometry(.022,0),'#f5f8e8');
-  floret.scale(1.18,.68,1.18);floret.translate(.021,.120,.010);parts.push(floret);
+  floret.scale(1.18,.68,1.18);floret.translate(.020,.108,.010);parts.push(floret);
   const merged=mergeGeometries(parts,false);
   parts.forEach(p=>p.dispose());
   merged.computeVertexNormals();
@@ -532,19 +577,33 @@ export function createJoeExplosionDebris(scene){
  for(let i=0;i<TUFT_COUNT;i++)tuftMesh.setColorAt(i,tmpCol.set(bladeTones[(i*3)%bladeTones.length]));
  if(tuftMesh.instanceColor)tuftMesh.instanceColor.needsUpdate=true;
 
- // 4. 96 Spinning 3D Meadow Wildflowers, Lawn Daisies & Clover Blossoms (6-petal bloom + golden pollen disc + green calyx — 1 draw call!)
+ // Helper: sculpted cupped 3D concave petal geometry (richer silhouette than flat planes!)
+ const buildCuppedPetal=(w,len,cup=.008)=>{
+  const g=new THREE.PlaneGeometry(w,len,2,2);
+  const p=g.attributes.position;
+  for(let i=0;i<p.count;i++){
+   const x=p.getX(i),y=p.getY(i),u=(y+len*.5)/len;
+   const taper=Math.sin(Math.pow(clamp(u,0,1),.65)*Math.PI)*.92+.18*(1-u);
+   const arch=Math.sin(u*Math.PI)*cup-Math.abs(x/(w*.5))*cup*.55;
+   p.setXYZ(i,x*taper,y+len*.5,arch);
+  }
+  return g;
+ };
+
+ // 4. 112 Sculpted Cupped 3D Meadow Wildflowers, Lawn Daisies, Buttercups & Speedwell Blossoms (1 draw call!)
  const flowerGeo=(()=>{
   const parts=[];
-  const stem=paintVertexColor(new THREE.CylinderGeometry(.003,.004,.055,4),'#599636');
-  stem.translate(0,.027,0);parts.push(stem);
-  const disc=paintVertexColor(new THREE.CylinderGeometry(.016,.012,.012,6),'#f5c63c');
-  disc.translate(0,.056,0);parts.push(disc);
-  for(let k=0;k<6;k++){
-   const petal=paintVertexColor(new THREE.PlaneGeometry(.024,.044,1,1),'#ffffff');
-   petal.translate(0,.022,0);
-   petal.rotateX(Math.PI*.42);
-   petal.rotateY(k*Math.PI/3);
-   petal.translate(0,.054,0);
+  const stem=paintVertexColor(new THREE.CylinderGeometry(.0032,.0042,.050,4),'#599636');
+  stem.translate(0,.025,0);parts.push(stem);
+  const calyx=paintVertexColor(new THREE.ConeGeometry(.014,.012,6),'#4a822c');
+  calyx.rotateX(Math.PI);calyx.translate(0,.048,0);parts.push(calyx);
+  const disc=paintVertexColor(new THREE.SphereGeometry(.016,7,5),'#f7c93e');
+  disc.scale(1,.55,1);disc.translate(0,.054,0);parts.push(disc);
+  for(let k=0;k<7;k++){
+   const petal=paintVertexColor(buildCuppedPetal(.026,.048,.009),'#ffffff');
+   petal.rotateX(Math.PI*.40);
+   petal.rotateY(k*Math.PI*2/7);
+   petal.translate(0,.051,0);
    parts.push(petal);
   }
   const merged=mergeGeometries(parts,false);
@@ -552,25 +611,54 @@ export function createJoeExplosionDebris(scene){
   merged.computeVertexNormals();
   return merged;
  })();
- const FLOWER_COUNT=96;
+ const FLOWER_COUNT=112;
  const flowerMesh=new THREE.InstancedMesh(flowerGeo,mats.flower,FLOWER_COUNT);
  flowerMesh.frustumCulled=false;flowerMesh.castShadow=false;group.add(flowerMesh);
- const flowerTones=['#ffffff','#f7faee','#f5d7e4','#ffe666','#e2f0fc','#fff8dc','#f2cce0'];
+ const flowerTones=['#ffffff','#fff9ed','#f7cde0','#ffe45e','#d6ecff','#fff4d2','#f4b8d4','#e9f7d8'];
  for(let i=0;i<FLOWER_COUNT;i++)flowerMesh.setColorAt(i,tmpCol.set(flowerTones[i%flowerTones.length]));
  if(flowerMesh.instanceColor)flowerMesh.instanceColor.needsUpdate=true;
 
- // 5. 144 Shimmering 4-Vaned Dandelion & Cotton-Grass Pappus Parachutes (1 draw call!)
+ // 5. NEW: 180 Cupped 3D Fluttering Meadow Petals & Emerald Clover Leaflets (1 draw call!)
+ const petalGeo=(()=>{
+  const g=buildCuppedPetal(.038,.052,.011);
+  // Center around (0,0,0) so banking flutter spins around the petal's aerodynamic center!
+  g.translate(0,-.026,0);
+  const p=g.attributes.position,cols=new Float32Array(p.count*3);
+  for(let i=0;i<p.count;i++){
+   const u=clamp((p.getY(i)+.026)/.052,0,1);
+   const base=.84+.16*u;
+   cols[i*3]=base;cols[i*3+1]=base*(.95+.05*u);cols[i*3+2]=base*(.90+.10*u);
+  }
+  g.setAttribute('color',new THREE.BufferAttribute(cols,3));
+  g.computeVertexNormals();
+  return g;
+ })();
+ const PETAL_COUNT=180;
+ const petalMesh=new THREE.InstancedMesh(petalGeo,mats.petal,PETAL_COUNT);
+ petalMesh.frustumCulled=false;petalMesh.castShadow=false;group.add(petalMesh);
+ const petalTones=['#ffffff','#ffd6e7','#ffe66d','#7bd449','#fff5e4','#d8eeff','#f6bdd6','#5db838','#f9f3c9'];
+ for(let i=0;i<PETAL_COUNT;i++)petalMesh.setColorAt(i,tmpCol.set(petalTones[i%petalTones.length]));
+ if(petalMesh.instanceColor)petalMesh.instanceColor.needsUpdate=true;
+
+ // 6. 160 Shimmering Feathered Dandelion & Cotton-Grass Pappus Parachutes (tapered umbrella fan vanes — 1 draw call!)
  const fluffGeo=(()=>{
   const parts=[];
-  const seed=paintVertexColor(new THREE.ConeGeometry(.0075,.024,4),'#947f40');
-  seed.rotateX(Math.PI);seed.translate(0,.012,0);parts.push(seed);
-  const stalk=paintVertexColor(new THREE.CylinderGeometry(.0018,.0022,.058,4),'#dce6cc');
-  stalk.translate(0,.050,0);parts.push(stalk);
+  const seed=paintVertexColor(new THREE.ConeGeometry(.0065,.020,4),'#947f40');
+  seed.rotateX(Math.PI);seed.translate(0,.010,0);parts.push(seed);
+  const stalk=paintVertexColor(new THREE.CylinderGeometry(.0015,.0020,.048,4),'#dce6cc');
+  stalk.translate(0,.042,0);parts.push(stalk);
   for(let k=0;k<4;k++){
-   const pappus=paintVertexColor(new THREE.PlaneGeometry(.078,.050,1,1),k%2===0?'#fbfff5':'#ebf5de');
-   pappus.rotateX(.28+(k%2)*.10);
+   const fan=new THREE.PlaneGeometry(.072,.042,2,1);
+   const fp=fan.attributes.position;
+   for(let vi=0;vi<fp.count;vi++){
+    const vx=fp.getX(vi),vy=fp.getY(vi),top=vy>0;
+    // Taper bottom edge cleanly into the stalk apex and arch top edge like a feathery pappus crown!
+    fp.setXYZ(vi,vx*(top?1:.12),vy+(top&&(Math.abs(vx)<.001)?.010:0),(top?.006:0)-Math.abs(vx)*.14);
+   }
+   const pappus=paintVertexColor(fan,k%2===0?'#fbfff5':'#ebf5de');
+   pappus.rotateX(.32+(k%2)*.10);
    pappus.rotateY(k*Math.PI/4);
-   pappus.translate(0,.082,0);
+   pappus.translate(0,.068,0);
    parts.push(pappus);
   }
   const merged=mergeGeometries(parts,false);
@@ -578,34 +666,34 @@ export function createJoeExplosionDebris(scene){
   merged.computeVertexNormals();
   return merged;
  })();
- const FLUFF_COUNT=144;
+ const FLUFF_COUNT=160;
  const fluffMesh=new THREE.InstancedMesh(fluffGeo,mats.fluff,FLUFF_COUNT);
  fluffMesh.frustumCulled=false;fluffMesh.castShadow=false;group.add(fluffMesh);
- const fluffTones=['#fafff2','#edf7df','#fffff5','#e4f2d0','#f5faea'];
+ const fluffTones=['#fafff2','#edf7df','#fffff5','#e4f2d0','#fff8e6'];
  for(let i=0;i<FLUFF_COUNT;i++)fluffMesh.setColorAt(i,tmpCol.set(fluffTones[i%fluffTones.length]));
  if(fluffMesh.instanceColor)fluffMesh.instanceColor.needsUpdate=true;
 
- // 6. 48 Unfurling 3D Helical Ribbon-Grass & Unraveled Sweater-Yarn Streamers (1 draw call!)
- const ribbonGeo=new THREE.PlaneGeometry(.026,.36,1,6);
+ // 7. 56 Unfurling 3D Helical Ribbon-Grass & Unraveled Sweater-Yarn Streamers (1 draw call!)
+ const ribbonGeo=new THREE.PlaneGeometry(.028,.38,1,6);
  {const p=ribbonGeo.attributes.position,cols=new Float32Array(p.count*3);
   for(let i=0;i<p.count;i++){
-   const x=p.getX(i),y=p.getY(i),u=(y+.18)/.36;
-   const curlZ=Math.sin(u*Math.PI*2.4)*.042,curlX=Math.cos(u*Math.PI*2.0)*.018;
+   const x=p.getX(i),y=p.getY(i),u=(y+.19)/.38;
+   const curlZ=Math.sin(u*Math.PI*2.4)*.040,curlX=Math.cos(u*Math.PI*2.0)*.016;
    p.setXYZ(i,x*(1-.45*u)+curlX,y,curlZ);
-   const shade=.76+.24*Math.sin(u*Math.PI);
+   const shade=.78+.22*Math.sin(u*Math.PI);
    cols[i*3]=shade;cols[i*3+1]=shade;cols[i*3+2]=shade*.94;
   }
   ribbonGeo.setAttribute('color',new THREE.BufferAttribute(cols,3));
   ribbonGeo.computeVertexNormals();
  }
- const RIBBON_COUNT=48;
+ const RIBBON_COUNT=56;
  const ribbonMesh=new THREE.InstancedMesh(ribbonGeo,mats.ribbon,RIBBON_COUNT);
  ribbonMesh.frustumCulled=false;ribbonMesh.castShadow=false;group.add(ribbonMesh);
- const ribbonTones=['#97d459','#e2edc0','#6eb53e','#b8e06c','#24402e','#c9bd6b','#7bc447'];
+ const ribbonTones=['#9be05c','#eef7d2','#6eb53e','#c4eb75','#ffe785','#c9bd6b','#7bc447'];
  for(let i=0;i<RIBBON_COUNT;i++)ribbonMesh.setColorAt(i,tmpCol.set(ribbonTones[i%ribbonTones.length]));
  if(ribbonMesh.instanceColor)ribbonMesh.instanceColor.needsUpdate=true;
 
- // 7. 64 Sandy-Loam Divot Crumbs, Golden Seed Panicles & Popped Brass Sweater Buttons (1 draw call!)
+ // 8. 64 Sandy-Loam Divot Crumbs, Golden Seed Panicles & Popped Brass Sweater Buttons (1 draw call!)
  const granuleGeo=new THREE.OctahedronGeometry(.026,0);
  const GRANULE_COUNT=64;
  const granuleMesh=new THREE.InstancedMesh(granuleGeo,mats.granule,GRANULE_COUNT);
@@ -614,10 +702,10 @@ export function createJoeExplosionDebris(scene){
  for(let i=0;i<GRANULE_COUNT;i++)granuleMesh.setColorAt(i,tmpCol.set(granuleTones[i%granuleTones.length]));
  if(granuleMesh.instanceColor)granuleMesh.instanceColor.needsUpdate=true;
 
- // 8. 24 Tattered Cable-Knit Sweater, Check-Shirt & Grass-Catcher Canvas Scraps (1 draw call)
+ // 9. 24 Tattered Cable-Knit Sweater, Check-Shirt & Grass-Catcher Canvas Scraps (1 draw call)
  const shredGeo=new THREE.PlaneGeometry(.20,.105,3,2);
  {const p=shredGeo.attributes.position;
-  for(let i=0;i<p.count;i++)p.setZ(i,Math.sin(p.getX(i)*18)*.024+Math.cos(p.getY(i)*22)*.013);
+  for(let i=0;i<p.count;i++)p.setZ(i,Math.sin(p.getX(i)*18)*.020+Math.cos(p.getY(i)*22)*.011);
   shredGeo.computeVertexNormals();
  }
  const SHRED_COUNT=24;
@@ -627,8 +715,44 @@ export function createJoeExplosionDebris(scene){
  for(let i=0;i<SHRED_COUNT;i++)shredMesh.setColorAt(i,tmpCol.set(shredTones[i%shredTones.length]));
  if(shredMesh.instanceColor)shredMesh.instanceColor.needsUpdate=true;
 
- // 9. 11 Single-Draw Merged Hero Groundskeeper Gear Props (with live transmit LED on the landed Walkie-Talkie!)
+ // 10. NEW: 3 Ground-Skimming 3D Botanical Wind-Shear Vortex Rings (1 tiny 3-instance draw, active 0..0.92s!)
+ const vortexRingGeo=new THREE.CylinderGeometry(1.0,.76,.16,24,1,true);
+ {const p=vortexRingGeo.attributes.position,cols=new Float32Array(p.count*3);
+  const cHi=new THREE.Color('#ecffd4'),cLo=new THREE.Color('#8be354'),tmp=new THREE.Color();
+  for(let i=0;i<p.count;i++){
+   const x=p.getX(i),y=p.getY(i),z=p.getZ(i),a=Math.atan2(z,x);
+   const wave=Math.sin(a*6)*(.028);
+   p.setXYZ(i,x,y+wave,z);
+   const bandFade=1-Math.abs(y/.08);
+   const streak=.45+.55*Math.max(0,Math.sin(a*6+y*18));
+   tmp.copy(cLo).lerp(cHi,streak).multiplyScalar(Math.max(.08,bandFade*streak));
+   cols[i*3]=tmp.r;cols[i*3+1]=tmp.g;cols[i*3+2]=tmp.b;
+  }
+  vortexRingGeo.setAttribute('color',new THREE.BufferAttribute(cols,3));
+  vortexRingGeo.computeVertexNormals();
+ }
+ const VORTEX_RING_COUNT=3;
+ const vortexRingMesh=new THREE.InstancedMesh(vortexRingGeo,mats.vortexRing,VORTEX_RING_COUNT);
+ vortexRingMesh.frustumCulled=false;vortexRingMesh.castShadow=false;group.add(vortexRingMesh);
+ const vortexRingTones=['#efffdc','#a9f069','#ffe98a'];
+ for(let i=0;i<VORTEX_RING_COUNT;i++)vortexRingMesh.setColorAt(i,tmpCol.set(vortexRingTones[i]));
+ if(vortexRingMesh.instanceColor)vortexRingMesh.instanceColor.needsUpdate=true;
+
+ // 11. 11 Single-Draw Merged Hero Groundskeeper Gear Props (with live transmit LED on the landed Walkie-Talkie!)
  const HEX={dark:'#19231f',leather:'#281c13',tanLeather:'#6e5032',brass:'#be9d52',sweater:'#1f3426',card:'#d8d3c2',turf:'#4c872e'};
+ const bakeBallistic=spec=>{
+  const g=spec.grav||9.8,yStart=spec.y0??.42;
+  const disc=spec.vy*spec.vy+2*g*Math.max(0,yStart-spec.restH);
+  const t1=(spec.vy+Math.sqrt(disc))/g;
+  const vy2=spec.vy*spec.bounce;
+  const t2=vy2>.22?2*vy2/g:0;
+  const vy3=vy2*spec.bounce;
+  const t3=vy3>.16?2*vy3/g:0;
+  spec.yStart=yStart;spec.g=g;spec.t1=t1;spec.vy2=vy2;spec.t2=t2;spec.vy3=vy3;spec.t3=t3;
+  spec.tStop=t1+t2+t3;
+  spec.totalEnd=(spec.delay||0)+spec.tStop;
+  return spec;
+ };
  const heroProps=[];
  const addHero=(parts,vx,vy,vz,spinX,spinY,spinZ,restH=.04,restPitch=0,restRoll=0)=>{
   const geos=parts.map(([geo,hexColor,x,y,z,rx=0,ry=0,rz=0])=>{
@@ -643,7 +767,8 @@ export function createJoeExplosionDebris(scene){
   const m=new THREE.Mesh(merged,mats.gear);
   m.castShadow=true;m.frustumCulled=false;
   group.add(m);
-  const entry={mesh:m,vx,vy,vz,spinX,spinY,spinZ,restH,restPitch,restRoll,spec:{vx,vy,vz,y0:.52,drag:.42,bounce:.34,restH,vortex:0}};
+  const spec=bakeBallistic({vx,vy,vz,y0:.52,drag:.42,bounce:.34,restH,grav:9.8,vortex:0,delay:0,breezeX:0,breezeZ:0});
+  const entry={mesh:m,vx,vy,vz,spinX,spinY,spinZ,restH,restPitch,restRoll,spec};
   heroProps.push(entry);
   return entry;
  };
@@ -716,63 +841,88 @@ export function createJoeExplosionDebris(scene){
   [new THREE.BoxGeometry(.094,.040,.048),HEX.sweater,0,.003,-.068],
  ],-1.75,4.65,-.45,13.4,-11.8,10.2,.018,.06,.24);
 
- const makeBallistic=(count,speedMin,speedMax,upMin,upMax,drag,bounce,restH,grav=9.8,ampBase=.04,vortexBase=0)=>Array.from({length:count},(_,i)=>{
-  const ang=i*2.39996+.37;
-  // Two-tier fountain choreography: 1/3 soar into a central floodlit geyser crown while 2/3 sweep out in a swirling skirt!
-  const fountain=vortexBase>0&&(i%3===0);
+ // 3-Wave Botanical Fireworks Generator:
+ // - Wave 1 (`delay = 0.00s`): 12-ray starburst radial emerald skirt
+ // - Wave 2 (`delay = 0.045s`): Counter-rotating double-helix central geyser (`+vortex` & `-vortex` spirals!)
+ // - Wave 3 (`delay = 0.095s`, or custom): Breezy diagonal night-wind glide ensuring zero mid-air stalling
+ const makeBallistic=(count,speedMin,speedMax,upMin,upMax,drag,bounce,restH,grav=9.8,ampBase=.04,vortexBase=0,{waveMode='mixed',delayBase=0,breeze=0,doubleHelix=true,starburstRays=12}={})=>Array.from({length:count},(_,i)=>{
+  const goldenAng=i*2.39996+.37;
+  // Cluster Wave 1 azimuths slightly toward 12 sculpted starburst rays so the initial pop forms dramatic botanical spokes!
+  const raySnap=starburstRays>0?Math.sin(goldenAng*starburstRays)*.055:0;
+  const ang=goldenAng-raySnap;
+  const fountain=waveMode==='canopy'?(i%2===0):waveMode==='skirt'?false:(vortexBase>0&&(i%5<2));
+  const delay=waveMode==='canopy'?delayBase+(i%4)*.022:(fountain?.042+(i%3)*.014:delayBase);
   const rawSpd=speedMin+((i*17+i*i*3)%19)/18*(speedMax-speedMin);
-  const spd=rawSpd*(fountain?.56:1.06);
-  const vy=(upMin+((i*23+i*7)%17)/16*(upMax-upMin))*(fountain?1.32:1);
+  const rayBoost=starburstRays>0&&!fountain?(1+.18*Math.cos(goldenAng*starburstRays)):1;
+  const spd=rawSpd*(fountain?.58:1.05)*rayBoost;
+  const vy=(upMin+((i*23+i*7)%17)/16*(upMax-upMin))*(fountain?1.18:1);
   const species=i%4;
-  const widthMul=species===0?.72:species===1?1.34:species===2?1.04:.88;
-  const lenMul=species===0?.94:species===1?.88:species===2?1.28:1.10;
-  return {
+  const widthMul=species===0?.74:species===1?1.34:species===2?1.06:.88;
+  const lenMul=species===0?.95:species===1?.88:species===2?1.28:1.10;
+  const helixSign=doubleHelix&&fountain&&(i%2===1)?-1:1;
+  const gravVar=grav*(.92+((i*13)%5)*.045);
+  return bakeBallistic({
    vx:Math.cos(ang)*spd,vy,vz:Math.sin(ang)*spd,
-   y0:.32+((i*7)%8)*.085,
-   drag,bounce,restH,grav,
-   vortex:vortexBase?vortexBase*(fountain?1.35:.85)*(.78+((i*5)%7)*.09):0,
-   flutterAmp:ampBase+((i*13)%6)*(ampBase*.52),
+   y0:.28+((i*7)%8)*.075,
+   drag,bounce,restH,grav:gravVar,delay,
+   breezeX:breeze*(.44+((i*11)%7)*.07),
+   breezeZ:-breeze*(.26+((i*5)%6)*.06),
+   vortex:vortexBase?helixSign*vortexBase*(fountain?1.32:.86)*(.80+((i*5)%7)*.08):0,
+   flutterAmp:ampBase+((i*13)%6)*(ampBase*.48),
    flutterFreq:6.5+((i*11)%9)*1.25,
    flutterPhase:(i*1.7)%6.28,
    sx:(.80+((i*11)%7)*.11)*widthMul,sy:(.78+((i*13)%6)*.13)*lenMul,sz:.80+((i*19)%7)*.11,
    rx:((i%2)?1:-1)*(9+(i%5)*2.6),ry:(7+(i%7)*2.2),rz:((i%3)?-1:1)*(8+(i%4)*2.8),
-  };
+  });
  });
- // 560 swirling multi-species dew-tipped grass blades
- const bladeSpecs=makeBallistic(BLADE_COUNT,1.0,7.1,2.2,6.4,1.56,.06,.014,4.5,.052,.78);
+ // 600 swirling multi-species dew-tipped grass blades (restH = .005m, flatPitch = +0.40*pi lays base & curved tip flush!)
+ const bladeSpecs=makeBallistic(BLADE_COUNT,1.1,7.4,2.1,5.7,1.42,.06,.005,5.3,.054,.86,{breeze:.22});
  // 64 medium-weight 3D clover & root-crown sod tufts
- const tuftSpecs=makeBallistic(TUFT_COUNT,1.2,4.9,2.9,6.0,.58,.28,.018,9.4,.025,.22);
- // 96 spinning 3D meadow wildflower, daisy & clover blooms
- const flowerSpecs=makeBallistic(FLOWER_COUNT,1.1,6.2,2.4,6.2,1.62,.10,.032,4.2,.062,.88);
- // 144 ultra-light floating dandelion seed-fluff parachutes (towering helical canopy floating for 8.5+ seconds!)
- const fluffSpecs=makeBallistic(FLUFF_COUNT,1.6,6.8,2.0,6.2,2.42,.02,.014,1.16,.18,1.18);
- // 48 unfurling S-curved ribbon-grass & yarn streamers
- const ribbonSpecs=makeBallistic(RIBBON_COUNT,1.2,5.6,2.6,6.4,1.72,.05,.020,3.8,.085,1.05);
+ const tuftSpecs=makeBallistic(TUFT_COUNT,1.2,5.0,2.7,5.8,.58,.26,.003,9.6,.024,.24,{breeze:.06});
+ // 112 spinning cupped 3D meadow wildflower, daisy & buttercup blooms (restH = .006m, side-tilted on landing!)
+ const flowerSpecs=makeBallistic(FLOWER_COUNT,1.1,6.5,2.3,5.8,1.38,.08,.006,4.9,.064,.96,{breeze:.26});
+ // 180 cupped 3D fluttering meadow petals & emerald clover leaflets (banked aerodynamic flutter!)
+ const petalSpecs=makeBallistic(PETAL_COUNT,1.0,6.8,2.2,5.9,1.46,.04,.005,4.2,.11,1.08,{delayBase:.025,breeze:.38});
+ // 160 breezy 4-vaned dandelion seed parachutes: burst to 2.2-5.0m floodlit crown, glide diagonally on night breeze, 100% land by ~4.8s!
+ const fluffSpecs=makeBallistic(FLUFF_COUNT,1.3,5.8,2.0,4.5,1.28,.02,.006,2.85,.14,1.22,{waveMode:'canopy',delayBase:.085,breeze:.58});
+ // 56 unfurling S-curved ribbon-grass & yarn streamers (Z-curl flattens smoothly onto turf upon landing!)
+ const ribbonSpecs=makeBallistic(RIBBON_COUNT,1.2,5.9,2.4,5.9,1.44,.04,.007,4.6,.085,1.12,{delayBase:.03,breeze:.28});
  // 64 crisp sandy-loam divot granules, seed panicles & popped brass buttons
- const granuleSpecs=makeBallistic(GRANULE_COUNT,1.6,5.8,2.6,6.1,.72,.32,.014,10.4,.012,0);
+ const granuleSpecs=makeBallistic(GRANULE_COUNT,1.6,6.0,2.5,5.9,.70,.30,.008,10.4,.012,0);
  // 24 torn cable-knit sweater, shirt & canvas grass-catcher scraps
- const shredSpecs=makeBallistic(SHRED_COUNT,1.1,4.0,2.7,5.4,1.38,.08,.016,7.0,.055,.45);
+ const shredSpecs=makeBallistic(SHRED_COUNT,1.1,4.2,2.6,5.2,1.28,.07,.008,7.4,.055,.45,{breeze:.16});
 
- const _bState={wx:0,wz:0,h:0,spinT:0,settle:0};
+ // Dynamic upper bound across EVERY single particle & prop so matrix updates NEVER freeze while any particle is still airborne!
+ const maxTotalEnd=Math.max(
+  ...bladeSpecs.map(s=>s.totalEnd),
+  ...tuftSpecs.map(s=>s.totalEnd),
+  ...flowerSpecs.map(s=>s.totalEnd),
+  ...petalSpecs.map(s=>s.totalEnd),
+  ...fluffSpecs.map(s=>s.totalEnd),
+  ...ribbonSpecs.map(s=>s.totalEnd),
+  ...granuleSpecs.map(s=>s.totalEnd),
+  ...shredSpecs.map(s=>s.totalEnd),
+  ...heroProps.map(h=>h.spec.totalEnd)
+ );
+ const SETTLE_SLEEP_AT=Math.max(7.4,maxTotalEnd+.65);
+
+ const _bState={wx:0,wz:0,h:0,spinT:0,settle:0,waiting:false};
  function evalBallistic(ox,oy,spec,age,reduced){
-  const t=reduced?10:Math.max(0,age);
-  const g=spec.grav||9.8,drag=spec.drag;
-  const yStart=spec.y0??.42;
-  const disc=spec.vy*spec.vy+2*g*Math.max(0,yStart-spec.restH);
-  const t1=(spec.vy+Math.sqrt(disc))/g;
-  const vy2=spec.vy*spec.bounce;
-  const t2=vy2>.22?2*vy2/g:0;
-  const vy3=vy2*spec.bounce;
-  const t3=vy3>.16?2*vy3/g:0;
-  const tStop=t1+t2+t3;
+  if(!reduced&&age<(spec.delay||0)){
+   _bState.wx=ox;_bState.wz=-oy;_bState.h=groundHeight({x:ox,y:oy})+spec.restH;
+   _bState.spinT=0;_bState.settle=0;_bState.waiting=true;
+   return _bState;
+  }
+  const t=reduced?spec.tStop+1:Math.max(0,age-(spec.delay||0));
+  const {g,drag,yStart,t1,vy2,t2,vy3,t3,tStop}=spec;
   const tMove=Math.min(t,tStop);
   const hd=(1-Math.exp(-drag*tMove))/drag;
-  const settle=t>=t1?clamp((t-t1)/Math.max(.16,t2+t3+.08),0,1):0;
+  const settle=t>=t1?clamp((t-t1)/Math.max(.14,t2+t3+.08),0,1):0;
   const air=(1-settle)*(spec.flutterAmp||0);
-  const breezeDrift=air>0?tMove*.24*(spec.flutterAmp||0):0;
-  const flX=air?Math.sin(tMove*spec.flutterFreq+spec.flutterPhase)*air+breezeDrift:0;
+  const flX=air?Math.sin(tMove*spec.flutterFreq+spec.flutterPhase)*air:0;
   const flZ=air?Math.cos(tMove*(spec.flutterFreq*.81)+spec.flutterPhase)*air:0;
-  let dx=spec.vx*hd+flX,dz=spec.vz*hd+flZ;
+  let dx=spec.vx*hd+flX+(spec.breezeX||0)*tMove;
+  let dz=spec.vz*hd+flZ+(spec.breezeZ||0)*tMove;
   if(spec.vortex){
    const theta=spec.vortex*Math.log(1+tMove*2.8);
    const cs=Math.cos(theta),sn=Math.sin(theta);
@@ -786,15 +936,22 @@ export function createJoeExplosionDebris(scene){
   else if(t<t1+t2){const u=t-t1;h=gh+vy2*u-.5*g*u*u;}
   else if(t<tStop){const u=t-t1-t2;h=gh+vy3*u-.5*g*u*u;}
   else h=gh;
-  _bState.wx=wx;_bState.wz=-wy;_bState.h=Math.max(gh,h);_bState.spinT=tMove;_bState.settle=settle;
+  _bState.wx=wx;_bState.wz=-wy;_bState.h=Math.max(gh,h);_bState.spinT=tMove;_bState.settle=settle;_bState.waiting=false;
   return _bState;
  }
 
  let settled=false,settledX=NaN,settledY=NaN;
  const api={
   group,
+  maxTotalEnd,
   update(ox,oy,blastAge,reduced){
-   if(blastAge<0){if(group.visible){group.visible=false;radioLedMesh.visible=false;settled=false;}return;}
+   if(blastAge<0){if(group.visible){group.visible=false;radioLedMesh.visible=false;vortexRingMesh.visible=false;settled=false;}return;}
+   // Update shared subsurface chlorophyll core flash & wet-dew rim uniform
+   const baseGh=groundHeight({x:ox,y:oy});
+   const coreFlash=reduced?0:(1.72*Math.exp(-blastAge*2.6)+.36*Math.exp(-blastAge*.68));
+   uJoeBlast.value.set(ox,baseGh+.65,-oy,coreFlash<.004?0:coreFlash);
+   uJoeDewRim.value=reduced?.55:(.55+.45*(1-smooth((blastAge-1.5)/4.0)));
+
    // Landed walkie-talkie LED pulses during the post-explosion radio transmission window (1.85 .. 6.4s)
    const radioLive=!reduced&&blastAge>=1.82&&blastAge<=6.35;
    if(radioLive){
@@ -804,10 +961,35 @@ export function createJoeExplosionDebris(scene){
    }else if(radioLedMesh.visible){
     radioLedMesh.visible=false;
    }
-   const atRest=reduced||blastAge>=9.4;
+
+   // 3D ground-skimming botanical wind-shear vortex rings (`0 .. 0.92s`)
+   if(!reduced&&blastAge>=0&&blastAge<.92){
+    vortexRingMesh.visible=true;
+    for(let i=0;i<VORTEX_RING_COUNT;i++){
+     const delay=i*.085,u=clamp((blastAge-delay)/.74,0,1);
+     if(blastAge<delay||u>=1){
+      _dummy.position.set(ox,baseGh,-oy);_dummy.rotation.set(0,0,0);_dummy.scale.setScalar(.0001);
+     }else{
+      const ease=1-Math.pow(1-u,2.4);
+      const rad=.36+ease*(6.8-i*1.15);
+      const fade=(1-u)*(1-u);
+      _dummy.position.set(ox,baseGh+.07+i*.08+u*.14,-oy);
+      _dummy.rotation.set((i===1?.07:-.06)*(1-u),(i%2?-1:1)*blastAge*(6.8-i*1.2)+i*2.1,(i===2?.06:0)*(1-u));
+      _dummy.scale.set(rad,Math.max(.001,(.45+1.1*u)*fade),rad);
+     }
+     _dummy.updateMatrix();
+     vortexRingMesh.setMatrixAt(i,_dummy.matrix);
+    }
+    vortexRingMesh.instanceMatrix.needsUpdate=true;
+   }else if(vortexRingMesh.visible){
+    vortexRingMesh.visible=false;
+   }
+
+   const atRest=reduced||blastAge>=SETTLE_SLEEP_AT;
    if(group.visible&&settled&&atRest&&ox===settledX&&oy===settledY)return;
    group.visible=true;
-   const breezeEnv=reduced?0:1-smooth((blastAge-7.2)/2.2);
+   _dummy.rotation.order='YXZ';
+   const breezeEnv=reduced?0:1-smooth((blastAge-(SETTLE_SLEEP_AT-1.8))/1.8);
 
    // 1. Fresh-mown multi-ring grass-clipping mounds & drifts
    for(let i=0;i<MOUND_COUNT;i++){
@@ -823,38 +1005,40 @@ export function createJoeExplosionDebris(scene){
    }
    moundMesh.instanceMatrix.needsUpdate=true;
 
-   // 2. 560 multi-species 3D curved grass blades (helical fountain + post-landing breeze quiver!)
+   // 2. 600 multi-species 3D curved grass blades (`+0.40*pi` lays both base & curved tip flush on the green!)
    for(let i=0;i<BLADE_COUNT;i++){
     const sp=bladeSpecs[i],st=evalBallistic(ox,oy,sp,blastAge,reduced);
-    const quiver=breezeEnv>0&&st.settle>.85&&(i%3===0)?Math.sin(blastAge*5.4+i*1.3)*.09*breezeEnv:0;
-    _dummy.position.set(st.wx,st.h+Math.max(0,quiver)*.04,st.wz);
-    const flatPitch=(Math.PI*.45)*st.settle+quiver;
-    _dummy.rotation.set(sp.rx*st.spinT*(1-st.settle)+flatPitch,sp.ry*st.spinT+quiver*.6,sp.rz*st.spinT*(1-st.settle));
+    if(st.waiting){_dummy.position.set(st.wx,st.h,st.wz);_dummy.scale.setScalar(.0001);_dummy.updateMatrix();bladeMesh.setMatrixAt(i,_dummy.matrix);continue;}
+    const quiver=breezeEnv>0&&st.settle>.85&&(i%3===0)?Math.sin(blastAge*5.4+i*1.3)*.045*breezeEnv:0;
+    _dummy.position.set(st.wx,st.h,st.wz);
+    const flatPitch=(Math.PI*.40)*st.settle+quiver;
+    _dummy.rotation.set(sp.rx*st.spinT*(1-st.settle)+flatPitch,sp.ry*st.spinT+quiver*.5,sp.rz*st.spinT*(1-st.settle));
     _dummy.scale.set(sp.sx,sp.sy,sp.sz);
     _dummy.updateMatrix();
     bladeMesh.setMatrixAt(i,_dummy.matrix);
    }
    bladeMesh.instanceMatrix.needsUpdate=true;
 
-   // 3. 64 multi-blade 3D clover & root-crown sod tufts
+   // 3. 64 multi-blade 3D clover & root-crown sod tufts (upright on their soil plug, compact <= 17cm turf crown!)
    for(let i=0;i<TUFT_COUNT;i++){
     const sp=tuftSpecs[i],st=evalBallistic(ox,oy,sp,blastAge,reduced);
     _dummy.position.set(st.wx,st.h,st.wz);
-    const restTilt=(i%3-1)*.28;
+    const restTilt=(i%3-1)*.16;
     _dummy.rotation.set(sp.rx*st.spinT*(1-st.settle)+restTilt*st.settle,sp.ry*st.spinT,sp.rz*st.spinT*(1-st.settle));
-    _dummy.scale.set(sp.sx,sp.sy,sp.sz);
+    _dummy.scale.set(sp.sx*.84,sp.sy*.46,sp.sz*.84);
     _dummy.updateMatrix();
     tuftMesh.setMatrixAt(i,_dummy.matrix);
    }
    tuftMesh.instanceMatrix.needsUpdate=true;
 
-   // 4. 96 spinning 3D meadow wildflower, daisy & clover blooms (settle upright across the grass pile!)
+   // 4. 112 spinning cupped 3D meadow wildflower, daisy & buttercup blooms (tilt onto their sides flush on the turf!)
    for(let i=0;i<FLOWER_COUNT;i++){
     const sp=flowerSpecs[i],st=evalBallistic(ox,oy,sp,blastAge,reduced);
-    const nod=breezeEnv>0&&st.settle>.8?Math.sin(blastAge*4.1+i)*.08*breezeEnv:0;
+    if(st.waiting){_dummy.position.set(st.wx,st.h,st.wz);_dummy.scale.setScalar(.0001);_dummy.updateMatrix();flowerMesh.setMatrixAt(i,_dummy.matrix);continue;}
+    const nod=breezeEnv>0&&st.settle>.85?Math.sin(blastAge*4.1+i)*.035*breezeEnv:0;
     _dummy.position.set(st.wx,st.h,st.wz);
-    const restTilt=((i%5)-2)*.14;
-    _dummy.rotation.set(sp.rx*st.spinT*(1-st.settle)+restTilt*st.settle+nod,sp.ry*st.spinT,sp.rz*st.spinT*(1-st.settle));
+    const restPitch=((i%2)?1:-1)*(1.22+(i%3)*.06);
+    _dummy.rotation.set(sp.rx*st.spinT*(1-st.settle)+restPitch*st.settle+nod,sp.ry*st.spinT,sp.rz*st.spinT*(1-st.settle));
     const fs=.88+(i%4)*.14;
     _dummy.scale.set(fs,fs,fs);
     _dummy.updateMatrix();
@@ -862,32 +1046,51 @@ export function createJoeExplosionDebris(scene){
    }
    flowerMesh.instanceMatrix.needsUpdate=true;
 
-   // 5. 144 floating 4-vaned dandelion seed-fluff parachutes (spiral canopy!)
+   // 5. 180 cupped 3D fluttering meadow petals & clover leaflets (aerodynamic banking in flight, carpet the green on landing!)
+   for(let i=0;i<PETAL_COUNT;i++){
+    const sp=petalSpecs[i],st=evalBallistic(ox,oy,sp,blastAge,reduced);
+    if(st.waiting){_dummy.position.set(st.wx,st.h,st.wz);_dummy.scale.setScalar(.0001);_dummy.updateMatrix();petalMesh.setMatrixAt(i,_dummy.matrix);continue;}
+    _dummy.position.set(st.wx,st.h,st.wz);
+    const airBank=(1-st.settle)*Math.sin(st.spinT*sp.flutterFreq+sp.flutterPhase)*.75;
+    const flatPitch=(-Math.PI*.47+((i%5)-2)*.05)*st.settle;
+    _dummy.rotation.set(sp.rx*.55*st.spinT*(1-st.settle)+flatPitch,sp.ry*st.spinT,airBank+sp.rz*.35*st.spinT*(1-st.settle));
+    const ps=.86+(i%5)*.14;
+    _dummy.scale.set(ps,ps,ps*(1-.45*st.settle));
+    _dummy.updateMatrix();
+    petalMesh.setMatrixAt(i,_dummy.matrix);
+   }
+   petalMesh.instanceMatrix.needsUpdate=true;
+
+   // 6. 160 breezy 4-vaned dandelion seed-fluff parachutes (diagonal night-breeze glide -> tilt flush onto turf & lock spin on landing!)
    for(let i=0;i<FLUFF_COUNT;i++){
     const sp=fluffSpecs[i],st=evalBallistic(ox,oy,sp,blastAge,reduced);
-    const sway=breezeEnv>0?Math.sin(blastAge*3.2+sp.flutterPhase)*.26*(1-.5*st.settle)*breezeEnv:0;
+    if(st.waiting){_dummy.position.set(st.wx,st.h,st.wz);_dummy.scale.setScalar(.0001);_dummy.updateMatrix();fluffMesh.setMatrixAt(i,_dummy.matrix);continue;}
+    const airFrac=1-st.settle;
+    const sway=airFrac>0?Math.sin(st.spinT*3.8+sp.flutterPhase)*.28*airFrac:0;
+    const restPitch=((i%2)?1:-1)*1.34;
     _dummy.position.set(st.wx,st.h,st.wz);
-    _dummy.rotation.set(sway+.35*st.settle,blastAge*2.4+sp.flutterPhase,Math.cos(blastAge*2.7+sp.flutterPhase)*.24*(1-st.settle));
-    const fs=.84+(i%5)*.14;
+    _dummy.rotation.set(sway+restPitch*st.settle,st.spinT*2.6+sp.flutterPhase,Math.cos(st.spinT*3.1+sp.flutterPhase)*.24*airFrac);
+    const fs=.84+(i%5)*.13;
     _dummy.scale.set(fs,fs,fs);
     _dummy.updateMatrix();
     fluffMesh.setMatrixAt(i,_dummy.matrix);
    }
    fluffMesh.instanceMatrix.needsUpdate=true;
 
-   // 6. 48 unfurling 3D helical ribbon-grass & yarn streamers
+   // 7. 56 unfurling 3D helical ribbon-grass & yarn streamers (Z-curl flattens onto the turf as st.settle -> 1!)
    for(let i=0;i<RIBBON_COUNT;i++){
     const sp=ribbonSpecs[i],st=evalBallistic(ox,oy,sp,blastAge,reduced);
+    if(st.waiting){_dummy.position.set(st.wx,st.h,st.wz);_dummy.scale.setScalar(.0001);_dummy.updateMatrix();ribbonMesh.setMatrixAt(i,_dummy.matrix);continue;}
     _dummy.position.set(st.wx,st.h,st.wz);
-    const flatPitch=(-Math.PI*.48)*st.settle;
+    const flatPitch=(-Math.PI*.5)*st.settle;
     _dummy.rotation.set(sp.rx*st.spinT*(1-st.settle)+flatPitch,sp.ry*st.spinT*1.3,sp.rz*st.spinT*(1-st.settle));
-    _dummy.scale.set(1,sp.sy,1);
+    _dummy.scale.set(1,sp.sy,1-.78*st.settle);
     _dummy.updateMatrix();
     ribbonMesh.setMatrixAt(i,_dummy.matrix);
    }
    ribbonMesh.instanceMatrix.needsUpdate=true;
 
-   // 7. 64 sandy-loam divot granules, seed panicles & popped brass buttons
+   // 8. 64 sandy-loam divot granules, seed panicles & popped brass buttons
    for(let i=0;i<GRANULE_COUNT;i++){
     const sp=granuleSpecs[i],st=evalBallistic(ox,oy,sp,blastAge,reduced);
     _dummy.position.set(st.wx,st.h,st.wz);
@@ -899,7 +1102,7 @@ export function createJoeExplosionDebris(scene){
    }
    granuleMesh.instanceMatrix.needsUpdate=true;
 
-   // 8. 24 tattered sweater, shirt & canvas scraps
+   // 9. 24 tattered sweater, shirt & canvas scraps
    for(let i=0;i<SHRED_COUNT;i++){
     const sp=shredSpecs[i],st=evalBallistic(ox,oy,sp,blastAge,reduced);
     _dummy.position.set(st.wx,st.h,st.wz);
@@ -912,7 +1115,7 @@ export function createJoeExplosionDebris(scene){
    }
    shredMesh.instanceMatrix.needsUpdate=true;
 
-   // 9. 11 merged hero groundskeeper gear props
+   // 10. 11 merged hero groundskeeper gear props
    for(let i=0;i<heroProps.length;i++){
     const hp=heroProps[i],st=evalBallistic(ox,oy,hp.spec,blastAge,reduced);
     hp.mesh.position.set(st.wx,st.h,st.wz);
@@ -929,10 +1132,10 @@ export function createJoeExplosionDebris(scene){
    group.removeFromParent();
   }
  };
- // Pre-populate all instanced transform buffers (including radioLedMesh!) so startup warmup compiles every program cleanly.
- radioLedMesh.visible=true;
+ // Pre-populate all instanced transform buffers (including vortexRingMesh & radioLedMesh!) so startup warmup compiles every program cleanly.
+ radioLedMesh.visible=true;vortexRingMesh.visible=true;
  api.update(4,89,.25,false);
- group.visible=false;radioLedMesh.visible=false;settled=false;
+ group.visible=false;radioLedMesh.visible=false;vortexRingMesh.visible=false;settled=false;
  return api;
 }
 
