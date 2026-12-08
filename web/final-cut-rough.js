@@ -74,20 +74,21 @@ export function createFinalCutRough(scene){
   }
   standing.computeBoundingSphere();standing.boundingSphere.radius+=.15;stubble.computeBoundingSphere();stubble.visible=false;patches.push({sector,isIsland,root,standing,stubble,tufts,cutCount:0});
  }
- geometry.dispose();const probe={x:0,y:0};let owner=null,lastRevision=-1,lastCut='',mown=0,islandMown=0,wakeRun=null,wakeTime=0;
+ geometry.dispose();const probe={x:0,y:0};let owner=null,lastRevision=-1,lastCut='',lastRoughTime=-1,mown=0,islandMown=0,wakeRun=null,wakeTime=0;
  return {
   update(r,isReduced,drift=0){time.value=r.time+drift;reduced.value=isReduced?1:0;
    const w=walker.value,p=r.player,j=r.rig,follow=wakeRun===r?1-Math.exp(-Math.max(0,Math.min(.1,r.time-wakeTime))*1.7):1;wakeRun=r;wakeTime=r.time;
    w.z+=(p.x-w.z)*follow;w.w+=(-p.y-w.w)*follow;w.x=p.x;w.y=-p.y;
-   reels.value.set(j.x+Math.sin(j.yaw)*1.4,-j.y-Math.cos(j.yaw)*1.4,j.speed>0&&j.deployment>.6&&!r.won?1:0,0);
-   const cut=r.cut.length+':'+(r.cut.at(-1)||'');if(owner===r&&lastRevision===r.cutRevision&&lastCut===cut)return;
-   const incremental=owner===r&&lastCut===cut&&r.cutRevision>lastRevision&&r.cutRevision-lastRevision<=6;
+   reels.value.set(j.x+Math.sin(j.yaw)*1.4,-j.y-Math.cos(j.yaw)*1.4,j.speed>0&&(j.deployment>.6||j.phase==='turn'&&j.attack?.inArena||j.phase==='reverse')&&!r.won?1:0,0);
+   const sameRun=owner===r&&r.time>=lastRoughTime;lastRoughTime=r.time;
+   const cut=r.cut.length+':'+(r.cut.at(-1)||'');if(sameRun&&lastRevision===r.cutRevision&&lastCut===cut)return;
    mown=0;islandMown=0;
    for(const patch of patches){
-    if(incremental&&(patch.cutCount===patch.tufts.length||Math.abs(patch.sector.x-j.x)>patch.sector.w/2+10||Math.abs(patch.sector.y-j.y)>patch.sector.d/2+10)){if(patch.isIsland)islandMown+=patch.cutCount;else mown+=patch.cutCount;continue;}
+    if(sameRun&&patch.cutCount===patch.tufts.length){if(patch.isIsland)islandMown+=patch.cutCount;else mown+=patch.cutCount;continue;}
     let cutCount=0,changed=false;const tufts=patch.tufts,sx=patch.sector.x,sy=patch.sector.y;
     for(let i=0;i<tufts.length;i++){
      const t=tufts[i];if(t.width===0){cutCount++;continue;}
+     if(sameRun&&t.cut){cutCount++;continue;}
      probe.x=sx+t.x;probe.y=sy-t.z;const isMown=isCut(r,probe);if(isMown)cutCount++;if(t.cut===isMown)continue;t.cut=isMown;changed=true;
      dummy.position.set(t.x,.02,t.z);dummy.rotation.set(0,t.angle,0);dummy.scale.set(isMown?0:t.width,isMown?0:t.height,isMown?0:t.width);dummy.updateMatrix();patch.standing.setMatrixAt(i,dummy.matrix);
      dummy.scale.setScalar(isMown?1:0);dummy.updateMatrix();patch.stubble.setMatrixAt(i,dummy.matrix);

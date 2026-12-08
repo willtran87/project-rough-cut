@@ -5,7 +5,8 @@ import {BASINS} from './final-cut-basin-layout.js';
 import {FLOOD_MASTS} from './final-cut-atmosphere.js';
 import {footstepSurface} from './final-cut-footsteps.js';
 import {groundHeight} from './final-cut-arrival-layout.js';
-import {RIG_WHEELS} from './final-cut-rig.js?v=20261206-joe-pathing';
+import {RIG_WHEELS} from './final-cut-rig.js?v=20261207-gate-epilogue';
+import {radioPosition} from './final-cut-ending.js';
 import {createPlayerViewAtlas,buildSingleDrawGlovedReachGeometry,attachReachArticulationShader,buildSingleDrawGlovedClubGeometry} from './player-hand-craft.js';
 
 // Decorative life for the final round, all in ONE instanced draw: moths at the
@@ -17,14 +18,14 @@ import {createPlayerViewAtlas,buildSingleDrawGlovedReachGeometry,attachReachArti
 // Everything follows simulation time and events that already happened; nothing
 // here writes to the run, and its random numbers are its own. Paused is a
 // frozen frame. Reduced motion keeps the still elements and drops the bursts.
-const CELLS=4,ROWS=2,CELL=64,POOL=150,FIXED=64,CAPACITY=POOL+FIXED;
+const CELLS=4,ROWS=2,CELL=64,POOL=520,FIXED=64,CAPACITY=POOL+FIXED;
 const SPRITE={puff:0,moth:1,drop:2,spark:3,chunk:4,bird:5,ring:6,streak:7};
 const LAMP_SITES=[...REFUGES.map(s=>({x:s.x,y:2.25,z:-s.y})),{x:-8,y:7.85,z:-4},{x:12,y:8.6,z:-94.5}];
 const MOTHS_PER_LAMP=5;
 // Where low mist gathers: ground-hugging ribbons over each hollow and along the swale.
 const MIST=BASINS.flatMap((b,i)=>[0,1,2].map(k=>({x:b.x+Math.sin(i*5.1+k*2.3)*b.w*.65,z:-b.y+Math.cos(i*3.7+k*1.9)*b.d*.55,size:2.1+((i*3+k*5)%4)*.28,phase:i*1.7+k*2.9})));
 const hex=c=>{const v=new THREE.Color(c);return [v.r,v.g,v.b];};
-const TINT={dust:hex('#8f8a78'),turf:hex('#5d7440'),mud:hex('#3d3626'),water:hex('#a9c9c4'),wood:hex('#7c6a48'),spark:hex('#ffd58a'),moth:hex('#e9dfbd'),bird:hex('#0d1316'),mint:hex('#9be6d1'),lamp:hex('#ffe1a4'),mistNight:hex('#4b6468'),mistLit:hex('#a3b8b1')};
+const TINT={dust:hex('#8f8a78'),turf:hex('#5d7440'),mud:hex('#3d3626'),water:hex('#a9c9c4'),wood:hex('#7c6a48'),spark:hex('#ffd58a'),moth:hex('#e9dfbd'),bird:hex('#0d1316'),mint:hex('#9be6d1'),lamp:hex('#ffe1a4'),mistNight:hex('#4b6468'),mistLit:hex('#a3b8b1'),bentgrass:hex('#5ca637'),ryegrass:hex('#3c7824'),fescue:hex('#89c74c'),thatch:hex('#a3914e'),clover:hex('#e8f2c9'),sweater:hex('#1f3526'),chaff:hex('#b8d496'),popRing:hex('#a9e86b'),dewSpark:hex('#efffdc'),pollenGold:hex('#ffe680'),petalRose:hex('#f7dce8'),radioAmber:hex('#ff7b36')};
 
 function paintAtlas(){
  const c=document.createElement('canvas');c.width=CELLS*CELL;c.height=ROWS*CELL;const g=c.getContext('2d');
@@ -124,6 +125,74 @@ export function createFinalCutEffects(scene,camera,{lite=false}={}){
    else if(e.type==='blackout'){useDip=0;reachKind='breaker';reachAge=0;reachDuration=.42;}
    else if(e.type==='bell'){useDip=0;reachKind='bell';reachAge=0;reachDuration=.45;}
    else if(['evidence','ball-refill','ball-recovered'].includes(e.type)){useDip=0;reachKind=e.type==='evidence'?'folder':'pickup';reachAge=0;reachDuration=.42;}
+   else if(e.type==='joe-struck'){
+    const gh=groundHeight({x:e.x??4,y:e.y??89}),hy=gh+(e.height||1.32),power=(e.hits||1)>=2?1.35:1.05;
+    emit(SPRITE.ring,x,hy,z,0,0,0,{life:.34,size:.14,grow:1.45*power,tint:TINT.lamp,alpha:.88,mode:2,gravity:0,drag:0,ground:false});
+    burst('spark',x,hy,z,12,1.15*power);
+    burst('water',x,hy,z,14,.95*power);
+    burst('dust',x,hy-.15,z,6,1.1);
+    burst('turf',x,gh+.08,z,10,.95*power);
+   }else if(e.type==='joe-finished'){
+    const gh=groundHeight({x:e.x??4,y:e.y??89});
+    emit(SPRITE.ring,x,gh+1.28,z,0,0,0,{life:.45,size:.18,grow:2.1,tint:TINT.popRing,alpha:.90,mode:2,gravity:0,drag:0,ground:false});
+    burst('spark',x,gh+1.25,z,14,1.25);
+    burst('turf',x,gh+1.20,z,20,1.35);
+    burst('turf',x,gh+.10,z,16,1.25);
+   }else if(e.type==='joe-exploded'){
+    const gh=groundHeight({x:e.x??4,y:e.y??89}),cy=gh+.54;
+    // 4-tier concentric ground-parallel botanical shockwave rings (`mode: 3` hugs the 18th putting green!)
+    emit(SPRITE.ring,x,gh+.07,z,0,0,0,{life:.72,size:.38,grow:11.4,tint:TINT.dewSpark,alpha:.92,mode:3,gravity:0,drag:0,ground:false});
+    emit(SPRITE.ring,x,gh+.10,z,0,0,0,{life:.66,size:.35,grow:9.2,tint:TINT.popRing,alpha:.95,mode:3,gravity:0,drag:0,ground:false});
+    emit(SPRITE.ring,x,gh+.18,z,0,0,0,{life:.56,size:.28,grow:6.8,tint:TINT.pollenGold,alpha:.86,mode:3,gravity:0,drag:0,ground:false});
+    emit(SPRITE.ring,x,gh+.14,z,0,0,0,{life:.92,size:.26,grow:5.0,tint:TINT.fescue,alpha:.80,mode:3,gravity:0,drag:0,ground:false});
+    // Luminous sunlit chlorophyll & silver-dew starburst flash catching the post-process bloom
+    emit(SPRITE.spark,x,cy,z,0,.4,0,{life:.30,size:3.1,grow:2.8,tint:TINT.dewSpark,alpha:.95,mode:2,gravity:0,drag:0,ground:false});
+    emit(SPRITE.spark,x,cy+.22,z,0,.6,0,{life:.42,size:2.1,grow:2.2,tint:TINT.popRing,alpha:.78,mode:2,gravity:0,drag:0,ground:false});
+    burst('spark',x,cy,z,26,1.95);
+    // 84 shimmering floodlit dewdrop & golden pollen glints swirling gently in the night air (`mode: 2` bloom sparkles!)
+    for(let k=0;k<84;k++){
+     const ang=random()*Math.PI*2,spd=.8+random()*5.8,up=1.6+random()*6.4;
+     const sparkleTint=k%3===0?TINT.dewSpark:(k%3===1?TINT.pollenGold:TINT.clover);
+     emit(k%4===0?SPRITE.drop:SPRITE.spark,x+spread(.35),cy+random()*.55,z+spread(.35),Math.cos(ang)*spd,up,Math.sin(ang)*spd,{
+      life:1.8+random()*2.4,
+      size:.08+random()*.11,
+      grow:-.02,
+      tint:sparkleTint,
+      alpha:.88,
+      mode:2,
+      gravity:.95+random()*.65,
+      drag:1.75,
+      spin:spread(8),
+      ground:false,
+     });
+    }
+    // Massive non-gore storm of elongated spinning grass clippings, meadow petals, fescue shoots & floating dandelion seed-fluff!
+    const grassTints=[TINT.bentgrass,TINT.fescue,TINT.ryegrass,TINT.thatch,TINT.petalRose,TINT.clover,TINT.pollenGold];
+    for(let k=0;k<112;k++){
+     const ang=random()*Math.PI*2,isFluff=k%4===3,isPetal=k%7===4;
+     const spd=isFluff?(.8+random()*5.0):(1.2+random()*7.0),up=isFluff?(2.0+random()*5.4):(2.2+random()*6.6);
+     const tint=isFluff?TINT.dewSpark:grassTints[k%grassTints.length];
+     emit(SPRITE.chunk,x+spread(.38),cy+random()*.52,z+spread(.38),Math.cos(ang)*spd,up,Math.sin(ang)*spd,{
+      life:isFluff?(3.0+random()*2.6):(1.8+random()*1.6),
+      size:isFluff?(.055+random()*.045):isPetal?(.065+random()*.055):(.085+random()*.10),
+      grow:0,tint,alpha:.96,
+      gravity:isFluff?1.18:4.6,
+      drag:isFluff?2.35:1.50,
+      spin:spread(isFluff?9:21),
+      stretch:isFluff?.94:isPetal?.78:(.21+random()*.14),
+     });
+    }
+    // Divot turf clods kicked up across the bank
+    burst('turf',x,gh+.14,z,36,2.05);
+    // Expanding sunlit-emerald & golden pollen mist cloud
+    for(let k=0;k<32;k++){
+     const ang=random()*Math.PI*2,spd=.5+random()*3.1;
+     const mistTint=k%4===0?TINT.dewSpark:(k%3===0?TINT.chaff:(k%2?TINT.fescue:TINT.pollenGold));
+     emit(SPRITE.puff,x+spread(.45),cy+random()*.5,z+spread(.45),Math.cos(ang)*spd,.8+random()*2.6,Math.sin(ang)*spd,{
+      life:1.8+random()*1.6,size:.46+random()*.46,grow:1.85,tint:mistTint,alpha:.30,gravity:-.28,drag:1.38,ground:false,
+     });
+    }
+   }
   }
  }
  function write(i,sprite,x,y,z,size,rot,mode,stretch,tint,alpha,light=1){
@@ -173,6 +242,37 @@ export function createFinalCutEffects(scene,camera,{lite=false}={}){
     if(birds)for(const b of birds){let seen=flushed.get(r);if(!seen)flushed.set(r,seen=new Set());if(seen.has(b.id))continue;seen.add(b.id);
      const away=Math.atan2(b.x-p.x,-b.y+p.y);for(let k=0;k<3;k++)emit(SPRITE.bird,b.x+spread(.8),1+random()*.6,-b.y+spread(.8),Math.sin(away+spread(.5))*(4+random()*2),3+random()*1.5,Math.cos(away+spread(.5))*(4+random()*2),{life:2.8,size:.5+random()*.15,tint:TINT.bird,alpha:.95,gravity:-.6,drag:.1,flap:13+random()*4,ground:false});
      burst('turf',b.x,.8,-b.y,5,.8);}
+    // Joe's dramatic collapse dust, purely neutral ground tremor dust during bloat (zero green foreshadowing!), and settling post-pop botanical chaff!
+    if(r.won&&r.ending?.joe?.phase==='down'){
+     const ej=r.ending.joe,dAge=r.ending.downAge||0,jx=ej.x,jz=-ej.y,gh=groundHeight(ej);
+     if(dAge>1.34&&dAge<1.52&&random()<dt*45){
+      burst('turf',jx,gh+.08,jz,6,.95);burst('dust',jx,gh+.12,jz,4,1.1);
+     }else if(dAge>=1.55&&dAge<4.2){
+      // Subtle neutral ground-dust wisps shaken up by his convulsing shoulders/boots — zero grass or green tint before the sudden pop!
+      const u=Math.max(0,Math.min(1,(dAge-1.55)/2.65)),rate=3+10*u*u;
+      if(random()<dt*rate){
+       const ang=random()*Math.PI*2,vr=.35+u*.85;
+       emit(SPRITE.puff,jx+spread(.38),gh+.08,jz+spread(.38),Math.cos(ang)*vr,.25+u*.45,Math.sin(ang)*vr,{
+        life:.45+random()*.35,size:.14+u*.12,grow:.45,tint:TINT.dust,alpha:.16+.10*u,gravity:-.15,drag:1.6,ground:false,
+       });
+      }
+     }else if(dAge>=4.2&&dAge<13.5&&random()<dt*9){
+      const fade=1-(dAge-4.2)/9.3;
+      emit(SPRITE.puff,jx+spread(1.4),gh+.10,jz+spread(1.4),spread(.35),.38+random()*.55,spread(.35),{
+       life:1.6+random()*1.2,size:.26+random()*.24,grow:.85,tint:random()<.3?TINT.dewSpark:(random()<.5?TINT.thatch:TINT.chaff),alpha:.18*fade,gravity:-.12,drag:1.2,ground:false,
+      });
+     }
+     // Eerie transmit glint & faint ground radio-wave ring on the landed Walkie-Talkie while Joe speaks from the clippings!
+     if(r.drama?.active?.radio){
+      const rp=radioPosition(r.ending),rg=groundHeight(rp);
+      if(random()<dt*14){
+       emit(SPRITE.spark,rp.x,rg+.07,(-rp.y),0,0,0,{life:.14,size:.14,grow:.08,tint:TINT.radioAmber,alpha:.9,mode:2,gravity:0,drag:0,ground:false});
+      }
+      if(random()<dt*2.4){
+       emit(SPRITE.ring,rp.x,rg+.04,(-rp.y),0,0,0,{life:.65,size:.10,grow:.95,tint:TINT.radioAmber,alpha:.45,mode:3,gravity:0,drag:0,ground:false});
+      }
+     }
+    }
    }
    let n=0;
    // Pooled particles.

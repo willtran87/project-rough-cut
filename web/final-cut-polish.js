@@ -14,7 +14,7 @@ export const FINAL_CUT_LOOK=Object.freeze({shadowTint:[.95,1.0,1.05],highTint:[1
 // Optional things to find or do. Ids are stored by run-records.js.
 export const DISCOVERIES=Object.freeze(['record','breaker','bell-trap','bell-shot','telemetry-ping','scoreboard-override','ball-redirect','bird','both-hollows-first-try','route-garage','route-drain','route-direct','plan-0','plan-1','plan-2','records-filed','records-kept','hard']);
 const ROOSTS=[{id:'west-near',x:-19,y:26},{id:'east-middle',x:19,y:50},{id:'west-far',x:-19,y:66}];
-const SHAKES={mired:.7,victory:.9,'tear-free':.6,slip:.3,'break-prop':.55,'blocked-pass':.45,'manifold-rupture':.55,'rig-shutdown':.25,'bell-shot':.3,'cab-rattled':.38,'turf-slide':.22};
+const SHAKES={mired:.7,victory:.9,'tear-free':.6,slip:.3,'break-prop':.55,'blocked-pass':.45,'manifold-rupture':.55,'rig-shutdown':.25,'bell-shot':.3,'cab-rattled':.38,'turf-slide':.22,'joe-struck':.44,'joe-finished':.62,'joe-bloat':.34,'joe-exploded':1.18};
 export const CHAPTER='final-cut';
 
 export function createFinalCutPolish({ambience=null,preferences={}}={}){
@@ -49,6 +49,9 @@ export function createFinalCutPolish({ambience=null,preferences={}}={}){
    for(const e of run.events){if(seen.has(e))continue;seen.add(e);if(seen.size>96)seen.delete(seen.values().next().value);
     if(SHAKES[e.type]){const far=Math.hypot((e.x??j.x)-p.x,(e.y??j.y)-p.y);shake=Math.max(shake,SHAKES[e.type]/(1+far*.07));}
     if(e.type==='capture'){flash=.5;flashColor='#3a0703';armed=false;}
+    else if(e.type==='joe-struck'&&feel&&!reduced){flash=Math.max(flash,.14);flashColor='#fff0d6';}
+    else if(e.type==='joe-finished'&&feel&&!reduced){flash=Math.max(flash,.18);flashColor='#fff3dc';}
+    else if(e.type==='joe-exploded'&&feel&&!reduced){flash=Math.max(flash,.34);flashColor='#c8f09a';slow=Math.max(slow,.24);stats.slowdowns++;}
     else if(e.type==='blackout'){markFound(CHAPTER,'breaker');react(run,'blackout','long','A long blast on the horn answers the dark.');}
     else if(e.type==='bell'){if(run.lure?.trap)markFound(CHAPTER,'bell-trap');else react(run,'dry-bell','short','Joe answers the bell with one flat note. The swale is dry.');}
     else if(e.type==='telemetry-ping'){markFound(CHAPTER,'telemetry-ping');note('A sharp telemetry chirp answers from the fairway stake.',3.5);}

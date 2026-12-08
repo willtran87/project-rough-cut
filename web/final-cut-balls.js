@@ -1,7 +1,7 @@
 import {clamp,distance,wrap,WALLS,FIXTURES,BREAKABLES,REFUGES,ROAD_FENCE,BOUNDS,inPlayableBounds,BELL,TELEMETRY_STAKES,BREAKERS,LANES,isCut,solid,lineClear} from './final-cut-course.js';
 import {groundHeight,ACCESS_FENCE,ACCESS_GATE} from './final-cut-arrival-layout.js';
 import {refugeRoofEnvelopes} from './final-cut-architecture-layout.js';
-import {rigHit} from './final-cut-rig.js?v=20261206-joe-pathing';
+import {rigHit} from './final-cut-rig.js?v=20261207-gate-epilogue';
 import {ballsLive,finisherActive,strikeJoe} from './final-cut-ending.js';
 import {swaleArmed,FAIRWAY_HYDRANTS,ringHydrant,basinById,breakerReady,throwBreaker} from './final-cut-basins.js';
 
@@ -194,7 +194,13 @@ export function advanceBalls(r,i,dt,event,say){
   if(finisherActive(r)){
    const fp=flightPoint(b.plan,b.age/b.plan.duration),joe=r.ending.joe,feet=groundHeight(joe);
    if(fp.z>feet&&fp.z<feet+2.05&&Math.hypot(fp.x-joe.x,fp.y-joe.y)<.6){
-    b.landed=true;b.x=fp.x;b.y=fp.y;b.z=groundHeight(fp)+radius;strikeJoe(r);continue;
+    const relH=clamp(fp.z-feet,.2,2.0);
+    const lat=(fp.x-joe.x)*Math.cos(joe.yaw)-(fp.y-joe.y)*Math.sin(joe.yaw);
+    const side=Math.abs(lat)>.06?Math.sign(lat):((r.ending.hits%2)?1:-1);
+    const zone=relH>1.52?'head':relH>1.05?'chest':'gut';
+    const bdx=b.plan.from.x-joe.x,bdy=b.plan.from.y-joe.y,bd=Math.max(.01,Math.hypot(bdx,bdy));
+    b.landed=true;b.x=joe.x+bdx/bd*.34+Math.cos(joe.yaw)*side*.08;b.y=joe.y+bdy/bd*.34-Math.sin(joe.yaw)*side*.08;b.z=groundHeight(b)+radius;
+    strikeJoe(r,{side,height:relH,zone});continue;
    }
   }
   // Mid-flight direct hit on Joe's active mower cab/canopy rattles him, clears his floodlight memory, and staggers lock-on!
