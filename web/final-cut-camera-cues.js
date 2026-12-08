@@ -2,7 +2,7 @@ import * as THREE from './vendor/three/three.module.js';
 import {groundHeight} from './final-cut-arrival-layout.js';
 import {openingSequenceActive} from './final-cut-arrival.js';
 import {BOUNDS,inPlayableBounds,lineClear} from './final-cut-course.js';
-import {rigHit} from './final-cut-rig.js?v=20261206-joe-pathing';
+import {rigHit} from './final-cut-rig.js?v=20261207-gate-epilogue';
 
 // Staged camera moves for the round start, a capture and the escape. They
 // only repose the render camera after the normal view is computed: the

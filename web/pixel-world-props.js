@@ -3,8 +3,8 @@ import {createLanternGlassTexture} from './course-lantern-glass.js';
 import {createHedgeGrowth} from './course-hedge-growth.js';
 import {createHedgeSurface,hedgeSurfaceNormals} from './course-hedge-surface.js';
 import {createVegetationContact,VEGETATION_PADDING} from './course-vegetation-contact.js';
-import {drainageFootprints,clearDrainageFootprints} from './course-building-drainage.js?v=20261206-joe-pathing';
-import {createStoneCourses} from './course-stone-courses.js?v=20261206-joe-pathing';
+import {drainageFootprints,clearDrainageFootprints} from './course-building-drainage.js?v=20261207-gate-epilogue';
+import {createStoneCourses} from './course-stone-courses.js?v=20261207-gate-epilogue';
 import {createStoneFinishTexture} from './course-stone-finish.js';
 import {tintCourseHabitatGeometry} from './course-habitat-palette.js';
 import {DRAIN_LAYOUT} from './drain-collision.js';
@@ -15,22 +15,22 @@ import * as THREE from './vendor/three/three.module.js';
 import * as Art from './pixel-art.js';
 import {createCraftedCourseSurfaces} from './course-crafted-surfaces.js';
 import {createAuditBellBody} from './course-audit-bell.js';
-import {buildCourseCart} from './course-cart-craft.js?v=20261206-joe-pathing';
+import {buildCourseCart} from './course-cart-craft.js?v=20261207-gate-epilogue';
 import {createStationPaperFace,createStationInkGeometry} from './course-station-paper.js';
 import {bindTreeWind,TREE_WIND_PADDING} from './course-tree-wind.js';
 import {buildCourseFloodlight,detailFloodlightLens} from './course-floodlight-craft.js';
 import {createPondBankGeometry,pondBankSeed} from './course-pond-bank.js';
 import {buildPondRunoff,runoffLayout} from './course-pond-runoff.js';
 import {shapeVergeNormals,shadeVergeNormals} from './course-verge-material.js';
-import { createBuildings } from './pixel-buildings.js?v=20261206-joe-pathing';
+import { createBuildings } from './pixel-buildings.js?v=20261207-gate-epilogue';
 import { createTrees } from './pixel-trees.js';
 import { createLandscape } from './pixel-landscape.js';
 import { createSolidOcclusion } from './solid-occlusion.js';
 import { createIndexArray, compactVisibleIndices } from './visible-indices.js';
-import { createLocalLightCulling } from './local-light-culling.js?v=20261206-joe-pathing';
+import { createLocalLightCulling } from './local-light-culling.js?v=20261207-gate-epilogue';
 import { frustumBoxMask, intersectsFrustumMask } from './frustum-box.js';
 import { yieldCpuPreparation } from './render-preparation.js';
-import { lanternFlickerGLSL } from './lantern-layout.js?v=20261206-joe-pathing';
+import { lanternFlickerGLSL } from './lantern-layout.js?v=20261207-gate-epilogue';
 
 // The original illustrations inform surfaces, colors and craftsmanship. Solid
 // gameplay objects have fixed geometry, never a camera-facing picture of a prop.

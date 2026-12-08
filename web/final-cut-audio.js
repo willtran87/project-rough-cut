@@ -2,12 +2,13 @@ import {lineClear} from './final-cut-course.js';
 import {scoreFrame} from './final-cut-drama.js';
 import {uneaseFrame} from './final-cut-unease.js';
 import {approachingCut} from './final-cut-messages.js';
-import {createFinalCutVoice,loadJoeAssets} from './final-cut-voice.js?v=20261206-joe-pathing';
-import {joeVoiceMix} from './joe-voice.js?v=20261206-joe-pathing';
+import {createFinalCutVoice,loadJoeAssets} from './final-cut-voice.js?v=20261207-gate-epilogue';
+import {joeVoiceMix} from './joe-voice.js?v=20261207-gate-epilogue';
 import {announcementClip,PA_POSITION} from './final-cut-announcement.js';
 import {createFinalCutFootsteps} from './final-cut-footsteps.js';
-import {ambushTell,reedsOcclude} from './final-cut-ambush.js?v=20261206-joe-pathing';
+import {ambushTell,reedsOcclude} from './final-cut-ambush.js?v=20261207-gate-epilogue';
 import {lightsDown} from './final-cut-basins.js';
+import {radioPosition} from './final-cut-ending.js';
 // Nineteen continuous voices plus at most one decoded cab-speaker line.
 export function createFinalCutAudio(preferences,initialRun){
  let ctx=null,master=null,running=false,lastRun=null,storyScene=null,heard=new Set(),voices={},buses={},speech=null,footsteps=null,dread=null;const speechAssets=loadJoeAssets(initialRun?[announcementClip(initialRun)]:[]);
@@ -67,12 +68,13 @@ export function createFinalCutAudio(preferences,initialRun){
   if(!ctx)return;const prefs=preferences(),live=['playing','aftermath'].includes(r.mode);stats.muted=!!prefs.muted;
   if(storyScene&&!live&&r.mode!=='caught'){applyStory();running=false;return;}
   const score=scoreFrame(r);stats.score=score;
-  const pa=r.announcement.active&&!r.drama.active,emitter=pa?PA_POSITION:r.rig;
-  const vx=emitter.x-r.player.x,vy=emitter.y-r.player.y,vd=Math.hypot(vx,vy),view=r.player.yaw+r.player.rearAngle,voiceClear=pa?true:lineClear(r.player,r.rig);
+  const isRadio=!!r.drama.active?.radio;
+  const pa=r.announcement.active&&!r.drama.active,emitter=isRadio?radioPosition(r.ending):pa?PA_POSITION:r.rig;
+  const vx=emitter.x-r.player.x,vy=emitter.y-r.player.y,vd=Math.hypot(vx,vy),view=r.player.yaw+r.player.rearAngle,voiceClear=isRadio||pa?true:lineClear(r.player,r.rig);
   // Shared campaign voice level: direction and the occlusion filter place
   // him; range and cover no longer bury the line. The PA sits a step under.
   const voiceMix=joeVoiceMix({pan:(vx*Math.cos(view)-vy*Math.sin(view))/Math.max(1,vd),distance:vd});
-  speech.update({owner:r,line:r.drama.active||r.announcement.active,time:r.time,active:live&&!document.hidden&&!prefs.muted,danger:approachingCut(r),pan:voiceMix.pan,level:voiceMix.gain*(pa?.76:1),clear:voiceClear});
+  speech.update({owner:r,line:r.drama.active||r.announcement.active,time:r.time,active:live&&!document.hidden&&!prefs.muted,danger:approachingCut(r),pan:voiceMix.pan,level:voiceMix.gain*(pa?.76:1),clear:voiceClear,radio:isRadio});
   value(master.gain,(live||r.mode==='caught')&&!document.hidden&&!prefs.muted?prefs.volume:0,.035);
   for(const name in buses)value(buses[name].gain,prefs[name==='mower'?'mowerVolume':name+'Volume']??1);
   if(lastRun!==r){lastRun=r;heard.clear();for(const name of ['bell','crack','scrape']){voices[name].gain.gain.cancelScheduledValues(ctx.currentTime);voices[name].gain.gain.setValueAtTime(0,ctx.currentTime);}voices.crack.filter.frequency.setValueAtTime(2100,ctx.currentTime);voices.scrape.filter.frequency.setValueAtTime(900,ctx.currentTime);}
@@ -165,7 +167,7 @@ export function createFinalCutAudio(preferences,initialRun){
   value(voices.traffic.gain.gain,road?.012+.025*passing:0);value(voices.traffic.pan.pan,Math.sin(r.time*.11));
   value(voices.breath.gain.gain,road?.012*Math.pow(Math.max(0,Math.sin(r.time*2)),2):0);
   stats.roadMix=road;stats.arrivalSound=sluice?'sluice drips':r.route==='garage'&&r.player.y<-10?'garage service walk':null;stats.engineStarted=r.arrival.ready;stats.finalApplause=r.won&&r.ending.age>=8&&r.ending.age<9.2;
-  for(const e of r.events){const id=e.time+':'+e.type+':'+(e.id||'')+':'+(e.notch||'')+':'+(e.bank??'');if(e.time<r.time-.12||heard.has(id))continue;if(['break-prop','protected-pass','manifold-rupture','rig-shutdown','gate-latched','garage-latch','ball-ricochet','cab-rattled','turf-slide','dispatch-file','dispatch-keep','valve-crank-start','hydrant-burst','bunker-overpass','rig-ignition','rig-headlamps','floodlight-bank','course-access-open','course-access-request'].includes(e.type)){
+  for(const e of r.events){const id=e.time+':'+e.type+':'+(e.id||'')+':'+(e.notch||'')+':'+(e.bank??'');if(e.time<r.time-.12||heard.has(id))continue;if(['break-prop','protected-pass','manifold-rupture','rig-shutdown','gate-released','gate-latched','garage-latch','ball-ricochet','cab-rattled','turf-slide','dispatch-file','dispatch-keep','valve-crank-start','hydrant-burst','bunker-overpass','rig-ignition','rig-headlamps','floodlight-bank','course-access-open','course-access-request'].includes(e.type)){
    heard.add(id);if(heard.size>128)heard.delete(heard.values().next().value);stats.events++;const v=voices[['break-prop','ball-ricochet','cab-rattled','hydrant-burst','rig-headlamps','floodlight-bank','course-access-request'].includes(e.type)?'crack':'scrape'],ex=(e.x??j.x)-r.player.x,ey=(e.y??j.y)-r.player.y,dist=Math.hypot(ex,ey);
    const cinBoost=['rig-ignition','rig-headlamps','floodlight-bank','course-access-open'].includes(e.type);
    v.pan.pan.setValueAtTime(e.type==='floodlight-bank'?((e.bank%2?1:-1)*.45):Math.max(-1,Math.min(1,(ex*Math.cos(yaw)-ey*Math.sin(yaw))/Math.max(1,dist))),ctx.currentTime);v.gain.gain.cancelScheduledValues(ctx.currentTime);v.gain.gain.setValueAtTime(cinBoost?(e.type==='floodlight-bank'?.24:.26):(e.type==='hydrant-burst'?.32:.22)/(1+dist*.06),ctx.currentTime);v.gain.gain.exponentialRampToValueAtTime(.0001,ctx.currentTime+(e.type==='hydrant-burst'?1.45:e.type==='rig-ignition'?.95:e.type==='course-access-open'?.65:e.type==='floodlight-bank'?.48:e.type==='bunker-overpass'?.75:['break-prop','gate-latched','ball-ricochet','cab-rattled','turf-slide','dispatch-file','dispatch-keep','rig-headlamps','course-access-request'].includes(e.type)?.35:1.3));

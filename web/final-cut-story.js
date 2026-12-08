@@ -1,5 +1,5 @@
 import {createGamepadSession} from './gamepad-session.js';
-import {createSlideStage} from './story-slides.js?v=20261206-joe-pathing';
+import {createSlideStage} from './story-slides.js?v=20261207-gate-epilogue';
 
 const art=name=>'./assets/optimized/final-cut-story/'+name+'.webp';
 export const FINAL_CUT_STORIES={
@@ -10,7 +10,7 @@ export const FINAL_CUT_STORIES={
  ],
  win:[
   {id:'05-ground-gives',kicker:'THE WEIGHT OF THE MACHINE',title:'The ground gives first',lines:['The reels bite. The tires turn. The flooded turf takes the weight and will not give it back.','For the first time tonight, Joe has no instruction to offer.'],alt:'The industrial mower sinks into flooded turf. Joe grips the wheel with a shocked, disbelieving expression as water arcs past the cab.',sound:'A burst manifold roars. Heavy diesel bogs down in the flooded mud.'},
-  {id:'06-public-road',kicker:'OUTSIDE THE BOUNDARY',title:'Your shift is over',lines:['You reach the public road. Behind the fence, the machine is silent and Joe is finally out of reach.','At daybreak, the pilot is suspended and his course-control access is withdrawn. You hand in your badge.'],alt:'A discarded office badge lies on a safe public road. Beyond the closed fence, the mower is disabled in flooded turf and Joe stands far away.',sound:'The machine is silent. Cold dawn wind crosses the open road.'},
+  {id:'06-public-road',kicker:'OUTSIDE THE BOUNDARY',title:'Your shift is over',lines:['You reach the public road. Behind the fence, the machine sits silent in the flooded turf and the bank stands empty.','At daybreak, the pilot is suspended and his course-control access is withdrawn. You hand in your badge.'],alt:'A discarded office badge lies on a safe public road. Beyond the closed wrought-iron gate, the disabled mower sits mired in flooded turf beside scattered grass clippings on an empty bank.',sound:'The machine is silent. Cold dawn wind crosses the open road.'},
  ],
 };
 

@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three/three.module.js';
 import {REFUGES,WALLS,SECTORS,inside,isCut} from './final-cut-course.js';
 import {OVERLOOK} from './final-cut-arrival-layout.js';
-import {RIG_HEADLAMPS,RIG_BANK,CUT_HALF_WIDTH} from './final-cut-rig.js?v=20261206-joe-pathing';
+import {RIG_HEADLAMPS,RIG_BANK,CUT_HALF_WIDTH} from './final-cut-rig.js?v=20261207-gate-epilogue';
 import {headlampOrigin} from './final-cut-lamps.js';
 import {searchlightPan} from './final-cut-lighting.js';
 

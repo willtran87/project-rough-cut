@@ -3,25 +3,25 @@ import {clamp,wrap,distance,LANES,SECTORS,WALLS,BREAKABLES,BREAKERS,PUMP,BELL,NO
 import {restoreCrossings,advanceCrossings,crossingState} from './final-cut-crossings.js';
 import {movementStartScale} from './movement-response.js';
 import {capturePresentation} from './final-cut-defeat.js';
-import {RIG_WHEELS,sweptRigHit,rigWallHit} from './final-cut-rig.js?v=20261206-joe-pathing';
+import {RIG_WHEELS,sweptRigHit,rigWallHit} from './final-cut-rig.js?v=20261207-gate-epilogue';
 import {planHeadland,advanceHeadland} from './final-cut-headland.js';
 import {cuttingMotion} from './final-cut-drive.js';
-import {FIELD_EDGE_X,AMBUSH,planAmbush,ambushPath,advanceAmbushTravel,ambushMotion,attackWarning,ambushTell,findHydrantTarget,rememberNoise,heardPlayer,wetFooting,seesPlayer,observedPlayer} from './final-cut-ambush.js?v=20261206-joe-pathing';
+import {FIELD_EDGE_X,AMBUSH,planAmbush,ambushPath,advanceAmbushTravel,ambushMotion,attackWarning,ambushTell,findHydrantTarget,rememberNoise,heardPlayer,wetFooting,seesPlayer,observedPlayer} from './final-cut-ambush.js?v=20261207-gate-epilogue';
 import {createDrama,dramaSnapshot,queueJoeLine,advanceDrama} from './final-cut-drama.js';
 import {createSchedule,scheduleSnapshot,nextScheduledStrip,consumeScheduledStrip,cutPlan} from './final-cut-schedule.js';
 import {normalizeStationReceipt} from './night-order-receipt.js';
 import {createAnnouncement,announcementSnapshot,advanceAnnouncement,championshipBoard} from './final-cut-announcement.js';
 import {createUnease,uneaseSnapshot,advanceUnease} from './final-cut-unease.js';
-import {BALL_CAPACITY,restoreBallState,ballSnapshot,ballAction,advanceBalls,freshAim} from './final-cut-balls.js?v=20261206-joe-pathing';
-import {mow,restoreCutAreas} from './final-cut-mowing.js';
-import {recordPlantTravel} from './final-cut-plant-contact.js?v=20261206-joe-pathing';
+import {BALL_CAPACITY,restoreBallState,ballSnapshot,ballAction,advanceBalls,freshAim} from './final-cut-balls.js?v=20261207-gate-epilogue';
+import {mow,mowManeuver,restoreCutAreas} from './final-cut-mowing.js';
+import {recordPlantTravel} from './final-cut-plant-contact.js?v=20261207-gate-epilogue';
 import {advanceWheelTravel,advanceWheelFilm} from './final-cut-wheel-travel.js';
 import {evidenceFields,restoreFacts,runFacts} from './final-cut-outcome.js';
 import {createArrival,arrivalSpawn,advanceArrival,arrivalSnapshot,upgradeArrivalMotion,openingSequenceActive} from './final-cut-arrival.js';
 import {OVERLOOK_ACCESS,OPENING_RIG,groundHeight} from './final-cut-arrival-layout.js';
 import {BASINS,FAIRWAY_HYDRANTS,BASIN_TIMING,BREAKER} from './final-cut-basin-layout.js';
 import {createBasins,basinSnapshot,stageOf,swaleArmed,ruptureHydrant,advanceValveCrank,advanceBasins,basinUnder,valveActions,createBlackout,throwBreaker,breakerReady,blackedOut} from './final-cut-basins.js';
-import {FINISH_HITS,finisherActive,finisherPending,ROAD_EXIT,EXIT_END,upgradeEndingMotion,createEnding,advanceEnding,restoreEnding,endingSnapshot,wreckFromSave,collapsePose} from './final-cut-ending.js';
+import {FINISH_HITS,EXPLODE_AT,RADIO_DELAY,radioPosition,finisherActive,finisherPending,ROAD_EXIT,EXIT_END,upgradeEndingMotion,createEnding,advanceEnding,restoreEnding,endingSnapshot,wreckFromSave,collapsePose} from './final-cut-ending.js';
 export {MOVEMENT} from './final-cut-course.js';
 import {difficultyOf,shiftModeOf,tuning} from './final-cut-difficulty.js';
 
@@ -288,18 +288,23 @@ function updateRig(r,dt){
  if(j.phase==='reverse'){
   j.reverse=true;
   const revSpeed=8.8,step=revSpeed*dt,nx=j.x-Math.sin(j.yaw)*step,ny=j.y-Math.cos(j.yaw)*step;
-  if(Math.abs(nx)>24.3||ny<21||ny>90||rigWallHit({...j,x:nx,y:ny},WALLS)){j.reverse=false;phase(r,'disengage');return;}
+  if(Math.abs(nx)>24.3||ny<21||ny>90||rigWallHit({...j,x:nx,y:ny},WALLS)){mowManeuver(r,j.x,j.y,true);j.mowAnchorX=j.mowAnchorY=null;j.reverse=false;phase(r,'disengage');return;}
+  const prevX=j.x,prevY=j.y;
   j.x=nx;j.y=ny;j.speed=revSpeed;j.distance-=step;j.reelAngle=wrap((j.reelAngle||0)+9*dt);
+  const done=j.age>=.95;
+  mowManeuver(r,prevX,prevY,done);
   smashBreakables(r);
-  if(j.age>=.95){j.reverse=false;phase(r,'disengage');}
+  if(done){j.mowAnchorX=j.mowAnchorY=null;j.reverse=false;phase(r,'disengage');}
   return;
  }
  if(j.phase==='turn'){
   if(!deploy(j,Math.max(0,j.deployment-dt*1.4))){blockedRig(r);return;}
+  const prevX=j.x,prevY=j.y;
   const result=followPath(j,dt,r.stage);
+  if(j.attack?.inArena)mowManeuver(r,prevX,prevY,!!result);
   smashBreakables(r);
-  if(result==='blocked')blockedRig(r);
-  else if(result){j.stalked=false;if(j.attack)enterAmbush();else phase(r,'align');}
+  if(result==='blocked'){j.mowAnchorX=j.mowAnchorY=null;blockedRig(r);}
+  else if(result){j.mowAnchorX=j.mowAnchorY=null;j.stalked=false;if(j.attack)enterAmbush();else phase(r,'align');}
   return;
  }
  if(j.phase==='align'){
@@ -466,8 +471,23 @@ function stepFixed(r,i,dt){
   const e=r.ending;e.announced??=e.hits;
   if(e.hits>e.announced){
    e.announced=e.hits;queueJoeLine(r,'struck-'+e.hits);
-   if(e.hits>=FINISH_HITS)say(r,'Third ball, square in the chest. Joe folds onto the grass and the road gate unlatches.',6);
-   else say(r,`Direct hit! ${FINISH_HITS-e.hits} more to finish him.`,3.5);
+   if(e.hits>=FINISH_HITS)say(r,'Third ball, square in the chest! Joe pitches onto the grass — step back, he’s swelling up!',4.2);
+   else say(r,`Direct hit! Joe reels back — ${FINISH_HITS-e.hits} more to finish him.`,3.5);
+  }
+  if(e.exploded&&!e.explodeAnnounced){
+   e.explodeAnnounced=true;
+   if(!e.secured)say(r,'POP! Joe bursts into a shower of fresh grass clippings — and the road gate swings open!',6);
+  }
+  if(e.radioSpoken&&!e.radioQueued){
+   e.radioQueued=true;
+   const heardCount=r.drama.heard.filter(id=>id.startsWith('aftermath-office-')).length;
+   const pick=!r.drama.heard.includes('aftermath-office-1')?1:((heardCount+(r.seed||0))%4)+1;
+   queueJoeLine(r,'aftermath-office-'+pick);
+  }
+  if(e.radioQueued&&!e.radioClosed&&e.downAge>=EXPLODE_AT+RADIO_DELAY+.35&&!r.drama.active&&!r.drama.pending){
+   e.radioClosed=true;
+   const rp=radioPosition(e);
+   event(r,'joe-radio-close',{x:rp.x,y:rp.y});
   }
   if(finisherActive(r)){
    // He never moves or attacks: he just stands there and manages the player.
@@ -506,6 +526,7 @@ export function objective(r){
    if(!r.ballCount&&r.balls.every(b=>b.landed))return `Finish Joe at the road gate. Recover a golf ball from the ground or refill at a shelter basket. Hits: ${r.ending.hits} of ${FINISH_HITS}.`;
    return `Finish Joe at the road gate. Hold Chip to aim and hit him with golf balls. Hits: ${r.ending.hits} of ${FINISH_HITS}.`;
   }
+  if(!r.ending.exploded)return 'Joe is down — stand clear! The road gate to the public road unlocks once he is finished.';
   const hasRecords=!!(r.loadLimit||r.groundskeeper||r.crewLogs||r.legacyCrew||r.priorEvidence);
   if(r.ending.secured)return hasRecords&&!r.recordChoice?'You are safe on the public side. Lock your records in the insurer box on the left, seal them in your coat on the right, or follow the road sign.':'You are safe. Follow the road sign to leave, or look back.';
   const canOverride=hasRecords&&!r.broadcastOverride&&(r.loadLimit||r.groundskeeper)&&(r.priorEvidence>0||r.crewLogs>0||r.legacyCrew);
@@ -536,7 +557,7 @@ export function threat(r){
  const j=r.rig,relative=j.x-r.player.x,side=relative<0?'left':'right';
  if(r.won){
   if(finisherActive(r))return `JOE IS ON FOOT · STANDING AT THE ROAD GATE · HITS ${r.ending.hits}/${FINISH_HITS}`;
-  if(!finisherPending(r))return 'JOE IS DOWN · THE ROAD GATE IS OPEN';
+  if(!finisherPending(r))return r.ending.exploded?'JOE IS DOWN · THE ROAD GATE IS OPEN':'JOE IS DOWN · ROAD GATE LOCKED';
   return j.phase==='bogged'?'THE TRACTOR IS SINKING':'THE ENGINE HAS DIED · JOE IS CLIMBING OUT';
  }
  if(j.phase==='mired')return r.stage>=2?'SECOND WING SHEARED · SWALE FLOODED':'WING SHEARED · GEYSER ERUPTING';
@@ -558,7 +579,7 @@ export function threat(r){
 }
 
 export function threatEssential(r){
- const j=r.rig;if(r.won)return finisherActive(r);
+ const j=r.rig;if(r.won)return finisherActive(r)||(r.ending.hits>=FINISH_HITS&&!r.ending.exploded);
  return j.phase==='waiting'||j.phase==='align'||j.phase==='announce'||j.phase==='stalk'||j.phase==='mired'||j.phase==='reverse-warn'||j.phase==='reverse'||blackedOut(r)||!!j.clearanceWarning||!!ambushTell(r)||!!j.reedStalk||!!j.attack?.hydrant||(!!j.trapApproach&&['announce','pass'].includes(j.phase));
 }
 
