@@ -1,5 +1,5 @@
 import {createGamepadSession} from './gamepad-session.js';
-import {createSlideStage} from './story-slides.js?v=20261207-gate-epilogue';
+import {createSlideStage} from './story-slides.js?v=20261208-botanical-crown';
 
 const art=name=>'./assets/optimized/final-cut-story/'+name+'.webp';
 export const FINAL_CUT_STORIES={

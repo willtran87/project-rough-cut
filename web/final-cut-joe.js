@@ -1,8 +1,8 @@
 import * as THREE from './vendor/three/three.module.js';
-import {solveTwoBoneGrip} from './two-bone-ik.js?v=20261207-gate-epilogue';
+import {solveTwoBoneGrip} from './two-bone-ik.js?v=20261208-botanical-crown';
 import {clamp} from './final-cut-course.js';
 import {CAB,cabPerformance} from './final-cut-cab.js';
-import {transferPose} from './final-cut-transfer.js?v=20261207-gate-epilogue';
+import {transferPose} from './final-cut-transfer.js?v=20261208-botanical-crown';
 import {EXIT_START,EXIT_DURATION,EXIT_END} from './final-cut-ending.js';
 import {clampTwoBoneTarget,computeTauntPerformance,computeHitReaction,computePostWreckWalkAddons,createJoeExplosionDebris,applyDramaticDefeatAndBloat} from './final-cut-joe-climax.js';
 

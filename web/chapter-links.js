@@ -38,7 +38,7 @@
   const addLink=(rel,href)=>{const l=document.createElement('link');l.rel=rel;l.href=href;document.head.append(l);};
   addLink('prefetch',chapter.href);
   // Written out with their stamps (tools/stamp-versions.mjs keeps them current) so the preload matches what the page loads.
-  const boot={'back-nine':'./back-nine-boot.js?v=20261207-gate-epilogue','under-green':'./under-green-boot.js?v=20261207-gate-epilogue','final-cut':'./final-cut-boot.js?v=20261207-gate-epilogue'}[chapter.id];
+  const boot={'back-nine':'./back-nine-boot.js?v=20261208-botanical-crown','under-green':'./under-green-boot.js?v=20261208-botanical-crown','final-cut':'./final-cut-boot.js?v=20261208-botanical-crown'}[chapter.id];
   if(boot)addLink('modulepreload',boot);
   addLink('modulepreload','./vendor/three/three.module.js');
  }
