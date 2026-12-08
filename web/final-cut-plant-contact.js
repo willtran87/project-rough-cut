@@ -1,17 +1,18 @@
-import {rigParts} from './final-cut-rig.js?v=20261206-joe-pathing';
+import {RIG_BANK,rigParts} from './final-cut-rig.js?v=20261207-gate-epilogue';
 
 // Transient visual history belongs to a run, never a save or the renderer.
 // Record actual simulation substeps so a skipped presentation cannot leave a
 // gap in the plants. Staging travel deliberately produces no advance warning.
 const histories=(globalThis.__rcPlantHistories??=new WeakMap());
 export const PLANT_RECOVERY_SECONDS=3.6;
-const pose=j=>({x:j.x,y:j.y,yaw:j.yaw,phase:j.phase,deployment:j.deployment,steering:j.steering||0});
+const activePlantPhase=j=>j.phase==='pass'||j.phase==='reverse'||(j.phase==='turn'&&(j.inArena||!!j.attack?.inArena));
+const pose=j=>({x:j.x,y:j.y,yaw:j.yaw,phase:j.phase,deployment:j.deployment,steering:j.steering||0,wingsBroken:j.wingsBroken||0,inArena:!!(j.inArena||j.attack?.inArena)});
 export function recordPlantTravel(r,before){
- if(before.phase!=='pass'&&r.rig.phase!=='pass')return;
+ if(!activePlantPhase(before)&&!activePlantPhase(r.rig))return;
  let h=histories.get(r);if(!h){h={serial:0,steps:[]};histories.set(r,h);}
  const from=pose(before),to=pose(r.rig);
  // A phase boundary can finish a pass; retain its physical deployed pose.
- if(to.phase!=='pass'){to.phase=from.phase;to.deployment=from.deployment;}
+ if(!activePlantPhase(to)){to.phase=from.phase;to.deployment=from.deployment;to.inArena=from.inArena;to.wingsBroken=from.wingsBroken;}
  h.steps.push({id:++h.serial,time:r.time,from,to});
  while(h.steps.length&&(r.time-h.steps[0].time>PLANT_RECOVERY_SECONDS||h.steps.length>512))h.steps.shift();
 }
@@ -25,16 +26,19 @@ export function createPlantContacts(plants,onChange){
   if(!cells.has(key))cells.set(key,[]);cells.get(key).push(index);
  });
  let owner=null,serial=0,contacts=0;const last=new Map(),pending=new Map();
- const scratchPose={x:0,y:0,yaw:0,phase:'pass',deployment:0,steering:0};
+ const scratchPose={x:0,y:0,yaw:0,phase:'pass',deployment:0,steering:0,wingsBroken:0,inArena:false};
  function touch(j,time){
-  if(j.phase!=='pass'||!plants.length)return;
+  if(!activePlantPhase(j)||!plants.length)return;
   const cx0=Math.floor((j.x-6)/size),cx1=Math.floor((j.x+6)/size),cy0=Math.floor((j.y-6)/size),cy1=Math.floor((j.y+6)/size);
   if(cx1<minCX||cx0>maxCX||cy1<minCY||cy0>maxCY)return;
   let boxes=null;const s=Math.sin(j.yaw),c=Math.cos(j.yaw);
   for(let cy=Math.max(minCY,cy0);cy<=Math.min(maxCY,cy1);cy++)for(let cx=Math.max(minCX,cx0);cx<=Math.min(maxCX,cx1);cx++){
    const bucket=cells.get(cellKey(cx,cy));if(!bucket)continue;
    if(!boxes){
-    boxes=rigParts(j).map(pt=>({id:pt.id,side:pt.side,forward:pt.forward,sa:Math.sin(pt.angle),ca:Math.cos(pt.angle),hx:pt.w/2,hy:pt.d/2,wx:j.x+c*pt.side+s*pt.forward,wy:j.y-s*pt.side+c*pt.forward}));
+    const parts=rigParts(j);
+    const hasCenterReel=parts.some(pt=>pt.id==='reel-0');
+    const allParts=hasCenterReel?parts:[...parts,{id:'reel-0',side:0,forward:RIG_BANK.reelForward,w:RIG_BANK.hinge*2,d:RIG_BANK.reelRadius*2,angle:0}];
+    boxes=allParts.map(pt=>({id:pt.id,side:pt.side,forward:pt.forward,sa:Math.sin(pt.angle),ca:Math.cos(pt.angle),hx:pt.w/2,hy:pt.d/2,wx:j.x+c*pt.side+s*pt.forward,wy:j.y-s*pt.side+c*pt.forward}));
    }
    for(let bi=0;bi<bucket.length;bi++){
     const index=bucket[bi],p=plants[index],pdx=p.x-j.x,pdy=p.y-j.y;
@@ -60,7 +64,7 @@ export function createPlantContacts(plants,onChange){
     const distance=Math.hypot(step.to.x-step.from.x,step.to.y-step.from.y),angle=Math.atan2(Math.sin(step.to.yaw-step.from.yaw),Math.cos(step.to.yaw-step.from.yaw));
     // Translation and turning are sampled at much finer spacing than a stem.
     const count=Math.max(1,Math.ceil((distance+Math.abs(angle)*5.4)/.12));
-    scratchPose.phase=step.to.phase;scratchPose.deployment=step.to.deployment;scratchPose.steering=step.to.steering;
+    scratchPose.phase=step.to.phase;scratchPose.deployment=step.to.deployment;scratchPose.steering=step.to.steering;scratchPose.wingsBroken=step.to.wingsBroken||0;scratchPose.inArena=!!step.to.inArena;
     for(let k=1;k<=count;k++){const t=k/count;scratchPose.x=step.from.x+(step.to.x-step.from.x)*t;scratchPose.y=step.from.y+(step.to.y-step.from.y)*t;scratchPose.yaw=step.from.yaw+angle*t;touch(scratchPose,step.time);}
    }
    for(const [index,value]of pending)onChange(index,value);pending.clear();

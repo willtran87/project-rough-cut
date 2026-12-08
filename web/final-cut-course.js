@@ -2,7 +2,7 @@
 import {ARRIVAL_WALLS,ARRIVAL_SPAWNS,OVERLOOK_ACCESS,ACCESS_FENCE,ACCESS_GATE,POT_BUNKERS,potBunkerAt,inPotBunker} from './final-cut-arrival-layout.js';
 export {POT_BUNKERS,potBunkerAt,inPotBunker};
 import {ROUTE_WALLS,FORK_BASKET,FORK_SIGN} from './final-cut-route-layout.js';
-import {rigHit,CUT_HALF_WIDTH,RIG_BODY,RIG_WHEELS} from './final-cut-rig.js?v=20261206-joe-pathing';
+import {rigHit,CUT_HALF_WIDTH,RIG_BODY,RIG_WHEELS} from './final-cut-rig.js?v=20261207-gate-epilogue';
 import {refugeFurniture,refugeFurnitureSolids} from './final-cut-refuge-layout.js';
 import {VALVES,BREAKER,NORTH_BREAKER,BREAKERS,WING_WRECKS} from './final-cut-basin-layout.js';
 export {NORTH_BREAKER,BREAKERS,WING_WRECKS};
@@ -112,7 +112,7 @@ function cutSegHit(p,a,w){
 }
 export function isCut(r,p){
  const allScheduledCut=(r.cut?.length||0)>=SECTORS.length;
- return (allScheduledCut&&ROUGH_ISLANDS.some(s=>inside(p,s)))||SECTORS.some(s=>r.cut.includes(s.id)&&inside(p,s))||(r.cutAreas||[]).some(a=>a.axis==='seg'?cutSegHit(p,a,RIG.halfWidth):a.axis==='y'?p.y>=a.lo&&p.y<=a.hi&&Math.abs(p.x-a.x)<=RIG.halfWidth:p.x>=a.lo&&p.x<=a.hi&&Math.abs(p.y-a.y)<=RIG.halfWidth);
+ return (allScheduledCut&&ROUGH_ISLANDS.some(s=>inside(p,s)))||SECTORS.some(s=>r.cut.includes(s.id)&&inside(p,s))||(r.cutAreas||[]).some(a=>a.axis==='seg'?cutSegHit(p,a,a.w||RIG.halfWidth):a.axis==='y'?p.y>=a.lo&&p.y<=a.hi&&Math.abs(p.x-a.x)<=RIG.halfWidth:p.x>=a.lo&&p.x<=a.hi&&Math.abs(p.y-a.y)<=RIG.halfWidth);
 }
 export function concealed(r){return r.player.crouch&&(SECTORS.some(s=>inside(r.player,s))||ROUGH_ISLANDS.some(s=>inside(r.player,s)))&&!isCut(r,r.player);}
 export function refuge(p){return REFUGES.find(s=>inside(p,{...s,w:s.w-.9,d:s.d-.9}));}

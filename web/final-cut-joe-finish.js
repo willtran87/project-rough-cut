@@ -1,6 +1,6 @@
 import * as THREE from './vendor/three/three.module.js';
 import {joeExpression} from './final-cut-joe-expression.js';
-import {JOE_GARMENT_VERTEX,JOE_GARMENT_POSITION,JOE_GARMENT_FRAGMENT,joeGarmentFinish} from './final-cut-joe-garments.js';
+import {JOE_GARMENT_VERTEX,JOE_GARMENT_POSITION,JOE_GARMENT_FRAGMENT,JOE_BLOAT_VERTEX,JOE_BLOAT_POSITION,JOE_BLOAT_FRAGMENT,joeGarmentFinish} from './final-cut-joe-garments.js';
 import {optimizeShaderLightLoops} from './final-cut-light-cull.js';
 import {contourUnderGreenJoe,attachJoeDetails} from './under-green-joe-craft.js';
 
@@ -84,13 +84,15 @@ export async function finishFinalCutJoe(actor){
  contourUnderGreenJoe(actor);
  const bones=new Map();actor.traverse(o=>{if(o.isBone)bones.set(o.name,o);});
  const detailMaterials=[];
+ const joeBloat={value:0};
  const joeDetails=attachJoeDetails(actor,bones,(name,hex)=>{
   const m=new THREE.MeshLambertMaterial({name,color:hex,side:THREE.DoubleSide});
-  const garment=joeGarmentFinish(name,{weathering:false});
+  const garment=joeGarmentFinish(name,{weathering:false,bloat:true});
   m.onBeforeCompile=shader=>{
-   shader.vertexShader=JOE_GARMENT_VERTEX+shader.vertexShader;
-   shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n'+JOE_GARMENT_POSITION);
-   shader.fragmentShader=JOE_GARMENT_FRAGMENT+shader.fragmentShader;
+   shader.uniforms.uJoeBloat=joeBloat;
+   shader.vertexShader=JOE_BLOAT_VERTEX+JOE_GARMENT_VERTEX+shader.vertexShader;
+   shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n'+JOE_GARMENT_POSITION+'\n'+JOE_BLOAT_POSITION);
+   shader.fragmentShader=JOE_GARMENT_FRAGMENT+JOE_BLOAT_FRAGMENT+shader.fragmentShader;
    shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>\n${garment}\ndiffuseColor.rgb=pow(max(diffuseColor.rgb,vec3(0.0)),vec3(.78));`);
    shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`vec3 joeView=vViewPosition/max(length(vViewPosition),1e-4);
     float joeRimBase=clamp(1.0-abs(dot(normal,joeView)),0.0,1.0);
@@ -101,9 +103,9 @@ export async function finishFinalCutJoe(actor){
     #include <opaque_fragment>`);
    optimizeShaderLightLoops(shader);
   };
-  m.customProgramCacheKey=()=>'final-cut-joe-detail-1-'+name+'-'+hex.toString(16);
+  m.customProgramCacheKey=()=>'final-cut-joe-detail-3-'+name+'-'+hex.toString(16);
   detailMaterials.push(m);return m;
- });
+ },{gloves:true});
  const detailSet=new Set(joeDetails.meshes);
  const originals=new Set(),materials=new Set(),textures=new Set(),skeletons=new Set();
  let skinMap=null,faceMap=null,faceMeshes=0,expression={from:'search',to:'search',blend:1};
@@ -131,14 +133,15 @@ export async function finishFinalCutJoe(actor){
   if(!o.isMesh||detailSet.has(o))return;
   const original=Array.isArray(o.material)?o.material:[o.material];
   const next=original.map(m=>{
-   const face=m.name==='Face'&&!!o.geometry.attributes.color&&!!skinMap,skin=m.name==='Skin',collar=m.name==='Collar',garment=joeGarmentFinish(m.name,{weathering:true});
+   const face=m.name==='Face'&&!!o.geometry.attributes.color&&!!skinMap,skin=m.name==='Skin',collar=m.name==='Collar',garment=joeGarmentFinish(m.name,{weathering:true,bloat:true});
    const material=new THREE.MeshLambertMaterial({name:m.name,color:m.color,map:skin?skinMap:collar?surfaceMaps.collar:m.map,side:THREE.DoubleSide});
    if(face)faceMeshes++;
    material.onBeforeCompile=shader=>{
     shader.uniforms.uJoeWeathering=joeWeathering;
-    shader.vertexShader=JOE_GARMENT_VERTEX+shader.vertexShader;
-    shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n'+JOE_GARMENT_POSITION);
-    shader.fragmentShader='uniform float uJoeWeathering;\n'+JOE_GARMENT_FRAGMENT+shader.fragmentShader;
+    shader.uniforms.uJoeBloat=joeBloat;
+    shader.vertexShader=JOE_BLOAT_VERTEX+JOE_GARMENT_VERTEX+shader.vertexShader;
+    shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n'+JOE_GARMENT_POSITION+'\n'+JOE_BLOAT_POSITION);
+    shader.fragmentShader='uniform float uJoeWeathering;\n'+JOE_GARMENT_FRAGMENT+JOE_BLOAT_FRAGMENT+shader.fragmentShader;
     if(face){
      shader.uniforms.joeSkinMap={value:skinMap};
      shader.uniforms.joeExpressionFrom=expressionFrom;shader.uniforms.joeExpressionTo=expressionTo;shader.uniforms.joeExpressionBlend=expressionBlend;
@@ -161,7 +164,7 @@ export async function finishFinalCutJoe(actor){
      #include <opaque_fragment>`);
     optimizeShaderLightLoops(shader);
    };
-   material.customProgramCacheKey=()=>`final-cut-joe-finish-6-lc-${face?'face':skin?'skin':garment?m.name:'body'}`;
+   material.customProgramCacheKey=()=>`final-cut-joe-finish-8-lc-${face?'face':skin?'skin':garment?m.name:'body'}`;
    materials.add(material);return material;
   });
   o.material=Array.isArray(o.material)?next:next[0];
@@ -170,7 +173,12 @@ export async function finishFinalCutJoe(actor){
  return {
   // Upload every variant during startup, avoiding allocation on first attack.
   prepare(renderer){for(const map of textures)renderer.initTexture(map);},
-  update(run){expression=joeExpression(run);expressionFrom.value=expressionMaps[expression.from];expressionTo.value=expressionMaps[expression.to];expressionBlend.value=expression.blend;const st=run?.stage||0;joeWeathering.value=run?.won||run?.rig?.phase==='mired'?1:st>=2?.82:st>=1?.54:.24;},
+  update(run,reduced=false){
+   expression=joeExpression(run);expressionFrom.value=expressionMaps[expression.from];expressionTo.value=expressionMaps[expression.to];expressionBlend.value=expression.blend;
+   const st=run?.stage||0;joeWeathering.value=run?.won||run?.rig?.phase==='mired'?1:st>=2?.82:st>=1?.54:.24;
+   const downAge=run?.won&&run?.ending?.joe?.phase==='down'?run.ending.downAge||0:0;
+   joeBloat.value=!reduced&&downAge>1.55&&downAge<4.2?Math.max(0,Math.min(1,(downAge-1.55)/2.65)):0;
+  },
   stats:()=>({reference:'Level 1 palette / authored skin and checked cotton',materials:materials.size,textures:textures.size,faceMeshes,shadeSteps:48,emissive:false,weathering:joeWeathering.value,expression:{...expression},expressionMaps:5,expressionSize:1254,garments:{surfaceSize:1254,skinTileMetres:.25,checkedCollar:true,wear:['elbows','ribbed cuffs','knit hem','knees','trouser hems','shoe toes','shoe heels']}}),
   dispose(){joeDetails.dispose();for(const m of detailMaterials)m.dispose();for(const m of materials)m.dispose();for(const t of textures)t.dispose();for(const s of skeletons)s.dispose();}
  };

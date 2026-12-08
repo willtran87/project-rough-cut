@@ -41,10 +41,13 @@ export function advanceDrama(r,dt){
  const line=lines.get(d.pending.id);
  if(d.active&&line.priority<=lines.get(d.active.id).priority)return;
  if(!line.essential&&(d.cooldown>0||r.messageTime>0||r.ballAim.active||r.player.focus))return;
- const range=line.essential?70:lineClear(r.player,r.rig)?58:42;
- if(distance(r.player,r.rig)>range)return;
- d.pending=null;d.active={id:line.id,started:r.time,duration:line.duration+.25};if(!d.heard.includes(line.id))d.heard.push(line.id);(d.last??={})[line.id]=r.time;d.cooldown=14;r.saveSerial++;
- r.dialogue=`Joe: “${line.text}”`;r.dialogueTime=d.active.duration;
+ const isRadio=!!line.radio;
+ if(!isRadio){
+  const range=line.essential?70:lineClear(r.player,r.rig)?58:42;
+  if(distance(r.player,r.rig)>range)return;
+ }
+ d.pending=null;d.active={id:line.id,started:r.time,duration:line.duration+.25,radio:isRadio};if(!d.heard.includes(line.id))d.heard.push(line.id);(d.last??={})[line.id]=r.time;d.cooldown=14;r.saveSerial++;
+ r.dialogue=isRadio?`Joe (radio): “${line.text}”`:`Joe: “${line.text}”`;r.dialogueTime=d.active.duration;
 }
 // Score supports actual exposure; it never changes threat selection or motion.
 export function scoreFrame(r){

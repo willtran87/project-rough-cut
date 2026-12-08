@@ -9,8 +9,8 @@ import {collapsePose} from '../web/final-cut-ending.js';
 const checks=[],tick=(r,t,i={},hz=60)=>{for(let k=0;k<t*hz;k++)step(r,i,1/hz);};
 for(const hz of [30,60,120]){
  const r=flooded(createRun({checkpoint:1}));r.mode='playing';Object.assign(r.player,{x:0,y:92,yaw:0});Object.assign(r.rig,{x:12.7,y:74,yaw:-Math.PI/2,phase:'pass',deployment:1,direction:-1});tick(r,.1,{},hz);assert(r.won);assert.equal(r.ending.joe.phase,'cab');const won=readSave(JSON.stringify(snapshot(r)));assert(won.won);assert.equal(won.ending.wreck.x,r.rig.x);
- tick(r,4,{},hz);assert(r.ending.ruptured);assert(!r.ending.shutdown);assert(collapsePose(r.ending.age).sink>.5);
- r.ending.hits=3;tick(r,3,{forward:1},hz);assert(r.player.y>102);assert(r.ending.secured);tick(r,2,{},hz);assert.equal(r.ending.gate,1);assert(r.ending.shutdown);assert.equal(r.ending.joe.phase,'dismount');
+ tick(r,4,{},hz);assert(r.ending.ruptured);assert(!r.ending.shutdown);assert(collapsePose(r.ending.age).sink>.5);assert.equal(r.ending.gate,1);
+ r.ending.hits=3;r.ending.exploded=true;tick(r,3,{forward:1},hz);assert(r.player.y>102);assert(r.ending.secured);tick(r,2,{},hz);assert.equal(r.ending.gate,1);assert(r.ending.shutdown);assert.equal(r.ending.joe.phase,'dismount');
  const paused=structuredClone(r.ending);r.mode='paused';tick(r,10,{},hz);assert.deepEqual(r.ending,paused);r.mode='aftermath';
  const saved=createRun(readSave(JSON.stringify(snapshot(r))));assert(saved.won);assert(saved.player.y>98);assert.equal(saved.ending.gate,1);assert.equal(saved.ending.joe.x,r.ending.joe.x);
  const before=r.player.y;tick(r,4,{forward:-1},hz);assert(r.player.y>=94.35-.01&&r.player.y<before);assert.equal(r.mode,'aftermath');

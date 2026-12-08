@@ -85,9 +85,17 @@ assert.equal(again.ending.hits,2);assert.equal(again.ending.joe.phase,'taunt');
 const done=createRun(readSave(JSON.stringify(snapshot(r))));assert.equal(done.ending.hits,FINISH_HITS);assert.equal(done.ending.joe.phase,'down');
 checks.push('Hit count and Joe’s state survive save and reload');
 
-// Now the gate lets the player through.
+// While Joe is still bloating before he explodes, the road gate stays closed.
+assert.equal(r.ending.exploded,false);assert.equal(r.ending.gate,1);
+Object.assign(r.player,{x:0,y:97});step(r,{},1/60);
+assert(r.player.y<=GATE_HOLD_Y+.001);assert.equal(r.ending.secured,false);
+checks.push('The road gate stays closed while Joe bloats before exploding');
+
+// Once Joe explodes, the road gate swings open and lets the player through.
+run(4.5,r);
+assert.equal(r.ending.exploded,true);assert.equal(r.ending.gate,0);
 Object.assign(r.player,{x:0,y:99});step(r,{},1/60);assert.equal(r.ending.secured,true);
-checks.push('With Joe down the gate releases and the player reaches the public side');
+checks.push('Once Joe explodes the gate swings open and the player reaches the public side');
 
 // Running out of balls never strands the player.
 const dry=won();run(60,dry);dry.ballCount=0;run(3,dry);assert.equal(dry.ballCount,0,'no free balls appear');
