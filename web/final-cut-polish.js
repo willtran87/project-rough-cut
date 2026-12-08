@@ -51,7 +51,7 @@ export function createFinalCutPolish({ambience=null,preferences={}}={}){
     if(e.type==='capture'){flash=.5;flashColor='#3a0703';armed=false;}
     else if(e.type==='joe-struck'&&feel&&!reduced){flash=Math.max(flash,.14);flashColor='#fff0d6';}
     else if(e.type==='joe-finished'&&feel&&!reduced){flash=Math.max(flash,.18);flashColor='#fff3dc';}
-    else if(e.type==='joe-exploded'&&feel&&!reduced){flash=Math.max(flash,.34);flashColor='#c8f09a';slow=Math.max(slow,.24);stats.slowdowns++;}
+    else if(e.type==='joe-exploded'&&feel&&!reduced){flash=Math.max(flash,.36);flashColor='#eefad2';slow=Math.max(slow,.24);stats.slowdowns++;}
     else if(e.type==='blackout'){markFound(CHAPTER,'breaker');react(run,'blackout','long','A long blast on the horn answers the dark.');}
     else if(e.type==='bell'){if(run.lure?.trap)markFound(CHAPTER,'bell-trap');else react(run,'dry-bell','short','Joe answers the bell with one flat note. The swale is dry.');}
     else if(e.type==='telemetry-ping'){markFound(CHAPTER,'telemetry-ping');note('A sharp telemetry chirp answers from the fairway stake.',3.5);}

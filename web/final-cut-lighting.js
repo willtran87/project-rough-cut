@@ -1,6 +1,6 @@
 import * as THREE from './vendor/three/three.module.js';
 import {rigLampState} from './final-cut-reveal.js';
-import {RIG_HEADLAMPS} from './final-cut-rig.js?v=20261207-gate-epilogue';
+import {RIG_HEADLAMPS} from './final-cut-rig.js?v=20261208-botanical-crown';
 import {headlampOrigin} from './final-cut-lamps.js';
 
 export const HEADLIGHT_INTENSITY=48;

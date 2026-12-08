@@ -1,6 +1,6 @@
 import {createDroppedPaper} from './course-dropped-paper.js';
 import * as THREE from './vendor/three/three.module.js';
-import { exitCueState } from './objective-cues.js?v=20261207-gate-epilogue';
+import { exitCueState } from './objective-cues.js?v=20261208-botanical-crown';
 import { practiceStatus } from './station-feedback.js';
 import {stationFacing} from './station-facing.js';
 
