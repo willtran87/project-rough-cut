@@ -356,15 +356,16 @@ export function createFinalCutFairwayDetail(scene,{box,cyl,sign}){
  ];
 
  const dummy=new THREE.Object3D(),upAxis=new THREE.Vector3(0,1,0),tiltAxis=new THREE.Vector3(),quat=new THREE.Quaternion(),spin=new THREE.Quaternion();
+ const uncutTint=new THREE.Color('#ffffff'),cutStubbleTint=new THREE.Color('#7a9156'),workTint=new THREE.Color();
  function writeTransform(d,breeze=0){
   const f=d.flat;
-  dummy.position.set(d.x,d.z+(f>.01?(d.isFence?.05:.012)*f:0),-d.y);
+  dummy.position.set(d.x,d.z+(f>.01?(d.isFence?.05:d.isStake?.012:.004)*f:0),-d.y);
   spin.setFromAxisAngle(upAxis,d.yaw+(d.isFence?f*.28*(d.slot%2?1:-1):0));
   if(f>.001){
-   // Tilt cleanly onto the turf in the world direction (dx, -dy) Joe's rig travelled.
+   // Stakes and fences flatten along Joe's travel; grass and fescue shear upright to short mown stubble.
    tiltAxis.set(-d.dy,0,-d.dx);
    if(tiltAxis.lengthSq()<1e-6)tiltAxis.set(1,0,0);else tiltAxis.normalize();
-   quat.setFromAxisAngle(tiltAxis,f*(d.isFence?1.52:d.isStake?1.49:1.34));
+   quat.setFromAxisAngle(tiltAxis,f*(d.isFence?1.52:d.isStake?1.49:.17));
    dummy.quaternion.multiplyQuaternions(quat,spin);
   }else if(breeze!==0&&!d.isStake){
    tiltAxis.set(1,0,.35).normalize();
@@ -376,18 +377,21 @@ export function createFinalCutFairwayDetail(scene,{box,cyl,sign}){
   if(d.isStake){
    dummy.scale.set(d.scale,d.scale*(1-.08*f),d.scale);
   }else{
-   const w=d.scale*d.wide*(1+.24*f);
-   dummy.scale.set(w,d.scale*(1-.68*f),w);
+   const w=d.scale*d.wide*(1-.10*f);
+   dummy.scale.set(w,d.scale*(1-.89*f),w);
+   workTint.copy(uncutTint).lerp(cutStubbleTint,f);
+   d.mesh.setColorAt(d.slot,workTint);
+   d.mesh.userData.colorDirty=true;
   }
   dummy.updateMatrix();
   d.mesh.setMatrixAt(d.slot,dummy.matrix);
  }
 
  for(const d of allDynamic)writeTransform(d,0);
- for(const m of dynamicMeshes){m.instanceMatrix.needsUpdate=true;m.userData.dirty=false;}
+ for(const m of dynamicMeshes){m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;m.userData.dirty=false;m.userData.colorDirty=false;}
 
- let lastOwner=null,lastTime=-1,lastCutLen=-1,flattenedCount=0,wreckedFenceCount=0,animatingCount=0;
- const wreckedEvents=[];
+ let lastOwner=null,lastTime=-1,lastCutSig='',prevRigX=null,prevRigY=null,prevRigYaw=null,flattenedCount=0,wreckedFenceCount=0,animatingCount=0;
+ const wreckedEvents=[],rigSamples=[];
 
  return {
   update(r,reduced=false){
@@ -395,25 +399,36 @@ export function createFinalCutFairwayDetail(scene,{box,cyl,sign}){
    const dt=lastOwner===r&&r.time>=lastTime?Math.min(.1,r.time-lastTime):0;
    const reset=lastOwner!==r||r.time<lastTime;
    lastOwner=r;lastTime=r.time;
+   const j=r.rig;
    if(reset){
-    lastCutLen=-1;flattenedCount=0;wreckedFenceCount=0;animatingCount=0;
+    lastCutSig='';prevRigX=j.x;prevRigY=j.y;prevRigYaw=j.yaw;flattenedCount=0;wreckedFenceCount=0;animatingCount=0;
     for(const d of allDynamic){
      d.flat=0;d.dx=0;d.dy=1;
      writeTransform(d,0);
     }
     for(let k=0;k<dynamicMeshes.length;k++)dynamicMeshes[k].userData.dirty=true;
    }
-   const j=r.rig,sn=Math.sin(j.yaw),cs=Math.cos(j.yaw);
-   const activeRig=j.speed>.15||j.phase==='pass'||j.phase==='turn'||j.phase==='mired'||j.phase==='reverse';
-   const cutLen=(r.cut?.length||0)+(r.cutAreas?.length||0);
-   const checkCut=cutLen!==lastCutLen;
-   lastCutLen=cutLen;
-   if(!reset&&!activeRig&&!checkCut&&animatingCount===0)return wreckedEvents;
+   const sn=Math.sin(j.yaw),cs=Math.cos(j.yaw);
+   const activeRig=j.speed>.15||j.phase==='pass'||j.phase==='turn'&&!!j.attack?.inArena||j.phase==='mired'||j.phase==='reverse';
+   const cutSig=`${r.cutRevision||0}:${r.cut?.length||0}:${r.cutAreas?.length||0}`;
+   const checkCut=cutSig!==lastCutSig;
+   lastCutSig=cutSig;
+   if(!reset&&!activeRig&&!checkCut&&animatingCount===0){prevRigX=j.x;prevRigY=j.y;prevRigYaw=j.yaw;return wreckedEvents;}
    const wb=j.wingsBroken||0;
    const minAcross=j.deployment>.35?(wb>=1?-RIG.bodyHalfWidth:-RIG.halfWidth):-RIG.bodyHalfWidth;
    const maxAcross=j.deployment>.35?(wb>=2?RIG.bodyHalfWidth:RIG.halfWidth):RIG.bodyHalfWidth;
    const halfL=RIG.halfLength+.35;
-
+   rigSamples.length=0;
+   if(activeRig){
+    const px=prevRigX??j.x,py=prevRigY??j.y,pyaw=prevRigYaw??j.yaw;
+    const stepDist=Math.hypot(j.x-px,j.y-py),dyaw=Math.atan2(Math.sin(j.yaw-pyaw),Math.cos(j.yaw-pyaw));
+    const sub=Math.max(1,Math.min(6,Math.ceil((stepDist+Math.abs(dyaw)*3)/1.05)));
+    for(let k=1;k<=sub;k++){
+     const t=k/sub,yaw=pyaw+dyaw*t;
+     rigSamples.push({x:px+(j.x-px)*t,y:py+(j.y-py)*t,sn:Math.sin(yaw),cs:Math.cos(yaw)});
+    }
+   }
+   prevRigX=j.x;prevRigY=j.y;prevRigYaw=j.yaw;
 
    let stillAnimating=0;
    for(let i=0;i<allDynamic.length;i++){
@@ -421,11 +436,14 @@ export function createFinalCutFairwayDetail(scene,{box,cyl,sign}){
     if(d.flat<1){
      let hit=false;
      if(activeRig){
-      const rx=d.x-j.x,ry=d.y-j.y,pad=d.isFence?1.65:d.isRope?1.2:.22;
-      if(Math.abs(rx)<8.2&&Math.abs(ry)<8.2){
-       const across=rx*cs-ry*sn,along=rx*sn+ry*cs;
-       if(across>=minAcross-pad&&across<=maxAcross+pad&&Math.abs(along)<=halfL+pad*.5){
-        hit=true;d.dx=sn||Math.sign(j.x)||1;d.dy=cs;
+      const pad=d.isFence?1.65:d.isRope?1.2:.26;
+      for(let si=0;si<rigSamples.length;si++){
+       const smp=rigSamples[si],rx=d.x-smp.x,ry=d.y-smp.y;
+       if(Math.abs(rx)<8.4&&Math.abs(ry)<8.4){
+        const across=rx*smp.cs-ry*smp.sn,along=rx*smp.sn+ry*smp.cs;
+        if(across>=minAcross-pad&&across<=maxAcross+pad&&Math.abs(along)<=halfL+pad*.5){
+         hit=true;d.dx=smp.sn||Math.sign(j.x)||1;d.dy=smp.cs;break;
+        }
        }
       }
      }
@@ -435,7 +453,7 @@ export function createFinalCutFairwayDetail(scene,{box,cyl,sign}){
      if(hit&&d.flat===0){
       flattenedCount++;
       if(d.isFence){wreckedFenceCount++;if(!reset)wreckedEvents.push({x:d.x,y:d.y,iron:!!d.isIron});}
-      d.flat=reduced||reset?1:.08;
+      d.flat=reduced||reset?1:.12;
       if(d.flat===1&&!reset){
        writeTransform(d,0);
        d.mesh.userData.dirty=true;
@@ -443,7 +461,7 @@ export function createFinalCutFairwayDetail(scene,{box,cyl,sign}){
      }
     }
     if(d.flat>0&&d.flat<1){
-     d.flat=reduced?1:Math.min(1,d.flat+Math.max(.04,dt*7.5));
+     d.flat=reduced?1:Math.min(1,d.flat+Math.max(.05,dt*9.5));
      if(d.flat<1)stillAnimating++;
      writeTransform(d,0);
      d.mesh.userData.dirty=true;
@@ -452,7 +470,11 @@ export function createFinalCutFairwayDetail(scene,{box,cyl,sign}){
     }
    }
    animatingCount=stillAnimating;
-   for(let k=0;k<dynamicMeshes.length;k++){const m=dynamicMeshes[k];if(m.userData.dirty){m.userData.dirty=false;m.instanceMatrix.needsUpdate=true;}}
+   for(let k=0;k<dynamicMeshes.length;k++){
+    const m=dynamicMeshes[k];
+    if(m.userData.dirty){m.userData.dirty=false;m.instanceMatrix.needsUpdate=true;}
+    if(m.userData.colorDirty&&m.instanceColor){m.userData.colorDirty=false;m.instanceColor.needsUpdate=true;}
+   }
    return wreckedEvents;
   },
   stats:()=>({flushPlates,drains,sprinklers,stakes:stakes.length,tufts:tufts.length,fences:ironFenceItems.length+woodRailItems.length,wreckedFences:wreckedFenceCount,flattened:flattenedCount,longRough:longRough.length,ropeBays:ropeItems.length,hoardings:hoardings[0].length+hoardings[1].length}),

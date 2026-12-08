@@ -1,24 +1,24 @@
-import {finishFinalCutGround} from './final-cut-ground-finish.js?v=20261206-joe-pathing';
-import {createFinalCutFairwayDetail} from './final-cut-fairway-detail.js?v=20261206-joe-pathing';
-import {paintFinalCutSign,finalCutSignMaterial} from './final-cut-sign-art.js?v=20261206-joe-pathing';
-import {createFinalCutRough} from './final-cut-rough.js?v=20261206-joe-pathing';
+import {finishFinalCutGround} from './final-cut-ground-finish.js?v=20261207-gate-epilogue';
+import {createFinalCutFairwayDetail} from './final-cut-fairway-detail.js?v=20261207-gate-epilogue';
+import {paintFinalCutSign,finalCutSignMaterial} from './final-cut-sign-art.js?v=20261207-gate-epilogue';
+import {createFinalCutRough} from './final-cut-rough.js?v=20261207-gate-epilogue';
 import {REFUGE_ARCHITECTURE,BUNKER_HATCH} from './final-cut-architecture-layout.js';
-import {createFinalCutVerges} from './final-cut-verges.js?v=20261206-joe-pathing';
-import {createParallax} from './parallax-scene.js?v=20261206-joe-pathing';
-import {createFinalCutClubhouse} from './final-cut-clubhouse.js?v=20261206-joe-pathing';
-import {createFinalCutPathways} from './final-cut-pathways.js?v=20261206-joe-pathing';
+import {createFinalCutVerges} from './final-cut-verges.js?v=20261207-gate-epilogue';
+import {createParallax} from './parallax-scene.js?v=20261207-gate-epilogue';
+import {createFinalCutClubhouse} from './final-cut-clubhouse.js?v=20261207-gate-epilogue';
+import {createFinalCutPathways} from './final-cut-pathways.js?v=20261207-gate-epilogue';
 import {VISUAL_KEY,visualTier,finalCutRenderSize} from './final-cut-visual-settings.js';
 import {readRecord} from './preference-store.js';
 import {waitForGPU,yieldPreparation} from './render-preparation.js';
 import {GROUND_SLABS} from './final-cut-ground-layout.js';
 import * as THREE from './vendor/three/three.module.js';
-import {createScreenFinish,LOOKS} from './screen-finish.js?v=20261206-joe-pathing';
+import {createScreenFinish,LOOKS} from './screen-finish.js?v=20261207-gate-epilogue';
 import {GLTFLoader} from './vendor/three/addons/loaders/GLTFLoader.js';
 import {mergeGeometries} from './vendor/three/addons/utils/BufferGeometryUtils.js';
 import * as Art from './pixel-art.js';
 import {createMachineFinishMaterial} from './final-cut-machine-finish.js';
 import {collapsePose} from './final-cut-ending.js';
-import {createFinalCutJoe} from './final-cut-joe.js?v=20261206-joe-pathing';
+import {createFinalCutJoe} from './final-cut-joe.js?v=20261207-gate-epilogue';
 import {finishFinalCutJoe,preloadFinalCutJoeFinish} from './final-cut-joe-finish.js';
 import {ARRIVAL_WALLS,OVERLOOK,OVERLOOK_RAMPS,BAY,OVERLOOK_ACCESS,ACCESS_GATE,ACCESS_FENCE,groundHeight} from './final-cut-arrival-layout.js';
 import {WALLS,REFUGES,SECTORS,BREAKABLES,PUMP,BELL,NOTE,TELEMETRY_STAKES,PAVILION_OVERRIDE,DISPATCH_FILE,DISPATCH_KEEP,BALL_BASKETS,SWALE,LANES,MOVEMENT,clamp,isCut,inside,distance,lineClear} from './final-cut-course.js';
@@ -35,11 +35,11 @@ export function easedEyeHeight(r,reduced){
  else{const dt=Math.max(0,Math.min(.1,r.time-eye.time));eye.height=target+(eye.height-target)*Math.exp(-dt*(reduced?30:18));}
  eye.time=r.time;return eye.height;
 }
-import {MAX_WORLD_BALLS,flightPoint} from './final-cut-balls.js?v=20261206-joe-pathing';
+import {MAX_WORLD_BALLS,flightPoint} from './final-cut-balls.js?v=20261207-gate-epilogue';
 import {ROUTE_WALLS,FORK_SIGN} from './final-cut-route-layout.js';
 import {CAB,cabPerformance} from './final-cut-cab.js';
 import {defeatView} from './final-cut-defeat.js';
-import {RIG_BODY,RIG_WHEELS,RIG_BANK,RIG_WING_PARTS,wingPartId,wingFoldAngle,rigWheelAngle} from './final-cut-rig.js?v=20261206-joe-pathing';
+import {RIG_BODY,RIG_WHEELS,RIG_BANK,RIG_WING_PARTS,wingPartId,wingFoldAngle,rigWheelAngle} from './final-cut-rig.js?v=20261207-gate-epilogue';
 import {UNEASE_BANNER,uneaseFrame} from './final-cut-unease.js';
 import {championshipBoard,liveNorthBoard} from './final-cut-announcement.js';
 import {finishCourseSurfaces} from './final-cut-surfaces.js';
@@ -52,29 +52,29 @@ import {buildFinalCutGrandstand} from './final-cut-grandstand.js';
 import {paintLeaderboard} from './final-cut-leaderboard-art.js';
 import {createFinalCutCourseContour} from './final-cut-course-contour.js';
 import {createFinalCutMachinery,machineryPose} from './final-cut-machinery.js';
-import {createFinalCutHydraulics} from './final-cut-hydraulics.js?v=20261206-joe-pathing';
+import {createFinalCutHydraulics} from './final-cut-hydraulics.js?v=20261207-gate-epilogue';
 import {createFinalCutBodywork} from './final-cut-bodywork.js';
 import {createFinalCutTires} from './final-cut-tires.js';
 import {createFinalCutLamps} from './final-cut-lamps.js';
 import {rigLampState,courseLightState,openingBankLevels} from './final-cut-reveal.js';
 import {createFinalCutEngine} from './final-cut-engine.js';
-import {createCabLighting} from './final-cut-cab-lighting.js?v=20261206-joe-pathing';
-import {createMaintenanceLight} from './final-cut-maintenance-light.js?v=20261206-joe-pathing';
+import {createCabLighting} from './final-cut-cab-lighting.js?v=20261207-gate-epilogue';
+import {createMaintenanceLight} from './final-cut-maintenance-light.js?v=20261207-gate-epilogue';
 import {createFinalCutHeadlights} from './final-cut-lighting.js';
 import {createFinalCutActorCulling} from './final-cut-actor-culling.js';
-const {createAmbushReeds}=await import(typeof location!=='undefined'&&new URLSearchParams(location.search).has('test')?'./final-cut-reeds.js':'./final-cut-reeds.js?v=20261206-joe-pathing');
+const {createAmbushReeds}=await import(typeof location!=='undefined'&&new URLSearchParams(location.search).has('test')?'./final-cut-reeds.js':'./final-cut-reeds.js?v=20261207-gate-epilogue');
 import {createFinalCutBoss} from './final-cut-boss.js';
 import {buildFinalCutEstateDetail} from './final-cut-estate-detail.js';
 import {buildFinalCutPumpHardware} from './final-cut-pump-hardware.js';
 import {buildFinalCutRefugeInteriors} from './final-cut-refuge-interiors.js';
-import {createRefugeLighting} from './final-cut-refuge-lighting.js?v=20261206-joe-pathing';
+import {createRefugeLighting} from './final-cut-refuge-lighting.js?v=20261207-gate-epilogue';
 import {createFinalCutAtmosphere,FLOOD_MASTS,OVERLOOK_SIGN,BUNTING_POLES,REFUGE_WASHES} from './final-cut-atmosphere.js';
 import {createFinalCutFloodShadows} from './final-cut-flood-shadows.js';
 import {createFinalCutCameraCues} from './final-cut-camera-cues.js';
-import {createFinalCutEffects} from './final-cut-effects.js?v=20261206-joe-pathing';
-import {FINAL_CUT_LOOK} from './final-cut-polish.js?v=20261206-joe-pathing';
-import {ambushTell} from './final-cut-ambush.js?v=20261206-joe-pathing';
-import {createShadowProxies} from './final-cut-shadow-proxies.js?v=20261206-joe-pathing';
+import {createFinalCutEffects} from './final-cut-effects.js?v=20261207-gate-epilogue';
+import {FINAL_CUT_LOOK} from './final-cut-polish.js?v=20261207-gate-epilogue';
+import {ambushTell} from './final-cut-ambush.js?v=20261207-gate-epilogue';
+import {createShadowProxies} from './final-cut-shadow-proxies.js?v=20261207-gate-epilogue';
 
 export async function createFinalCutScene(canvas,onProgress=()=>{},{initialQuality=null,initialResolution=1,initialTier=null}={}){
  onProgress('Preparing the championship grounds…',.02);
@@ -932,6 +932,12 @@ export async function createFinalCutScene(canvas,onProgress=()=>{},{initialQuali
      moonlight.shadow.needsUpdate=true;
      if(wi===0){if(shadowLights[0])shadowLights[0].shadow.needsUpdate=true;}
      else if(wi===1){for(const light of shadowLights)light.shadow.needsUpdate=true;}
+     else if(wi===2){
+      // Warm Joe's 3D grass-clipping explosion color + shadow-depth shaders & VAOs in view of the 18th green so detonation never stalls!
+      for(const light of shadowLights)light.shadow.needsUpdate=true;
+      joeActor.update({...warmBase,won:true,arrival:{age:17,joe:{phase:'cab'}},ending:{age:24,downAge:6.10,hits:3,joe:{phase:'down',x:4,y:89,yaw:0,walk:12,speed:0,settle:1,feet:warmFeet}}},false);
+      actorCulling.update();
+     }
      camera.position.set(wx,4,wz+12);camera.lookAt(wx,1.5,wz-20);camera.updateMatrixWorld();
      renderer.render(scene,camera);
      if(wi===0){for(const [o,culled]of proxyCullSaved)o.frustumCulled=culled;proxyCullSaved.length=0;}
@@ -1088,7 +1094,7 @@ export async function createFinalCutScene(canvas,onProgress=()=>{},{initialQuali
   boss.update(r);engine.update(r);
   wheels.forEach((w,k)=>w.rotation.set(mechanics.wheels[k],-rigWheelAngle(j,{side:w.position.x,forward:-w.position.z}),0,'YXZ'));tires.update(r);headlights.update(r,!!prefs.manual);if(!quality.shadows)for(const light of headlights.lights)light.shadow.needsUpdate=false;
   const acting=cabPerformance(r,prefs.reduced);steering.rotation.set(CAB.wheel.tilt,0,acting.wheel);cutControl.rotation.x=acting.lever;
-  joeActor.update(r,prefs.reduced);joeFinish.update(r);maintenanceLight.update(r,!!prefs.manual);cabLighting.update(r,!!prefs.manual);refugeLighting.update(r,camera,!!prefs.manual);
+  joeActor.update(r,prefs.reduced);joeFinish.update(r,prefs.reduced);maintenanceLight.update(r,!!prefs.manual);cabLighting.update(r,!!prefs.manual);refugeLighting.update(r,camera,!!prefs.manual);
   actorCulling.update();
   irrigation.update(r,prefs.reduced,wash);basinArt.update(r,prefs.reduced,wash);
   pumpHardware.update(r);
@@ -1135,7 +1141,7 @@ export async function createFinalCutScene(canvas,onProgress=()=>{},{initialQuali
   accessGate.position.x=ACCESS_GATE.x-4*(prefs.reduced?r.arrival.gate:overshoot(r.arrival.gate));for(const lamp of accessLamps)lamp.material=materials[r.arrival.open?'mint':'amber'];
   // The bypass lever is thrown, overshoots and settles; a restored run starts settled.
   {const target=r.pump?-1.25:0,dt=settle.run===r?clamp(r.time-settle.time,0,.05):0;if(settle.run!==r||prefs.reduced){settle.run=r;settle.lever=target;settle.leverSpeed=0;}else for(let k=0,n=Math.ceil(dt/.004)||0;k<n;k++){const h=dt/n;settle.leverSpeed+=((target-settle.lever)*210-settle.leverSpeed*13)*h;settle.lever+=settle.leverSpeed*h;}settle.time=r.time;lever.rotation.z=settle.lever;}
-  exitGate.rotation.y=r.won?-(prefs.reduced?1-r.ending.gate:1-overshoot(r.ending.gate))*Math.PI/2:0;record.visible=!r.loadLimit;bell.rotation.z=Math.sin(r.time*16)*.25*(r.bellCooldown/3);
+  {const openFrac=prefs.reduced?1-r.ending.gate:(r.ending.secured?1-overshoot(r.ending.gate):overshoot(1-r.ending.gate));exitGate.rotation.y=r.won?-openFrac*Math.PI/2:0;}record.visible=!r.loadLimit;bell.rotation.z=Math.sin(r.time*16)*.25*(r.bellCooldown/3);
   pinFlag.rotation.y=prefs.reduced?-.28:-.28+Math.sin(r.time*2.6)*.14+Math.sin(r.time*6.1)*.04;
   breakerLeds.forEach(led=>{const readyNow=r.arrival.open&&breakerReady(r);led.material=materials[readyNow?'mint':r.arrival.open?(Math.sin(r.time*10)>0?'amber':'dark'):'amber'];});
   stakeLeds.forEach((led,i)=>{const cooling=(r.telemetryCooldown?.[i]||0)>r.time;led.material=materials[cooling?(Math.sin(r.time*14)>0?'amber':'dark'):r.arrival.open?'mint':'amber'];});

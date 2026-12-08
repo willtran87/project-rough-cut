@@ -3,7 +3,7 @@
 // something heavy or fast comes close. Flavour only (the same standing as
 // atmospheric-audio.js): no samples, at most three short voices, one bus into
 // the chapter's ambience category. Never read by the round.
-import {ATMOSPHERE_SITES,atmosphereSpatial} from '../atmospheric-audio.js?v=20261206-joe-pathing';
+import {ATMOSPHERE_SITES,atmosphereSpatial} from '../atmospheric-audio.js?v=20261207-gate-epilogue';
 
 const PONDS=ATMOSPHERE_SITES.filter(s=>s.kind==='pond');
 export function createPondChorus({random=Math.random}={}){

@@ -22,5 +22,9 @@
   {"id":"taunt-10","text":"Your throwing arm is not on the project plan.","priority":20,"window":4,"essential":true},
   {"id":"struck-1","text":"That was not an approved change request.","priority":97,"window":3,"essential":true},
   {"id":"struck-2","text":"I am logging that as scope creep.","priority":98,"window":3,"essential":true},
-  {"id":"struck-3","text":"Mark the ticket. Closed.","priority":99,"window":3,"essential":true}
+  {"id":"struck-3","text":"Mark the ticket. Closed.","priority":99,"window":3,"essential":true},
+  {"id":"aftermath-office-1","text":"See you back in the office. Nine sharp.","priority":105,"window":12,"essential":true,"radio":true},
+  {"id":"aftermath-office-2","text":"Drive safe. Your nine o'clock is still on my calendar.","priority":105,"window":12,"essential":true,"radio":true},
+  {"id":"aftermath-office-3","text":"Enjoy the weekend. We'll pick this up back in the office.","priority":105,"window":12,"essential":true,"radio":true},
+  {"id":"aftermath-office-4","text":"Clock out if you want. I already booked Monday's follow-up.","priority":105,"window":12,"essential":true,"radio":true}
 ]

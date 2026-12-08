@@ -19,7 +19,7 @@ export function traverse({checkpoint=0,sprint=false,crouch=false,evidence=false,
  const tick=(i={},frames=1)=>{for(let k=0;k<frames;k++){step(r,i,1/60);if(record)actions.push(i);if(r.rig.phase==='pass'&&r.rig.passSerial!==observedPass){observedPass=r.rig.passSerial;passes.push({time:r.time,lane:r.rig.lane,direction:r.rig.direction,evidence:r.rig.evidence,wingsBroken:r.rig.wingsBroken});}if(r.stats.crossings.length>observedCrossings){observedCrossings=r.stats.crossings.length;crossings.push({time:r.time,lane:r.stats.crossings.at(-1),rigLane:r.rig.lane,rigPhase:r.rig.phase,cut:r.cut.length});}if(!['playing','aftermath'].includes(r.mode))break;}};
  const walk=(x,y,overrideCrouch=crouch)=>{
   // The three-ball finisher has its own check (verify-final-cut-finisher.mjs); the route pilot skips it.
-  if(r.won&&y>93&&r.ending.hits<3)r.ending.hits=3;
+  if(r.won&&y>93&&r.ending.hits<3){r.ending.hits=3;r.ending.exploded=true;r.ending.gate=0;}
   let frames=0;while(distance(r.player,{x,y})>.045&&frames++<6000&&['playing','aftermath'].includes(r.mode)){
    const dx=x-r.player.x,dy=y-r.player.y,d=Math.hypot(dx,dy),speed=overrideCrouch?2.4:sprint?6.08:3.84,scale=Math.min(1,d/(speed/60));
    const yaw=r.player.yaw;tick({forward:(dy*Math.cos(yaw)+dx*Math.sin(yaw))/d*scale,strafe:(dx*Math.cos(yaw)-dy*Math.sin(yaw))/d*scale,sprint,crouch:overrideCrouch});
