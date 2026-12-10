@@ -1,6 +1,6 @@
 import * as THREE from './vendor/three/three.module.js';
 import {COURSE_MOON_OFFSET} from './course-moon-direction.js';
-import {createSoftSprites,SOFT_DROP,SOFT_PUFF,SOFT_CROWN,SOFT_GLOW,SOFT_SHAFT,SOFT_BEAM,SOFT_FLECK,SOFT_FOG} from './course-soft-sprites.js?v=20261208-botanical-crown';
+import {createSoftSprites,SOFT_DROP,SOFT_PUFF,SOFT_CROWN,SOFT_GLOW,SOFT_SHAFT,SOFT_BEAM,SOFT_FLECK,SOFT_FOG} from './course-soft-sprites.js?v=20261209-explosion-review';
 
 // The air of the night course: low drifting fog, the bloom of lanterns in damp
 // air, moonlight slanting under the trees, and the working lamp, clippings and

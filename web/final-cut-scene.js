@@ -1,24 +1,25 @@
-import {finishFinalCutGround} from './final-cut-ground-finish.js?v=20261208-botanical-crown';
-import {createFinalCutFairwayDetail} from './final-cut-fairway-detail.js?v=20261208-botanical-crown';
-import {paintFinalCutSign,finalCutSignMaterial} from './final-cut-sign-art.js?v=20261208-botanical-crown';
-import {createFinalCutRough} from './final-cut-rough.js?v=20261208-botanical-crown';
+import {finishFinalCutGround} from './final-cut-ground-finish.js?v=20261209-explosion-review';
+import {createFinalCutFairwayDetail} from './final-cut-fairway-detail.js?v=20261209-explosion-review';
+import {paintFinalCutSign,finalCutSignMaterial} from './final-cut-sign-art.js?v=20261209-explosion-review';
+import {createFinalCutRough} from './final-cut-rough.js?v=20261209-explosion-review';
 import {REFUGE_ARCHITECTURE,BUNKER_HATCH} from './final-cut-architecture-layout.js';
-import {createFinalCutVerges} from './final-cut-verges.js?v=20261208-botanical-crown';
-import {createParallax} from './parallax-scene.js?v=20261208-botanical-crown';
-import {createFinalCutClubhouse} from './final-cut-clubhouse.js?v=20261208-botanical-crown';
-import {createFinalCutPathways} from './final-cut-pathways.js?v=20261208-botanical-crown';
+import {createFinalCutVerges} from './final-cut-verges.js?v=20261209-explosion-review';
+import {createParallax} from './parallax-scene.js?v=20261209-explosion-review';
+import {createFinalCutClubhouse} from './final-cut-clubhouse.js?v=20261209-explosion-review';
+import {createFinalCutPathways} from './final-cut-pathways.js?v=20261209-explosion-review';
 import {VISUAL_KEY,visualTier,finalCutRenderSize} from './final-cut-visual-settings.js';
 import {readRecord} from './preference-store.js';
 import {waitForGPU,yieldPreparation} from './render-preparation.js';
 import {GROUND_SLABS} from './final-cut-ground-layout.js';
 import * as THREE from './vendor/three/three.module.js';
-import {createScreenFinish,LOOKS} from './screen-finish.js?v=20261208-botanical-crown';
+import {createScreenFinish,LOOKS} from './screen-finish.js?v=20261209-explosion-review';
 import {GLTFLoader} from './vendor/three/addons/loaders/GLTFLoader.js';
 import {mergeGeometries} from './vendor/three/addons/utils/BufferGeometryUtils.js';
 import * as Art from './pixel-art.js';
 import {createMachineFinishMaterial} from './final-cut-machine-finish.js';
 import {collapsePose} from './final-cut-ending.js';
-import {createFinalCutJoe} from './final-cut-joe.js?v=20261208-botanical-crown';
+import {createFinalCutJoe} from './final-cut-joe.js?v=20261209-explosion-review';
+import {setJoeDebrisFloodLevel} from './final-cut-joe-climax.js';
 import {finishFinalCutJoe,preloadFinalCutJoeFinish} from './final-cut-joe-finish.js';
 import {ARRIVAL_WALLS,OVERLOOK,OVERLOOK_RAMPS,BAY,OVERLOOK_ACCESS,ACCESS_GATE,ACCESS_FENCE,groundHeight} from './final-cut-arrival-layout.js';
 import {WALLS,REFUGES,SECTORS,BREAKABLES,PUMP,BELL,NOTE,TELEMETRY_STAKES,PAVILION_OVERRIDE,DISPATCH_FILE,DISPATCH_KEEP,BALL_BASKETS,SWALE,LANES,MOVEMENT,clamp,isCut,inside,distance,lineClear} from './final-cut-course.js';
@@ -35,11 +36,11 @@ export function easedEyeHeight(r,reduced){
  else{const dt=Math.max(0,Math.min(.1,r.time-eye.time));eye.height=target+(eye.height-target)*Math.exp(-dt*(reduced?30:18));}
  eye.time=r.time;return eye.height;
 }
-import {MAX_WORLD_BALLS,flightPoint} from './final-cut-balls.js?v=20261208-botanical-crown';
+import {MAX_WORLD_BALLS,flightPoint} from './final-cut-balls.js?v=20261209-explosion-review';
 import {ROUTE_WALLS,FORK_SIGN} from './final-cut-route-layout.js';
 import {CAB,cabPerformance} from './final-cut-cab.js';
 import {defeatView} from './final-cut-defeat.js';
-import {RIG_BODY,RIG_WHEELS,RIG_BANK,RIG_WING_PARTS,wingPartId,wingFoldAngle,rigWheelAngle} from './final-cut-rig.js?v=20261208-botanical-crown';
+import {RIG_BODY,RIG_WHEELS,RIG_BANK,RIG_WING_PARTS,wingPartId,wingFoldAngle,rigWheelAngle} from './final-cut-rig.js?v=20261209-explosion-review';
 import {UNEASE_BANNER,uneaseFrame} from './final-cut-unease.js';
 import {championshipBoard,liveNorthBoard} from './final-cut-announcement.js';
 import {finishCourseSurfaces} from './final-cut-surfaces.js';
@@ -52,29 +53,29 @@ import {buildFinalCutGrandstand} from './final-cut-grandstand.js';
 import {paintLeaderboard} from './final-cut-leaderboard-art.js';
 import {createFinalCutCourseContour} from './final-cut-course-contour.js';
 import {createFinalCutMachinery,machineryPose} from './final-cut-machinery.js';
-import {createFinalCutHydraulics} from './final-cut-hydraulics.js?v=20261208-botanical-crown';
+import {createFinalCutHydraulics} from './final-cut-hydraulics.js?v=20261209-explosion-review';
 import {createFinalCutBodywork} from './final-cut-bodywork.js';
 import {createFinalCutTires} from './final-cut-tires.js';
 import {createFinalCutLamps} from './final-cut-lamps.js';
 import {rigLampState,courseLightState,openingBankLevels} from './final-cut-reveal.js';
 import {createFinalCutEngine} from './final-cut-engine.js';
-import {createCabLighting} from './final-cut-cab-lighting.js?v=20261208-botanical-crown';
-import {createMaintenanceLight} from './final-cut-maintenance-light.js?v=20261208-botanical-crown';
+import {createCabLighting} from './final-cut-cab-lighting.js?v=20261209-explosion-review';
+import {createMaintenanceLight} from './final-cut-maintenance-light.js?v=20261209-explosion-review';
 import {createFinalCutHeadlights} from './final-cut-lighting.js';
 import {createFinalCutActorCulling} from './final-cut-actor-culling.js';
-const {createAmbushReeds}=await import(typeof location!=='undefined'&&new URLSearchParams(location.search).has('test')?'./final-cut-reeds.js':'./final-cut-reeds.js?v=20261208-botanical-crown');
+const {createAmbushReeds}=await import(typeof location!=='undefined'&&new URLSearchParams(location.search).has('test')?'./final-cut-reeds.js':'./final-cut-reeds.js?v=20261209-explosion-review');
 import {createFinalCutBoss} from './final-cut-boss.js';
 import {buildFinalCutEstateDetail} from './final-cut-estate-detail.js';
 import {buildFinalCutPumpHardware} from './final-cut-pump-hardware.js';
 import {buildFinalCutRefugeInteriors} from './final-cut-refuge-interiors.js';
-import {createRefugeLighting} from './final-cut-refuge-lighting.js?v=20261208-botanical-crown';
+import {createRefugeLighting} from './final-cut-refuge-lighting.js?v=20261209-explosion-review';
 import {createFinalCutAtmosphere,FLOOD_MASTS,OVERLOOK_SIGN,BUNTING_POLES,REFUGE_WASHES} from './final-cut-atmosphere.js';
 import {createFinalCutFloodShadows} from './final-cut-flood-shadows.js';
 import {createFinalCutCameraCues} from './final-cut-camera-cues.js';
-import {createFinalCutEffects} from './final-cut-effects.js?v=20261208-botanical-crown';
-import {FINAL_CUT_LOOK} from './final-cut-polish.js?v=20261208-botanical-crown';
-import {ambushTell} from './final-cut-ambush.js?v=20261208-botanical-crown';
-import {createShadowProxies} from './final-cut-shadow-proxies.js?v=20261208-botanical-crown';
+import {createFinalCutEffects} from './final-cut-effects.js?v=20261209-explosion-review';
+import {FINAL_CUT_LOOK} from './final-cut-polish.js?v=20261209-explosion-review';
+import {ambushTell} from './final-cut-ambush.js?v=20261209-explosion-review';
+import {createShadowProxies} from './final-cut-shadow-proxies.js?v=20261209-explosion-review';
 
 export async function createFinalCutScene(canvas,onProgress=()=>{},{initialQuality=null,initialResolution=1,initialTier=null}={}){
  onProgress('Preparing the championship grounds…',.02);
@@ -1030,6 +1031,8 @@ export async function createFinalCutScene(canvas,onProgress=()=>{},{initialQuali
   const finale=cameraCues.finale(),darkCover=!r.openingSeen&&j.phase==='waiting'&&!r.arrival.requested?1:j.phase==='reveal'?1-clamp((j.age-3.8)/3.2,0,1):0;
   let arcFlash=0;if(j.phase==='reveal'&&!prefs.reduced)for(const bt of [4.8,5.55,6.3,7.05]){const d=j.age-bt;if(d>0&&d<.22)arcFlash=Math.max(arcFlash,Math.sin(d/.22*Math.PI)*.18);}
   skyLight.intensity=(.14-.098*darkCover)+(.64*wash+arcFlash)*finale.dim+.78*finale.dawn;skyLight.color.copy(nightSky).lerp(dawnSky,finale.dawn);moonlight.intensity=((.08-.065*darkCover)+(1.28*wash+arcFlash*1.4)*finale.dim)*(1-backdrop.moonCoverage()*.3);
+  // The explosion debris fakes floodlit dew sheen; it follows the same course wash, finale dim and bank levels.
+  setJoeDebrisFloodLevel(wash*finale.dim*(bankNow[0]+bankNow[1]+bankNow[2]+bankNow[3])/4);
   clubhouse.update(wash*finale.dim,finale.dawn,r.time,prefs.reduced);
   // The moon map recentres in 3 m steps (128 whole texels, so it never shimmers)
   // and anchors steady at (12,-21) during the opening flyover/reveal so aerial

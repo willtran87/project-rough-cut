@@ -12,6 +12,27 @@ const pulse=(t,a,b)=>t<=a||t>=b?0:Math.sin((t-a)/(b-a)*Math.PI);
 const _u=new THREE.Vector3(),_m=new THREE.Vector3(),_e=new THREE.Vector3(),_d=new THREE.Vector3();
 const _dummy=new THREE.Object3D();
 
+// Floodlight level on the 18th green (course wash x finale dim x mean bank level), set by the scene
+// every frame. The debris dew rim and specular fake the floodlights, so they fade out with them.
+const uJoeFloodLevel={value:1};
+export function setJoeDebrisFloodLevel(level){uJoeFloodLevel.value=clamp(Number.isFinite(level)?level:1,0,1);}
+
+// Turf overlay sits at y=.006 with a polygon offset; settled debris keeps its lowest point above this.
+const DEBRIS_CLEARANCE=.012;
+// Lowest local y of `geo` after scale (sx,sy,sz), then roll (Z), then pitch (X): the YXZ Euler order
+// used for every settled piece. Yaw (applied last) never changes height, so it is left out.
+function restMinY(geo,pitch,roll,sx=1,sy=1,sz=1){
+ const p=geo.attributes.position,cp=Math.cos(pitch),sp=Math.sin(pitch),cr=Math.cos(roll),sr=Math.sin(roll);
+ let min=Infinity;
+ for(let i=0;i<p.count;i++){
+  const x=p.getX(i)*sx,y=p.getY(i)*sy,z=p.getZ(i)*sz;
+  const y1=x*sr+y*cr;
+  const y2=y1*cp-z*sp;
+  if(y2<min)min=y2;
+ }
+ return min;
+}
+
 // Guarantee every theatrical or stagger IK hand/foot target lies strictly inside
 // the 2-bone analytic reach shell so `handError` and `footError` stay < 0.001 m.
 export function clampTwoBoneTarget(upper,lower,end,targetWorld,margin=.014){
@@ -436,22 +457,25 @@ export function createJoeExplosionDebris(scene){
   material.onBeforeCompile=shader=>{
    shader.uniforms.uJoeBlast=uJoeBlast;
    shader.uniforms.uJoeDewRim=uJoeDewRim;
+   shader.uniforms.uJoeFloodLevel=uJoeFloodLevel;
    shader.vertexShader='varying vec3 vBotWorldPos;\nvarying vec3 vBotWorldNormal;\n'+shader.vertexShader
     .replace('#include <project_vertex>',`#include <project_vertex>
      vec4 botWp = vec4( transformed, 1.0 );
      vec3 botWn = objectNormal;
      #ifdef USE_INSTANCING
       botWp = instanceMatrix * botWp;
-      botWn = mat3( instanceMatrix ) * botWn;
+      // Inverse-scale correction (as three's defaultnormal_vertex) so squashed rest poses keep true normals.
+      mat3 botIm = mat3( instanceMatrix );
+      botWn = botIm * ( botWn / vec3( dot( botIm[ 0 ], botIm[ 0 ] ), dot( botIm[ 1 ], botIm[ 1 ] ), dot( botIm[ 2 ], botIm[ 2 ] ) ) );
      #endif
      botWp = modelMatrix * botWp;
      vBotWorldPos = botWp.xyz;
      vBotWorldNormal = normalize( mat3( modelMatrix ) * botWn );`);
-   shader.fragmentShader=`uniform vec4 uJoeBlast;\nuniform float uJoeDewRim;\nvarying vec3 vBotWorldPos;\nvarying vec3 vBotWorldNormal;\n`+shader.fragmentShader
+   shader.fragmentShader=`uniform vec4 uJoeBlast;\nuniform float uJoeDewRim;\nuniform float uJoeFloodLevel;\nvarying vec3 vBotWorldPos;\nvarying vec3 vBotWorldNormal;\n`+shader.fragmentShader
     .replace('#include <opaque_fragment>',`{
      vec3 bN = normalize( vBotWorldNormal ) * ( gl_FrontFacing ? 1.0 : -1.0 );
      vec3 bV = normalize( cameraPosition - vBotWorldPos );
-     float bFres = pow( 1.0 - abs( dot( bN, bV ) ), 2.25 );
+     float bFres = pow( clamp( 1.0 - abs( dot( bN, bV ) ), 0.0, 1.0 ), 2.25 );
      vec3 toCore = vBotWorldPos - uJoeBlast.xyz;
      float coreDist2 = dot( toCore, toCore );
      vec3 coreDir = toCore * inversesqrt( max( coreDist2, 0.001 ) );
@@ -462,7 +486,7 @@ export function createJoeExplosionDebris(scene){
      vec3 halfV = normalize( floodDir + bV );
      float dewSpec = pow( max( abs( dot( bN, halfV ) ), 0.0 ), 20.0 ) * ${(0.32*rimBoost).toFixed(3)};
      vec3 dewRim = ( diffuseColor.rgb * ( 0.18 + 0.48 * bFres ) + vec3( 0.09, 0.15, 0.08 ) * bFres ) * ( uJoeDewRim * ${(0.44*rimBoost).toFixed(3)} );
-     outgoingLight += dewRim + diffuseColor.rgb * coreTint * ( atten * sss * 1.55 ) + vec3( 0.96, 1.0, 0.88 ) * ( dewSpec * ( 0.38 + 0.62 * min( uJoeBlast.w, 1.0 ) ) * uJoeDewRim );
+     outgoingLight += ( dewRim + vec3( 0.96, 1.0, 0.88 ) * ( dewSpec * ( 0.38 + 0.62 * min( uJoeBlast.w, 1.0 ) ) * uJoeDewRim ) ) * uJoeFloodLevel + diffuseColor.rgb * coreTint * ( atten * sss * 1.55 );
     }
     #include <opaque_fragment>`);
   };
@@ -716,7 +740,8 @@ export function createJoeExplosionDebris(scene){
  if(shredMesh.instanceColor)shredMesh.instanceColor.needsUpdate=true;
 
  // 10. NEW: 3 Ground-Skimming 3D Botanical Wind-Shear Vortex Rings (1 tiny 3-instance draw, active 0..0.92s!)
- const vortexRingGeo=new THREE.CylinderGeometry(1.0,.76,.16,24,1,true);
+ // 8 height segments so the band has inner vertices: the bright centre and streaks exist, not only the 0.08 edge floor.
+ const vortexRingGeo=new THREE.CylinderGeometry(1.0,.76,.16,24,8,true);
  {const p=vortexRingGeo.attributes.position,cols=new Float32Array(p.count*3);
   const cHi=new THREE.Color('#ecffd4'),cLo=new THREE.Color('#8be354'),tmp=new THREE.Color();
   for(let i=0;i<p.count;i++){
@@ -766,8 +791,13 @@ export function createJoeExplosionDebris(scene){
   merged.computeVertexNormals();
   const m=new THREE.Mesh(merged,mats.gear);
   m.castShadow=true;m.frustumCulled=false;
+  // Same YXZ order as the instanced debris so the rest pitch/roll lie flat whatever the final yaw.
+  m.rotation.order='YXZ';
   group.add(m);
   const spec=bakeBallistic({vx,vy,vz,y0:.52,drag:.42,bounce:.34,restH,grav:9.8,vortex:0,delay:0,breezeX:0,breezeZ:0});
+  // Visual-only lift on landing so the prop's lowest point clears the turf (ballistics, and so the
+  // radio's landing spot, are unchanged).
+  spec.restLift=DEBRIS_CLEARANCE-restMinY(merged,restPitch,restRoll)-restH;
   const entry={mesh:m,vx,vy,vz,spinX,spinY,spinZ,restH,restPitch,restRoll,spec};
   heroProps.push(entry);
   return entry;
@@ -789,7 +819,8 @@ export function createJoeExplosionDebris(scene){
   [new THREE.CylinderGeometry(.007,.007,.016,8),HEX.brass,-.014,.064,0],
  ],-2.65,4.15,-1.75,12.2,-9.4,14.1,.022,Math.PI/2,.3);
  const radioLedMesh=new THREE.Mesh(new THREE.SphereGeometry(.012,6,5),mats.radioLed);
- radioLedMesh.position.set(.002,.056,.022);
+ // Local -Z face: the radio's +pi/2 rest pitch turns it skyward, so the LED shows on top of the landed radio.
+ radioLedMesh.position.set(.002,.056,-.022);
  radioLedMesh.visible=false;
  radioHero.mesh.add(radioLedMesh);
  // Laminated Corporate ID Badge
@@ -859,7 +890,8 @@ export function createJoeExplosionDebris(scene){
   const species=i%4;
   const widthMul=species===0?.74:species===1?1.34:species===2?1.06:.88;
   const lenMul=species===0?.95:species===1?.88:species===2?1.28:1.10;
-  const helixSign=doubleHelix&&fountain&&(i%2===1)?-1:1;
+  // Canopy mode picks fountains by i%2===0, so the counter-spin needs a different index bit there.
+  const helixSign=doubleHelix&&fountain&&((waveMode==='canopy'?(i>>1):i)%2===1)?-1:1;
   const gravVar=grav*(.92+((i*13)%5)*.045);
   return bakeBallistic({
    vx:Math.cos(ang)*spd,vy,vz:Math.sin(ang)*spd,
@@ -875,7 +907,7 @@ export function createJoeExplosionDebris(scene){
    rx:((i%2)?1:-1)*(9+(i%5)*2.6),ry:(7+(i%7)*2.2),rz:((i%3)?-1:1)*(8+(i%4)*2.8),
   });
  });
- // 600 swirling multi-species dew-tipped grass blades (restH = .005m, flatPitch = +0.40*pi lays base & curved tip flush!)
+ // 600 swirling multi-species dew-tipped grass blades (per-blade rest pitch from its length/depth scale lays base & tip level on the turf)
  const bladeSpecs=makeBallistic(BLADE_COUNT,1.1,7.4,2.1,5.7,1.42,.06,.005,5.3,.054,.86,{breeze:.22});
  // 64 medium-weight 3D clover & root-crown sod tufts
  const tuftSpecs=makeBallistic(TUFT_COUNT,1.2,5.0,2.7,5.8,.58,.26,.003,9.6,.024,.24,{breeze:.06});
@@ -891,6 +923,36 @@ export function createJoeExplosionDebris(scene){
  const granuleSpecs=makeBallistic(GRANULE_COUNT,1.6,6.0,2.5,5.9,.70,.30,.008,10.4,.012,0);
  // 24 torn cable-knit sweater, shirt & canvas grass-catcher scraps
  const shredSpecs=makeBallistic(SHRED_COUNT,1.1,4.2,2.6,5.2,1.28,.07,.008,7.4,.055,.45,{breeze:.16});
+
+ // Settled rest poses (pitch, roll, scale) per family, shared by the update loops and the grounding pass.
+ // Each blade's pitch lays its tip at base height for its own length/depth scale (tip at local (0,.262,.085)).
+ bladeSpecs.forEach(sp=>{sp.restPitch=Math.atan2(.262*sp.sy,.085*sp.sz);});
+ const tuftRestTilt=i=>(i%3-1)*.16;
+ const flowerRestPitch=i=>((i%2)?1:-1)*(1.22+(i%3)*.06);
+ const flowerScale=i=>.88+(i%4)*.14;
+ const petalRestPitch=i=>-Math.PI*.47+((i%5)-2)*.05;
+ const petalScale=i=>.86+(i%5)*.14;
+ const fluffRestPitch=i=>((i%2)?1:-1)*1.34;
+ const fluffScale=i=>.84+(i%5)*.13;
+ const granuleScale=(i,sp)=>i%7===4?[.72,.26,.72]:[sp.sx*.78,sp.sy*.65,sp.sz*.78];
+ // Visual-only landing lift (scaled by settle) so every settled piece's lowest point clears the turf overlay.
+ // Ballistics are untouched; restH only shapes the flight.
+ const ground=(specs,geo,pose)=>specs.forEach((sp,i)=>{
+  const [pitch,roll,sx,sy,sz]=pose(sp,i);
+  sp.restLift=DEBRIS_CLEARANCE-restMinY(geo,pitch,roll,sx,sy,sz)-sp.restH;
+ });
+ ground(bladeSpecs,bladeGeo,sp=>[sp.restPitch,0,sp.sx,sp.sy,sp.sz]);
+ ground(tuftSpecs,tuftGeo,(sp,i)=>[tuftRestTilt(i),0,sp.sx*.84,sp.sy*.46,sp.sz*.84]);
+ // Flowers nod +-.035 rad once settled: ground the lowest of both extremes.
+ flowerSpecs.forEach((sp,i)=>{const s=flowerScale(i),p=flowerRestPitch(i);
+  sp.restLift=DEBRIS_CLEARANCE-sp.restH-Math.min(...[p-.035,p,p+.035].map(q=>restMinY(flowerGeo,q,0,s,s,s)));});
+ ground(petalSpecs,petalGeo,(sp,i)=>{const s=petalScale(i);return [petalRestPitch(i),0,s,s,s*.55];});
+ ground(fluffSpecs,fluffGeo,(sp,i)=>{const s=fluffScale(i);return [fluffRestPitch(i),0,s,s,s];});
+ ground(ribbonSpecs,ribbonGeo,sp=>[-Math.PI*.5,0,1,sp.sy,.22]);
+ ground(granuleSpecs,granuleGeo,(sp,i)=>[0,0,...granuleScale(i,sp)]);
+ ground(shredSpecs,shredGeo,sp=>[-Math.PI/2,0,sp.sx,sp.sy,sp.sz]);
+ // Hides a piece that is still waiting for its wave delay (it would otherwise sit full size at the blast centre).
+ const hideWaiting=(mesh,i,st)=>{_dummy.position.set(st.wx,st.h,st.wz);_dummy.rotation.set(0,0,0);_dummy.scale.setScalar(.0001);_dummy.updateMatrix();mesh.setMatrixAt(i,_dummy.matrix);};
 
  // Dynamic upper bound across EVERY single particle & prop so matrix updates NEVER freeze while any particle is still airborne!
  const maxTotalEnd=Math.max(
@@ -918,17 +980,21 @@ export function createJoeExplosionDebris(scene){
   const tMove=Math.min(t,tStop);
   const hd=(1-Math.exp(-drag*tMove))/drag;
   const settle=t>=t1?clamp((t-t1)/Math.max(.14,t2+t3+.08),0,1):0;
-  const air=(1-settle)*(spec.flutterAmp||0);
+  // Flutter fades out over the last .3s of flight and is zero from touchdown on, so landed pieces never skid.
+  const air=(spec.flutterAmp||0)*clamp((t1-t)/.3,0,1);
   const flX=air?Math.sin(tMove*spec.flutterFreq+spec.flutterPhase)*air:0;
   const flZ=air?Math.cos(tMove*(spec.flutterFreq*.81)+spec.flutterPhase)*air:0;
-  let dx=spec.vx*hd+flX+(spec.breezeX||0)*tMove;
-  let dz=spec.vz*hd+flZ+(spec.breezeZ||0)*tMove;
+  let dx=spec.vx*hd+flX;
+  let dz=spec.vz*hd+flZ;
   if(spec.vortex){
    const theta=spec.vortex*Math.log(1+tMove*2.8);
    const cs=Math.cos(theta),sn=Math.sin(theta);
    const rx=dx*cs-dz*sn,rz=dx*sn+dz*cs;
    dx=rx;dz=rz;
   }
+  // Breeze is added after the swirl so every family drifts the same configured way.
+  dx+=(spec.breezeX||0)*tMove;
+  dz+=(spec.breezeZ||0)*tMove;
   const wx=ox+dx,wy=oy-dz;
   const gh=groundHeight({x:wx,y:wy})+spec.restH;
   let h;
@@ -936,7 +1002,7 @@ export function createJoeExplosionDebris(scene){
   else if(t<t1+t2){const u=t-t1;h=gh+vy2*u-.5*g*u*u;}
   else if(t<tStop){const u=t-t1-t2;h=gh+vy3*u-.5*g*u*u;}
   else h=gh;
-  _bState.wx=wx;_bState.wz=-wy;_bState.h=Math.max(gh,h);_bState.spinT=tMove;_bState.settle=settle;_bState.waiting=false;
+  _bState.wx=wx;_bState.wz=-wy;_bState.h=Math.max(gh,h)+(spec.restLift||0)*settle;_bState.spinT=tMove;_bState.settle=settle;_bState.waiting=false;
   return _bState;
  }
 
@@ -973,9 +1039,13 @@ export function createJoeExplosionDebris(scene){
       const ease=1-Math.pow(1-u,2.4);
       const rad=.36+ease*(6.8-i*1.15);
       const fade=(1-u)*(1-u);
-      _dummy.position.set(ox,baseGh+.07+i*.08+u*.14,-oy);
-      _dummy.rotation.set((i===1?.07:-.06)*(1-u),(i%2?-1:1)*blastAge*(6.8-i*1.2)+i*2.1,(i===2?.06:0)*(1-u));
-      _dummy.scale.set(rad,Math.max(.001,(.45+1.1*u)*fade),rad);
+      const lift=.07+i*.08+u*.14,sy=Math.max(.001,(.45+1.1*u)*fade);
+      // Cap the tilt so the low edge (rad*tilt plus the band's half-height and wave) never dips below the turf.
+      const tiltRoom=Math.max(0,(lift-(.08+.028)*sy-.01)/rad);
+      const tiltX=(i===1?1:-1)*Math.min(i===1?.07:.06,tiltRoom)*(1-u),tiltZ=i===2?Math.min(.06,tiltRoom)*(1-u):0;
+      _dummy.position.set(ox,baseGh+lift,-oy);
+      _dummy.rotation.set(tiltX,(i%2?-1:1)*blastAge*(6.8-i*1.2)+i*2.1,tiltZ);
+      _dummy.scale.set(rad,sy,rad);
      }
      _dummy.updateMatrix();
      vortexRingMesh.setMatrixAt(i,_dummy.matrix);
@@ -1005,13 +1075,14 @@ export function createJoeExplosionDebris(scene){
    }
    moundMesh.instanceMatrix.needsUpdate=true;
 
-   // 2. 600 multi-species 3D curved grass blades (`+0.40*pi` lays both base & curved tip flush on the green!)
+   // 2. 600 multi-species 3D curved grass blades (per-blade rest pitch lays base & tip level on the green)
    for(let i=0;i<BLADE_COUNT;i++){
     const sp=bladeSpecs[i],st=evalBallistic(ox,oy,sp,blastAge,reduced);
-    if(st.waiting){_dummy.position.set(st.wx,st.h,st.wz);_dummy.scale.setScalar(.0001);_dummy.updateMatrix();bladeMesh.setMatrixAt(i,_dummy.matrix);continue;}
-    const quiver=breezeEnv>0&&st.settle>.85&&(i%3===0)?Math.sin(blastAge*5.4+i*1.3)*.045*breezeEnv:0;
+    if(st.waiting){hideWaiting(bladeMesh,i,st);continue;}
+    // Quiver only lifts the tip (negative pitch) so it never digs into the turf.
+    const quiver=breezeEnv>0&&st.settle>.85&&(i%3===0)?-Math.abs(Math.sin(blastAge*5.4+i*1.3))*.045*breezeEnv:0;
     _dummy.position.set(st.wx,st.h,st.wz);
-    const flatPitch=(Math.PI*.40)*st.settle+quiver;
+    const flatPitch=sp.restPitch*st.settle+quiver;
     _dummy.rotation.set(sp.rx*st.spinT*(1-st.settle)+flatPitch,sp.ry*st.spinT+quiver*.5,sp.rz*st.spinT*(1-st.settle));
     _dummy.scale.set(sp.sx,sp.sy,sp.sz);
     _dummy.updateMatrix();
@@ -1022,8 +1093,9 @@ export function createJoeExplosionDebris(scene){
    // 3. 64 multi-blade 3D clover & root-crown sod tufts (upright on their soil plug, compact <= 17cm turf crown!)
    for(let i=0;i<TUFT_COUNT;i++){
     const sp=tuftSpecs[i],st=evalBallistic(ox,oy,sp,blastAge,reduced);
+    if(st.waiting){hideWaiting(tuftMesh,i,st);continue;}
     _dummy.position.set(st.wx,st.h,st.wz);
-    const restTilt=(i%3-1)*.16;
+    const restTilt=tuftRestTilt(i);
     _dummy.rotation.set(sp.rx*st.spinT*(1-st.settle)+restTilt*st.settle,sp.ry*st.spinT,sp.rz*st.spinT*(1-st.settle));
     _dummy.scale.set(sp.sx*.84,sp.sy*.46,sp.sz*.84);
     _dummy.updateMatrix();
@@ -1034,12 +1106,12 @@ export function createJoeExplosionDebris(scene){
    // 4. 112 spinning cupped 3D meadow wildflower, daisy & buttercup blooms (tilt onto their sides flush on the turf!)
    for(let i=0;i<FLOWER_COUNT;i++){
     const sp=flowerSpecs[i],st=evalBallistic(ox,oy,sp,blastAge,reduced);
-    if(st.waiting){_dummy.position.set(st.wx,st.h,st.wz);_dummy.scale.setScalar(.0001);_dummy.updateMatrix();flowerMesh.setMatrixAt(i,_dummy.matrix);continue;}
+    if(st.waiting){hideWaiting(flowerMesh,i,st);continue;}
     const nod=breezeEnv>0&&st.settle>.85?Math.sin(blastAge*4.1+i)*.035*breezeEnv:0;
     _dummy.position.set(st.wx,st.h,st.wz);
-    const restPitch=((i%2)?1:-1)*(1.22+(i%3)*.06);
+    const restPitch=flowerRestPitch(i);
     _dummy.rotation.set(sp.rx*st.spinT*(1-st.settle)+restPitch*st.settle+nod,sp.ry*st.spinT,sp.rz*st.spinT*(1-st.settle));
-    const fs=.88+(i%4)*.14;
+    const fs=flowerScale(i);
     _dummy.scale.set(fs,fs,fs);
     _dummy.updateMatrix();
     flowerMesh.setMatrixAt(i,_dummy.matrix);
@@ -1049,12 +1121,12 @@ export function createJoeExplosionDebris(scene){
    // 5. 180 cupped 3D fluttering meadow petals & clover leaflets (aerodynamic banking in flight, carpet the green on landing!)
    for(let i=0;i<PETAL_COUNT;i++){
     const sp=petalSpecs[i],st=evalBallistic(ox,oy,sp,blastAge,reduced);
-    if(st.waiting){_dummy.position.set(st.wx,st.h,st.wz);_dummy.scale.setScalar(.0001);_dummy.updateMatrix();petalMesh.setMatrixAt(i,_dummy.matrix);continue;}
+    if(st.waiting){hideWaiting(petalMesh,i,st);continue;}
     _dummy.position.set(st.wx,st.h,st.wz);
     const airBank=(1-st.settle)*Math.sin(st.spinT*sp.flutterFreq+sp.flutterPhase)*.75;
-    const flatPitch=(-Math.PI*.47+((i%5)-2)*.05)*st.settle;
+    const flatPitch=petalRestPitch(i)*st.settle;
     _dummy.rotation.set(sp.rx*.55*st.spinT*(1-st.settle)+flatPitch,sp.ry*st.spinT,airBank+sp.rz*.35*st.spinT*(1-st.settle));
-    const ps=.86+(i%5)*.14;
+    const ps=petalScale(i);
     _dummy.scale.set(ps,ps,ps*(1-.45*st.settle));
     _dummy.updateMatrix();
     petalMesh.setMatrixAt(i,_dummy.matrix);
@@ -1064,13 +1136,13 @@ export function createJoeExplosionDebris(scene){
    // 6. 160 breezy 4-vaned dandelion seed-fluff parachutes (diagonal night-breeze glide -> tilt flush onto turf & lock spin on landing!)
    for(let i=0;i<FLUFF_COUNT;i++){
     const sp=fluffSpecs[i],st=evalBallistic(ox,oy,sp,blastAge,reduced);
-    if(st.waiting){_dummy.position.set(st.wx,st.h,st.wz);_dummy.scale.setScalar(.0001);_dummy.updateMatrix();fluffMesh.setMatrixAt(i,_dummy.matrix);continue;}
+    if(st.waiting){hideWaiting(fluffMesh,i,st);continue;}
     const airFrac=1-st.settle;
     const sway=airFrac>0?Math.sin(st.spinT*3.8+sp.flutterPhase)*.28*airFrac:0;
-    const restPitch=((i%2)?1:-1)*1.34;
+    const restPitch=fluffRestPitch(i);
     _dummy.position.set(st.wx,st.h,st.wz);
     _dummy.rotation.set(sway+restPitch*st.settle,st.spinT*2.6+sp.flutterPhase,Math.cos(st.spinT*3.1+sp.flutterPhase)*.24*airFrac);
-    const fs=.84+(i%5)*.13;
+    const fs=fluffScale(i);
     _dummy.scale.set(fs,fs,fs);
     _dummy.updateMatrix();
     fluffMesh.setMatrixAt(i,_dummy.matrix);
@@ -1080,7 +1152,7 @@ export function createJoeExplosionDebris(scene){
    // 7. 56 unfurling 3D helical ribbon-grass & yarn streamers (Z-curl flattens onto the turf as st.settle -> 1!)
    for(let i=0;i<RIBBON_COUNT;i++){
     const sp=ribbonSpecs[i],st=evalBallistic(ox,oy,sp,blastAge,reduced);
-    if(st.waiting){_dummy.position.set(st.wx,st.h,st.wz);_dummy.scale.setScalar(.0001);_dummy.updateMatrix();ribbonMesh.setMatrixAt(i,_dummy.matrix);continue;}
+    if(st.waiting){hideWaiting(ribbonMesh,i,st);continue;}
     _dummy.position.set(st.wx,st.h,st.wz);
     const flatPitch=(-Math.PI*.5)*st.settle;
     _dummy.rotation.set(sp.rx*st.spinT*(1-st.settle)+flatPitch,sp.ry*st.spinT*1.3,sp.rz*st.spinT*(1-st.settle));
@@ -1093,10 +1165,10 @@ export function createJoeExplosionDebris(scene){
    // 8. 64 sandy-loam divot granules, seed panicles & popped brass buttons
    for(let i=0;i<GRANULE_COUNT;i++){
     const sp=granuleSpecs[i],st=evalBallistic(ox,oy,sp,blastAge,reduced);
+    if(st.waiting){hideWaiting(granuleMesh,i,st);continue;}
     _dummy.position.set(st.wx,st.h,st.wz);
     _dummy.rotation.set(sp.rx*st.spinT*(1-st.settle),sp.ry*st.spinT,sp.rz*st.spinT*(1-st.settle));
-    const isButton=i%7===4;
-    _dummy.scale.set(isButton?.72:sp.sx*.78,isButton?.26:sp.sy*.65,isButton?.72:sp.sz*.78);
+    _dummy.scale.set(...granuleScale(i,sp));
     _dummy.updateMatrix();
     granuleMesh.setMatrixAt(i,_dummy.matrix);
    }
@@ -1105,6 +1177,7 @@ export function createJoeExplosionDebris(scene){
    // 9. 24 tattered sweater, shirt & canvas scraps
    for(let i=0;i<SHRED_COUNT;i++){
     const sp=shredSpecs[i],st=evalBallistic(ox,oy,sp,blastAge,reduced);
+    if(st.waiting){hideWaiting(shredMesh,i,st);continue;}
     _dummy.position.set(st.wx,st.h,st.wz);
     const pitch=(sp.rx*st.spinT)*(1-st.settle)+(-Math.PI/2)*st.settle;
     const roll=(sp.rz*st.spinT)*(1-st.settle);
