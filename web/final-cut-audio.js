@@ -1,12 +1,12 @@
 import {lineClear} from './final-cut-course.js';
-import {scoreFrame} from './final-cut-drama.js';
+import {scoreFrame,joeSpeaker} from './final-cut-drama.js';
 import {uneaseFrame} from './final-cut-unease.js';
 import {approachingCut} from './final-cut-messages.js';
-import {createFinalCutVoice,loadJoeAssets} from './final-cut-voice.js?v=20261209-explosion-review';
-import {joeVoiceMix} from './joe-voice.js?v=20261209-explosion-review';
+import {createFinalCutVoice,loadJoeAssets} from './final-cut-voice.js?v=20261210-experience-gaps';
+import {joeVoiceMix,joeMasterScale} from './joe-voice.js?v=20261210-experience-gaps';
 import {announcementClip,PA_POSITION} from './final-cut-announcement.js';
 import {createFinalCutFootsteps} from './final-cut-footsteps.js';
-import {ambushTell,reedsOcclude} from './final-cut-ambush.js?v=20261209-explosion-review';
+import {ambushTell,reedsOcclude} from './final-cut-ambush.js?v=20261210-experience-gaps';
 import {lightsDown} from './final-cut-basins.js';
 import {radioPosition} from './final-cut-ending.js';
 // Nineteen continuous voices plus at most one decoded cab-speaker line.
@@ -32,7 +32,8 @@ export function createFinalCutAudio(preferences,initialRun){
    dly.delayTime.value=.41;fb.gain.value=.32;ef.type='lowpass';ef.frequency.value=1400;wet.gain.value=.38;
    voices.musicMotif.pan.connect(ef);ef.connect(dly);dly.connect(fb);fb.connect(ef);dly.connect(wet);wet.connect(buses.music);}
   // Joe speaks straight to the output at the campaign's one voice level, as
-  // in every other chapter, not under the effects and master sliders.
+  // in every other chapter, not under the effects bus; Master volume scales
+  // him in update() through joeMasterScale.
   speech=createFinalCutVoice(ctx,ctx.destination,speechAssets);footsteps=createFinalCutFootsteps(ctx,voices.step);ctx.resume();
  }
  // A repeated target with the same time constant continues the same curve,
@@ -69,12 +70,15 @@ export function createFinalCutAudio(preferences,initialRun){
   if(storyScene&&!live&&r.mode!=='caught'){applyStory();running=false;return;}
   const score=scoreFrame(r);stats.score=score;
   const isRadio=!!r.drama.active?.radio;
-  const pa=r.announcement.active&&!r.drama.active,emitter=isRadio?radioPosition(r.ending):pa?PA_POSITION:r.rig;
-  const vx=emitter.x-r.player.x,vy=emitter.y-r.player.y,vd=Math.hypot(vx,vy),view=r.player.yaw+r.player.rearAngle,voiceClear=isRadio||pa?true:lineClear(r.player,r.rig);
+  // Once Joe climbs out of the cab his voice comes from him, not the sunk tractor.
+  const joe=joeSpeaker(r);
+  const pa=r.announcement.active&&!r.drama.active,emitter=isRadio?radioPosition(r.ending):pa?PA_POSITION:joe;
+  const vx=emitter.x-r.player.x,vy=emitter.y-r.player.y,vd=Math.hypot(vx,vy),view=r.player.yaw+r.player.rearAngle,voiceClear=isRadio||pa?true:lineClear(r.player,joe);
   // Shared campaign voice level: direction and the occlusion filter place
-  // him; range and cover no longer bury the line. The PA sits a step under.
+  // him; range and cover no longer bury the line. The PA sits a step under,
+  // and Master volume quietens both (joeMasterScale).
   const voiceMix=joeVoiceMix({pan:(vx*Math.cos(view)-vy*Math.sin(view))/Math.max(1,vd),distance:vd});
-  speech.update({owner:r,line:r.drama.active||r.announcement.active,time:r.time,active:live&&!document.hidden&&!prefs.muted,danger:approachingCut(r),pan:voiceMix.pan,level:voiceMix.gain*(pa?.76:1),clear:voiceClear,radio:isRadio});
+  speech.update({owner:r,line:r.drama.active||r.announcement.active,time:r.time,active:live&&!document.hidden&&!prefs.muted,danger:approachingCut(r),pan:voiceMix.pan,level:voiceMix.gain*(pa?.76:1)*joeMasterScale(prefs.volume),clear:voiceClear,radio:isRadio});
   value(master.gain,(live||r.mode==='caught')&&!document.hidden&&!prefs.muted?prefs.volume:0,.035);
   for(const name in buses)value(buses[name].gain,prefs[name==='mower'?'mowerVolume':name+'Volume']??1);
   if(lastRun!==r){lastRun=r;heard.clear();for(const name of ['bell','crack','scrape']){voices[name].gain.gain.cancelScheduledValues(ctx.currentTime);voices[name].gain.gain.setValueAtTime(0,ctx.currentTime);}voices.crack.filter.frequency.setValueAtTime(2100,ctx.currentTime);voices.scrape.filter.frequency.setValueAtTime(900,ctx.currentTime);}
@@ -171,8 +175,8 @@ export function createFinalCutAudio(preferences,initialRun){
    heard.add(id);if(heard.size>128)heard.delete(heard.values().next().value);stats.events++;const v=voices[['break-prop','ball-ricochet','cab-rattled','hydrant-burst','rig-headlamps','floodlight-bank','course-access-request'].includes(e.type)?'crack':'scrape'],ex=(e.x??j.x)-r.player.x,ey=(e.y??j.y)-r.player.y,dist=Math.hypot(ex,ey);
    const cinBoost=['rig-ignition','rig-headlamps','floodlight-bank','course-access-open'].includes(e.type);
    v.pan.pan.setValueAtTime(e.type==='floodlight-bank'?((e.bank%2?1:-1)*.45):Math.max(-1,Math.min(1,(ex*Math.cos(yaw)-ey*Math.sin(yaw))/Math.max(1,dist))),ctx.currentTime);v.gain.gain.cancelScheduledValues(ctx.currentTime);v.gain.gain.setValueAtTime(cinBoost?(e.type==='floodlight-bank'?.24:.26):(e.type==='hydrant-burst'?.32:.22)/(1+dist*.06),ctx.currentTime);v.gain.gain.exponentialRampToValueAtTime(.0001,ctx.currentTime+(e.type==='hydrant-burst'?1.45:e.type==='rig-ignition'?.95:e.type==='course-access-open'?.65:e.type==='floodlight-bank'?.48:e.type==='bunker-overpass'?.75:['break-prop','gate-latched','ball-ricochet','cab-rattled','turf-slide','dispatch-file','dispatch-keep','rig-headlamps','course-access-request'].includes(e.type)?.35:1.3));
-  }else if(['bell','ball-land','pump','victory','telemetry-ping','scoreboard-override','valve-notch','valve','hydrant-clang','reverse-alarm'].includes(e.type)){
-   heard.add(id);if(heard.size>128)heard.delete(heard.values().next().value);stats.events++;const v=voices.bell,ex=(e.x??r.player.x)-r.player.x,ey=(e.y??r.player.y)-r.player.y,dist=Math.hypot(ex,ey);v.pan.pan.setValueAtTime((ex*Math.cos(yaw)-ey*Math.sin(yaw))/Math.max(1,dist),ctx.currentTime);v.source.frequency.setValueAtTime(e.type==='bell'?890:e.type==='hydrant-clang'?720:e.type==='reverse-alarm'?980:e.type==='valve'?580:e.type==='scoreboard-override'?740:e.type==='ball-land'?1250:e.type==='pump'?280:105,ctx.currentTime);v.gain.gain.cancelScheduledValues(ctx.currentTime);v.gain.gain.setValueAtTime((e.type==='ball-land'?.09:e.type==='hydrant-clang'?.20:.16)/(1+dist*.06),ctx.currentTime);v.gain.gain.exponentialRampToValueAtTime(.0001,ctx.currentTime+(e.type==='bell'?2.4:e.type==='hydrant-clang'?1.6:e.type==='scoreboard-override'?1.4:.5));
+  }else if(['bell','ball-land','pump','victory','telemetry-ping','scoreboard-override','hydrant-clang','reverse-alarm'].includes(e.type)){
+   heard.add(id);if(heard.size>128)heard.delete(heard.values().next().value);stats.events++;const v=voices.bell,ex=(e.x??r.player.x)-r.player.x,ey=(e.y??r.player.y)-r.player.y,dist=Math.hypot(ex,ey);v.pan.pan.setValueAtTime((ex*Math.cos(yaw)-ey*Math.sin(yaw))/Math.max(1,dist),ctx.currentTime);v.source.frequency.setValueAtTime(e.type==='bell'?890:e.type==='hydrant-clang'?720:e.type==='reverse-alarm'?980:e.type==='scoreboard-override'?740:e.type==='ball-land'?1250:e.type==='pump'?280:105,ctx.currentTime);v.gain.gain.cancelScheduledValues(ctx.currentTime);v.gain.gain.setValueAtTime((e.type==='ball-land'?.09:e.type==='hydrant-clang'?.20:.16)/(1+dist*.06),ctx.currentTime);v.gain.gain.exponentialRampToValueAtTime(.0001,ctx.currentTime+(e.type==='bell'?2.4:e.type==='hydrant-clang'?1.6:e.type==='scoreboard-override'?1.4:.5));
   }}running=live;
  }
  // The live context and category buses, for the chapter's extra sound layers.

@@ -1,8 +1,8 @@
 import * as THREE from './vendor/three/three.module.js';
-import {solveTwoBoneGrip} from './two-bone-ik.js?v=20261209-explosion-review';
+import {solveTwoBoneGrip} from './two-bone-ik.js?v=20261210-experience-gaps';
 import {clamp} from './final-cut-course.js';
 import {CAB,cabPerformance} from './final-cut-cab.js';
-import {transferPose} from './final-cut-transfer.js?v=20261209-explosion-review';
+import {transferPose} from './final-cut-transfer.js?v=20261210-experience-gaps';
 import {EXIT_START,EXIT_DURATION,EXIT_END} from './final-cut-ending.js';
 import {clampTwoBoneTarget,computeTauntPerformance,computeHitReaction,computePostWreckWalkAddons,createJoeExplosionDebris,applyDramaticDefeatAndBloat} from './final-cut-joe-climax.js';
 
@@ -327,6 +327,5 @@ export function createFinalCutJoe(actor,clips,scene,body,steering,cutControl){
    handError=Math.max(handError,solveNaturalArm(a,_v0,_v1,walkWrist));
    recordHand(a.side,_v0,a.hand);
   }
-  if(head&&j.phase==='fence')head.rotateX(.07);
  },stats:()=>({phase:visiblePhase,action,performance:performancePose,actors:1,parent:actor.parent===body?'rig':'world',position:actor.getWorldPosition(new THREE.Vector3()).toArray(),head:head?.getWorldPosition(new THREE.Vector3()).toArray(),handError,footError,targets:{hands:handSlots.slice(0,handCount).map(h=>({side:h.side,target:[h.tx,h.ty,h.tz],actual:[h.ax,h.ay,h.az]})),feet:footSlots.slice(0,footCount).map(f=>f.meta?{side:f.side,target:[f.tx,f.ty,f.tz],actual:[f.ax,f.ay,f.az],planted:f.planted,surface:f.surface}:{side:f.side,target:[f.tx,f.ty,f.tz],actual:[f.ax,f.ay,f.az]})},transfer:transfer?{kind:transfer.kind,progress:transfer.progress,seat:transfer.seat}:null}),dispose(){mixer.stopAllAction();explosion.dispose();}};
 }

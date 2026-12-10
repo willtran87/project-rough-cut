@@ -39,7 +39,7 @@ const elements=new Map(),$=id=>elements.get(id)||(elements.set(id,document.getEl
 const finalCutLink=mountFinalCutLink(document.querySelector('#panel-footer .actions'),'garage');
 // Joe's recorded voice follows his captions; it is spoken even when subtitles
 // are off, and never while muted or while the tab is hidden.
-const joeVoice=createJoeVoice({muted:()=>settings.muted||document.hidden});let voicedCaption='';const voicePlacement={};
+const joeVoice=createJoeVoice({muted:()=>settings.muted||document.hidden,level:()=>joeMasterScale(settings.volume)});let voicedCaption='';const voicePlacement={};
 const joeReactions=createJoeReactions(),chatter=createChatterGate({duration:text=>Math.max(3.5,Math.min(6,text.length/24))}),pickDefeat=createDefeatPicker();
 // Avoid replacing unchanged text nodes (and invalidating layout) every RAF.
 function setText(id,value){const element=$(id);if(element.textContent!==value)element.textContent=value;}
@@ -295,7 +295,7 @@ if(new URLSearchParams(location.search).has('test'))window.__backNine={get world
 import {createMenuFrameGate} from './menu-frame-gate.js';
 import {prefetchBackNineCourse} from './back-nine-prefetch.js';
 import {keyLabel} from './control-profiles.js';
-import {createJoeVoice} from './joe-voice.js';
+import {createJoeVoice,joeMasterScale} from './joe-voice.js';
 import {mowerSoundPlacement} from './chase-machine-sound.js';
 const menuFrameDue=createMenuFrameGate();let idleUIKey='';
 function frame(now){

@@ -1,9 +1,10 @@
 import {clamp,distance,wrap,WALLS,FIXTURES,BREAKABLES,REFUGES,ROAD_FENCE,BOUNDS,inPlayableBounds,BELL,TELEMETRY_STAKES,BREAKERS,LANES,isCut,solid,lineClear} from './final-cut-course.js';
 import {groundHeight,ACCESS_FENCE,ACCESS_GATE} from './final-cut-arrival-layout.js';
 import {refugeRoofEnvelopes} from './final-cut-architecture-layout.js';
-import {rigHit} from './final-cut-rig.js?v=20261209-explosion-review';
+import {rigHit} from './final-cut-rig.js?v=20261210-experience-gaps';
 import {ballsLive,finisherActive,strikeJoe} from './final-cut-ending.js';
 import {swaleArmed,FAIRWAY_HYDRANTS,ringHydrant,basinById,breakerReady,throwBreaker} from './final-cut-basins.js';
+import {queueJoeLine} from './final-cut-drama.js';
 
 export const BALL_CAPACITY=3,MAX_WORLD_BALLS=12,CHARGE_SECONDS=1.2;
 export const freshAim=()=>({active:false,held:0,power:0,plan:null});
@@ -212,7 +213,7 @@ export function advanceBalls(r,i,dt,event,say){
     const staggered=(r.rig.phase==='announce'||r.rig.phase==='align')&&!r.rig.trapApproach&&!r.rig.attack?.hydrant;
     if(staggered)r.rig.age=Math.max(0,r.rig.age-.85);
     event(r,'cab-rattled',{x:fp.x,y:fp.y,staggered});
-    r.dialogue='Joe: “That is leased telemetry equipment! Eyes on your own strip.”';r.dialogueTime=3.4;
+    queueJoeLine(r,'cab-hit');
     say(r,staggered?'Clang! Direct cab strike dazzles his spotlight and delays his charge!':'Clang! Direct hit on Joe’s cab — his spotlight dazzles and breaks lock!',4.2);
     continue;
    }
@@ -228,7 +229,8 @@ export function advanceBalls(r,i,dt,event,say){
    if(b.plan.hydrantHit&&!r.won){
     const hyd=basinById(b.plan.hydrantHit);
     if(ringHydrant(r,hyd,event,true)){
-     r.stats.bellShots=(r.stats.bellShots||0)+1;
+     // A hydrant strike sounds like the bell but is not a bell shot: only the
+     // Grounds Bell counts toward Pin high.
      event(r,'bell-shot',{x:hyd.x,y:hyd.y});
      say(r,`Clang! Clean strike on the ${hyd.shortName} bell — Joe’s next charge locks onto that riser!`,5);
      continue;

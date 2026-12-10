@@ -1,5 +1,5 @@
 import {WALLS,BELL,LANES,SECTORS,ROUGH_ISLANDS,clamp,wrap,refuge,inside,isCut,lineClear,breakableOccludes,wingWreckOccludes,concealed,segmentBox,inPotBunker} from './final-cut-course.js';
-import {rigWallHit} from './final-cut-rig.js?v=20261209-explosion-review';
+import {rigWallHit} from './final-cut-rig.js?v=20261210-experience-gaps';
 import {AMBUSH_CORRIDOR_X} from './final-cut-route-layout.js';
 import {advanceRollingTravel} from './final-cut-travel.js';
 import {BLACKOUT,VALVES,FAIRWAY_HYDRANTS} from './final-cut-basin-layout.js';
@@ -7,7 +7,7 @@ import {basinById} from './final-cut-basins.js';
 import {tuning} from './final-cut-difficulty.js';
 
 export const FIELD_EDGE_X=25.5;
-export const AMBUSH={travelSpeed:28,travelAcceleration:26,cutSpeed:13.6,cutAcceleration:11.5,warning:1.45,lateWarning:1.22,reedWarning:1.18,lift:.24};
+export const AMBUSH={travelSpeed:28,travelAcceleration:26,cutSpeed:13.6,cutAcceleration:11.5,warning:1.45,reedWarning:1.18,lift:.24};
 // Continuous reed screens flank the outer service roads beyond the stadium apron.
 export const AMBUSH_REEDS=[
  {id:'west',x:-29.8,y:58,w:3.2,d:76,h:5.5},

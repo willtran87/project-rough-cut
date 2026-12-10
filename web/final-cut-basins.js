@@ -64,7 +64,6 @@ export function ruptureHydrant(r,b,event){
 
 
 export function advanceValveCrank(r,basinId,holding,justPressed,dt,event){
- r.valveCranking=null;
  if(!justPressed||!basinId)return null;
  const b=basinById(basinId),v=b?valveState(r,b):null;
  if(!b||!v)return null;
