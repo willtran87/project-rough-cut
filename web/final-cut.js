@@ -3,37 +3,37 @@ const defeatQuote=createDefeatPicker({chapter:'final-cut'});
 import {createCampaignDread} from './campaign-dread.js';
 import {swaleArmed} from './final-cut-basins.js';
 const campaignDread=createCampaignDread({chapter:'final-cut'});
-import {createJoeVoice} from './joe-voice.js?v=20261209-explosion-review';
+import {createJoeVoice,joeMasterScale} from './joe-voice.js?v=20261210-experience-gaps';
 let lossVoice=null,voicedLoss='';
 import {createTouchJoystick} from './touch-joystick.js';
 import {VISUAL_KEY,visualTier} from './final-cut-visual-settings.js';
-import {createRun,readSave,snapshot,step,objective,threat,threatEssential,nearbyAction,diagnostics} from './final-cut-sim.js?v=20261209-explosion-review';
+import {createRun,readSave,snapshot,step,objective,threat,threatEssential,nearbyAction,diagnostics} from './final-cut-sim.js?v=20261210-experience-gaps';
 import {openingSequenceActive} from './final-cut-arrival.js';
 import {finaleEntry,recordFinaleCompletion,FINAL_CAREER_KEY} from './final-cut-campaign.js';
 import {finaleOutcome,evidenceFields,MASTERY,earnedMastery} from './final-cut-outcome.js';
 import {SAVE_KEY,clamp,distance,lineClear} from './final-cut-course.js';
-const {createFinalCutScene}=await import(new URLSearchParams(location.search).has('test')?'./final-cut-scene.js':'./final-cut-scene.js?v=20261209-explosion-review');
+const {createFinalCutScene}=await import(new URLSearchParams(location.search).has('test')?'./final-cut-scene.js':'./final-cut-scene.js?v=20261210-experience-gaps');
 import {CUE_MS} from './final-cut-camera-cues.js';
-import {createFinalCutAudio} from './final-cut-audio.js?v=20261209-explosion-review';
+import {createFinalCutAudio} from './final-cut-audio.js?v=20261210-experience-gaps';
 import {campaignPreferences,readRecord,writeRecord,preferenceWriter} from './preference-store.js';
 import {createFinalCutFeedback,feedbackPreferences,FEEDBACK_KEY} from './final-cut-feedback.js';
-import {bindCampaignSettings} from './campaign-settings-ui.js?v=20261209-explosion-review';
+import {bindCampaignSettings} from './campaign-settings-ui.js?v=20261210-experience-gaps';
 import {actionBindings,keyLabel,movementKeyLabel,onFootActionVerb} from './control-profiles.js';
 import {bindKeyboardSettings} from './keyboard-binding-settings.js';
 import {createDOMGamepadMenu} from './dom-gamepad-menu.js';
 import {createMouseLook} from './mouse-look.js';
 import {createTouchRunControl} from './touch-run-control.js';
 import {finalCutMessages} from './final-cut-messages.js';
-import {freshAim} from './final-cut-balls.js?v=20261209-explosion-review';
+import {freshAim} from './final-cut-balls.js?v=20261210-experience-gaps';
 import {cutPlan} from './final-cut-schedule.js';
-import {createFinalCutStory} from './final-cut-story.js?v=20261209-explosion-review';
-import {createGraphicsQuality} from './graphics-quality.js?v=20261209-explosion-review';
-import {createRumble} from './pad-rumble.js?v=20261209-explosion-review';
+import {createFinalCutStory} from './final-cut-story.js?v=20261210-experience-gaps';
+import {createGraphicsQuality} from './graphics-quality.js?v=20261210-experience-gaps';
+import {createRumble} from './pad-rumble.js?v=20261210-experience-gaps';
 import {recordRun,summaryRows,renderSummary,chapterRecord,formatSeconds} from './run-records.js';
-import {createPhotoMode} from './photo-mode.js?v=20261209-explosion-review';
-import {createFinalCutPolish,DISCOVERIES,CHAPTER} from './final-cut-polish.js?v=20261209-explosion-review';
-import {createFinalCutAmbience} from './final-cut-ambience.js?v=20261209-explosion-review';
-import {createFinalCutImpacts} from './final-cut-impacts.js?v=20261209-explosion-review';
+import {createPhotoMode} from './photo-mode.js?v=20261210-experience-gaps';
+import {createFinalCutPolish,DISCOVERIES,CHAPTER} from './final-cut-polish.js?v=20261210-experience-gaps';
+import {createFinalCutAmbience} from './final-cut-ambience.js?v=20261210-experience-gaps';
+import {createFinalCutImpacts} from './final-cut-impacts.js?v=20261210-experience-gaps';
 import {applyDifficulty,applyShiftMode,SHIFT_MODES,shiftModeOf} from './final-cut-difficulty.js';
 import {scoreFrame} from './final-cut-drama.js';
 // paint() touches about twenty elements every frame; look each up once.
@@ -55,7 +55,7 @@ let resultView='summary',story=null,winStoryRunId=null;
 // fresh key or click ends it, and reduced motion or the test clock skips it.
 let shot=null,edgeLevel=0;
 const emptyButtons=[];
-let run=createRun(initial,entry.route),world=null,ready=false,manual=false,last=performance.now(),savedSerial=-1,device=matchMedia('(pointer:coarse)').matches?'touch':'keyboard',usePressed=false,chipPressed=false,chipReleased=false,chipOwner=null,lookX=0,lookY=0,drag=null,padButtons=[],panelMode='';
+let run=createRun(initial,entry.route),world=null,ready=false,manual=false,last=performance.now(),savedSerial=-1,storageOk=true,device=matchMedia('(pointer:coarse)').matches?'touch':'keyboard',usePressed=false,chipPressed=false,chipReleased=false,chipOwner=null,lookX=0,lookY=0,drag=null,padButtons=[],panelMode='';
 const feedbackPrefs=feedbackPreferences(readRecord(FEEDBACK_KEY)),saveFeedback=preferenceWriter(FEEDBACK_KEY,feedbackPrefs),feedback=createFinalCutFeedback();let activePad=null;
 // Polish layer: screen tension, heartbeat, extra sound, quality, records, photo mode.
 // Under the deterministic test clock the motion additions stay off unless ?feel is given.
@@ -64,7 +64,9 @@ const quality=createGraphicsQuality({onChange:preset=>{world?.setQuality(preset)
 let runResult=null,photoView=null,photo=null,lastPresent=0;
 const ROUTE_NAMES={garage:'Service walk',drain:'Keeper’s sluice',direct:'Front approach'};
 function finishRun(){const stats={seconds:run.elapsed,closeCalls:polish.closeCalls(run),route:ROUTE_NAMES[run.route]||run.route,difficulty:run.difficulty||'standard',extras:{'Times caught':run.captures,'Round played':cutPlan(run).name}};runResult={id:run.runId,stats,result:recordRun(CHAPTER,stats)};}
-function showRunSummary(){const box=$('run-summary');if(runResult?.id===run.runId)renderSummary(box,summaryRows(runResult.stats,runResult.result,{total:DISCOVERIES.length,found:polish.found()}));else{const record=chapterRecord(CHAPTER);renderSummary(box,[...(record.best?[['Best time',formatSeconds(record.best.seconds)]]:[]),['Finishes',String(record.runs||0)],['Discoveries',`${polish.found()} of ${DISCOVERIES.length}`]]);}}
+// The career record keeps the fastest finish without a capture (the Unbroken round).
+function unbrokenRow(){const best=Number(readRecord(FINAL_CAREER_KEY).bestSeconds);return best>0?[['Best unbroken round',formatSeconds(best)]]:[];}
+function showRunSummary(){const box=$('run-summary');if(runResult?.id===run.runId)renderSummary(box,[...summaryRows(runResult.stats,runResult.result,{total:DISCOVERIES.length,found:polish.found()}),...unbrokenRow()]);else{const record=chapterRecord(CHAPTER);renderSummary(box,[...(record.best?[['Best time',formatSeconds(record.best.seconds)]]:[]),...unbrokenRow(),['Finishes',String(record.runs||0)],['Discoveries',`${polish.found()} of ${DISCOVERIES.length}`]]);}}
 const audio=createFinalCutAudio(()=>({...preferences,footsteps:feedbackPrefs.footsteps}),run),mouse=createMouseLook(),live=()=>!story?.active&&['playing','aftermath'].includes(run.mode);
 const touchJoystick=createTouchJoystick({root:$('touch'),touch,isLive:live,onActivate:()=>{device='touch';audio.start();}});
 const text=(id,value)=>{if($(id).textContent!==value)$(id).textContent=value;};
@@ -90,7 +92,10 @@ function freshStartState(r,fromCheckpoint=false){
   runFacts:{id:r.runId,eligible:false,captures:r.captures,balls:r.stats?.balls||0,ballRedirects:r.stats?.ballRedirects||0,bellShots:r.stats?.bellShots||0,crossings:[...(r.stats?.crossings||[])],elapsed:r.elapsed}
  };
 }
-function persist(){const payload=run.mode==='caught'?snapshot(createRun(freshStartState(run,true),run.route)):snapshot(run),saved=writeRecord(SAVE_KEY,payload);if(run.completed){recordFinaleCompletion(run);RCProgression.complete('final-cut');{const u=new URL(location.href);u.searchParams.delete('from');u.searchParams.delete('replay');if(u.href!==location.href)history.replaceState(null,'',u);}}text('save-note',saved?(run.completed?'Escape saved on this device.':run.pump?'Checkpoint saved at the Pump Shelter (earned wing breaks retained).':'Checkpoint saves once you prime the Pump Shelter.'):'Storage is unavailable. Progress applies for this session only.');savedSerial=run.saveSerial;}
+// One wording for the save note, used when saving and when painting, so a
+// failed save keeps its warning on screen.
+function saveNote(saved){return saved?(run.completed?'Escape saved on this device.':run.pump?'Checkpoint saved at the Pump Shelter (earned wing breaks retained).':'Progress saves on this device. Prime the Pump Shelter to set your first checkpoint.'):'Storage is unavailable. Progress applies for this session only.';}
+function persist(){const payload=run.mode==='caught'?snapshot(createRun(freshStartState(run,true),run.route)):snapshot(run),saved=writeRecord(SAVE_KEY,payload);if(run.completed){recordFinaleCompletion(run);RCProgression.complete('final-cut');{const u=new URL(location.href);u.searchParams.delete('from');u.searchParams.delete('replay');if(u.href!==location.href)history.replaceState(null,'',u);}}storageOk=saved;text('save-note',saveNote(saved));savedSerial=run.saveSerial;}
 const staged=()=>!preferences.reducedMotion&&!manual&&!!world;
 const caughtShot=()=>Boolean(shot?.mode==='caught'&&performance.now()<shot.until&&staged());
 function cue(name){$('curtain').dataset.cue='';if(!staged())return false;world.cue(name);$('curtain').style.setProperty('--cue',CUE_MS[name]+'ms');void $('curtain').offsetWidth;$('curtain').dataset.cue=name;return true;}
@@ -132,6 +137,8 @@ if($('shift-mode')){$('shift-mode').value=selectedShiftMode;$('shift-mode').addE
 if($('round-seed')){$('round-seed').value=String(selectedSeed);$('round-seed').addEventListener('change',()=>{selectedSeed=clamp(Number($('round-seed').value)|0,0,2);if(!run.completed&&run.checkpoint===0&&!run.arrival.requested){run=createRun({...snapshot(run),seed:selectedSeed,shiftMode:selectedShiftMode});savedSerial=-1;persist();}dirty=true;paint();});}
 // Movement bob is the shared on-foot setting, also editable in the other chapters.
 {const bob=$('camera-bob'),show=()=>text('camera-bob-value',Math.round(feel.cameraBob*100)+'%');bob.value=feel.cameraBob;show();bob.addEventListener('input',()=>{feel.cameraBob=clamp(Number(bob.value),0,.6);show();text('spatial-settings-status',RCFoundation.saveComfort(feel)?'':'Settings apply for this session. Browser storage is unavailable.');dirty=true;});}
+// Toggle crouch and sprint are shared comfort settings, as in Under the Green.
+for(const box of document.querySelectorAll('input[data-feel]')){const name=box.dataset.feel;box.checked=!!feel[name];box.addEventListener('change',()=>{feel[name]=box.checked;if(!box.checked){if(name==='crouchToggle')toggleCrouch=false;else toggleSprint=false;}text('spatial-settings-status',RCFoundation.saveComfort(feel)?'':'Settings apply for this session. Browser storage is unavailable.');});}
 function syncSpatial(){for(const el of document.querySelectorAll('[data-spatial]')){if(el.type==='checkbox')el.checked=spatial[el.dataset.spatial];else el.value=spatial[el.dataset.spatial];}}
 spatialStore.subscribe((v,name,saved)=>{spatial=v;dirty=true;syncSpatial();text('spatial-settings-status',saved?'':'Settings apply for this session. Browser storage is unavailable.');});syncSpatial();for(const el of document.querySelectorAll('[data-spatial]'))el.addEventListener('input',()=>spatialStore.set(el.dataset.spatial,el.type==='checkbox'?el.checked:Number(el.value)));
 for(const el of document.querySelectorAll('[data-feedback]')){const name=el.dataset.feedback;el.value=feedbackPrefs[name];text('feedback-'+name,Math.round(feedbackPrefs[name]*100)+'%');el.addEventListener('input',()=>{feedbackPrefs[name]=feedbackPreferences({...feedbackPrefs,[name]:Number(el.value)})[name];feedback.stop();audio.update(run);text('feedback-'+name,Math.round(feedbackPrefs[name]*100)+'%');text('feedback-settings-status',saveFeedback(feedbackPrefs)?'':'Settings apply for this session. Browser storage is unavailable.');});}
@@ -253,7 +260,7 @@ function paint(){
  $('reticle').hidden=aim.active||openingCin;
  const forceThreat=run.rig.phase==='mired'||run.rig.phase==='reverse-warn'||run.rig.phase==='reverse'||run.rig.phase==='stalk'||(!!run.rig.reedStalk&&run.rig.phase==='announce')||!!run.rig.attack?.hydrant||!!run.rig.trapApproach;
  text('threat',!openingCin&&!messages.urgent&&(run.player.focus||forceThreat||(preferences.threatCaptions&&threatEssential(run)))?threat(run):'');{const extra=!messages.caption&&preferences.soundCaptions&&active?(polish.caption()||campaignDread.state.cueText):'';text('caption',messages.caption||extra);$('caption').dataset.kind=extra?'event':messages.kind;}
- {const ring=$('charge'),crank=run.valveCranking;ring.hidden=!active||openingCin||(!aim.active&&!crank);if(!ring.hidden){ring.style.setProperty('--p',String(Math.round(((aim.active?aim.power:crank?.progress)||0)*100)/100));ring.dataset.blocked=String(aim.active&&!!aim.plan?.blocked);}}
+ {const ring=$('charge');ring.hidden=!active||openingCin||!aim.active;if(!ring.hidden){ring.style.setProperty('--p',String(Math.round((aim.power||0)*100)/100));ring.dataset.blocked=String(!!aim.plan?.blocked);}}
  text('dialogue',messages.dialogue);
  $('use').hidden=!action||openingCin;text('use',`${device==='gamepad'?'A':device==='touch'?'USE':label('interact')} · ${action?.label||''}`);
  touchJoystick.syncActions({canUse:!!action||aim.active,canChip:(!run.won||(run.ending.hits<3&&run.ending.joe.phase==='taunt'))&&run.ballCount>0,balls:run.ballCount,aiming:!!aim.active,crouching:!!run.player.crouch,running:!!touchRun.active,listening:!!run.player.focus});
@@ -265,14 +272,14 @@ function paint(){
   $('panel').classList.toggle('briefing',run.mode==='briefing');$('chapter-splash').hidden=run.mode!=='briefing';$('defeat-backdrop').hidden=!caught;$('loss-quote').hidden=!caught;$('loss-story').hidden=!caught;
   $('photo').hidden=!paused;if(complete&&!extra)showRunSummary();
   $('story-replay').hidden=caught||complete;text('story-replay',complete?'Replay ending scene':'Replay story');
-  if(caught){const defeatEv={kind:run.failure?.kind,cuttingBank:run.failure?.kind==='cutting-bank',swaleArmed:swaleArmed(run),nearRoad:run.stage>=2||run.player.y>72};const lines=defeatQuote(run,defeatEv).lines,quote='“'+lines.join(' ')+'”';text('loss-quote',quote);if(quote!==voicedLoss){voicedLoss=quote;(lossVoice??=createJoeVoice({muted:()=>preferences.muted||document.hidden,context:()=>audio.graph()?.ctx,preloadLines:CHAPTER_DEFEAT_LINES['final-cut']})).say(lines,{pan:clamp((run.failure?.side||0)*.35,-1,1),distance:2.4,occluded:false});}}
+  if(caught){const defeatEv={kind:run.failure?.kind,cuttingBank:run.failure?.kind==='cutting-bank',swaleArmed:swaleArmed(run),nearRoad:run.stage>=2||run.player.y>72};const lines=defeatQuote(run,defeatEv).lines,quote='“'+lines.join(' ')+'”';text('loss-quote',quote);if(quote!==voicedLoss){voicedLoss=quote;(lossVoice??=createJoeVoice({muted:()=>preferences.muted||document.hidden,level:()=>joeMasterScale(preferences.volume),context:()=>audio.graph()?.ctx,preloadLines:CHAPTER_DEFEAT_LINES['final-cut']})).say(lines,{pan:clamp((run.failure?.side||0)*.35,-1,1),distance:2.4,occluded:false});}}
   else if(voicedLoss){voicedLoss='';lossVoice?.stop();}text('loss-story','Joe’s smile returns before the engine settles. To him, this is still a routine review.');
   if(caught){clearInput();$('panel').scrollTop=0;if(document.pointerLockElement)document.exitPointerLock();}
   text('title',caught?run.failure?.title||'A cut too close':complete?(resultView==='credits'?'Credits':resultView==='notice'?'One last notice':outcome.title):paused?'Round suspended':'The Final Cut');
   const perks=[];
-  if(run.route==='garage')perks.push('Garage relay (+4.5s blackout)');
+  if(run.route==='garage')perks.push('Garage relay (+4.5s blackouts, 25% shorter breaker recharge)');
   if(run.route==='drain')perks.push('Sluice pressure (+22% swale flood speed)');
-  if(run.priorEvidence>0)perks.push(`${run.priorEvidence} Change Request${run.priorEvidence===1?'':'s'} (+${Math.round(run.priorEvidence*120)}ms lamp warning)`);
+  if(run.priorEvidence>0)perks.push(`${run.priorEvidence} Change Request${run.priorEvidence===1?'':'s'} (+${Math.round(run.priorEvidence*120)}ms reed-charge lamp warning)`);
   const shiftInfo=run.shiftMode&&SHIFT_MODES[run.shiftMode]?` · ${SHIFT_MODES[run.shiftMode].name}`:'';
   $('round-plan').hidden=(!paused||run.seed===0&&!run.shiftMode)&&!(run.mode==='briefing'&&perks.length>0);
   text('round-plan',`${cutPlan(run).name}${shiftInfo} · ${perks.length?`Carryover: ${perks.join(' · ')}`:cutPlan(run).description}`);
@@ -291,8 +298,8 @@ function paint(){
    const storedMastery=readRecord(FINAL_CAREER_KEY).mastery,earned=new Set([...(Array.isArray(storedMastery)?storedMastery:[]),...earnedMastery(run)]);$('mastery').hidden=!earned.size;$('mastery-list').replaceChildren(...MASTERY.filter(m=>earned.has(m.id)).map(m=>{const li=document.createElement('li'),strong=document.createElement('strong');strong.textContent=`${earned.has(m.id)?'Earned · ':''}${m.title}`;li.append(strong,document.createTextNode(m.description));return li;}));
   }
   text('advice',run.failure?.advice||(caught?'Move across his cutting line, use solid shelter, or crouch inside a sunken sand bunker.':''));
-  text('retained',run.pump?`Checkpoint saved at the Pump Shelter (${run.stage}/2 wings broken retained).`:'Checkpoint saves once you prime the Pump Shelter.');
-  text('save-note',run.completed?'Escape saved on this device.':run.pump?'Checkpoint saved at the Pump Shelter (earned wing breaks retained).':'Checkpoint saves once you prime the Pump Shelter.');
+  text('retained',run.pump?`Checkpoint saved at the Pump Shelter (${run.stage}/2 wings broken retained).`:'No checkpoint yet, so the round restarts from arrival. Prime the Pump Shelter to set one.');
+  text('save-note',saveNote(storageOk));
   text('primary',caught?(run.pump?'Retry from pump shelter':'Restart chapter'):complete?'Return to main menu':paused?'Resume':!ready?'Preparing the course…':run.won?'Continue aftermath':'Begin chapter');$('restart').hidden=!paused;
   if(!active&&ready&&!story.active)$('primary').focus({preventScroll:true});
   if(complete&&ready&&winStoryRunId!==run.runId){winStoryRunId=run.runId;queueMicrotask(()=>{if(run.mode==='complete'&&!story.active)story.open('win');});}
@@ -311,7 +318,6 @@ function update(dt,wall=dt){const controls=input(dt),before=run.mode,stageBefore
    danger:run.drama?.phase==='committed'||run.drama?.phase==='approach'||gap<12,
    rearActive:rearOn,joeVisibleRear:rearOn&&gap<66&&rearDot>.38&&lineClear(p,j),joeDistance:gap,
    joeCommitment:(j.phase==='pass'||j.phase==='reverse')?'locked':(j.phase==='announce'||j.phase==='reverse-warn')?'closing':'stalking',
-   holdActive:!!run.valveCranking,holdProgress:run.valveCranking?.progress||0,holdId:'valve',
    nearMissSerial:polish.closeCalls(run),closePassActive:run.drama?.phase==='close-pass',
   });}
  audio.setDread(campaignDread.state);audio.update(run);

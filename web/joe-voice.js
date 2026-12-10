@@ -71,6 +71,12 @@ function getSharedContext(){
 // him down to RANGE_FLOOR, so a far-off line is never quieter than that.
 export const JOE_VOICE_VOLUME=.9;
 const RANGE_FALLOFF=.012,RANGE_FLOOR=.85,PAN_LIMIT=.85;
+// Master volume quietens Joe along with everything else. At the campaign's
+// default Master (the `volume` default in preference-store.js) he stays at
+// JOE_VOICE_VOLUME, and a louder Master never pushes him past it.
+export const MASTER_VOLUME_DEFAULT=.72;
+/** Joe's share of a Master volume setting: 1 at the default, 0 when silent. */
+export function joeMasterScale(master){const v=Number(master);return Number.isFinite(v)?clamp(v/MASTER_VOLUME_DEFAULT,0,1):1;}
 /** Gain and pan for a line heard `distance` metres away at stereo `pan`. */
 export function joeVoiceMix(meta={},{volume=JOE_VOICE_VOLUME,intercom=false}={}){
  const distance=Math.max(0,Number(meta?.distance)||0);
@@ -92,8 +98,10 @@ function normalizeMeta(meta={}){
 /**
  * One voice at a time. say() replaces whatever Joe was saying; an array is
  * spoken in order. muted() is read when each clip starts and while it plays.
+ * level() is the Master volume share (joeMasterScale), read when a line is placed.
  */
-export function createJoeVoice({muted=()=>false,volume=.9,context=null,destination=null,preloadLines=null,prefetch=true}={}){
+export function createJoeVoice({muted=()=>false,volume=.9,level=()=>1,context=null,destination=null,preloadLines=null,prefetch=true}={}){
+ const levelScale=()=>{const v=Number(level?.());return Number.isFinite(v)?clamp(v,0,1):1;};
  let audio=null,activeSource=null,queue=[],token=0,spoken=0,skipped=0,last=null,lastDelivery='none',disposed=false;
  let currentMeta=normalizeMeta(),graph=null;
  const decodedCache=new Map();
@@ -176,7 +184,7 @@ export function createJoeVoice({muted=()=>false,volume=.9,context=null,destinati
   const hpHz=intercom?430:135;
   const peakDb=intercom?4.2:0;
   const targetHz=intercom?(meta.occluded?1250:2550):(meta.occluded?1450:4600);
-  const targetGain=mix.gain;
+  const targetGain=mix.gain*levelScale();
   const delaySec=meta.cavern?.132:(intercom?.148:.112);
   const echoHz=meta.cavern?1200:(intercom?1650:1400);
   const fbGain=meta.cavern?.21:(intercom?.18:.13);
@@ -302,7 +310,7 @@ export function createJoeVoice({muted=()=>false,volume=.9,context=null,destinati
  async function playHtmlAudio(id,meta,mine){
   if(typeof Audio!=='function'||mine!==token||muted())return false;
   const clip=new Audio(new URL(id+'.ogg',BASE).href);
-  clip.volume=clamp(joeVoiceMix(meta,{volume}).gain,0,1);
+  clip.volume=clamp(joeVoiceMix(meta,{volume}).gain*levelScale(),0,1);
   audio=clip;
   await new Promise(resolve=>{clip.onended=clip.onerror=resolve;clip.play().then(()=>{spoken++;},resolve);});
   if(audio===clip)audio=null;

@@ -1,6 +1,6 @@
 import * as THREE from './vendor/three/three.module.js';
 import { arrivalPhoneVisible } from './course-arrival.js';
-import { courseArrivalPhonePose } from './course-arrival-presentation.js?v=20261209-explosion-review';
+import { courseArrivalPhonePose } from './course-arrival-presentation.js?v=20261210-experience-gaps';
 import { COURSE_PIXEL_GLYPHS } from './course-station-paper.js';
 
 // A short diegetic notification, never a modal or a camera takeover. The

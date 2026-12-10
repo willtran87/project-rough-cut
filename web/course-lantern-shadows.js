@@ -1,4 +1,4 @@
-import {createSoftSprites,SOFT_GLOW,SOFT_BEAM} from './course-soft-sprites.js?v=20261209-explosion-review';
+import {createSoftSprites,SOFT_GLOW,SOFT_BEAM} from './course-soft-sprites.js?v=20261210-experience-gaps';
 
 // Shadows thrown across each lantern's pool of light: the four cage bars as
 // thin spokes, a dark seat under the base, and a widening wedge behind every

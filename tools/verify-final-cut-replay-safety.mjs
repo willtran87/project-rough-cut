@@ -9,7 +9,7 @@ for(const seed of [0,1,2])for(const shelter of REFUGES){
  for(let k=0;k<240*60;k++){step(r,{},1/60);if(r.rig.phase==='pass')lanes.add(r.rig.lane);assert.equal(r.mode,'playing');assert(!r.won);}
  assert.equal(lanes.size,3,`${seed}/${shelter.id} must exercise every strip`);refuges.push({seed,shelter:shelter.id,seconds:r.time,lanes:[...lanes]});
 }
-checks.push('Four minutes in each of three permanent refuges under each plan: every strip exercised, no capture or automatic win');
+checks.push('Four minutes in each of the two permanent refuges under each plan: every strip exercised, no capture or automatic win');
 for(const seed of [0,1,2]){
  // With both Fairway Hydrants ruptured, the Nursery Swale is permanently flooded;
  // ringing the Grounds Bell overrides every advertised opening and sinks the tractor.

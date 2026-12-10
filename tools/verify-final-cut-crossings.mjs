@@ -41,7 +41,7 @@ r=fixture();Object.assign(r.player,{x:22,y:49,crouch:true});r.cutAreas=[{y:50,lo
 for(const w of ROUTE_WALLS)for(const y of LANES)assert(Math.abs(w.y-y)>=RIG.halfWidth+w.d/2,'Masonry intrudes into a scheduled pass');
 assert(lineClear({x:-24.9,y:78.6},{x:-22.8,y:78.6}),'Flank walls removed for full-course mower access');assert(lineClear({x:-24.9,y:74.1},{x:-22.8,y:74.1}));assert(lineClear({x:-18,y:60},{x:-14,y:66}));
 for(const route of Object.values(FINAL_ROUTES)){let a=FORK;for(const b of route){const d=distance(a,b);for(let n=0;n<=Math.ceil(d*10);n++){const t=n/Math.ceil(d*10);assert(!solid({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t}),`Blocked authored route ${JSON.stringify({a,b,t})}`);}a=b;}}
-checks.push('Both marked paths have physical body clearance; tall west perimeter wall blocks sight, low section and open crossing stay readable; masonry clears all three deployed strips');
+checks.push('Both marked paths have physical body clearance; no flank or route walls stand on the course, so sight across the west edge and the open crossing stays clear');
 r=fixture();Object.assign(r.player,{x:5,y:66,crouch:true});assert(!concealed(r),'The widened view gap must not conceal a player');r.player.x=-2;assert(concealed(r));r.cut.push('rough-2-1');assert(!concealed(r));const restoredPatch=createRun(readSave(JSON.stringify(snapshot(r))));assert(restoredPatch.cut.includes('rough-2-1'));
 checks.push('The final gap is genuinely exposed, the remaining central rough still conceals crouching, and its existing sector ID retains cut state through save/reload');
 r=fixture();Object.assign(r.player,{x:-22.5,y:57.5,yaw:-Math.PI/2});assert.equal(planChip(r,0).obstacle,'fork-sign');Object.assign(r.player,{x:-19.5,y:58.5,yaw:Math.atan2(4,-10)});assert(!planChip(r,.28).blocked);

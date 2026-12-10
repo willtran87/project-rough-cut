@@ -5,7 +5,7 @@ import {BASINS} from './final-cut-basin-layout.js';
 import {FLOOD_MASTS} from './final-cut-atmosphere.js';
 import {footstepSurface} from './final-cut-footsteps.js';
 import {groundHeight} from './final-cut-arrival-layout.js';
-import {RIG_WHEELS} from './final-cut-rig.js?v=20261209-explosion-review';
+import {RIG_WHEELS} from './final-cut-rig.js?v=20261210-experience-gaps';
 import {radioPosition} from './final-cut-ending.js';
 import {createPlayerViewAtlas,buildSingleDrawGlovedReachGeometry,attachReachArticulationShader,buildSingleDrawGlovedClubGeometry} from './player-hand-craft.js';
 
@@ -120,7 +120,6 @@ export function createFinalCutEffects(scene,camera,{lite=false}={}){
    else if(e.type==='turf-slide'){const gy=groundHeight({x,y:-z});burst('turf',x,gy+.08,z,8,1.1);burst('dust',x,gy+.06,z,4,.8);}
    else if(e.type==='scoreboard-override'||e.type==='dispatch-file'||e.type==='dispatch-keep'){useDip=0;reachKind='breaker';reachAge=0;reachDuration=.46;}
    else if(e.type==='chip'){const p=r.player,v=p.yaw+p.rearAngle;burst('turf',p.x+Math.sin(v)*.7,groundHeight(p)+.05,-(p.y+Math.cos(v)*.7),4,.9);swing=0;}
-   else if(e.type==='valve'){burst('water',x,1.05,z,9,.6);useDip=0;reachKind='valve';reachAge=0;reachDuration=.54;}
    else if(e.type==='manifold-rupture')burst('water',x,.9,z,22,1.5);
    else if(e.type==='pump'){useDip=0;reachKind='pump';reachAge=0;reachDuration=.48;}
    else if(e.type==='blackout'){useDip=0;reachKind='breaker';reachAge=0;reachDuration=.42;}
@@ -349,12 +348,7 @@ export function createFinalCutEffects(scene,camera,{lite=false}={}){
     const vm=.50,u=reachAge/reachDuration,enter=smooth(0,.24,u),leave=1-smooth(.74,1,u),env=enter*leave;
     const baseX=camera.aspect<1?.11:.19;
     let px=baseX,py=-.37+.15*env,pz=-.43-.08*env,rx=-.14+.20*env,ry=.12,rz=-.10,wristFlex=.08*env,fingerGrip=-.35*env;
-    if(reachKind==='valve'){
-     const crank=smooth(.20,.76,u);
-     px=baseX-.04*env+Math.cos(crank*2.4)*.022*env;py=-.36+.15*env+Math.sin(crank*2.4)*.022*env;pz=-.43-.09*env;
-     rx=-.10+.22*env+.08*Math.sin(crank*Math.PI);ry=.14-.14*crank;rz=.22-.82*crank;
-     wristFlex=.10*env-.12*crank;fingerGrip=-.62*env;
-    }else if(reachKind==='pump'){
+    if(reachKind==='pump'){
      const pull=smooth(.22,.70,u);
      px=baseX-.025*env;py=-.36+.18*enter-.09*pull-(1-leave)*.12;pz=-.43-.08*env+.03*pull;
      rx=-.12+.24*enter-.32*pull;ry=.10;rz=-.10-.08*pull;
