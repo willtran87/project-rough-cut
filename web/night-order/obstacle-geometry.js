@@ -1,5 +1,5 @@
 // Pure obstacle-footprint geometry for Night Order collision and sight tests.
-import {clamp} from './math.js?v=20261208-botanical-crown';
+import {clamp} from './math.js?v=20261209-explosion-review';
 export function obstacleFootprintAxes(
   obstacle,
   padding = 0,

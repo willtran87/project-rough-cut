@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three/three.module.js';
 import {mergeGeometries} from './vendor/three/addons/utils/BufferGeometryUtils.js';
 import {createMachineFinishMaterial,tagMachineSurface} from './final-cut-machine-finish.js';
-import {RIG_HEADLAMPS} from './final-cut-rig.js?v=20261208-botanical-crown';
+import {RIG_HEADLAMPS} from './final-cut-rig.js?v=20261209-explosion-review';
 
 // The beam starts 3 cm in front of the protective cage, never inside a solid
 // lens or backing plate. Both the visible fixture and light use this layout.
