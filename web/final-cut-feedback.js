@@ -1,4 +1,4 @@
-import {rigParts,worldPart} from './final-cut-rig.js?v=20261208-botanical-crown';
+import {rigParts,worldPart} from './final-cut-rig.js?v=20261209-explosion-review';
 import {clamp} from './final-cut-course.js';
 
 export const FEEDBACK_KEY='rough-cut.final-cut-feedback.v1';
