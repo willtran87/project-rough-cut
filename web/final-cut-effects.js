@@ -5,7 +5,7 @@ import {BASINS} from './final-cut-basin-layout.js';
 import {FLOOD_MASTS} from './final-cut-atmosphere.js';
 import {footstepSurface} from './final-cut-footsteps.js';
 import {groundHeight} from './final-cut-arrival-layout.js';
-import {RIG_WHEELS} from './final-cut-rig.js?v=20261208-botanical-crown';
+import {RIG_WHEELS} from './final-cut-rig.js?v=20261209-explosion-review';
 import {radioPosition} from './final-cut-ending.js';
 import {createPlayerViewAtlas,buildSingleDrawGlovedReachGeometry,attachReachArticulationShader,buildSingleDrawGlovedClubGeometry} from './player-hand-craft.js';
 
@@ -76,10 +76,11 @@ export function createFinalCutEffects(scene,camera,{lite=false}={}){
  const reach=new THREE.Mesh(reachGeometry,reachMaterial),reachPivot=new THREE.Group();
  reach.name='FinalCutReachHand';reach.frustumCulled=false;reach.renderOrder=20;reach.visible=false;reachPivot.add(reach);camera.add(reachPivot);if(!camera.parent)scene.add(camera);
  const particles=[],flushed=new WeakMap();let seed=90217,owner=null,last=0,stride=0,enabled=true,count=0,emitted=0,sprayDebt=0,swing=-1,raise=0,backswing=0,useDip=-1,reachAge=-1,reachDuration=.48,reachKind='';
+ const alignV=new THREE.Vector3();
  const random=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;},spread=v=>(random()-.5)*2*v;
- function emit(sprite,x,y,z,vx,vy,vz,{life=1,size=.1,grow=0,tint=TINT.dust,alpha=1,mode=0,gravity=9.8,drag=.6,spin=0,stretch=1,flap=0,twinkle=0,ground=true}={}){
+ function emit(sprite,x,y,z,vx,vy,vz,{life=1,size=.1,grow=0,tint=TINT.dust,alpha=1,mode=0,gravity=9.8,drag=.6,spin=0,stretch=1,flap=0,twinkle=0,ground=true,align=false}={}){
   const p=particles.length<POOL?(particles.push({}),particles.at(-1)):particles[emitted%POOL];emitted++;
-  Object.assign(p,{sprite,x,y,z,vx,vy,vz,age:0,life,size,grow,r:tint[0],g:tint[1],b:tint[2],alpha,mode,gravity,drag,rot:spread(3.1),spin,stretch,flap,twinkle,ground});
+  Object.assign(p,{sprite,x,y,z,vx,vy,vz,age:0,life,size,grow,r:tint[0],g:tint[1],b:tint[2],alpha,mode,gravity,drag,rot:spread(3.1),spin,stretch,flap,twinkle,ground,align});
  }
  const world=(j,forward,side)=>{const s=Math.sin(j.yaw),c=Math.cos(j.yaw);return {x:j.x+s*forward+c*side,z:-(j.y+c*forward-s*side)};};
  function burst(kind,x,y,z,n,power=1){
@@ -111,12 +112,12 @@ export function createFinalCutEffects(scene,camera,{lite=false}={}){
     burst('dust',x,.45,z,Math.round(5*big),big>1?1.35:1);
    }
    else if(e.type==='blocked-pass'){const f=world(j,3.2,0);burst('spark',f.x,.7,f.z,10);burst('dust',f.x,.4,f.z,2);}
-   else if(e.type==='ball-land'){burst('turf',x,.06,z,4,.7);burst('dust',x,.1,z,1);}
+   else if(e.type==='ball-land'){const gy=groundHeight({x,y:-z});burst('turf',x,gy+.06,z,4,.7);burst('dust',x,gy+.1,z,1);}
    else if(e.type==='ball-ricochet'){burst('spark',x,.9,z,8,.9);burst('dust',x,.8,z,3,.7);}
    else if(e.type==='bell-shot'){burst('spark',x,1.9,z,16,1.25);}
    else if(e.type==='cab-rattled'){burst('spark',x,2.4,z,14,1.15);burst('dust',x,2.2,z,4,.8);}
    else if(e.type==='telemetry-ping'){burst('spark',x,.85,z,7,.65);useDip=0;reachKind='breaker';reachAge=0;reachDuration=.38;}
-   else if(e.type==='turf-slide'){burst('turf',x,.08,z,8,1.1);burst('dust',x,.06,z,4,.8);}
+   else if(e.type==='turf-slide'){const gy=groundHeight({x,y:-z});burst('turf',x,gy+.08,z,8,1.1);burst('dust',x,gy+.06,z,4,.8);}
    else if(e.type==='scoreboard-override'||e.type==='dispatch-file'||e.type==='dispatch-keep'){useDip=0;reachKind='breaker';reachAge=0;reachDuration=.46;}
    else if(e.type==='chip'){const p=r.player,v=p.yaw+p.rearAngle;burst('turf',p.x+Math.sin(v)*.7,groundHeight(p)+.05,-(p.y+Math.cos(v)*.7),4,.9);swing=0;}
    else if(e.type==='valve'){burst('water',x,1.05,z,9,.6);useDip=0;reachKind='valve';reachAge=0;reachDuration=.54;}
@@ -152,7 +153,7 @@ export function createFinalCutEffects(scene,camera,{lite=false}={}){
      const ang=(k/16)*Math.PI*2+spread(.06),elev=.18+(k%3)*.22,spd=6.8+(k%4)*1.9;
      const rayTint=k%3===0?TINT.coreIvory:(k%3===1?TINT.dewSpark:TINT.pollenGold);
      emit(SPRITE.streak,x,cy+.10,z,Math.cos(ang)*spd,spd*elev,Math.sin(ang)*spd,{
-      life:.24+random()*.14,size:.95+random()*.45,grow:.65,tint:rayTint,alpha:.92,mode:2,gravity:2.4,drag:2.8,stretch:.16,ground:false,
+      life:.24+random()*.14,size:.95+random()*.45,grow:.65,tint:rayTint,alpha:.92,mode:2,gravity:2.4,drag:2.8,stretch:.16,ground:false,align:true,
      });
     }
     burst('spark',x,cy,z,24,1.95);
@@ -175,11 +176,12 @@ export function createFinalCutEffects(scene,camera,{lite=false}={}){
      });
     }
     // 96 brisk arcing grass clippings & meadow petals (v_term >= 4 m/s -> zero mid-air hovering!)
-    const grassTints=[TINT.bentgrass,TINT.fescue,TINT.ryegrass,TINT.thatch,TINT.petalRose,TINT.clover,TINT.pollenGold];
+    // Petal-shaped chunks take petal tints; slivers take grass tints.
+    const grassTints=[TINT.bentgrass,TINT.fescue,TINT.ryegrass,TINT.thatch,TINT.clover],petalTints=[TINT.petalRose,TINT.pollenGold,TINT.petalRose];
     for(let k=0;k<96;k++){
      const ang=random()*Math.PI*2,isPetal=k%3===1;
      const spd=1.2+random()*6.8,up=2.1+random()*5.6;
-     const tint=grassTints[k%grassTints.length];
+     const tint=isPetal?petalTints[((k/3)|0)%petalTints.length]:grassTints[k%grassTints.length];
      emit(SPRITE.chunk,x+spread(.36),cy+random()*.48,z+spread(.36),Math.cos(ang)*spd,up,Math.sin(ang)*spd,{
       life:1.35+random()*1.05,
       size:isPetal?(.068+random()*.052):(.085+random()*.095),
@@ -286,10 +288,13 @@ export function createFinalCutEffects(scene,camera,{lite=false}={}){
    let n=0;
    // Pooled particles.
    for(let i=particles.length-1;i>=0;i--){const q=particles[i];q.age+=dt;if(q.age>=q.life){particles[i]=particles.at(-1);particles.pop();continue;}
-    const damp=Math.exp(-q.drag*dt);q.vx*=damp;q.vz*=damp;q.vy=q.vy*damp-q.gravity*dt;q.x+=q.vx*dt;q.y+=q.vy*dt;q.z+=q.vz*dt;q.rot+=q.spin*dt;
-    if(q.ground&&q.vy<0){const floorY=groundHeight({x:q.x,y:-q.z})+.025;if(q.y<floorY){if(q.sprite===SPRITE.drop||q.sprite===SPRITE.spark){q.age=q.life;continue;}q.y=floorY;q.vx=q.vy=q.vz=q.spin=0;}}
+    const damp=Math.exp(-q.drag*dt),prevY=q.y;q.vx*=damp;q.vz*=damp;q.vy=q.vy*damp-q.gravity*dt;q.x+=q.vx*dt;q.y+=q.vy*dt;q.z+=q.vz*dt;q.rot+=q.spin*dt;
+    // Only land particles that fell through the floor this frame (small allowance for ramps); one spawned
+    // far below it (inside a deck or wall) stays hidden instead of being lifted onto the surface.
+    if(q.ground&&q.vy<0){const floorY=groundHeight({x:q.x,y:-q.z})+.025;if(q.y<floorY&&prevY>=floorY-.3){if(q.sprite===SPRITE.drop||q.sprite===SPRITE.spark){q.age=q.life;continue;}q.y=floorY;q.vx=q.vy=q.vz=q.spin=0;}}
    }
-   for(const q of particles){const f=q.age/q.life,fade=Math.min(1,f*12)*(1-f*f),flap=q.flap?.25+.75*Math.abs(Math.sin(q.age*q.flap)):q.stretch;
+   for(const q of particles){if(q.align){alignV.set(q.vx,q.vy,q.vz).transformDirection(camera.matrixWorldInverse);if(alignV.x||alignV.y)q.rot=Math.atan2(alignV.y,alignV.x)-Math.PI/2;}
+    const f=q.age/q.life,fade=Math.min(1,f*12)*(1-f*f),flap=q.flap?.25+.75*Math.abs(Math.sin(q.age*q.flap)):q.stretch;
     const shimmer=q.twinkle?(.42+.58*(.5+.5*Math.sin(q.age*q.twinkle+q.rot*5))):1;
     write(n++,q.sprite,q.x,q.y,q.z,q.size+q.grow*f,q.flap?0:q.rot,q.mode,flap,[q.r,q.g,q.b],q.alpha*fade*shimmer,q.mode>=2||q.sprite===SPRITE.bird?1:lit);}
    // Moths circle the shelter lamps.

@@ -1,4 +1,4 @@
-import {RIG_BANK,rigParts} from './final-cut-rig.js?v=20261208-botanical-crown';
+import {RIG_BANK,rigParts} from './final-cut-rig.js?v=20261209-explosion-review';
 
 // Transient visual history belongs to a run, never a save or the renderer.
 // Record actual simulation substeps so a skipped presentation cannot leave a
