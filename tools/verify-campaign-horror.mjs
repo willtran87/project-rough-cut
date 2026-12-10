@@ -4,7 +4,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createCampaignDread } from '../web/campaign-dread.js';
 import { createDefeatPicker, UNDER_GREEN_TAUNTS, FINAL_CUT_TAUNTS, DEFEAT_LINES } from '../web/defeat-dialogue.js';
-import { voiceClipId, spokenText, createJoeVoice } from '../web/joe-voice.js';
+import { voiceClipId, spokenText, createJoeVoice, joeMasterScale, MASTER_VOLUME_DEFAULT } from '../web/joe-voice.js';
+import { campaignPreferences } from '../web/preference-store.js';
 import { chaseMessages } from '../web/back-nine-messages.js';
 import { createRun as createBackNineRun } from '../web/back-nine-sim.js';
 
@@ -262,5 +263,14 @@ checks.push('Back Nine sound-caption lane surfaces rear-glance commitment cues w
   }
 }
 checks.push('Joe Voice Web Audio graph verified (warm 135 Hz close whisper vs. 430 Hz +4.2 dB intercom horn + key-click)');
+
+// Master volume scales Joe in every chapter without changing his loudness at the shared default.
+assert.equal(MASTER_VOLUME_DEFAULT, campaignPreferences().volume, 'Joe voice must key off the shared Master volume default');
+assert.equal(joeMasterScale(MASTER_VOLUME_DEFAULT), 1);
+assert.equal(joeMasterScale(0), 0);
+assert(Math.abs(joeMasterScale(MASTER_VOLUME_DEFAULT / 2) - .5) < 1e-9);
+assert.equal(joeMasterScale(1), 1, 'Above the default Joe stays at full campaign level');
+assert.equal(joeMasterScale(undefined), 1, 'A missing setting leaves Joe at full campaign level');
+checks.push('Joe voice follows Master volume: full at the shared default, half at half of it, silent at zero');
 
 console.log(JSON.stringify({ ok: true, checks }, null, 2));

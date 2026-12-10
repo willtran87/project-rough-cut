@@ -1,4 +1,4 @@
-import {rigParts,worldPart} from './final-cut-rig.js?v=20261209-explosion-review';
+import {rigParts,worldPart} from './final-cut-rig.js?v=20261210-experience-gaps';
 import {clamp} from './final-cut-course.js';
 
 export const FEEDBACK_KEY='rough-cut.final-cut-feedback.v1';
@@ -25,7 +25,7 @@ export function miredFeedback(run){
 const impacts={'manifold-rupture':{duration:220,strongMagnitude:.3,weakMagnitude:.12},'rig-shutdown':{duration:160,strongMagnitude:.12,weakMagnitude:.2},
  mired:{duration:260,strongMagnitude:.5,weakMagnitude:.3},'tear-free':{duration:200,strongMagnitude:.4,weakMagnitude:.3},slip:{duration:140,strongMagnitude:.15,weakMagnitude:.3},victory:{duration:420,strongMagnitude:.7,weakMagnitude:.5},
  'break-prop':{duration:150,strongMagnitude:.3,weakMagnitude:.35},'blocked-pass':{duration:160,strongMagnitude:.35,weakMagnitude:.2},blackout:{duration:150,strongMagnitude:.3,weakMagnitude:0},
- valve:{duration:90,strongMagnitude:.05,weakMagnitude:.25},pump:{duration:130,strongMagnitude:.2,weakMagnitude:.2},bell:{duration:80,strongMagnitude:0,weakMagnitude:.2},chip:{duration:60,strongMagnitude:0,weakMagnitude:.3},'ball-land':{duration:50,strongMagnitude:0,weakMagnitude:.18},
+ 'hydrant-clang':{duration:90,strongMagnitude:.05,weakMagnitude:.25},pump:{duration:130,strongMagnitude:.2,weakMagnitude:.2},bell:{duration:80,strongMagnitude:0,weakMagnitude:.2},chip:{duration:60,strongMagnitude:0,weakMagnitude:.3},'ball-land':{duration:50,strongMagnitude:0,weakMagnitude:.18},
  'joe-struck':{duration:160,strongMagnitude:.42,weakMagnitude:.35},'joe-finished':{duration:280,strongMagnitude:.58,weakMagnitude:.42},'joe-bloat':{duration:360,strongMagnitude:.32,weakMagnitude:.48},'joe-exploded':{duration:540,strongMagnitude:.95,weakMagnitude:.85}};
 
 // Bounded, supplementary dual-rumble effects. No queued timer, no mobile

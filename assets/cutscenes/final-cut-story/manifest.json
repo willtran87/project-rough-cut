@@ -24,13 +24,6 @@
       "bytes": 2737534
     },
     {
-      "source": "assets\\cutscenes\\final-cut-story\\04-caught.png",
-      "runtime": "web\\assets\\optimized\\final-cut-story\\04-caught.webp",
-      "width": 1672,
-      "height": 941,
-      "bytes": 2198812
-    },
-    {
       "source": "assets\\cutscenes\\final-cut-story\\05-ground-gives.png",
       "runtime": "web\\assets\\optimized\\final-cut-story\\05-ground-gives.webp",
       "width": 1672,
