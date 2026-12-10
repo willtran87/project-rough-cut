@@ -9,7 +9,7 @@
   {"id":"mired-first","text":"A drainage defect. I'll log it.","priority":95,"window":4,"essential":true},
   {"id":"mired-second","text":"You are damaging company property.","priority":96,"window":4,"essential":true},
   {"id":"blackout","text":"Lighting is a safety item.","priority":38,"window":5,"essential":false},
-  {"id":"fence","text":"We'll finish this review on Monday.","priority":99,"window":30,"essential":true},
+  {"id":"cab-hit","text":"That is leased telemetry equipment! Eyes on your own strip.","priority":60,"window":3,"essential":true},
   {"id":"taunt-1","text":"Let's circle back on your survival. Offline.","priority":20,"window":4,"essential":true},
   {"id":"taunt-2","text":"Per my last email, the rough is out of scope.","priority":20,"window":4,"essential":true},
   {"id":"taunt-3","text":"I am going to need you to stay inside the mowing lines.","priority":20,"window":4,"essential":true},
@@ -26,5 +26,8 @@
   {"id":"aftermath-office-1","text":"See you back in the office. Nine sharp.","priority":105,"window":12,"essential":true,"radio":true},
   {"id":"aftermath-office-2","text":"Drive safe. Your nine o'clock is still on my calendar.","priority":105,"window":12,"essential":true,"radio":true},
   {"id":"aftermath-office-3","text":"Enjoy the weekend. We'll pick this up back in the office.","priority":105,"window":12,"essential":true,"radio":true},
-  {"id":"aftermath-office-4","text":"Clock out if you want. I already booked Monday's follow-up.","priority":105,"window":12,"essential":true,"radio":true}
+  {"id":"aftermath-office-4","text":"Clock out if you want. I already booked Monday's follow-up.","priority":105,"window":12,"essential":true,"radio":true},
+  {"id":"board-override","text":"Turn that board off! That is internal pilot telemetry!","priority":106,"window":4,"essential":true},
+  {"id":"records-filed","text":"You're filing out of scope. We had a green board…","priority":106,"window":4,"essential":true,"radio":true},
+  {"id":"records-kept","text":"Keep your copies, then. See you at stand-up.","priority":106,"window":4,"essential":true,"radio":true}
 ]

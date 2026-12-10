@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three/three.module.js';
-import {RIG_BODY} from './final-cut-rig.js?v=20261209-explosion-review';
+import {RIG_BODY} from './final-cut-rig.js?v=20261210-experience-gaps';
 import {CAB} from './final-cut-cab.js';
 import {shoeGroundHeight} from './final-cut-ground-layout.js';
 

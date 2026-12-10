@@ -5,12 +5,15 @@ const lines=new Map(JOE_LINES.map(line=>[line.id,line]));
 const LINE_REST=45;
 export function createDrama(saved={}){saved=saved&&typeof saved==='object'?saved:{};return {heard:Array.isArray(saved.heard)?[...new Set(saved.heard.filter(id=>lines.has(id)))]:[],cooldown:Number.isFinite(saved.cooldown)?clamp(saved.cooldown,0,14):0,pending:null,active:null,phase:'arrival',pressure:0,quiet:0,lastRefuge:null};}
 export const dramaSnapshot=r=>({heard:[...r.drama.heard],cooldown:r.drama.cooldown});
-export function queueJoeLine(r,id){
+// Joe speaks from the cab until he climbs out, then from where he stands.
+export const joeSpeaker=r=>r.won&&r.ending?.joe&&r.ending.joe.phase!=='cab'?r.ending.joe:r.rig;
+export function queueJoeLine(r,id,{radio=false}={}){
  // A line can return once it has rested, so Joe is not silent on a retry.
  // `heard` still records every line this save has ever played.
  const line=lines.get(id),d=r.drama;if(!line||r.time-(d.last?.[id]??-Infinity)<LINE_REST)return false;
  if(d.pending&&lines.get(d.pending.id).priority>line.priority)return false;
- d.pending={id,expires:r.time+line.window};return true;
+ // `radio` sends this one line over his walkie-talkie, whatever its script entry says.
+ d.pending=radio?{id,expires:r.time+line.window,radio:true}:{id,expires:r.time+line.window};return true;
 }
 export function dramaticPhase(r){
  const j=r.rig,p=r.player;
@@ -41,10 +44,10 @@ export function advanceDrama(r,dt){
  const line=lines.get(d.pending.id);
  if(d.active&&line.priority<=lines.get(d.active.id).priority)return;
  if(!line.essential&&(d.cooldown>0||r.messageTime>0||r.ballAim.active||r.player.focus))return;
- const isRadio=!!line.radio;
+ const isRadio=!!(line.radio||d.pending.radio);
  if(!isRadio){
-  const range=line.essential?70:lineClear(r.player,r.rig)?58:42;
-  if(distance(r.player,r.rig)>range)return;
+  const joe=joeSpeaker(r),range=line.essential?70:lineClear(r.player,joe)?58:42;
+  if(distance(r.player,joe)>range)return;
  }
  d.pending=null;d.active={id:line.id,started:r.time,duration:line.duration+.25,radio:isRadio};if(!d.heard.includes(line.id))d.heard.push(line.id);(d.last??={})[line.id]=r.time;d.cooldown=14;r.saveSerial++;
  r.dialogue=isRadio?`Joe (radio): “${line.text}”`:`Joe: “${line.text}”`;r.dialogueTime=d.active.duration;

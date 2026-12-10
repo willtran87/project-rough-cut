@@ -319,7 +319,8 @@ export function computeTauntPerformance(r,e,reduced){
  };
 }
 
-// Visceral 1.65-second multi-stage stagger, spin, buckle & wide silhouette flail when struck by a golf ball!
+// Multi-stage stagger, spin, buckle and wide silhouette flail when a golf ball
+// strikes Joe: 1.45 s for the first hit, 1.72 s from the second on.
 export function computeHitReaction(r,e,reduced){
  const since=r.time-(e.hitAt??-99);
  const dur=(e.hits||1)>=2?1.72:1.45;

@@ -2,8 +2,8 @@ import {RIG,MOVEMENT,lineClear,refuge,inPotBunker} from './final-cut-course.js';
 import {middleCoverWarning} from './final-cut-crossings.js';
 import {selectGameplayMessage} from './message-presentation.js';
 import {announcementCaption} from './final-cut-announcement.js';
-import {ambushTell,wetFooting,AMBUSH} from './final-cut-ambush.js?v=20261209-explosion-review';
-import {wingsBrokenCount} from './final-cut-rig.js?v=20261209-explosion-review';
+import {ambushTell,wetFooting,AMBUSH} from './final-cut-ambush.js?v=20261210-experience-gaps';
+import {wingsBrokenCount} from './final-cut-rig.js?v=20261210-experience-gaps';
 
 export function cutWarningSeconds(r,side=0){
  const speed=r.player.focus?MOVEMENT.listen:r.player.crouch?MOVEMENT.crouch:MOVEMENT.walk;
