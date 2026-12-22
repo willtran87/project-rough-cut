@@ -3,8 +3,8 @@ import {createLanternGlassTexture} from './course-lantern-glass.js';
 import {createHedgeGrowth} from './course-hedge-growth.js';
 import {createHedgeSurface,hedgeSurfaceNormals} from './course-hedge-surface.js';
 import {createVegetationContact,VEGETATION_PADDING} from './course-vegetation-contact.js';
-import {drainageFootprints,clearDrainageFootprints} from './course-building-drainage.js?v=20261210-experience-gaps';
-import {createStoneCourses} from './course-stone-courses.js?v=20261210-experience-gaps';
+import {drainageFootprints,clearDrainageFootprints} from './course-building-drainage.js?v=20261221-perf-audit';
+import {createStoneCourses} from './course-stone-courses.js?v=20261221-perf-audit';
 import {createStoneFinishTexture} from './course-stone-finish.js';
 import {tintCourseHabitatGeometry} from './course-habitat-palette.js';
 import {DRAIN_LAYOUT} from './drain-collision.js';
@@ -15,22 +15,22 @@ import * as THREE from './vendor/three/three.module.js';
 import * as Art from './pixel-art.js';
 import {createCraftedCourseSurfaces} from './course-crafted-surfaces.js';
 import {createAuditBellBody} from './course-audit-bell.js';
-import {buildCourseCart} from './course-cart-craft.js?v=20261210-experience-gaps';
+import {buildCourseCart} from './course-cart-craft.js?v=20261221-perf-audit';
 import {createStationPaperFace,createStationInkGeometry} from './course-station-paper.js';
 import {bindTreeWind,TREE_WIND_PADDING} from './course-tree-wind.js';
 import {buildCourseFloodlight,detailFloodlightLens} from './course-floodlight-craft.js';
 import {createPondBankGeometry,pondBankSeed} from './course-pond-bank.js';
 import {buildPondRunoff,runoffLayout} from './course-pond-runoff.js';
 import {shapeVergeNormals,shadeVergeNormals} from './course-verge-material.js';
-import { createBuildings } from './pixel-buildings.js?v=20261210-experience-gaps';
+import { createBuildings } from './pixel-buildings.js?v=20261221-perf-audit';
 import { createTrees } from './pixel-trees.js';
 import { createLandscape } from './pixel-landscape.js';
 import { createSolidOcclusion } from './solid-occlusion.js';
 import { createIndexArray, compactVisibleIndices } from './visible-indices.js';
-import { createLocalLightCulling } from './local-light-culling.js?v=20261210-experience-gaps';
+import { createLocalLightCulling } from './local-light-culling.js?v=20261221-perf-audit';
 import { frustumBoxMask, intersectsFrustumMask } from './frustum-box.js';
 import { yieldCpuPreparation } from './render-preparation.js';
-import { lanternFlickerGLSL } from './lantern-layout.js?v=20261210-experience-gaps';
+import { lanternFlickerGLSL } from './lantern-layout.js?v=20261221-perf-audit';
 
 // The original illustrations inform surfaces, colors and craftsmanship. Solid
 // gameplay objects have fixed geometry, never a camera-facing picture of a prop.
@@ -496,6 +496,8 @@ export function createPixelWorld(parent, { label, glow, economy=false,wind=null 
     await prepareTrees(cancelled);if(cancelled())return;
     for(const record of staticRecords){const clearance=record.root.userData.courseCanopyClearance;if(clearance)record.root.userData.canopyClearance=raiseCourseCanopy(record.root,clearance);}
     const batches=new Map(),batchMaterials=new Map(),geometryUses=new Map();
+    const NEEDLE_CROPS=[[24,170,600,380],[650,180,600,340],[24,790,600,330],[650,740,600,390]];
+    let sharedNeedleAtlas=null;
     // Fixed source meshes are consumed by this merge. Transfer unique arrays
     // directly; clone only genuinely shared geometry before transforming it.
     parent.traverse(o=>{if(o.isMesh)geometryUses.set(o.geometry,(geometryUses.get(o.geometry)||0)+1);});
@@ -508,11 +510,14 @@ export function createPixelWorld(parent, { label, glow, economy=false,wind=null 
       for(const o of objects){
         if(cancelled())return;
         const source=o.material,g=geometryUses.get(o.geometry)>1?o.geometry.clone():o.geometry;
+        const needleCrop=source.userData.needleIndex!==undefined?NEEDLE_CROPS[source.userData.needleIndex]:null;
+        if(needleCrop&&!sharedNeedleAtlas)sharedNeedleAtlas=Art.texture('rough-cut-needle-sprays-v1');
+        const mapTex=needleCrop?sharedNeedleAtlas:source.map;
         // Tint belongs to vertices, not a separate draw/material for each nail,
         // plank or leaf. Preserve authored vertex colors and shader variants.
-        const surfaceKey=[source.type,source.map?.uuid,source.alphaMap?.uuid,source.side,source.alphaTest,source.customProgramCacheKey(),treeWind?'tree-wind':'fixed'].join(':');
+        const surfaceKey=[source.type,mapTex?.uuid,source.alphaMap?.uuid,source.side,source.alphaTest,source.customProgramCacheKey(),treeWind?'tree-wind':'fixed'].join(':');
         if(!batchMaterials.has(surfaceKey)){
-          const shared=source.clone();shared.color.set(0xffffff);shared.vertexColors=true;
+          const shared=source.clone();if(needleCrop)shared.map=sharedNeedleAtlas;shared.color.set(0xffffff);shared.vertexColors=true;
           shared.onBeforeCompile=source.onBeforeCompile;shared.customProgramCacheKey=source.customProgramCacheKey;
           if(treeWind){const compile=shared.onBeforeCompile,key=source.customProgramCacheKey();shared.onBeforeCompile=function(s,r){compile.call(this,s,r);wind.treeShader(s);};shared.customProgramCacheKey=()=>key+'-tree-wind-v1';shared.userData.treeWind=true;}
           batchMaterials.set(surfaceKey,shared);
@@ -520,6 +525,15 @@ export function createPixelWorld(parent, { label, glow, economy=false,wind=null 
         const colors=new Float32Array(g.attributes.position.count*3),original=source.vertexColors?g.attributes.color:null;
         for(let i=0;i<g.attributes.position.count;i++){colors[i*3]=source.color.r*(original?original.getX(i):1);colors[i*3+1]=source.color.g*(original?original.getY(i):1);colors[i*3+2]=source.color.b*(original?original.getZ(i):1);}
         g.setAttribute('color',new THREE.BufferAttribute(colors,3));
+        if(needleCrop&&g.attributes.uv){
+          const [cx,cy,cw,ch]=needleCrop,aw=1254,ah=1254,uvAttr=g.attributes.uv;
+          const remapped=new Float32Array(uvAttr.count*2);
+          for(let i=0;i<uvAttr.count;i++){
+            remapped[i*2]=(cx+uvAttr.getX(i)*cw)/aw;
+            remapped[i*2+1]=1-(cy+(1-uvAttr.getY(i))*ch)/ah;
+          }
+          g.setAttribute('uv',new THREE.BufferAttribute(remapped,2));
+        }
         if(!g.attributes.surfacePosition)g.setAttribute('surfacePosition',g.attributes.position.clone());
         if(!g.attributes.surfaceNormal)g.setAttribute('surfaceNormal',g.attributes.normal.clone());
         g.applyMatrix4(o.matrixWorld);
@@ -527,8 +541,8 @@ export function createPixelWorld(parent, { label, glow, economy=false,wind=null 
         if(treeWind)bindTreeWind(g,treeAnchor,treeHeight);
         g.computeBoundingBox();if(source.userData.reedWind)g.boundingBox.expandByScalar(VEGETATION_PADDING);if(treeWind)g.boundingBox.expandByScalar(TREE_WIND_PADDING);const center=g.boundingBox.getCenter(new THREE.Vector3());
         // Software rendering still culls each original piece below. Wider
-        // batches share buffers/draws without dropping visible canopy detail.
-        const chunkSize=economy?20:12;
+        // hardware batches match staticMerge cells to cut draw calls cleanly.
+        const chunkSize=economy?20:32;
         const origin=economy?center:record.root.position;
         // This small lit fixture must not promote a whole distant stone/metal
         // batch to the full point-light shader on the software renderer.

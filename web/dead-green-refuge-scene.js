@@ -22,15 +22,16 @@ export function createDeadGreenRefuge(parent,{scale,xScale,paths}){
  const green=new THREE.Mesh(new THREE.PlaneGeometry(rx*2,rz*2),new THREE.MeshLambertMaterial({map:turf,alphaTest:.4,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}));
  green.rotation.x=-Math.PI/2;green.position.set(x,.012,z);green.receiveShadow=true;root.add(green);
 
- const base=new THREE.BoxGeometry(1,1,1).toNonIndexed(),positions=[],normals=[],colors=[],color=new THREE.Color();
+ const base=new THREE.BoxGeometry(1,1,1),positions=[],normals=[],colors=[],indices=[],color=new THREE.Color();
  function box(x,y,z,w,h,d,tint){
-  const p=base.attributes.position,n=base.attributes.normal;color.setHex(tint);
+  const p=base.attributes.position,n=base.attributes.normal,idx=base.index.array,start=positions.length/3;color.setHex(tint);
   for(let i=0;i<p.count;i++){
    positions.push(x+p.getX(i)*w,y+p.getY(i)*h,z+p.getZ(i)*d);
    normals.push(n.getX(i),n.getY(i),n.getZ(i));
    const shade=n.getY(i)>.5?1:n.getY(i)<-.5?.66:.85;
    colors.push(color.r*shade,color.g*shade,color.b*shade);
   }
+  for(let i=0;i<idx.length;i++)indices.push(start+idx[i]);
  }
  const benchBounds=[];
  for(const b of DEAD_GREEN_BENCHES){
@@ -54,7 +55,7 @@ export function createDeadGreenRefuge(parent,{scale,xScale,paths}){
   for(let i=firstVertex;i<positions.length;i+=3)bounds.expandByPoint(new THREE.Vector3(positions[i],positions[i+1],positions[i+2]));
   benchBounds.push({id:b.id,bounds});
  }
- const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geo.setAttribute('normal',new THREE.Float32BufferAttribute(normals,3));geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.computeBoundingSphere();base.dispose();
+ const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geo.setAttribute('normal',new THREE.Float32BufferAttribute(normals,3));geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.setIndex(indices);geo.computeBoundingSphere();base.dispose();
  const benches=new THREE.Mesh(geo,new THREE.MeshLambertMaterial({vertexColors:true}));benches.name='DeadGreenWaitingBenches';benches.castShadow=benches.receiveShadow=true;root.add(benches);
 
  // Flush cover over the abandoned eighteenth cup: no flag or new objective.

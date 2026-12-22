@@ -11,6 +11,7 @@ import {createPlantedFootwork,createWalkingSupports} from './under-green-footwor
 import {createFootContactEvents} from './foot-contact-events.js';
 import { preloadJoeExpressions,createJoeExpressionRig,underGreenJoeExpression } from './joe-expression-maps.js';
 import {contourUnderGreenJoe,attachJoeDetails,computeDoorKickPose} from './under-green-joe-craft.js';
+import {pruneAnimationClips} from './animation-clip-prune.js';
 import {floodFor} from './under-green-flood.js';
 import {WATERS,inWater} from './under-green-course.js';
 import * as THREE from './vendor/three/three.module.js';
@@ -31,8 +32,8 @@ const wrapAngle=a=>Math.atan2(Math.sin(a),Math.cos(a));
 const clampVal=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
 
 export function preloadTrimmerJoe({lod=false}={}){
- if(!joeModelBytes){joeModelBytes=fetch(JOE_MODEL).then(response=>{if(!response.ok)throw Error('Joe could not load. Reload to retry.');return response.arrayBuffer();});joeModelBytes.catch(()=>{});}
- if(!joeLodBytes){joeLodBytes=fetch(JOE_LOD_MODEL).then(response=>{if(!response.ok)throw Error('Joe LOD could not load.');return response.arrayBuffer();}).catch(()=>joeModelBytes);}
+ if(!lod&&!joeModelBytes){joeModelBytes=fetch(JOE_MODEL).then(response=>{if(!response.ok)throw Error('Joe could not load. Reload to retry.');return response.arrayBuffer();});joeModelBytes.catch(()=>{});}
+ if(lod&&!joeLodBytes){joeLodBytes=fetch(JOE_LOD_MODEL).then(response=>{if(!response.ok)throw Error('Joe LOD could not load.');return response.arrayBuffer();}).catch(()=>preloadTrimmerJoe({lod:false}));}
  if(!joeExpressionJobs)joeExpressionJobs=preloadJoeExpressions();
  return lod?joeLodBytes:joeModelBytes;
 }
@@ -85,6 +86,7 @@ export async function createTrimmerJoe(scene,materials,{lod=false}={}){
  });
 
  const joeDetails=attachJoeDetails(actor,bones,finish);
+ pruneAnimationClips(gltf.animations,actor);
  const mixer=new THREE.AnimationMixer(actor),clip=gltf.animations.find(a=>a.name.includes('PushWalk'))||gltf.animations[0],action=clip?mixer.clipAction(clip):null;
  const idleClip=gltf.animations.find(a=>a.name.includes('PlantedIdle')),idle=idleClip?mixer.clipAction(idleClip):null;action?.play();idle?.play();idle?.setEffectiveWeight(0);mixer.update(0);root.updateMatrixWorld(true);
  const basePose=[...bones.values()].map(bone=>({bone,position:bone.position.clone(),rotation:bone.quaternion.clone(),scale:bone.scale.clone()}));
@@ -99,7 +101,7 @@ export async function createTrimmerJoe(scene,materials,{lod=false}={}){
   const rigidInv=new THREE.Matrix4().compose(leg.foot.getWorldPosition(new THREE.Vector3()),leg.foot.getWorldQuaternion(new THREE.Quaternion()),new THREE.Vector3(1,1,1)).invert();
   leg.solePoints=[];const bonePoints=[];
   actor.traverse(mesh=>{
-   if(!mesh.isSkinnedMesh)return;const index=mesh.skeleton.bones.indexOf(leg.foot);if(index<0)return;
+   if(!mesh.isSkinnedMesh||mesh.userData.joeDetail)return;const index=mesh.skeleton.bones.indexOf(leg.foot);if(index<0)return;
    const positions=mesh.geometry.attributes.position,indices=mesh.geometry.attributes.skinIndex,weights=mesh.geometry.attributes.skinWeight;
    for(let i=0;i<positions.count;i++){
     let weight=0;for(let c=0;c<4;c++)if(indices.getComponent(i,c)===index)weight+=weights.getComponent(i,c);

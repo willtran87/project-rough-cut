@@ -2,17 +2,18 @@ import * as THREE from './vendor/three/three.module.js';
 import { GLTFLoader } from './vendor/three/addons/loaders/GLTFLoader.js';
 import { waitForPreparationTurn } from './render-preparation.js';
 import { decodeBitmapOffThread } from './bitmap-decoder.js';
-import { createCourseMowerCraft } from './course-mower-craft.js?v=20261210-experience-gaps';
+import { createCourseMowerCraft } from './course-mower-craft.js?v=20261221-perf-audit';
 import { COURSE_MOWER_SIZE, enlargeMowerBody } from './course-mower-size.js';
 import { createCoursePushPose } from './course-push-pose.js';
-import {createCourseFootwork} from './course-footwork.js?v=20261210-experience-gaps';
+import {createCourseFootwork} from './course-footwork.js?v=20261221-perf-audit';
 import {mowerSurfaceKind,mowerSurfaceLight,finishMowerSurface} from './course-mower-finish.js';
 import {JOE_GARMENT_VERTEX,JOE_GARMENT_POSITION,JOE_GARMENT_FRAGMENT,joeGarmentFinish} from './final-cut-joe-garments.js';
 import {preloadJoeExpressions,createJoeExpressionRig,nightOrderJoeExpression} from './joe-expression-maps.js';
 import {contourUnderGreenJoe,attachJoeDetails} from './under-green-joe-craft.js';
+import {pruneAnimationClips} from './animation-clip-prune.js';
 
 // One real skinned actor. Its pose follows travel and turning, never the viewer.
-export function createJoeModel(parent, invalidate=()=>{}, prepare=async()=>{}) {
+export function createJoeModel(parent, invalidate=()=>{}, prepare=async()=>{}, {enableLod=true}={}) {
   const root=new THREE.Group();root.name='JoeActor';parent.add(root);
   const state={kind:'skinned-pixel-model',ready:false,error:null,bones:0,meshes:0,triangles:0,phase:0,distance:0,handError:0};
   let disposed=false,mixer=null,walk=null,idle=null,asset=null,head=null,lastDistance=null,meters=0;
@@ -55,6 +56,7 @@ export function createJoeModel(parent, invalidate=()=>{}, prepare=async()=>{}) {
     expressionRig=await createJoeExpressionRig(faceMap,preloadedExpressions);
     if(disposed){expressionRig.dispose();release(gltf.scene);return;}
     let warmedExpressions=false;
+    const matCache=new Map(),sourceOriginals=new Set();
     asset.traverse(o=>{
       if(o.isBone){state.bones++;if(o.name==='Head'){head=o;bindHead.copy(o.quaternion);}if(/^Hand[LR]$/.test(o.name))hands.push(o);if(/^Foot[LR]$/.test(o.name))feet.push(o);}
       if((o.parent?.name==='MowerRigidBody'||/^MowerRigidBody(?:_|$)/.test(o.name))&&o.geometry)enlargeMowerBody(o.geometry);
@@ -66,23 +68,27 @@ export function createJoeModel(parent, invalidate=()=>{}, prepare=async()=>{}) {
       }
       if(o.isMesh){
         state.meshes++;state.triangles+=(o.geometry.index?.count||o.geometry.attributes.position.count)/3;
-        o.castShadow=o.receiveShadow=true;
+        o.castShadow=!o.userData.noShadow;o.receiveShadow=true;
         // Animated bounds must include feet in every phase. One nearby actor is cheap to submit.
         // Visibility is culled once at the actor root. Warming the actual actor
         // also reaches its rigid mower materials before the first encounter.
         o.frustumCulled=false;
         const source=Array.isArray(o.material)?o.material:[o.material];
         let hasFace=false;
+        let machine=false;for(let ancestor=o;ancestor&&ancestor!==asset;ancestor=ancestor.parent)if(ancestor.name==='MowerRigidBody'||/^Wheel/.test(ancestor.name))machine=true;
         const mats=source.map(m=>{
-          if(m.map){m.map.magFilter=THREE.NearestFilter;m.map.minFilter=THREE.NearestMipmapLinearFilter;m.map.generateMipmaps=true;m.map.needsUpdate=true;}
-          const clothTint=m.name==='Collar'?'float clothLuma=dot(diffuseColor.rgb,vec3(.299,.587,.114)); diffuseColor.rgb=vec3(.24,.34,.43)*(.62+clothLuma*.85);':'';
+          sourceOriginals.add(m);
           const faceBlend=m.name==='Face'&&!!o.geometry.attributes.color&&!!skinMap;
           if(faceBlend)hasFace=true;
-          let machine=false;for(let ancestor=o;ancestor&&ancestor!==asset;ancestor=ancestor.parent)if(ancestor.name==='MowerRigidBody'||/^Wheel/.test(ancestor.name))machine=true;
+          const cacheKey=m.uuid+':'+(machine?1:0)+':'+(faceBlend?1:0);
+          if(matCache.has(cacheKey))return matCache.get(cacheKey);
+          if(m.map){m.map.magFilter=THREE.NearestFilter;m.map.minFilter=THREE.NearestMipmapLinearFilter;m.map.generateMipmaps=true;m.map.needsUpdate=true;}
+          const clothTint=m.name==='Collar'?'float clothLuma=dot(diffuseColor.rgb,vec3(.299,.587,.114)); diffuseColor.rgb=vec3(.24,.34,.43)*(.62+clothLuma*.85);':'';
           const finish=machine?mowerSurfaceKind(m.name):null,light=finish&&mowerSurfaceLight(finish);
           const garment=machine?'':joeGarmentFinish(m.name,{gloves:false});
           const p=light?new THREE.MeshPhongMaterial({map:m.map,color:m.color,side:THREE.DoubleSide,...light}):new THREE.MeshLambertMaterial({map:m.map,color:m.color,side:THREE.DoubleSide});
           p.name=machine?'CourseMower:'+m.name:m.name;
+          if(faceBlend&&expressionRig)p.userData.extraTextures=expressionRig.textures();
           p.onBeforeCompile=s=>{
             if(!machine){
               s.vertexShader=JOE_GARMENT_VERTEX+s.vertexShader;
@@ -100,7 +106,8 @@ export function createJoeModel(parent, invalidate=()=>{}, prepare=async()=>{}) {
             s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>','float joeRim=pow(1.0-abs(dot(normal,normalize(vViewPosition))),3.0); outgoingLight+=min(vec3(.14),reflectedLight.directDiffuse*1.4)*joeRim; vec3 pixelShade = floor(sqrt(max(outgoingLight, vec3(0.0))) * 48.0 + .5) / 48.0; outgoingLight = pixelShade * pixelShade;\n#include <opaque_fragment>');
             if(finish)finishMowerSurface(s,finish);
           };
-          p.customProgramCacheKey=()=> 'joe-pixel-light-v6-'+(finish||'actor')+'-'+(faceBlend?'face':m.name==='Collar'?'cloth':garment?m.name:'surface');m.dispose();return p;
+          p.customProgramCacheKey=()=> 'joe-pixel-light-v6-'+(finish||'actor')+'-'+(faceBlend?'face':m.name==='Collar'?'cloth':garment?m.name:'surface');
+          matCache.set(cacheKey,p);return p;
         });
         o.material=Array.isArray(o.material)?mats:mats[0];
         if(hasFace){
@@ -112,14 +119,16 @@ export function createJoeModel(parent, invalidate=()=>{}, prepare=async()=>{}) {
         }
       }
     });
+    for(const m of sourceOriginals)m.dispose();
     pushPose=createCoursePushPose(root,bones);
     footwork=createCourseFootwork(root,bones);
+    state.clipPrune=pruneAnimationClips(gltf.animations,asset);
     mixer=new THREE.AnimationMixer(asset);const clip=gltf.animations.find(a=>a.name.includes('PushWalk'))||gltf.animations[0];
     if(!clip){state.error='Missing PushWalk animation';invalidate();return;}
     walk=mixer.clipAction(clip);walk.play();const idleClip=gltf.animations.find(a=>a.name.includes('PlantedIdle'));if(idleClip){idle=mixer.clipAction(idleClip);idle.play();idle.setEffectiveWeight(0);}mixer.setTime(0);state.clipDuration=clip.duration;state.clips=gltf.animations.map(a=>a.name);
     try{
       const start=performance.now();
-      try{
+      if(enableLod)try{
         const lod=await loader.loadAsync('./assets/models/joe-pixel-rig-lod.glb?v=20261201-organic-rig');
         if(disposed){release(lod.scene);return;}
         contourUnderGreenJoe(lod.scene);
@@ -138,7 +147,7 @@ export function createJoeModel(parent, invalidate=()=>{}, prepare=async()=>{}) {
         release(lod.scene);
       }catch(e){state.lodError=String(e?.message||e);}
       state.mowerSize={...COURSE_MOWER_SIZE};
-      craft.root.visible=true;await prepare(root,()=>disposed);if(disposed)return;state.prepareMs=performance.now()-start;asset.visible=true;state.preparing=false;state.ready=true;invalidate();
+      craft.root.visible=true;await prepare(root,()=>disposed);if(disposed)return;warmedExpressions=true;state.prepareMs=performance.now()-start;asset.visible=true;state.preparing=false;state.ready=true;invalidate();
     }
     catch(e){if(!disposed){state.preparing=false;state.error=String(e?.message||e);invalidate();}}
   },undefined,e=>{state.error=String(e?.message||e);invalidate();});

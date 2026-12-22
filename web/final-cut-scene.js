@@ -1,24 +1,26 @@
-import {finishFinalCutGround} from './final-cut-ground-finish.js?v=20261210-experience-gaps';
-import {createFinalCutFairwayDetail} from './final-cut-fairway-detail.js?v=20261210-experience-gaps';
-import {paintFinalCutSign,finalCutSignMaterial} from './final-cut-sign-art.js?v=20261210-experience-gaps';
-import {createFinalCutRough} from './final-cut-rough.js?v=20261210-experience-gaps';
+import {finishFinalCutGround} from './final-cut-ground-finish.js?v=20261221-perf-audit';
+import {createFinalCutFairwayDetail} from './final-cut-fairway-detail.js?v=20261221-perf-audit';
+import {paintFinalCutSign,finalCutSignMaterial} from './final-cut-sign-art.js?v=20261221-perf-audit';
+import {createFinalCutRough} from './final-cut-rough.js?v=20261221-perf-audit';
 import {REFUGE_ARCHITECTURE,BUNKER_HATCH} from './final-cut-architecture-layout.js';
-import {createFinalCutVerges} from './final-cut-verges.js?v=20261210-experience-gaps';
-import {createParallax} from './parallax-scene.js?v=20261210-experience-gaps';
-import {createFinalCutClubhouse} from './final-cut-clubhouse.js?v=20261210-experience-gaps';
-import {createFinalCutPathways} from './final-cut-pathways.js?v=20261210-experience-gaps';
+import {createFinalCutVerges} from './final-cut-verges.js?v=20261221-perf-audit';
+import {createParallax} from './parallax-scene.js?v=20261221-perf-audit';
+import {createFinalCutClubhouse} from './final-cut-clubhouse.js?v=20261221-perf-audit';
+import {createFinalCutPathways} from './final-cut-pathways.js?v=20261221-perf-audit';
 import {VISUAL_KEY,visualTier,finalCutRenderSize} from './final-cut-visual-settings.js';
 import {readRecord} from './preference-store.js';
 import {waitForGPU,yieldPreparation} from './render-preparation.js';
+import {prepareScenePrograms} from './shader-precompiler.js';
+import {freezeStaticTransforms} from './static-freeze.js';
 import {GROUND_SLABS} from './final-cut-ground-layout.js';
 import * as THREE from './vendor/three/three.module.js';
-import {createScreenFinish,LOOKS} from './screen-finish.js?v=20261210-experience-gaps';
+import {createScreenFinish,LOOKS} from './screen-finish.js?v=20261221-perf-audit';
 import {GLTFLoader} from './vendor/three/addons/loaders/GLTFLoader.js';
 import {mergeGeometries} from './vendor/three/addons/utils/BufferGeometryUtils.js';
 import * as Art from './pixel-art.js';
 import {createMachineFinishMaterial} from './final-cut-machine-finish.js';
 import {collapsePose} from './final-cut-ending.js';
-import {createFinalCutJoe} from './final-cut-joe.js?v=20261210-experience-gaps';
+import {createFinalCutJoe} from './final-cut-joe.js?v=20261221-perf-audit';
 import {setJoeDebrisFloodLevel} from './final-cut-joe-climax.js';
 import {finishFinalCutJoe,preloadFinalCutJoeFinish} from './final-cut-joe-finish.js';
 import {ARRIVAL_WALLS,OVERLOOK,OVERLOOK_RAMPS,BAY,OVERLOOK_ACCESS,ACCESS_GATE,ACCESS_FENCE,groundHeight} from './final-cut-arrival-layout.js';
@@ -36,11 +38,11 @@ export function easedEyeHeight(r,reduced){
  else{const dt=Math.max(0,Math.min(.1,r.time-eye.time));eye.height=target+(eye.height-target)*Math.exp(-dt*(reduced?30:18));}
  eye.time=r.time;return eye.height;
 }
-import {MAX_WORLD_BALLS,flightPoint} from './final-cut-balls.js?v=20261210-experience-gaps';
+import {MAX_WORLD_BALLS,flightPoint} from './final-cut-balls.js?v=20261221-perf-audit';
 import {ROUTE_WALLS,FORK_SIGN} from './final-cut-route-layout.js';
 import {CAB,cabPerformance} from './final-cut-cab.js';
 import {defeatView} from './final-cut-defeat.js';
-import {RIG_BODY,RIG_WHEELS,RIG_BANK,RIG_WING_PARTS,wingPartId,wingFoldAngle,rigWheelAngle} from './final-cut-rig.js?v=20261210-experience-gaps';
+import {RIG_BODY,RIG_WHEELS,RIG_BANK,RIG_WING_PARTS,wingPartId,wingFoldAngle,rigWheelAngle} from './final-cut-rig.js?v=20261221-perf-audit';
 import {UNEASE_BANNER,uneaseFrame} from './final-cut-unease.js';
 import {championshipBoard,liveNorthBoard} from './final-cut-announcement.js';
 import {finishCourseSurfaces} from './final-cut-surfaces.js';
@@ -53,29 +55,29 @@ import {buildFinalCutGrandstand} from './final-cut-grandstand.js';
 import {paintLeaderboard} from './final-cut-leaderboard-art.js';
 import {createFinalCutCourseContour} from './final-cut-course-contour.js';
 import {createFinalCutMachinery,machineryPose} from './final-cut-machinery.js';
-import {createFinalCutHydraulics} from './final-cut-hydraulics.js?v=20261210-experience-gaps';
+import {createFinalCutHydraulics} from './final-cut-hydraulics.js?v=20261221-perf-audit';
 import {createFinalCutBodywork} from './final-cut-bodywork.js';
 import {createFinalCutTires} from './final-cut-tires.js';
 import {createFinalCutLamps} from './final-cut-lamps.js';
 import {rigLampState,courseLightState,openingBankLevels} from './final-cut-reveal.js';
 import {createFinalCutEngine} from './final-cut-engine.js';
-import {createCabLighting} from './final-cut-cab-lighting.js?v=20261210-experience-gaps';
-import {createMaintenanceLight} from './final-cut-maintenance-light.js?v=20261210-experience-gaps';
+import {createCabLighting} from './final-cut-cab-lighting.js?v=20261221-perf-audit';
+import {createMaintenanceLight} from './final-cut-maintenance-light.js?v=20261221-perf-audit';
 import {createFinalCutHeadlights} from './final-cut-lighting.js';
 import {createFinalCutActorCulling} from './final-cut-actor-culling.js';
-const {createAmbushReeds}=await import(typeof location!=='undefined'&&new URLSearchParams(location.search).has('test')?'./final-cut-reeds.js':'./final-cut-reeds.js?v=20261210-experience-gaps');
+const {createAmbushReeds}=await import(typeof location!=='undefined'&&new URLSearchParams(location.search).has('test')?'./final-cut-reeds.js':'./final-cut-reeds.js?v=20261221-perf-audit');
 import {createFinalCutBoss} from './final-cut-boss.js';
 import {buildFinalCutEstateDetail} from './final-cut-estate-detail.js';
 import {buildFinalCutPumpHardware} from './final-cut-pump-hardware.js';
 import {buildFinalCutRefugeInteriors} from './final-cut-refuge-interiors.js';
-import {createRefugeLighting} from './final-cut-refuge-lighting.js?v=20261210-experience-gaps';
+import {createRefugeLighting} from './final-cut-refuge-lighting.js?v=20261221-perf-audit';
 import {createFinalCutAtmosphere,FLOOD_MASTS,OVERLOOK_SIGN,BUNTING_POLES,REFUGE_WASHES} from './final-cut-atmosphere.js';
 import {createFinalCutFloodShadows} from './final-cut-flood-shadows.js';
 import {createFinalCutCameraCues} from './final-cut-camera-cues.js';
-import {createFinalCutEffects} from './final-cut-effects.js?v=20261210-experience-gaps';
-import {FINAL_CUT_LOOK} from './final-cut-polish.js?v=20261210-experience-gaps';
-import {ambushTell} from './final-cut-ambush.js?v=20261210-experience-gaps';
-import {createShadowProxies} from './final-cut-shadow-proxies.js?v=20261210-experience-gaps';
+import {createFinalCutEffects} from './final-cut-effects.js?v=20261221-perf-audit';
+import {FINAL_CUT_LOOK} from './final-cut-polish.js?v=20261221-perf-audit';
+import {ambushTell} from './final-cut-ambush.js?v=20261221-perf-audit';
+import {createShadowProxies} from './final-cut-shadow-proxies.js?v=20261221-perf-audit';
 
 export async function createFinalCutScene(canvas,onProgress=()=>{},{initialQuality=null,initialResolution=1,initialTier=null}={}){
  onProgress('Preparing the championship grounds…',.02);
@@ -143,11 +145,12 @@ export async function createFinalCutScene(canvas,onProgress=()=>{},{initialQuali
  const box=(mat,x,y,z,w,h,d,parent)=>mesh(mat,unit,x,y,z,w,h,d,parent);
  const cyl=(mat,x,y,z,r,h,parent,rz=0)=>mesh(mat,cylinder,x,y,z,r,h,r,parent,0,0,rz);
  function sign(text,x,y,z,width=4,height=1.4,color='#d1c69d',bg='#172c27',parent=scene,kind='direction'){
-  const c=document.createElement('canvas');c.width=1024;const pixelStep=width<1?8:width<3?4:width<8?2:1;c.height=Math.max(pixelStep*4,Math.round(1024*height/width/pixelStep)*pixelStep);const ctx=c.getContext('2d');let layout;
-  function paint(value){layout=paintFinalCutSign(ctx,value,{width,height,color,bg,kind});}
+  const pixelStep=width<1?8:width<3?4:width<8?2:1,fullW=1024,fullH=Math.max(pixelStep*4,Math.round(1024*height/width/pixelStep)*pixelStep),gridW=fullW/pixelStep,gridH=fullH/pixelStep;
+  const c=document.createElement('canvas');c.width=gridW;c.height=gridH;const ctx=c.getContext('2d');let layout;
+  function paint(value){if(c.width!==gridW||c.height!==gridH){c.width=gridW;c.height=gridH;}layout=paintFinalCutSign(ctx,value,{width,height,color,bg,kind,nativeGrid:true});}
   paint(text);
   const texture=new THREE.CanvasTexture(c);texture.colorSpace=THREE.SRGBColorSpace;texture.magFilter=THREE.NearestFilter;
-  const m=new THREE.Mesh(new THREE.PlaneGeometry(width,height),finalCutSignMaterial(texture));m.position.set(x,y,z);const back=new THREE.Mesh(m.geometry,new THREE.MeshLambertMaterial({color:bg}));back.rotation.y=Math.PI;back.position.z=-.005;m.add(back);parent.add(m);m.userData.signText=text;m.userData.signLayout=layout;m.userData.write=value=>{paint(value);m.userData.signText=value;m.userData.signLayout=layout;texture.needsUpdate=true;};m.userData.paint=draw=>{draw(ctx,c.width,c.height);texture.needsUpdate=true;};if(parent===scene)staticSigns.push({mesh:m,canvas:c});else atlasResources.push(texture,m.material,back.material);return m;
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(width,height),finalCutSignMaterial(texture));m.position.set(x,y,z);const back=new THREE.Mesh(m.geometry,new THREE.MeshLambertMaterial({color:bg}));back.rotation.y=Math.PI;back.position.z=-.005;m.add(back);parent.add(m);m.userData.signText=text;m.userData.signLayout=layout;m.userData.write=value=>{paint(value);m.userData.signText=value;m.userData.signLayout=layout;texture.needsUpdate=true;};m.userData.paint=draw=>{if(c.width!==fullW||c.height!==fullH){c.width=fullW;c.height=fullH;}draw(ctx,c.width,c.height);texture.needsUpdate=true;};if(parent===scene)staticSigns.push({mesh:m,canvas:c});else atlasResources.push(texture,m.material,back.material);return m;
  }
  // The central turf slabs supply the floor. Keep the surrounding ground out
  // of that footprint so its new surface treatment does not add a third layer.
@@ -690,13 +693,17 @@ export async function createFinalCutScene(canvas,onProgress=()=>{},{initialQuali
  // Await the already-loaded atlas canvas before baking per-spray atlas UVs.
  Art.texture('rough-cut-needle-sprays-v1');await Promise.resolve();
  const landscape=createFinalCutLandscape(scene);
+ await yieldPreparation();
  Art.texture('rough-cut-verge-atlas-v1');await Promise.resolve();
  const verges=createFinalCutVerges(scene,{materials});
+ await yieldPreparation();
  const clubhouse=createFinalCutClubhouse(scene);
+ await yieldPreparation();
  const pathways=createFinalCutPathways(scene,materials,clubhouse);
  // Index compaction saves software vertex work; hardware is faster with the
  // original static buffer. Both tiers retain identical plants and animation.
  const ambushReeds=createAmbushReeds(scene,{cull:software});
+ await yieldPreparation();
  // Fixed painted signs share one lit atlas and
  // draw. Mutable scoreboard/record/furniture signs keep their own parents.
  const estateDetail=buildFinalCutEstateDetail({box,cyl,mesh,unit,cylinder,sign});
@@ -714,18 +721,38 @@ export async function createFinalCutScene(canvas,onProgress=()=>{},{initialQuali
  // A mutable scene-root sign bypasses atlas baking, so retain its original
  // texture and materials for disposal just like parented scoreboard signs.
  for(const {mesh:m}of staticSigns)if(m.userData.dynamic)atlasResources.push(m.material.map,m.material,m.children[0].material);
- const labels=staticSigns.filter(s=>!s.mesh.userData.dynamic),maxTexture=gl.getParameter(gl.MAX_TEXTURE_SIZE),columns=Math.max(1,Math.min(4,Math.floor(maxTexture/1024))),rows=[];let atlasHeight=0;
- for(let i=0;i<labels.length;i+=columns){const row=labels.slice(i,i+columns),h=Math.max(...row.map(s=>s.canvas.height));row.forEach((s,k)=>rows.push({...s,x:k*1024,y:atlasHeight}));atlasHeight+=h;}
- if(columns&&atlasHeight+64<=maxTexture){
-  const backY=atlasHeight,backH=64;
-  const atlas=document.createElement('canvas');atlas.width=columns*1024;atlas.height=atlasHeight+backH;const ctx=atlas.getContext('2d'),positions=[],uvs=[],indices=[],point=new THREE.Vector3();scene.updateMatrixWorld(true);
+ const labels=staticSigns.filter(s=>!s.mesh.userData.dynamic),maxTexture=gl.getParameter(gl.MAX_TEXTURE_SIZE),pad=2,backH=64;
+ const maxLabelW=labels.reduce((m,s)=>Math.max(m,s.canvas.width+pad*2),512);
+ const targetWidth=Math.min(maxTexture,Math.max(maxLabelW,Math.min(2048,maxTexture)));
+ const sortedLabels=[...labels].sort((a,b)=>(b.canvas.height-a.canvas.height)||(b.canvas.width-a.canvas.width));
+ const rows=[];let shelfX=0,shelfY=0,shelfH=0,usedWidth=512;
+ for(const s of sortedLabels){
+  const pw=s.canvas.width+pad*2,ph=s.canvas.height+pad*2;
+  if(shelfX>0&&shelfX+pw>targetWidth){shelfY+=shelfH;shelfX=0;shelfH=0;}
+  rows.push({...s,x:shelfX+pad,y:shelfY+pad});
+  shelfX+=pw;if(shelfX>usedWidth)usedWidth=shelfX;if(ph>shelfH)shelfH=ph;
+ }
+ const atlasHeight=shelfY+shelfH;
+ if(rows.length&&usedWidth<=maxTexture&&atlasHeight+backH<=maxTexture){
+  const backY=atlasHeight;
+  const atlas=document.createElement('canvas');atlas.width=usedWidth;atlas.height=atlasHeight+backH;const ctx=atlas.getContext('2d'),positions=[],uvs=[],indices=[],point=new THREE.Vector3();scene.updateMatrixWorld(true);
   // Weathered painted timber-and-steel backing swatch so sign backs never appear as blank green cards.
   ctx.fillStyle='#1d2824';ctx.fillRect(0,backY,512,backH);
   ctx.fillStyle='#2b3833';ctx.fillRect(6,backY+5,500,backH-10);
   for(let py=backY+8;py<backY+backH-8;py+=12){ctx.fillStyle='#23302b';ctx.fillRect(8,py,496,2);}
   ctx.fillStyle='#5c6b66';ctx.fillRect(10,backY+14,492,6);ctx.fillRect(10,backY+backH-20,492,6);
   for(const bx of [28,160,352,484])for(const by of [backY+15,backY+backH-19]){ctx.fillStyle='#b59f67';ctx.fillRect(bx,by,4,4);}
-  for(const s of rows){ctx.drawImage(s.canvas,s.x,s.y);for(const [face,back]of [[s.mesh,false],[s.mesh.children[0],true]]){const pos=face.geometry.getAttribute('position'),uv=face.geometry.getAttribute('uv'),offset=positions.length/3;for(let i=0;i<pos.count;i++){point.fromBufferAttribute(pos,i).applyMatrix4(face.matrixWorld);positions.push(point.x,point.y,point.z);uvs.push(back?(4+uv.getX(i)*504)/atlas.width:(s.x+uv.getX(i)*(s.canvas.width-1)+.5)/atlas.width,1-(back?(backY+4+(1-uv.getY(i))*(backH-8))/atlas.height:(s.y+(1-uv.getY(i))*(s.canvas.height-1)+.5)/atlas.height));}for(const i of face.geometry.index.array)indices.push(offset+i);}scene.remove(s.mesh);s.mesh.material.map.dispose();s.mesh.material.dispose();s.mesh.children[0].material.dispose();s.mesh.geometry.dispose();}
+  for(const s of rows){
+   const sw=s.canvas.width,sh=s.canvas.height;
+   ctx.drawImage(s.canvas,s.x,s.y);
+   // 1px border extrusion inside the gutter prevents mip bleed across adjacent tiles.
+   ctx.drawImage(s.canvas,0,0,sw,1,s.x,s.y-1,sw,1);
+   ctx.drawImage(s.canvas,0,sh-1,sw,1,s.x,s.y+sh,sw,1);
+   ctx.drawImage(s.canvas,0,0,1,sh,s.x-1,s.y,1,sh);
+   ctx.drawImage(s.canvas,sw-1,0,1,sh,s.x+sw,s.y,1,sh);
+   for(const [face,back]of [[s.mesh,false],[s.mesh.children[0],true]]){const pos=face.geometry.getAttribute('position'),uv=face.geometry.getAttribute('uv'),offset=positions.length/3;for(let i=0;i<pos.count;i++){point.fromBufferAttribute(pos,i).applyMatrix4(face.matrixWorld);positions.push(point.x,point.y,point.z);uvs.push(back?(4+uv.getX(i)*504)/atlas.width:(s.x+uv.getX(i)*(sw-1)+.5)/atlas.width,1-(back?(backY+4+(1-uv.getY(i))*(backH-8))/atlas.height:(s.y+(1-uv.getY(i))*(sh-1)+.5)/atlas.height));}for(const i of face.geometry.index.array)indices.push(offset+i);}
+   scene.remove(s.mesh);s.mesh.material.map.dispose();s.mesh.material.dispose();s.mesh.children[0].material.dispose();s.mesh.geometry.dispose();
+  }
   const texture=new THREE.CanvasTexture(atlas);texture.colorSpace=THREE.SRGBColorSpace;texture.magFilter=THREE.NearestFilter;texture.minFilter=THREE.LinearMipmapLinearFilter;
   const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));geometry.setIndex(indices);geometry.computeVertexNormals();geometry.computeBoundingSphere();const signs=new THREE.Mesh(geometry,finalCutSignMaterial(texture));signs.name='StaticSignAtlas';scene.add(signs);atlasResources.push(texture,signs.material);
  }
@@ -881,12 +908,12 @@ export async function createFinalCutScene(canvas,onProgress=()=>{},{initialQuali
  }
  // Fixed scenery never moves after it is built: compose its matrices once
  // instead of on every frame's scene update.
- for(const o of scene.children)if(o.isMesh&&/^(FinalCutStatic-|FinalCutTree|FinalCutVerge-|AmbushReedScreens$|StaticSignAtlas$|ChampionshipCourseContour$)/.test(o.name)){o.updateMatrix();o.matrixAutoUpdate=false;}
+ for(const o of scene.children)if(/^(FinalCutStatic-|FinalCutTree|FinalCutVerge-|FinalCutPathways-|FinalCutWaterfront-|FinalCutClubhouse|FinalCutFairway|AmbushReedScreens$|StaticSignAtlas$|ChampionshipCourseContour$|Equipment-apron-worklight$|FinalCutPumpInstruments$)/.test(o.name))freezeStaticTransforms(o);
  // Hardware draws whole-course batches for the view; shadow maps (and the
  // camera, for the reeds) use culled copies of them (final-cut-shadow-proxies.js).
  const shadowProxies=software?null:createShadowProxies(THREE,{scene,renderer,camera,moonlight,viewCell:20});
  if(shadowProxies){for(const m of staticMeshes)shadowProxies.instanced(m);const reeds=scene.getObjectByName('AmbushReedScreens');if(reeds&&reeds.onBeforeShadow===THREE.Mesh.prototype.onBeforeShadow)shadowProxies.indexed(reeds,{pivot:'reedRoot',view:true,margin:box=>new THREE.Vector3(3.1,box.max.y*.12+.01,2.56)});shadowProxies.finish();}
- await Promise.resolve();
+ await yieldPreparation();
  onProgress('Preparing lamps, water and shadows…',.8);
  const riderSkip=new Set(),riderHidden=[],proxySkip=new Set();
  const shadowProxyRoot=scene.getObjectByName('FinalCutShadowProxies');if(shadowProxyRoot)shadowProxyRoot.traverse(o=>proxySkip.add(o));
@@ -899,6 +926,8 @@ export async function createFinalCutScene(canvas,onProgress=()=>{},{initialQuali
  for(const [c]of warmDescendants)c.frustumCulled=false;
  for(const [o]of riderHidden){o.visible=true;if(o.isMesh)o.frustumCulled=false;}
  try{
+  await prepareScenePrograms(renderer,backdrop.scene,backdrop.camera,backdrop.scene,{maxPerBatch:8,maxInFlight:3,budgetMs:8});
+  await prepareScenePrograms(renderer,scene,camera,scene,{maxPerBatch:8,maxInFlight:3,budgetMs:8});
   await renderer.compileAsync(backdrop.scene,backdrop.camera);
   await renderer.compileAsync(scene,camera);
  }finally{
@@ -964,7 +993,7 @@ export async function createFinalCutScene(canvas,onProgress=()=>{},{initialQuali
    else if(a===2){aimDots.material=materials.mint;aimTarget.material=aimMaterials.clear;}
    camera.lookAt(-2+Math.sin(ang)*40,4.5,-Math.cos(ang)*40);camera.updateMatrixWorld();
    backdrop.update(camera,0,false,false);renderer.render(backdrop.scene,backdrop.camera);renderer.render(scene,camera);
-   if(a===3||a===7){await waitForGPU(renderer);await yieldPreparation();}
+   if(a%2===1){await waitForGPU(renderer);await yieldPreparation();}
   }
  }finally{
   aimDots.material=materials.mint;aimTarget.material=aimMaterials.clear;

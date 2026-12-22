@@ -69,6 +69,9 @@ export async function createJoeExpressionRig(baseFaceMap, preloadedJobs = null) 
       joeExpressionTo: toUniform,
       joeExpressionBlend: blendUniform,
     },
+    textures() {
+      return [...(baseFaceMap ? [baseFaceMap] : []), ...owned];
+    },
     prepare(renderer) {
       if (baseFaceMap) renderer.initTexture(baseFaceMap);
       for (const tex of owned) renderer.initTexture(tex);

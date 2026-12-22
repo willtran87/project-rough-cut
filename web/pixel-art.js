@@ -24,6 +24,7 @@ function source(name) {
 export function texture(name, crop = null, size = null, repeat = false) {
   const key = JSON.stringify([name, crop, size, repeat]);
   if (textures.has(key)) return textures.get(key);
+  const fullImage = !crop && !size;
   const canvas = document.createElement('canvas');
   canvas.width = size?.[0] || crop?.[2] || 2;
   canvas.height = size?.[1] || crop?.[3] || 2;
@@ -37,6 +38,17 @@ export function texture(name, crop = null, size = null, repeat = false) {
   textures.set(key, tex);
   source(name).then(image => {
     if (!image) return;
+    // Full-image textures upload the decoded Image directly without allocating
+    // a duplicate 2D canvas and performing a synchronous main-thread blit.
+    if (fullImage) {
+      if (tex.image !== image) {
+        if (tex.image?.width !== image.width || tex.image?.height !== image.height) tex.dispose();
+        tex.image = image;
+        tex.needsUpdate = true;
+        invalidate();
+      }
+      return;
+    }
     const [x, y, width, height] = crop || [0, 0, image.width, image.height];
     const targetWidth = size?.[0] || width, targetHeight = size?.[1] || height;
     // A texture already submitted while loading must release its old GPU allocation

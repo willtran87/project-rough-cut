@@ -1,5 +1,5 @@
 import {COURSE_MOON_OFFSET} from './course-moon-direction.js';
-import {createCourseLanternLightField} from './course-lantern-light-field.js?v=20261210-experience-gaps';
+import {createCourseLanternLightField} from './course-lantern-light-field.js?v=20261221-perf-audit';
 import {createCourseLanternLightField as createPackedLanternLightField} from './course-lantern-light-field-packed.js';
 import {createCourseGroundLighting} from './course-ground-lighting.js';
 import {courseHabitatTint,tintCourseHabitatGround} from './course-habitat-palette.js';
@@ -7,7 +7,7 @@ let groundLighting=null;
 let practicalLighting=null;
 import {createVegetationContact,VEGETATION_PADDING} from './course-vegetation-contact.js';
 import {createCourseVergeSurface} from './course-verge-material.js';
-import {createCourseVisualDetail} from './course-visual-detail.js?v=20261210-experience-gaps';
+import {createCourseVisualDetail} from './course-visual-detail.js?v=20261221-perf-audit';
 import {createCourseWind} from './course-wind.js';
 let courseWind=null;
 let courseVisualDetail=null;
@@ -20,61 +20,62 @@ import {DRAIN_LAYOUT} from './drain-collision.js';
 import {createCourseExitMechanisms} from './course-exit-mechanisms.js';
 import {courseExitRelease} from './course-exit-release.js';
 let exitMechanisms=null;
-import {createCoursePlayerCraft} from './course-player-craft.js?v=20261210-experience-gaps';
+import {createCoursePlayerCraft} from './course-player-craft.js?v=20261221-perf-audit';
 let playerCraft=null;
 import {auditResponseBellPose} from './audit-response.js';
 import {createNoiseHazardScene} from './noise-hazard-scene.js';
 let noiseHazardScene=null;
-import { sprinklerLayout, createSprinklerSpray } from './sprinkler-system.js?v=20261210-experience-gaps';
-import { createNightAir } from './course-night-air.js?v=20261210-experience-gaps';
-import { createCourseMoonRim } from './course-moon-rim.js?v=20261210-experience-gaps';
-import { createLanternPlants } from './course-lantern-plants.js?v=20261210-experience-gaps';
-import { createLanternShadows } from './course-lantern-shadows.js?v=20261210-experience-gaps';
-import { createWetGround } from './wet-ground.js?v=20261210-experience-gaps';
+import { sprinklerLayout, createSprinklerSpray } from './sprinkler-system.js?v=20261221-perf-audit';
+import { createNightAir } from './course-night-air.js?v=20261221-perf-audit';
+import { createCourseMoonRim } from './course-moon-rim.js?v=20261221-perf-audit';
+import { createLanternPlants } from './course-lantern-plants.js?v=20261221-perf-audit';
+import { createLanternShadows } from './course-lantern-shadows.js?v=20261221-perf-audit';
+import { createWetGround } from './wet-ground.js?v=20261221-perf-audit';
 let wetGround=null;
 let sprinklerSpray=null;
 let nightAir=null,treeSites=[],moonRim=null;
 import { practiceStatus, stationImpulse, stationMechanismPose } from './station-feedback.js';
 import { createCourseEntryGate } from './course-entry-gate.js';
 let courseEntryGate=null;
-import { createArrivalPhone } from './course-arrival-phone.js?v=20261210-experience-gaps';
+import { createArrivalPhone } from './course-arrival-phone.js?v=20261221-perf-audit';
 let arrivalPhone=null;
 import {onDeadGreen} from './dead-green-refuge.js';
-import {createDeadGreenRefuge} from './dead-green-refuge-scene.js?v=20261210-experience-gaps';
+import {createDeadGreenRefuge} from './dead-green-refuge-scene.js?v=20261221-perf-audit';
 import {createStaticInstanceCulling} from './static-instance-culling.js';
-import {stableLightMaterialSort} from './local-light-culling.js?v=20261210-experience-gaps';
+import {stableLightMaterialSort} from './local-light-culling.js?v=20261221-perf-audit';
 let understoryCulling=null;
-import {createDeadGreenScene} from './dead-green-scene.js?v=20261210-experience-gaps';
+import {createDeadGreenScene} from './dead-green-scene.js?v=20261221-perf-audit';
 let deadGreenScene=null,deadGreenRefuge=null;
 import { createTeeAnomaly } from './course-tee-anomaly.js';
 let teeAnomaly=null;
-import { createObjectiveCues } from './objective-cues.js?v=20261210-experience-gaps';
-import { createEnvironmentGuidance } from './environment-guidance.js?v=20261210-experience-gaps';
+import { createObjectiveCues } from './objective-cues.js?v=20261221-perf-audit';
+import { createEnvironmentGuidance } from './environment-guidance.js?v=20261221-perf-audit';
 let objectiveCues=null,environmentGuidance=null;
-import { createSoftwareFrameBudget } from './software-frame-budget.js?v=20261210-experience-gaps';
-import { courseLanternPairs, lanternPhase, lanternFlicker } from './lantern-layout.js?v=20261210-experience-gaps';
-import {lanternBlackout,siteBrightness} from './lantern-blackout.js?v=20261210-experience-gaps';
+import { createSoftwareFrameBudget } from './software-frame-budget.js?v=20261221-perf-audit';
+import { courseLanternPairs, lanternPhase, lanternFlicker } from './lantern-layout.js?v=20261221-perf-audit';
+import {lanternBlackout,siteBrightness} from './lantern-blackout.js?v=20261221-perf-audit';
 import * as THREE from './vendor/three/three.module.js';
 import {stationFacing} from './station-facing.js';
 import * as PixelArt from './pixel-art.js';
-import { createParallax } from './parallax-scene.js?v=20261210-experience-gaps';
+import { createParallax } from './parallax-scene.js?v=20261221-perf-audit';
 import { createIllustratedProps } from './illustrated-props.js';
-import { detailedGroundMaterial, finishPaths, paintApproachWear } from './terrain-finish.js?v=20261210-experience-gaps';
-import { createPixelWorld } from './pixel-world-props.js?v=20261210-experience-gaps';
+import { detailedGroundMaterial, finishPaths, paintApproachWear } from './terrain-finish.js?v=20261221-perf-audit';
+import { createPixelWorld } from './pixel-world-props.js?v=20261221-perf-audit';
 import { woodlandHeight } from './pixel-landscape.js';
 import {courseWoodlandPose} from './course-woodland-composition.js';
-import { createJoeModel } from './joe-model.js?v=20261210-experience-gaps';
+import { createJoeModel } from './joe-model.js?v=20261221-perf-audit';
 import { prepareRendering, yieldPreparation, waitForGPU, preparationStats, prepareStaticBuffers } from './render-preparation.js';
-import { createPixelEffects, createImpactMask } from './pixel-effects.js?v=20261210-experience-gaps';
-import { createPixelWater } from './pixel-water.js?v=20261210-experience-gaps';
+import { freezeStaticTransforms } from './static-freeze.js';
+import { createPixelEffects, createImpactMask } from './pixel-effects.js?v=20261221-perf-audit';
+import { createPixelWater } from './pixel-water.js?v=20261221-perf-audit';
 import { updateFloodlight } from './floodlight-response.js';
-import { loadBakedTerrain } from './baked-terrain.js?v=20261210-experience-gaps';
+import { loadBakedTerrain } from './baked-terrain.js?v=20261221-perf-audit';
 import { bitmapDecodeStats } from './bitmap-decoder.js';
 import { createScreenFracture, drawCopyFracture } from './screen-fracture.js';
-import { createNightPicture } from './night-order/picture.js?v=20261210-experience-gaps';
-import { createNightWildlife } from './night-order/wildlife.js?v=20261210-experience-gaps';
-import { createShadowCasterMerge } from './night-order/shadow-casters.js?v=20261210-experience-gaps';
-import { createStaticMerge } from './night-order/static-merge.js?v=20261210-experience-gaps';
+import { createNightPicture } from './night-order/picture.js?v=20261221-perf-audit';
+import { createNightWildlife } from './night-order/wildlife.js?v=20261221-perf-audit';
+import { createShadowCasterMerge } from './night-order/shadow-casters.js?v=20261221-perf-audit';
+import { createStaticMerge } from './night-order/static-merge.js?v=20261221-perf-audit';
 // Shared quality preset and screen finish; see night-order/picture.js.
 const picture=createNightPicture(THREE);let polishFrame=null,wildlife=null;
 let screenFracture=null;
@@ -84,7 +85,7 @@ let pixelEffects=null;
 let joeModel=null;
 let pixelWorld=null;
 let moonShadow=null,nearLamp=null,shadowCasters=null,staticMerge=null,lanternPlants=null,lanternShadows=null;
-let softwareRenderer=false,lastShadowTime=-Infinity,lastShadowX=Infinity,lastShadowZ=Infinity,lastShadowMechanisms="",hadParticles=false,domClientW=1280,domClientH=720;
+let softwareRenderer=false,lastShadowTime=-Infinity,lastShadowX=Infinity,lastShadowZ=Infinity,lastShadowMechanisms="",lastJoeUpdateTime=-Infinity,hadParticles=false,domClientW=1280,domClientH=720;
 const lampFxCache=[],MOON_SHADOW_STEP=44/2048;
 let coursePointLights=[];
 const actorFrustum=new THREE.Frustum(),actorProjection=new THREE.Matrix4(),actorBounds=new THREE.Sphere(new THREE.Vector3(),2.4);
@@ -168,17 +169,21 @@ function piece(parent,shape,color,x,y,z,sx,sy,sz,rx=0,ry=0,rz=0){
   const brass=pixelStyle&&[0xb4964e,0xc8a458].includes(color),paper=pixelStyle&&color===0xd5c69e;const wood=pixelStyle&&[0x614b31,0x604b32,0x745c3c,0x836644].includes(color);const mesh=new THREE.Mesh(geometries[shape],brass?PixelArt.paintedMaterial('rough-cut-night-order-objectives-v1',[365,260,100,80],null,{alphaTest:0}):paper?PixelArt.paintedMaterial('rough-cut-night-order-objectives-v1',[810,230,140,120],null,{alphaTest:0}):wood?PixelArt.paintedMaterial('rough-cut-maintenance-shed-v2',[855,325,225,340],null,{alphaTest:0}):material(color));mesh.position.set(x,y,z);mesh.scale.set(sx,sy,sz);mesh.rotation.set(rx,ry,rz);parent.add(mesh);return mesh;
 }
 function baked(shape,color,x,y,z,sx,sy,sz,rx=0,ry=0,rz=0){
-  const source=geometries[shape];if(!expandedGeometry.has(shape))expandedGeometry.set(shape,source.index?source.toNonIndexed():source);const g=expandedGeometry.get(shape);
-  const key=Math.floor(x/12)+":"+Math.floor(z/12);if(!batches.has(key))batches.set(key,{position:[],normal:[],color:[]});const batch=batches.get(key);
+  const g=geometries[shape];
+  const key=Math.floor(x/12)+":"+Math.floor(z/12);if(!batches.has(key))batches.set(key,{position:[],normal:[],color:[],index:[]});const batch=batches.get(key);
+  const base=batch.position.length/3;
   quaternion.setFromEuler(new THREE.Euler(rx,ry,rz));matrix.compose(new THREE.Vector3(x,y,z),quaternion,new THREE.Vector3(sx,sy,sz));const nm=new THREE.Matrix3().getNormalMatrix(matrix),c=new THREE.Color(color);
-  for(let i=0;i<g.attributes.position.count;i++){v.fromBufferAttribute(g.attributes.position,i).applyMatrix4(matrix);normal.fromBufferAttribute(g.attributes.normal,i).applyMatrix3(nm).normalize();batch.position.push(v.x,v.y,v.z);batch.normal.push(normal.x,normal.y,normal.z);batch.color.push(c.r,c.g,c.b);}
-
+  const posCount=g.attributes.position.count;
+  for(let i=0;i<posCount;i++){v.fromBufferAttribute(g.attributes.position,i).applyMatrix4(matrix);normal.fromBufferAttribute(g.attributes.normal,i).applyMatrix3(nm).normalize();batch.position.push(v.x,v.y,v.z);batch.normal.push(normal.x,normal.y,normal.z);batch.color.push(c.r,c.g,c.b);}
+  if(g.index){for(let i=0;i<g.index.count;i++)batch.index.push(base+g.index.getX(i));}
+  else{for(let i=0;i<posCount;i++)batch.index.push(base+i);}
 }
 function flush(){
   const shared=new THREE.MeshLambertMaterial({vertexColors:true});
   for(const batch of batches.values()){
-    const geometry=new THREE.BufferGeometry();for(const key of ['position','normal','color'])geometry.setAttribute(key,new THREE.Float32BufferAttribute(batch[key],3));geometry.computeBoundingSphere();
-    staticRoot.add(new THREE.Mesh(geometry,shared));}
+    const geometry=new THREE.BufferGeometry();for(const key of ['position','normal','color'])geometry.setAttribute(key,new THREE.Float32BufferAttribute(batch[key],3));geometry.setIndex(batch.index);geometry.computeBoundingSphere();
+    const mesh=new THREE.Mesh(geometry,shared);mesh.updateMatrix();mesh.matrixAutoUpdate=false;
+    staticRoot.add(mesh);}
   batches.clear();
 }
 function parseHexRgb(hex){
@@ -592,7 +597,7 @@ async function buildLandmarks(data,cancelled=()=>false){
   stats.entryGate=courseEntryGate.stats();
   if(pixelVolume)for(const side of [-1,1])for(let i=0;i<44;i++){pixelWorld.boundaryRope(side*13.1,1-i*2.7);if(i%8===7){await yieldPreparation(cancelled);if(cancelled())return;}}
 }
-function disposeWorld(){lanternShadows?.dispose();lanternShadows=null;lanternPlants=null;courseWind=null;courseVisualDetail?.dispose();courseVisualDetail=null;vegetationContact=null;ballPresentation=null;coursePointLights=[];groundLighting?.dispose();groundLighting=null;if(practicalLighting){practicalLighting.dispose();for(const m of materials.values())if(m.isMeshLambertMaterial||m.isMeshPhongMaterial)m.dispose();}practicalLighting=null;exitMechanisms?.dispose();exitMechanisms=null;understoryCulling=null;playerCraft?.dispose();playerCraft=null;noiseHazardScene=null;wetGround?.dispose();wetGround=null;sprinklerSpray=null;nightAir=null;treeSites=[];moonRim=null;objectiveCues?.dispose?.();objectiveCues=null;environmentGuidance=null;impactMask?.dispose();impactMask=null;waterSurfaces=[];pixelEffects?.dispose();pixelEffects=null;glowBillboards=null;glowFloor=null;glowAnchors=[];glowFloorPhases=[];glowFloorSites=[];lanternSites=[];pixelWorld?.dispose();joeModel?.dispose();joeModel=null;shadowCasters=null;staticMerge?.dispose();staticMerge=null;parallax?.dispose();parallax=null;if(!world)return;world.traverse(o=>{if(o.isLight)o.shadow?.dispose();o.customDepthMaterial?.dispose();if(o.isInstancedMesh)o.dispose();if(o.geometry&&!Object.values(geometries).includes(o.geometry))o.geometry.dispose();if(o.material){const ms=Array.isArray(o.material)?o.material:[o.material];for(const m of ms)if(![...materials.values()].includes(m)){if(!m.map?.userData.sharedPixelArt)m.map?.dispose();m.dispose();}}});}
+function disposeWorld(){courseEntryGate?.dispose();courseEntryGate=null;arrivalPhone?.dispose();arrivalPhone=null;lanternShadows?.dispose();lanternShadows=null;lanternPlants=null;courseWind=null;courseVisualDetail?.dispose();courseVisualDetail=null;vegetationContact=null;ballPresentation=null;coursePointLights=[];groundLighting?.dispose();groundLighting=null;if(practicalLighting){practicalLighting.dispose();for(const m of materials.values())if(m.isMeshLambertMaterial||m.isMeshPhongMaterial)m.dispose();}practicalLighting=null;exitMechanisms?.dispose();exitMechanisms=null;understoryCulling=null;playerCraft?.dispose();playerCraft=null;noiseHazardScene=null;wetGround?.dispose();wetGround=null;sprinklerSpray=null;nightAir=null;treeSites=[];moonRim=null;objectiveCues?.dispose?.();objectiveCues=null;environmentGuidance=null;impactMask?.dispose();impactMask=null;waterSurfaces=[];pixelEffects?.dispose();pixelEffects=null;glowBillboards=null;glowFloor=null;glowAnchors=[];glowFloorPhases=[];glowFloorSites=[];lanternSites=[];pixelWorld?.dispose();joeModel?.dispose();joeModel=null;shadowCasters=null;staticMerge?.dispose();staticMerge=null;parallax?.dispose();parallax=null;if(!world)return;world.traverse(o=>{if(o.isLight)o.shadow?.dispose();o.customDepthMaterial?.dispose();if(o.isInstancedMesh)o.dispose();if(o.geometry&&!Object.values(geometries).includes(o.geometry))o.geometry.dispose();if(o.material){const ms=Array.isArray(o.material)?o.material:[o.material];for(const m of ms)if(![...materials.values()].includes(m)){if(!m.map?.userData.sharedPixelArt)m.map?.dispose();m.dispose();}}});}
 function build(data){
   courseEntryGate=null;stats.entryGate=null;
   arrivalPhone=null;
@@ -610,7 +615,7 @@ function build(data){
   world.add(new THREE.HemisphereLight(0xc1d8df,0x657459,pixelVolume?.48:pixelStyle?.12:.18));world.add(new THREE.AmbientLight(0x9ba995,pixelVolume?.28:pixelStyle?.025:.035));const moon=new THREE.DirectionalLight(0xa9c7d9,pixelVolume?.30:pixelStyle?.18:.27);moon.position.fromArray(pixelVolume?COURSE_MOON_OFFSET:[-20,40,10]);world.add(moon);
   moonRim=pixelVolume&&!softwareRenderer?createCourseMoonRim(moon):null;
   moonShadow=null;nearLamp=null;if(pixelVolume){moonShadow=moon;moon.castShadow=!softwareRenderer;moon.shadow.mapSize.set(2048,2048);Object.assign(moon.shadow.camera,{left:-22,right:22,top:22,bottom:-22,near:.1,far:100});moon.shadow.bias=-.00025;moon.shadow.normalBias=.025;moon.shadow.autoUpdate=false;moon.shadow.needsUpdate=true;world.add(moon.target);}
-  lastShadowTime=-Infinity;lastShadowX=lastShadowZ=Infinity;lastShadowMechanisms="";
+  lastShadowTime=-Infinity;lastShadowX=lastShadowZ=Infinity;lastShadowMechanisms="";lastJoeUpdateTime=-Infinity;
   if(!data.calibration)pixelEffects=createPixelEffects(world,{software:softwareRenderer,scale:SCALE,xScale:X_SCALE,moon,drain:data.drain?{x:data.drain.x*X_SCALE,z:-data.drain.y*SCALE}:null,blockers:data.obstacles.filter(o=>o.blocks&&!o.id.includes('pond')&&!o.lightRadius).map(o=>({id:o.id,x:o.x*X_SCALE,z:-o.y*SCALE,rx:(o.radiusX||o.radius)*SCALE,rz:(o.radiusY||o.radius)*SCALE})),ponds:data.obstacles.filter(o=>o.id.includes('pond')).map(o=>({id:o.id,x:o.x*X_SCALE,z:-o.y*SCALE,rx:(o.radiusX||o.radius)*SCALE,rz:(o.radiusY||o.radius)*SCALE}))});
   stats.ready=false;stats.preparing=true;loadProgress(0);currentKey=data.keyId;
   gpuFrameSamples.length=0;stats.gpuFrameAverageMs=stats.gpuFrameP95Ms=stats.gpuFrameSamples=0;presentationMeasuresScene=false;
@@ -723,6 +728,8 @@ function build(data){
       if(moonShadow){const step=44/2048,sx=Math.round(pStart.x/step)*step,sz=Math.round(pStart.z/step)*step;moonShadow.target.position.set(sx,0,sz);moonShadow.position.set(sx+COURSE_MOON_OFFSET[0],COURSE_MOON_OFFSET[1],sz+COURSE_MOON_OFFSET[2]);moonShadow.updateMatrixWorld();moonShadow.target.updateMatrixWorld();}
     }
     staticMerge?.validate();shadowCasters?.validate();
+    freezeStaticTransforms(staticRoot);
+    for(const name of ['ObjectiveWayfinding','EnvironmentalGuidance'])freezeStaticTransforms(scene.getObjectByName(name));
     pixelWorld?.updateCulling(camera);updateGlows();
     const backdrop=parallax,target=direct?sceneTarget:null;
     // Hardware GPUs absorb small geometry uploads quickly: wait for the GPU
@@ -856,9 +863,11 @@ function render(ctx,data,frame){polishFrame=frame;
     // mechanism changes refresh immediately; walking and actor animation sample at 30 Hz.
     const mechanisms=[frame.sealing,frame.exitProgress,frame.valveOpen,frame.quietProgress,frame.hasKey,frame.completed.join(','),frame.reviews.join(',')].join(':');
     const teleported=!Number.isFinite(lastShadowX)||Math.abs(moonX-lastShadowX)>.75||Math.abs(moonZ-lastShadowZ)>.75;
-    const cadenceDue=frame.time<lastShadowTime||frame.time-lastShadowTime>=1/30;
     const jp=frame.joe?point(frame.joe):null,joeNear=jp&&Math.hypot(jp.x-moonX,jp.z-moonZ)<26;
-    const movedOrActive=moonX!==lastShadowX||moonZ!==lastShadowZ||!frame.reducedMotion||joeNear;
+    const activeCaster=moonX!==lastShadowX||moonZ!==lastShadowZ||joeNear;
+    const interval=activeCaster?1/30:1/10;
+    const cadenceDue=frame.time<lastShadowTime||frame.time-lastShadowTime>=interval;
+    const movedOrActive=activeCaster||!frame.reducedMotion;
     if(teleported||mechanisms!==lastShadowMechanisms||(cadenceDue&&movedOrActive)){
       if(moonShadow){moonShadow.target.position.set(moonX,0,moonZ);moonShadow.position.set(moonX+COURSE_MOON_OFFSET[0],COURSE_MOON_OFFSET[1],moonZ+COURSE_MOON_OFFSET[2]);moonShadow.shadow.needsUpdate=true;}
       renderer.shadowMap.needsUpdate=true;lastShadowTime=frame.time;lastShadowX=moonX;lastShadowZ=moonZ;lastShadowMechanisms=mechanisms;
@@ -867,10 +876,22 @@ function render(ctx,data,frame){polishFrame=frame;
   staticMerge?.validate();
   if(renderer.shadowMap.needsUpdate)shadowCasters?.validate();
   if(joeModel){
-    const position=point(frame.joe);joeModel.setDistance(camera.position.distanceTo(position));joeModel.update(frame,position,SCALE,dt);
+    const position=point(frame.joe),dist=camera.position.distanceTo(position);
+    joeModel.setDistance(dist);
     actorProjection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);actorFrustum.setFromProjectionMatrix(actorProjection);
     actorBounds.center.copy(position);actorBounds.center.y=1.1;
-    joeModel.root.visible=actorFrustum.intersectsSphere(actorBounds);
+    const joeInFrustum=actorFrustum.intersectsSphere(actorBounds);
+    joeModel.root.visible=joeInFrustum;
+    // Throttle skeletal mixer/IK work to 10 Hz when Joe is completely offscreen
+    // AND outside moon-shadow range, while keeping root transform exact every frame.
+    const needsFullJoeUpdate=joeInFrustum||dist<26||frame.paused||frame.time<lastJoeUpdateTime||frame.time-lastJoeUpdateTime>=.1;
+    if(needsFullJoeUpdate){
+      joeModel.update(frame,position,SCALE,dt);
+      lastJoeUpdateTime=frame.time;
+    }else{
+      joeModel.root.position.copy(position);
+      joeModel.root.rotation.y=(frame.joe.effectHeading||0)-Math.PI/2;
+    }
   }
   if(joeIllustration){
     joeIllustration.visible=!joeModel?.stats().ready;

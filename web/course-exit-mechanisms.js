@@ -13,8 +13,8 @@ export function createCourseExitMechanisms(parent,door,gate){
  function batch(owner,build){
   const parts=[],tags=[];let vertexCount=0;
   function add(g,color,x,y,z,id){if(id)tags.push({id,start:vertexCount,count:g.attributes.position.count});vertexCount+=g.attributes.position.count;g.translate(x,y,z);const c=new THREE.Color(color),colors=new Float32Array(g.attributes.position.count*3);for(let i=0;i<colors.length;i+=3){colors[i]=c.r;colors[i+1]=c.g;colors[i+2]=c.b;}g.setAttribute('color',new THREE.BufferAttribute(colors,3));parts.push(g);}
-  const box=(x,y,z,w,h,d,c,id)=>add(new THREE.BoxGeometry(w,h,d).toNonIndexed(),c,x,y,z,id);
-  const shaft=(x,y,z,r,length,c)=>{const g=new THREE.CylinderGeometry(r,r,length,10).toNonIndexed();g.rotateZ(Math.PI/2);add(g,c,x,y,z);};
+  const box=(x,y,z,w,h,d,c,id)=>add(new THREE.BoxGeometry(w,h,d),c,x,y,z,id);
+  const shaft=(x,y,z,r,length,c)=>{const g=new THREE.CylinderGeometry(r,r,length,10);g.rotateZ(Math.PI/2);add(g,c,x,y,z);};
   build(box,shaft);const geometry=mergeGeometries(parts);parts.forEach(g=>g.dispose());geometries.add(geometry);
   const m=new THREE.Mesh(geometry,material);m.castShadow=m.receiveShadow=true;owner.add(m);for(const t of tags)collisionParts.push({...t,mesh:m,owner});return m;
  }
@@ -55,5 +55,5 @@ export function createCourseExitMechanisms(parent,door,gate){
  }
  update({});
  function collisionArt(){const gateParts=[];gate.traverse(mesh=>{if(mesh.isMesh)gateParts.push({mesh});});return [...collisionParts.map(p=>collisionArtBounds(p.id,p.owner,[p])),collisionArtBounds('drain-grate',gate,gateParts)];}
- return {update,stats:()=>({collisionArt:collisionArt(),pose:{...pose},meshes:geometries.size,triangles:[...geometries].reduce((n,g)=>n+g.attributes.position.count/3,0),cables:cables.map(c=>({bottom:c.position.y,top:c.position.y+c.scale.y})),disposed}),dispose(){if(disposed)return;disposed=true;for(const r of roots)r.removeFromParent();for(const g of geometries)g.dispose();material.dispose();}};
+ return {update,stats:()=>({collisionArt:collisionArt(),pose:{...pose},meshes:geometries.size,triangles:[...geometries].reduce((n,g)=>n+(g.index?g.index.count:g.attributes.position.count)/3,0),cables:cables.map(c=>({bottom:c.position.y,top:c.position.y+c.scale.y})),disposed}),dispose(){if(disposed)return;disposed=true;for(const r of roots)r.removeFromParent();for(const g of geometries)g.dispose();material.dispose();}};
 }

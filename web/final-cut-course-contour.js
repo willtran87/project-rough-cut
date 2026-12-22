@@ -34,14 +34,16 @@ function subtractConvex(poly,clip){
 }
 
 export function createFinalCutCourseContour(scene,grassMaterial){
- const positions=[],colors=[],smoothness=[],g=FINISH_GREEN;
+ const positions=[],colors=[],smoothness=[],indices=[],g=FINISH_GREEN;
  const palette={outside:'#a6b294',fringe:'#b6c39f',stripeA:'#ced7b4',stripeB:'#bdcba5',green:'#d9dec0',sand:'#dfd2aa',sodWall:'#544c38',berm:'#c2cda2'};
  function polygon(points,name,smooth=0,heightFn=null){
-  const color=new THREE.Color(palette[name]);
-  // Positive x/y winding produces upward normals after y becomes world -z.
-  for(let i=1;i<points.length-1;i++)for(const p of [points[0],points[i],points[i+1]]){
+  const color=new THREE.Color(palette[name]),base=positions.length/3;
+  for(let i=0;i<points.length;i++){
+   const p=points[i];
    positions.push(p[0],heightFn?heightFn(p):.006,-p[1]);colors.push(color.r,color.g,color.b);smoothness.push(smooth);
   }
+  // Positive x/y winding produces upward normals after y becomes world -z.
+  for(let i=1;i<points.length-1;i++)indices.push(base,base+i,base+i+1);
  }
  const ellipse=(cx,cy,rx,ry,n=64)=>Array.from({length:n},(_,i)=>{const a=i*Math.PI*2/n;return [cx+Math.cos(a)*rx,cy+Math.sin(a)*ry];});
  const outer=ellipse(g.x,g.y,g.rx+g.collar,g.ry+g.collar,64),inner=ellipse(g.x,g.y,g.rx,g.ry,64);
@@ -75,7 +77,7 @@ export function createFinalCutCourseContour(scene,grassMaterial){
    polygon([rings[3][i],rings[4][i],rings[4][n],rings[3][n]],'fringe',.12,p=>i===n?0:Math.max(.006,groundHeight({x:p[0],y:p[1]})));
   }
  }
- const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geometry.setAttribute('turfSmoothness',new THREE.Float32BufferAttribute(smoothness,1));geometry.computeVertexNormals();geometry.computeBoundingSphere();
+ const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geometry.setAttribute('turfSmoothness',new THREE.Float32BufferAttribute(smoothness,1));geometry.setIndex(indices);geometry.computeVertexNormals();geometry.computeBoundingSphere();
  const material=new THREE.MeshLambertMaterial({map:grassMaterial.map,vertexColors:true,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2});
  material.onBeforeCompile=shader=>{
   grassMaterial.onBeforeCompile(shader);
@@ -127,5 +129,5 @@ export function createFinalCutCourseContour(scene,grassMaterial){
  };
  material.customProgramCacheKey=()=> 'final-cut-authored-course-contour-6';
  const mesh=new THREE.Mesh(geometry,material);mesh.name='ChampionshipCourseContour';mesh.receiveShadow=true;scene.add(mesh);
- return {mesh,stats:()=>({triangles:positions.length/9,materials:1,profile:FAIRWAY_PROFILE,green:FINISH_GREEN}),dispose(){scene.remove(mesh);geometry.dispose();material.dispose();}};
+ return {mesh,stats:()=>({triangles:indices.length/3,materials:1,profile:FAIRWAY_PROFILE,green:FINISH_GREEN}),dispose(){scene.remove(mesh);geometry.dispose();material.dispose();}};
 }

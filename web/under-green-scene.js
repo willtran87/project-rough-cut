@@ -65,6 +65,7 @@ import * as THREE from './vendor/three/three.module.js';
 import {separateSoftwareActorDraws} from './software-actor-submission.js';
 import * as Art from './pixel-art.js';
 import {mergeIndexedGeometries} from './indexed-geometry.js';
+import {freezeStaticTransforms} from './static-freeze.js';
 import {trimBunkerBacking} from './under-green-bank-backing.js';
 import {groupDrainSurfaceLights} from './under-green-light-groups.js';
 import {buildGalleryRender} from './under-green-gallery-render.js';
@@ -125,7 +126,7 @@ export async function createUnderGreenScene(canvas,onProgress=()=>{},{captureBuf
  const fillLights=createDrainFillLights(scene),{playerLight}=fillLights;
  // Independent downloads start together so they overlap the atlas decode and
  // scene construction instead of queueing behind each stage.
- preloadTrimmerJoe();const craftedAsset=createCraftedDrainSurfaces(),keeperTimberAsset=loadKeeperTimber();craftedAsset.catch(()=>{});keeperTimberAsset.catch(()=>{});
+ preloadTrimmerJoe();preloadTrimmerJoe({lod:true});const craftedAsset=createCraftedDrainSurfaces(),keeperTimberAsset=loadKeeperTimber();craftedAsset.catch(()=>{});keeperTimberAsset.catch(()=>{});
  onProgress('Preparing wet stone and root galleries…');await Promise.all(['rough-cut-architecture-surfaces-v1','rough-cut-course-ground-v4','rough-cut-needle-sprays-v1'].map(Art.source));
  if(Art.stats().errors.length)throw Error('Course texture could not load. Reload to retry.');
  let drawCalls=0,triangles=0;
@@ -489,6 +490,7 @@ export async function createUnderGreenScene(canvas,onProgress=()=>{},{captureBuf
   {const hb=new THREE.Box3(new THREE.Vector3(doorX-2.7,0,-doorY-1.9),new THREE.Vector3(doorX+1.2,3.1,-doorY+1.9));hardwareCullEntries.push({object:hatch,bounds:hb,maxDist:52,solidOk:true});}
   scene.traverse(o=>{if(o.parent?.name==='Drain flood'||o.parent?.name==='Shallow runoff pools')addCull(o,.45,52,.1);});
  }
+ for(const g of [entryGate,...signGroups])freezeStaticTransforms(g);
  unit.dispose();cyl.dispose();ball.dispose();let frames=0,prevTime=0;
  let resolutionScale=1,canvasClientW=Math.max(1,canvas.clientWidth||1280),canvasClientH=Math.max(1,canvas.clientHeight||720);
  const syncCanvasClientSize=()=>{if(canvas.clientWidth>0&&canvas.clientHeight>0){canvasClientW=canvas.clientWidth;canvasClientH=canvas.clientHeight;}};
