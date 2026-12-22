@@ -39,9 +39,9 @@ export function createCourseEntryGate(parent, { halfWidth, z }) {
   const geometry = new THREE.BoxGeometry(1, 1, 1), matrix = new THREE.Matrix4();
   const position = new THREE.Vector3(), scale = new THREE.Vector3(), quaternion = new THREE.Quaternion(), axis = new THREE.Vector3(0, 0, 1);
   const materials = [
-    new THREE.MeshStandardMaterial({ color: 0x617477, roughness: .68, metalness: .28 }),
-    new THREE.MeshStandardMaterial({ color: 0x84928a, roughness: .96 }),
-    new THREE.MeshStandardMaterial({ color: 0xb79858, roughness: .54, metalness: .32 }),
+    new THREE.MeshPhongMaterial({ color: 0x617477, specular: 0x56686b, shininess: 22 }),
+    new THREE.MeshLambertMaterial({ color: 0x84928a }),
+    new THREE.MeshPhongMaterial({ color: 0xb79858, specular: 0x9c8656, shininess: 36 }),
     new THREE.MeshBasicMaterial({ color: 0xe8a254 }),
   ];
   const meshes = [iron, stone, brass, lamps].map((items, index) => {
@@ -52,8 +52,11 @@ export function createCourseEntryGate(parent, { halfWidth, z }) {
       if(index<3)mesh.setColorAt(i,new THREE.Color().setScalar(.87+(i*17%11)*.013));
     });
     mesh.computeBoundingSphere(); mesh.castShadow = index < 3; mesh.receiveShadow = index < 3;
+    if (index !== 2) { mesh.updateMatrix(); mesh.matrixAutoUpdate = false; }
     root.add(mesh); return mesh;
   });
+  root.updateMatrix(); root.matrixAutoUpdate = false;
+  let disposed = false;
   return {
     update(frame) {
       const pose = arrivalGatePose(frame.fx?.arrival, frame.fx?.gateImpact, frame.reducedMotion, frame.fx?.flashes);
@@ -62,5 +65,6 @@ export function createCourseEntryGate(parent, { halfWidth, z }) {
       materials[3].color.setHex(0xe8a254).multiplyScalar(pose.lamp);
     },
     stats: () => ({ instances: iron.length + stone.length + brass.length + lamps.length, batches: 4, z, halfWidth }),
+    dispose() { if (disposed) return; disposed = true; root.removeFromParent(); geometry.dispose(); materials.forEach(m => m.dispose()); meshes.forEach(m => m.dispose()); },
   };
 }

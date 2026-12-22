@@ -84,6 +84,7 @@ import {ramWindup} from './ram-windup.js';
 import {cartRumble} from './cart-rumble.js';
 import {panicPose} from './chase-panic.js';
 import {createCourseConstructionYield,prepareCourseBuffers,prepareCourseTextures} from './course-render-preparation.js';
+import {prepareScenePrograms} from './shader-precompiler.js';
 import * as THREE from './vendor/three/three.module.js';
 import {mergeIndexedGeometries} from './indexed-geometry.js';
 import {GLTFLoader} from './vendor/three/addons/loaders/GLTFLoader.js';
@@ -893,9 +894,12 @@ export async function createChaseScene(renderer,software,onProgress=()=>{}){
  releaseBakedContours();
  const warmHidden=[];scene.traverse(o=>{if(!o.isLight&&(!o.visible||(o.isInstancedMesh&&o.count===0)))warmHidden.push([o,o.visible,o.frustumCulled,o.isInstancedMesh?o.count:0]);});
  for(const [o]of warmHidden){o.visible=true;if(o.isMesh)o.frustumCulled=false;if(o.isInstancedMesh)o.count=1;}
- const programsReady=(async()=>{await renderer.compileAsync(backdrop.scene,backdrop.camera);await renderer.compileAsync(scene,camera);})();programsReady.catch(()=>{});
  let texturePreparation;
- try{texturePreparation=await prepareCourseTextures(renderer,maps,()=>closed);await programsReady;}
+ try{
+  texturePreparation=await prepareCourseTextures(renderer,maps,()=>closed);
+  await prepareScenePrograms(renderer,backdrop.scene,backdrop.camera,backdrop.scene,{cancelled:()=>closed,maxPerBatch:8,maxInFlight:3,budgetMs:8});
+  await prepareScenePrograms(renderer,scene,camera,scene,{cancelled:()=>closed,maxPerBatch:8,maxInFlight:3,budgetMs:8});
+ }
  finally{for(const [o,vis,culled,cnt]of warmHidden){o.visible=vis;if(o.isMesh)o.frustumCulled=culled;if(o.isInstancedMesh)o.count=cnt;}}
  onProgress('Preparing course details…');preparation=await prepareCourseBuffers(renderer,scene,camera,()=>closed);const skyPreparation=await prepareCourseBuffers(renderer,backdrop.scene,backdrop.camera,()=>closed);preparation.textures=texturePreparation;preparation.surfaces=surfaces.stats();preparation.batches+=skyPreparation.batches;preparation.maxBytes=Math.max(preparation.maxBytes,skyPreparation.maxBytes);if(localLights)scene.remove(localLights.preparation);pines.finishWarm();tracks.finishWarm();courseFeatures.finishWarm();staffSighting.finishWarm();pines.update(camera,localSources);if(closed)throw new Error('Level closed');beaconShadows.warm(renderer,camera);if(!software)headlights.warm(renderer,camera);await waitForGPU(renderer,()=>closed);
  const runoverVisible=()=>wasOnFoot&&runner.root.visible&&presentedDeath!==null;

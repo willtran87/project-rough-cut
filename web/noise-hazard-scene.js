@@ -9,13 +9,15 @@ export function createNoiseHazardScene(parent,hazards,{scale,xScale}) {
  for(const h of hazards){
   const radius=h.radius*scale,poses=[];
   for(const spent of [false,true]){
-   const positions=[],normals=[],colors=[],matrix=new THREE.Matrix4(),q=new THREE.Quaternion(),tint=new THREE.Color();
+   const positions=[],normals=[],colors=[],indices=[],matrix=new THREE.Matrix4(),q=new THREE.Quaternion(),tint=new THREE.Color();
    const add=(geometry,color,x,y,z,rx=0,ry=0,rz=0)=>{
     q.setFromEuler(new THREE.Euler(rx,ry,rz));matrix.compose(new THREE.Vector3(x,y,z),q,new THREE.Vector3(1,1,1));geometry.applyMatrix4(matrix);
-    const flat=geometry.index?geometry.toNonIndexed():geometry;tint.setHex(color);if(spent)tint.multiplyScalar(.82);
-    const p=flat.attributes.position,n=flat.attributes.normal;
+    tint.setHex(color);if(spent)tint.multiplyScalar(.82);
+    const p=geometry.attributes.position,n=geometry.attributes.normal,base=positions.length/3;
     for(let i=0;i<p.count;i++){positions.push(p.getX(i),p.getY(i),p.getZ(i));normals.push(n.getX(i),n.getY(i),n.getZ(i));const shade=.80+.20*Math.max(0,n.getY(i));colors.push(tint.r*shade,tint.g*shade,tint.b*shade);}
-    if(flat!==geometry)flat.dispose();geometry.dispose();
+    if(geometry.index){const idx=geometry.index.array;for(let i=0;i<idx.length;i++)indices.push(base+idx[i]);}
+    else for(let i=0;i<p.count;i++)indices.push(base+i);
+    geometry.dispose();
    };
    const box=(c,x,y,z,w,hh,d,angle=0)=>add(new THREE.BoxGeometry(w,hh,d),c,x,y,z,0,angle);
    const rod=(c,x,y,z,r,length,rx=0,rz=0)=>add(new THREE.CylinderGeometry(r,r,length,8),c,x,y,z,rx,0,rz);
@@ -48,7 +50,7 @@ export function createNoiseHazardScene(parent,hazards,{scale,xScale}) {
    }else{
     for(let i=0;i<14;i++){const [x,z]=scatter(i,14);add(new THREE.DodecahedronGeometry(.07+(i%3)*.025,0),[0xb3ada0,0x8e968d,0xc7bda4][i%3],x,.06,z,0,i*.9);}
    }
-   const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geometry.setAttribute('normal',new THREE.Float32BufferAttribute(normals,3));geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geometry.computeBoundingSphere();
+   const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geometry.setAttribute('normal',new THREE.Float32BufferAttribute(normals,3));geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geometry.setIndex(indices);geometry.computeBoundingSphere();
    const mesh=new THREE.Mesh(geometry,material);mesh.name=h.id+(spent?'-spent':'-ready');mesh.position.set(h.x*xScale,.015,-h.y*scale);mesh.castShadow=mesh.receiveShadow=true;mesh.visible=!spent;root.add(mesh);poses.push(mesh);
   }
   records.push({id:h.id,kind:h.kind,radius,poses,spent:false});

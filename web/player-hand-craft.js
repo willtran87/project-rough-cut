@@ -234,29 +234,37 @@ export function sculptForearmSleeve(THREE, { length = 1, wristR = .042, elbowR =
   return g;
 }
 
+function ensureIndexedGeometry(THREE, g) {
+  if (!g.index) {
+    const count = g.attributes.position.count;
+    const indices = count <= 65535 ? new Uint16Array(count) : new Uint32Array(count);
+    for (let i = 0; i < count; i++) indices[i] = i;
+    g.setIndex(new THREE.BufferAttribute(indices, 1));
+  }
+  return g;
+}
+
+function flipIndexedWinding(g) {
+  const arr = g.index.array;
+  for (let i = 0; i < arr.length; i += 3) {
+    const v = arr[i + 1];
+    arr[i + 1] = arr[i + 2];
+    arr[i + 2] = v;
+  }
+  g.index.needsUpdate = true;
+}
+
 export function batchGroupByMaterial(THREE, mergeGeometries, root, trackedGeometries = null) {
   root.updateWorldMatrix(true, true);
   const inverse = root.matrixWorld.clone().invert();
   const groups = new Map();
   root.traverse(o => {
     if (!o.isMesh) return;
-    const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+    const g = ensureIndexedGeometry(THREE, o.geometry.clone());
     const transform = new THREE.Matrix4().multiplyMatrices(inverse, o.matrixWorld);
     g.applyMatrix4(transform);
     // Preserve outward triangle winding on mirrored left-hand geometry.
-    if (transform.determinant() < 0) {
-      for (const a of Object.values(g.attributes)) {
-        for (let i = 0; i < a.count; i += 3) {
-          for (let c = 0; c < a.itemSize; c++) {
-            const b = (i + 1) * a.itemSize + c;
-            const d = (i + 2) * a.itemSize + c;
-            const v = a.array[b];
-            a.array[b] = a.array[d];
-            a.array[d] = v;
-          }
-        }
-      }
-    }
+    if (transform.determinant() < 0) flipIndexedWinding(g);
     if (!groups.has(o.material)) groups.set(o.material, []);
     groups.get(o.material).push(g);
   });
@@ -516,22 +524,10 @@ export function createPlayerViewAtlas(THREE) {
 }
 
 function packAtlasPart(THREE, g, slot, tintHex, boneZone = 0, matrix = null) {
-  const ng = g.index ? g.toNonIndexed() : g.clone();
+  const ng = ensureIndexedGeometry(THREE, g.clone());
   if (matrix) {
     ng.applyMatrix4(matrix);
-    if (matrix.determinant() < 0) {
-      for (const a of Object.values(ng.attributes)) {
-        for (let i = 0; i < a.count; i += 3) {
-          for (let c = 0; c < a.itemSize; c++) {
-            const b = (i + 1) * a.itemSize + c;
-            const d = (i + 2) * a.itemSize + c;
-            const v = a.array[b];
-            a.array[b] = a.array[d];
-            a.array[d] = v;
-          }
-        }
-      }
-    }
+    if (matrix.determinant() < 0) flipIndexedWinding(ng);
   }
   ng.computeVertexNormals();
   const count = ng.attributes.position.count;

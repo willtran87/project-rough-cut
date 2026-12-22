@@ -1,4 +1,4 @@
-import {rigParts,worldPart} from './final-cut-rig.js?v=20261210-experience-gaps';
+import {rigParts,worldPart} from './final-cut-rig.js?v=20261221-perf-audit';
 import {clamp} from './final-cut-course.js';
 
 export const FEEDBACK_KEY='rough-cut.final-cut-feedback.v1';

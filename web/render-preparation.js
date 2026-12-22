@@ -1,9 +1,9 @@
 import * as THREE from './vendor/three/three.module.js';
+import { prepareScenePrograms } from './shader-precompiler.js';
 
 // Prepare the same targets and shadow variants used by the real render path.
 // Merely compiling the default framebuffer shader leaves the offscreen variant cold.
 const queues=new WeakMap(), uploaded=new WeakMap();
-const reflected=new WeakSet();
 const preparation=new WeakMap();
 const reportFor=renderer=>{let report=preparation.get(renderer);if(!report){report={compileAndUploadMs:0,jobs:0,gpuBatches:0,gpuWaitMs:0,maxUploadBatchBytes:0};preparation.set(renderer,report);}return report;};
 function enqueue(renderer,work){const job=(queues.get(renderer)||Promise.resolve()).catch(()=>{}).then(work);queues.set(renderer,job);return job;}
@@ -55,7 +55,10 @@ export function prepareRendering(renderer, object, camera, scene, target=null, c
     object.traverse(o=>{
       if(!o.isMesh&&!o.isLine&&!o.isPoints&&!o.isSprite)return;
       const materials=Array.isArray(o.material)?o.material:[o.material];
-      for(const m of materials)for(const key of ['map','alphaMap','normalMap','bumpMap','aoMap','roughnessMap','metalnessMap','emissiveMap','displacementMap'])if(m?.[key])textures.add(m[key]);
+      for(const m of materials){
+        for(const key of ['map','alphaMap','normalMap','bumpMap','aoMap','roughnessMap','metalnessMap','emissiveMap','displacementMap'])if(m?.[key])textures.add(m[key]);
+        if(m?.userData?.extraTextures)for(const extra of m.userData.extraTextures)if(extra)textures.add(extra);
+      }
       if(o.isMesh&&o.castShadow&&renderer.shadowMap.enabled){
         const source=materials[0];
         let depth=o.customDepthMaterial||depthMaterials.get(source);
@@ -71,61 +74,10 @@ export function prepareRendering(renderer, object, camera, scene, target=null, c
       }
     });
     async function compile(group,compileScene,renderTarget){
-      const objects=[],seen=new Set();let visited=0;
-      group.traverse(o=>{
-        if(!o.isMesh&&!o.isLine&&!o.isPoints&&!o.isSprite)return;
-        visited++;const g=o.geometry,materials=Array.isArray(o.material)?o.material:[o.material];
-        // Same material and shader inputs need only one representative. Keep
-        // rigid/skinned, instanced, morph and vertex-layout variants distinct.
-        // Custom shader/node materials retain per-object preparation.
-        if(g&&materials.every(m=>m?.isMeshBasicMaterial||m?.isMeshLambertMaterial||m?.isMeshPhongMaterial||m?.isMeshStandardMaterial||m?.isMeshDepthMaterial)){
-          const attributes=Object.entries(g.attributes).map(([name,a])=>[name,a.itemSize,!!a.normalized,!!a.isInstancedBufferAttribute,a.meshPerAttribute||0]);
-          const morph=Object.entries(g.morphAttributes).map(([name,a])=>[name,a.length,a[0]?.itemSize]);
-          const key=JSON.stringify([o.type,materials.map(m=>[m.type,m.customProgramCacheKey?m.customProgramCacheKey():'',!!m.map,m.map?.colorSpace,!!m.bumpMap,!!m.specularMap,!!m.normalMap,m.side,m.alphaTest>0,m.vertexColors,m.flatShading,m.transparent,m.blending,m.depthWrite,!!m.stencilWrite,m.toneMapped,m.fog,m.defines||null]),attributes,morph,!!g.morphTargetsRelative,!!g.isInstancedBufferGeometry,!!o.receiveShadow,!!o.instanceColor,!!o.morphTexture,!!o._colorsTexture,o.skeleton?.bones.length||0]);
-          if(seen.has(key))return;seen.add(key);
-        }
-        objects.push(o);
-      });
-      const report=reportFor(renderer);report.compileObjects=(report.compileObjects||0)+objects.length;report.compileDuplicatesSkipped=(report.compileDuplicatesSkipped||0)+visited-objects.length;
-      const batch=new THREE.Group();
-      for(let start=0;start<objects.length;start+=64){
-        if(!await waitForPreparationTurn(cancelled))return;
-        const savedRanges=new Map();
-        for(const o of objects.slice(start,start+64)){
-          const g=o.geometry;
-          if(g?.groups?.length&&!savedRanges.has(g)&&(g.drawRange.start!==0||g.drawRange.count!==Infinity)){
-            savedRanges.set(g,{...g.drawRange});g.setDrawRange(0,Infinity);
-          }
-          const clone=o.clone(false);clone.visible=true;clone.frustumCulled=false;
-          if(o.isInstancedMesh){clone.instanceMatrix=o.instanceMatrix;clone.instanceColor=o.instanceColor;clone.count=Math.max(1,o.instanceMatrix?.count||1);}
-          batch.add(clone);
-        }
-        try{
-          const old=renderer.getRenderTarget();let ready;renderer.setRenderTarget(renderTarget);
-          try{ready=renderer.compileAsync(batch,camera,compileScene);}finally{renderer.setRenderTarget(old);}
-          await ready;
-        }finally{for(const [g,r]of savedRanges)g.setDrawRange(r.start,r.count);}
-        await finishPrograms();batch.clear();
-        // compileAsync has already waited for this shader batch. An additional
-        // GPU fence here forces redundant driver round trips without uploads.
-        // (Keeping several batches in flight was measured: faster, but the
-        // busier driver dropped loading-screen frames.)
-        await new Promise(resolve=>setTimeout(resolve,8));
-      }
-    }
-    async function finishPrograms(){
-      // compileAsync waits for only the current variant of a shared material.
-      // Also prepare its skin/rigid, front/back and shadow variants, and spread
-      // driver uniform reflection across frames instead of the first draw.
-      let slice=performance.now();
-      for(const program of [...renderer.info.programs]){
-        while(!program.isReady()){if(cancelled())return;await yieldPreparation(cancelled);}
-        if(cancelled())return;
-        if(!reflected.has(program)){
-          program.getUniforms();program.getAttributes();reflected.add(program);
-          if(performance.now()-slice>5){await yieldPreparation(cancelled);slice=performance.now();}
-        }
-      }
+      const res=await prepareScenePrograms(renderer,group,camera,compileScene,{renderTarget,cancelled,maxPerBatch:8,maxInFlight:3,budgetMs:8,reflect:true});
+      const report=reportFor(renderer);
+      report.compileObjects=(report.compileObjects||0)+res.uniqueTargets;
+      report.compileDuplicatesSkipped=(report.compileDuplicatesSkipped||0)+res.duplicatesSkipped;
     }
     let versions=uploaded.get(renderer);if(!versions){versions=new WeakMap();uploaded.set(renderer,versions);}
     // Byte and time budgets bound queued uploads; completion gates the next batch.
@@ -145,7 +97,7 @@ export function prepareRendering(renderer, object, camera, scene, target=null, c
     if(shadowGroup.children.length){
       const shadowScene=new THREE.Scene(),shadowTarget=new THREE.WebGLRenderTarget(1,1);
       scene.traverseVisible(o=>{if(o.isLight)shadowScene.add(o.clone());});
-      try{await compile(shadowGroup,shadowScene,shadowTarget);await finishPrograms();}finally{shadowTarget.dispose();}
+      try{await compile(shadowGroup,shadowScene,shadowTarget);}finally{shadowTarget.dispose();}
     }
     if(cancelled())return;
     const report=reportFor(renderer);report.compileAndUploadMs+=performance.now()-started;report.jobs++;

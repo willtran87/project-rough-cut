@@ -1,6 +1,6 @@
 import {createDroppedPaper} from './course-dropped-paper.js';
 import * as THREE from './vendor/three/three.module.js';
-import { exitCueState } from './objective-cues.js?v=20261210-experience-gaps';
+import { exitCueState } from './objective-cues.js?v=20261221-perf-audit';
 import { practiceStatus } from './station-feedback.js';
 import {stationFacing} from './station-facing.js';
 
@@ -9,13 +9,14 @@ import {stationFacing} from './station-facing.js';
 // No new light, transparency, timer or navigation/AI input. Only state changes
 // upload marker colors/positions; ordinary frames do no geometry work.
 export function createEnvironmentGuidance(parent,data,{scale,xScale,craftedPaper=false}){
- const positions=[],colors=[],pieces=[],unit=new THREE.BoxGeometry(1,1,1).toNonIndexed(),tint=new THREE.Color();
+ const positions=[],colors=[],indices=[],pieces=[],unit=new THREE.BoxGeometry(1,1,1),tint=new THREE.Color();
  function box(x,y,z,w,h,d,hex,role='scenery'){
-  const start=positions.length/3;tint.setHex(hex);
+  const start=positions.length/3,idx=unit.index.array;tint.setHex(hex);
   for(let i=0;i<unit.attributes.position.count;i++){
    const p=unit.attributes.position,n=unit.attributes.normal,shade=n.getY(i)>.5?1:n.getZ(i)>.5?.83:.61;
    positions.push(x+p.getX(i)*w,y+p.getY(i)*h,z+p.getZ(i)*d);colors.push(tint.r*shade,tint.g*shade,tint.b*shade);
   }
+  for(let i=0;i<idx.length;i++)indices.push(start+idx[i]);
   pieces.push({start,end:positions.length/3,role});
  }
  function scuff(x,z,w,d,hex,seed){
@@ -24,6 +25,7 @@ export function createEnvironmentGuidance(parent,data,{scale,xScale,craftedPaper
    const shade=.92+(i%3)*.025;
    for(const j of [-1,i+1,i]){
     const a=j/7*Math.PI*2,r=.72+.23*Math.sin((j%7+seed)*3.7);
+    indices.push(positions.length/3);
     positions.push(x+(j<0?0:Math.cos(a)*w*r),.033,z+(j<0?0:Math.sin(a)*d*r));colors.push(tint.r*shade,tint.g*shade,tint.b*shade);
    }
   }
@@ -50,7 +52,7 @@ export function createEnvironmentGuidance(parent,data,{scale,xScale,craftedPaper
   const start=positions.length,cs=Math.cos(angle),sn=Math.sin(angle);
   const corners=[[-.13,.038,-.18],[.10,.038,-.18],[.13,.065,.09],[.06,.087,.18],[-.13,.038,.15]];
   for(let i=1;i<4;i++)for(const n of [0,i+1,i]){
-   const [px,py,pz]=corners[n];positions.push(x+px*cs+pz*sn,py,z+pz*cs-px*sn);
+   const [px,py,pz]=corners[n];indices.push(positions.length/3);positions.push(x+px*cs+pz*sn,py,z+pz*cs-px*sn);
    tint.setHex(i===3?0x6b6c53:0x8d8970);colors.push(tint.r,tint.g,tint.b);
   }
   // Four broken ink rules; they sit on the flat end of the sheet.
@@ -93,7 +95,7 @@ export function createEnvironmentGuidance(parent,data,{scale,xScale,craftedPaper
  const px=data.practice.x*xScale,pz=-data.practice.y*scale,r=data.practice.radius*scale;
  for(let i=0;i<48;i++){const a=i*Math.PI/24;box(px+Math.cos(a)*r,.034,pz+Math.sin(a)*r,.07,.012,.07,i%4?0x7f8169:0x626a55,'practice');}
  unit.dispose();const geometry=new THREE.BufferGeometry();
- geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geometry.computeBoundingSphere();
+ geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geometry.setIndex(indices);geometry.computeBoundingSphere();
  const mesh=new THREE.Mesh(geometry,new THREE.MeshBasicMaterial({vertexColors:true}));mesh.name='EnvironmentalGuidance';parent.add(mesh);
  let signature='',updates=0,exits=[],practice='ready';
  function update(frame){
@@ -112,5 +114,5 @@ export function createEnvironmentGuidance(parent,data,{scale,xScale,craftedPaper
   geometry.attributes.color.needsUpdate=true;geometry.attributes.position.needsUpdate=true;
  }
  update({completed:[]});
- return {update,stats:()=>({batches:droppedPaper?2:1,triangles:positions.length/9+(droppedPaper?.geometry.attributes.position.count||0)/3,paperClues,updates,exits,practice,depthTest:mesh.material.depthTest,depthWrite:mesh.material.depthWrite})};
+ return {update,stats:()=>({batches:droppedPaper?2:1,triangles:indices.length/3+(droppedPaper?(droppedPaper.geometry.index?droppedPaper.geometry.index.count:droppedPaper.geometry.attributes.position.count)/3:0),paperClues,updates,exits,practice,depthTest:mesh.material.depthTest,depthWrite:mesh.material.depthWrite})};
 }

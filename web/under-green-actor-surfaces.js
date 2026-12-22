@@ -73,6 +73,7 @@ export function createJoeSurfaceFinish(){
       if(/^(Thigh|Shin|Foot)R$/.test(bone))right+=weight;
       if((name==='Skin'||name==='Collar')&&/^Hand[LR]$/.test(bone))grip+=weight;
       if((name==='Sweater'||name==='Skin'||name==='Collar')&&/^Forearm[LR]$/.test(bone))grip+=weight*Math.max(0,1-point.distanceTo(hands[bone.endsWith('L')?0:1])/.19);
+      else if(mesh.userData.joeDetail&&/^Forearm[LR]$/.test(bone))grip+=weight*.45;
      }else{
       const pName=mesh.parent?.name||'';
       if(pName==='FootL')left=1;
