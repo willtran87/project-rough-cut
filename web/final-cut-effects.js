@@ -5,7 +5,7 @@ import {BASINS} from './final-cut-basin-layout.js';
 import {FLOOD_MASTS} from './final-cut-atmosphere.js';
 import {footstepSurface} from './final-cut-footsteps.js';
 import {groundHeight} from './final-cut-arrival-layout.js';
-import {RIG_WHEELS} from './final-cut-rig.js?v=20261210-experience-gaps';
+import {RIG_WHEELS} from './final-cut-rig.js?v=20261221-perf-audit';
 import {radioPosition} from './final-cut-ending.js';
 import {createPlayerViewAtlas,buildSingleDrawGlovedReachGeometry,attachReachArticulationShader,buildSingleDrawGlovedClubGeometry} from './player-hand-craft.js';
 

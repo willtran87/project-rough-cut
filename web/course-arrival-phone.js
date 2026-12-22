@@ -1,15 +1,16 @@
 import * as THREE from './vendor/three/three.module.js';
 import { arrivalPhoneVisible } from './course-arrival.js';
-import { courseArrivalPhonePose } from './course-arrival-presentation.js?v=20261210-experience-gaps';
+import { courseArrivalPhonePose } from './course-arrival-presentation.js?v=20261221-perf-audit';
 import { COURSE_PIXEL_GLYPHS } from './course-station-paper.js';
 
 // A short diegetic notification, never a modal or a camera takeover. The
 // simulation decides when it can be seen; rendering never extends its lifetime.
 export function createArrivalPhone(parent,attachHand) {
   const root=new THREE.Group();root.name='night-order-phone';root.visible=false;parent.add(root);
-  const shell=new THREE.MeshStandardMaterial({color:0x34413b,roughness:.7});
-  const rim=new THREE.MeshStandardMaterial({color:0x87958d,roughness:.45,metalness:.4});
-  function box(w,h,d,x,y,z,mat){const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);mesh.position.set(x,y,z);root.add(mesh);return mesh;}
+  const shell=new THREE.MeshLambertMaterial({color:0x34413b});
+  const rim=new THREE.MeshPhongMaterial({color:0x87958d,specular:0x76847d,shininess:38});
+  const geometries=[];
+  function box(w,h,d,x,y,z,mat){const g=new THREE.BoxGeometry(w,h,d);geometries.push(g);const mesh=new THREE.Mesh(g,mat);mesh.position.set(x,y,z);root.add(mesh);return mesh;}
   box(.184,.324,.019,0,0,0,rim);box(.176,.316,.022,0,0,.002,shell);
   box(.051,.005,.002,0,.148,.015,rim);
   attachHand?.(root);
@@ -25,8 +26,11 @@ export function createArrivalPhone(parent,attachHand) {
   text('COURSE',32,595,6,'#e2b785');text('SECURED',32,645,6,'#e2b785');
   const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
   texture.magFilter=THREE.NearestFilter;texture.minFilter=THREE.LinearFilter;texture.generateMipmaps=false;
-  const screen=new THREE.Mesh(new THREE.PlaneGeometry(.158,.267),new THREE.MeshBasicMaterial({map:texture,toneMapped:false}));
+  const screenGeo=new THREE.PlaneGeometry(.158,.267),screenMat=new THREE.MeshBasicMaterial({map:texture,toneMapped:false});
+  geometries.push(screenGeo);
+  const screen=new THREE.Mesh(screenGeo,screenMat);
   screen.position.set(0,-.006,.015);root.add(screen);
+  let disposed=false;
   return {
     update(camera,frame){
       root.visible=arrivalPhoneVisible(frame.fx?.arrival,frame.fx?.arrivalPhoneClear);
@@ -38,5 +42,6 @@ export function createArrivalPhone(parent,attachHand) {
       root.quaternion.copy(camera.quaternion);root.rotateZ(pose.roll);root.rotateY(pose.yaw);root.rotateX(pose.pitch);
     },
     visible:()=>root.visible,
+    dispose(){if(disposed)return;disposed=true;root.removeFromParent();geometries.forEach(geo=>geo.dispose());shell.dispose();rim.dispose();screenMat.dispose();texture.dispose();},
   };
 }

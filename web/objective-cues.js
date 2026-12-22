@@ -93,12 +93,12 @@ export function createObjectiveCues(parent,data,{scale,xScale}){
   {id:'drain-exit',route:'drain',x:data.drain.x,z:data.drain.y+.12/scale,y:3.24,boardScale:1.15,exit:true});
  for(const a of data.reviews)entries.push({id:a.id,x:a.x,z:a.y,y:2.32,yaw:stationFacing(a),supply:true});
  entries.push({id:'practice-bell',x:data.practice.x,z:data.practice.y,y:2.22,yaw:stationFacing(data.practice),practice:true});
- const bp=[],bc=[],sp=[],uv=[],sc=[],indices=[],boxGeo=new THREE.BoxGeometry(1,1,1).toNonIndexed(),color=new THREE.Color();
+ const bp=[],bc=[],bi=[],sp=[],uv=[],sc=[],indices=[],boxGeo=new THREE.BoxGeometry(1,1,1),color=new THREE.Color();
  let readingLamp=null;const familyLighting=createCourseSignFamilyLighting();
- function box(x,y,z,w,h,d,tint){color.setHex(tint);const a=boxGeo.attributes.position;for(let i=0;i<a.count;i++){bp.push(x+a.getX(i)*w,y+a.getY(i)*h,z+a.getZ(i)*d);bc.push(color.r,color.g,color.b);}}
+ function box(x,y,z,w,h,d,tint){color.setHex(tint);const a=boxGeo.attributes.position,idx=boxGeo.index.array,base=bp.length/3;for(let i=0;i<a.count;i++){bp.push(x+a.getX(i)*w,y+a.getY(i)*h,z+a.getZ(i)*d);bc.push(color.r,color.g,color.b);}for(let i=0;i<idx.length;i++)bi.push(base+idx[i]);}
  for(const entry of entries){
   const x=entry.x*xScale,z=-entry.z*scale,y=entry.y,size=entry.boardScale||1;
-  const bodyStart=bp.length;entry.bodyStart=bodyStart/3;
+  const bodyStart=bp.length,bodyIndexStart=bi.length;entry.bodyStart=bodyStart/3;entry.bodyIndexStart=bodyIndexStart;
   box(x,y,z,1.68*size,.84*size,.10,0x4d5140);box(x,y+.44*size,z,1.78*size,.055,.18,0x6c6b51);
   // Station mast extends its existing left wooden upright; junction poles sit
   // off the path and do not introduce collision or navigation changes.
@@ -129,13 +129,13 @@ export function createObjectiveCues(parent,data,{scale,xScale}){
   for(const back of entry.junction?[false]:[false,true]){
    const start=sp.length/3;for(const [xx,yy]of [[-1,-1],[1,-1],[1,1],[-1,1]]){sp.push(x+xx*.81*size*(back?-1:1),y+yy*.405*size,z+(back?-.056:.056));uv.push(0,0);sc.push(1,1,1);}indices.push(start,start+1,start+2,start,start+2,start+3);
   }
-  entry.bodyCount=bp.length/3-entry.bodyStart;
+  entry.bodyCount=bp.length/3-entry.bodyStart;entry.bodyIndexCount=bi.length-entry.bodyIndexStart;
   // Face the actual authored approach: the Audit Bell is reached from the west,
   // and the two access mechanisms from the east. The reverse face also reads.
   const cosine=Math.cos(entry.yaw||0),sine=Math.sin(entry.yaw||0);
   for(const [array,start]of [[bp,bodyStart],[sp,entry.start*3]])for(let j=start;j<array.length;j+=3){const dx=array[j]-x,dz=array[j+2]-z;array[j]=x+dx*cosine+dz*sine;array[j+2]=z-dx*sine+dz*cosine;}
  }
- boxGeo.dispose();const bodyGeo=new THREE.BufferGeometry();bodyGeo.setAttribute('position',new THREE.Float32BufferAttribute(bp,3));bodyGeo.setAttribute('color',new THREE.Float32BufferAttribute(bc,3));bodyGeo.computeBoundingSphere();
+ boxGeo.dispose();const bodyGeo=new THREE.BufferGeometry();bodyGeo.setAttribute('position',new THREE.Float32BufferAttribute(bp,3));bodyGeo.setAttribute('color',new THREE.Float32BufferAttribute(bc,3));bodyGeo.setIndex(bi);bodyGeo.computeBoundingSphere();
  bodyGeo.computeVertexNormals();
  familyLighting.attributes(bodyGeo,entries,{scale,xScale});
  const bodies=new THREE.Mesh(bodyGeo,[familyLighting.material({vertexColors:true}),new THREE.MeshLambertMaterial({vertexColors:true})]);bodies.name='CourseSignFrames';bodies.castShadow=bodies.receiveShadow=true;root.add(bodies);
@@ -146,7 +146,7 @@ export function createObjectiveCues(parent,data,{scale,xScale}){
  const readingLenses=familyLighting.lenses(root);root.userData.signFamilyLighting=familyLighting;
  const approach=entries.find(e=>e.approach);
  function materialGroups(geometry,start,count,total){geometry.addGroup(0,start,0);geometry.addGroup(start,count,1);geometry.addGroup(start+count,total-start-count,0);}
- materialGroups(bodyGeo,approach.bodyStart,approach.bodyCount,bp.length/3);
+ materialGroups(bodyGeo,approach.bodyIndexStart,approach.bodyIndexCount,bi.length);
  materialGroups(signGeo,approach.start/4*6,6,indices.length);
  let signature='',updates=0,state=[],exits=[],optional=[],clearNavigation=false;
  function update(frame){
@@ -154,7 +154,7 @@ export function createObjectiveCues(parent,data,{scale,xScale}){
   root.visible=true;
   // The early physical sign belongs to the course. Extra route labels retain
   // their existing navigation preference, including all attached reading lenses.
-  bodyGeo.setDrawRange(clearNavigation?0:approach.bodyStart,clearNavigation?Infinity:approach.bodyCount);
+  bodyGeo.setDrawRange(clearNavigation?0:approach.bodyIndexStart,clearNavigation?Infinity:approach.bodyIndexCount);
   signGeo.setDrawRange(clearNavigation?0:approach.start/4*6,clearNavigation?Infinity:6);
   readingLenses.visible=clearNavigation;
   readingLamp?.update(frame);

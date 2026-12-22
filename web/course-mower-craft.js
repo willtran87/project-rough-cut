@@ -9,8 +9,8 @@ export function createCourseMowerCraft(parent){
   const material=new THREE.MeshLambertMaterial({vertexColors:true});
   const parts=[];
   function colored(g,color){const c=new THREE.Color(color),a=new Float32Array(g.attributes.position.count*3);for(let i=0;i<a.length;i+=3){a[i]=c.r;a[i+1]=c.g;a[i+2]=c.b;}g.setAttribute('color',new THREE.BufferAttribute(a,3));return g;}
-  function box(x,y,z,w,h,d,color,angle=0){const g=new THREE.BoxGeometry(w,h,d).toNonIndexed();g.rotateZ(angle);g.translate(x,y,z);parts.push(colored(g,color));}
-  function pipe(x,y,z,r,h,color){const g=new THREE.CylinderGeometry(r,r,h,8,1,true).toNonIndexed();g.translate(x,y,z);parts.push(colored(g,color));}
+  function box(x,y,z,w,h,d,color,angle=0){const g=new THREE.BoxGeometry(w,h,d);g.rotateZ(angle);g.translate(x,y,z);parts.push(colored(g,color));}
+  function pipe(x,y,z,r,h,color){const g=new THREE.CylinderGeometry(r,r,h,8,1,true);g.translate(x,y,z);parts.push(colored(g,color));}
   // Uneven steel teeth, riveted repair plates and scars across the front apron.
   box(0,.145,-1.078,.48,.07,.025,0x443b31);
   for(let i=0;i<7;i++){
@@ -37,11 +37,11 @@ export function createCourseMowerCraft(parent){
   box(.265,.28,-.81,.018,.23,.018,0x665442,-.13);
   const geometry=mergeGeometries(parts);parts.forEach(g=>g.dispose());
   const body=new THREE.Mesh(geometry,material);body.castShadow=body.receiveShadow=true;root.add(body);
-  const rotorGeometry=new THREE.CylinderGeometry(.077,.077,.024,10).toNonIndexed();rotorGeometry.rotateZ(Math.PI/2);colored(rotorGeometry,0x847455);
+  const rotorGeometry=new THREE.CylinderGeometry(.077,.077,.024,10);rotorGeometry.rotateZ(Math.PI/2);colored(rotorGeometry,0x847455);
   const rotor=new THREE.Mesh(rotorGeometry,material);rotor.position.set(.238,.29,-.76);rotor.castShadow=rotor.receiveShadow=true;root.add(rotor);
-  const spokeGeometry=new THREE.BoxGeometry(.028,.025,.13).toNonIndexed();colored(spokeGeometry,0x292f2b);
+  const spokeGeometry=new THREE.BoxGeometry(.028,.025,.13);colored(spokeGeometry,0x292f2b);
   const spoke=new THREE.Mesh(spokeGeometry,material);rotor.add(spoke);
-  const flapGeometry=new THREE.BoxGeometry(.018,.07,.18).toNonIndexed();flapGeometry.translate(0,-.035,0);colored(flapGeometry,0x3c443b);
+  const flapGeometry=new THREE.BoxGeometry(.018,.07,.18);flapGeometry.translate(0,-.035,0);colored(flapGeometry,0x3c443b);
   const flap=new THREE.Mesh(flapGeometry,material);flap.position.set(-.439,.16,-.71);flap.castShadow=flap.receiveShadow=true;root.add(flap);
   const machine=new THREE.Group(),size=COURSE_MOWER_SIZE;
   machine.name='EnlargedMowerDetails';root.add(machine);machine.add(body,rotor,flap);
@@ -68,6 +68,6 @@ export function createCourseMowerCraft(parent){
     lastTime=frame.time;lastMeters=meters;
     for(let i=0;i<2;i++){const foot=feet[i],contact=contacts[i];contact.visible=!!foot;if(!foot)continue;const lift=Math.max(0,foot[1]-.12);contact.position.set(foot[0],.009,foot[2]-.065);contact.scale.set(.22+lift*.5,1,.35+lift*.5);contact.material.uniforms.strength.value=.52*(1-THREE.MathUtils.smoothstep(lift,0,.085));}
   }
-  const triangles=[geometry,rotorGeometry,spokeGeometry,flapGeometry].reduce((n,g)=>n+g.attributes.position.count/3,6);
+  const triangles=[geometry,rotorGeometry,spokeGeometry,flapGeometry].reduce((n,g)=>n+(g.index?g.index.count:g.attributes.position.count)/3,6);
   return {root,update,stats:()=>({triangles,rotorAngle:rotor.rotation.x,flapAngle:flap.rotation.z,contacts:contacts.map(c=>({position:c.position.toArray(),strength:c.material.uniforms.strength.value}))}),dispose(){if(disposed)return;disposed=true;root.removeFromParent();for(const g of [geometry,rotorGeometry,spokeGeometry,flapGeometry,contactGeometry])g.dispose();material.dispose();contactMaterial.dispose();for(const c of contacts)c.material.dispose();}};
 }

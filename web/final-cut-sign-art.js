@@ -4,11 +4,16 @@ import * as THREE from './vendor/three/three.module.js';
 // at that grid before integer enlargement, never squeezed with fillText's
 // maxWidth argument. Keep distress at the rim, away from directions and clues.
 let scratchCanvas=null,scratchCtx=null;
-export function paintFinalCutSign(ctx,text,{width,height,color='#ded3a9',bg='#172c27',kind='direction'}={}){
- const scale=width<1?8:width<3?4:width<8?2:1,w=ctx.canvas.width/scale,h=ctx.canvas.height/scale,sh=Math.ceil(h);
- if(!scratchCanvas){scratchCanvas=document.createElement('canvas');scratchCtx=scratchCanvas.getContext('2d');}
- if(scratchCanvas.width!==w||scratchCanvas.height!==sh){scratchCanvas.width=w;scratchCanvas.height=sh;}
- const source=scratchCanvas,c=scratchCtx;
+export function paintFinalCutSign(ctx,text,{width,height,color='#ded3a9',bg='#172c27',kind='direction',nativeGrid=false}={}){
+ const scale=width<1?8:width<3?4:width<8?2:1,w=nativeGrid?ctx.canvas.width:ctx.canvas.width/scale,h=nativeGrid?ctx.canvas.height:ctx.canvas.height/scale,sh=Math.ceil(h);
+ let source,c;
+ if(nativeGrid){
+  source=ctx.canvas;c=ctx;c.clearRect(0,0,w,sh);
+ }else{
+  if(!scratchCanvas){scratchCanvas=document.createElement('canvas');scratchCtx=scratchCanvas.getContext('2d');}
+  if(scratchCanvas.width!==w||scratchCanvas.height!==sh){scratchCanvas.width=w;scratchCanvas.height=sh;}
+  source=scratchCanvas;c=scratchCtx;
+ }
  const paper=kind==='paper',board=kind==='board',warning=kind==='warning',identity=kind==='identity';
  const ink=paper?'#29362e':color,face=paper?'#d3c69f':bg,rim=Math.max(1,Math.round(Math.min(w,h)*.045));
  c.fillStyle=paper?'#695c3e':'#091512';c.fillRect(0,0,w,h);
@@ -37,7 +42,7 @@ export function paintFinalCutSign(ctx,text,{width,height,color='#ded3a9',bg='#17
   c.fillStyle=ink;c.fillText(line,x,y);
   layout.push({text:line,font:size,grid:[w,source.height],bounds:[x-metrics.width/2,y-size/2,x+metrics.width/2,y+size/2],available:[left,top,right,bottom]});cursor+=slot;
  }
- ctx.imageSmoothingEnabled=false;ctx.clearRect(0,0,ctx.canvas.width,ctx.canvas.height);ctx.drawImage(source,0,0,ctx.canvas.width,ctx.canvas.height);
+ if(!nativeGrid){ctx.imageSmoothingEnabled=false;ctx.clearRect(0,0,ctx.canvas.width,ctx.canvas.height);ctx.drawImage(source,0,0,ctx.canvas.width,ctx.canvas.height);}
  return {kind,scale,lines:layout,width,height};
 }
 

@@ -1,5 +1,6 @@
 import * as THREE from './vendor/three/three.module.js';
 import {mergeIndexedGeometries} from './indexed-geometry.js';
+import {joeGarmentFinish} from './final-cut-joe-garments.js';
 
 const clamp=(v,lo=0,hi=1)=>Math.max(lo,Math.min(hi,v));
 const smooth=t=>{const x=clamp(t);return x*x*(3-2*x);};
@@ -416,8 +417,9 @@ export function attachJoeDetails(actor,bones,finishOrFactory,{gloves=false}={}){
  const makeMat=typeof finishOrFactory==='function'?finishOrFactory:(name,hex)=>{
   const src={name,map:null,color:new THREE.Color(hex)};
   const m=finishOrFactory.material(src);
+  const garment=joeGarmentFinish(name,{gloves:false});
   m.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\ndiffuseColor.rgb=pow(max(diffuseColor.rgb,vec3(0.)),vec3(.78));');};
-  m.customProgramCacheKey=()=>'ug-joe-detail-v2-'+name+'-'+hex.toString(16);
+  m.customProgramCacheKey=()=>'ug-joe-detail-v3-'+(garment?name:'plain');
   finishOrFactory.decorate(m);
   createdMaterials.push(m);
   return m;
@@ -434,7 +436,7 @@ export function attachJoeDetails(actor,bones,finishOrFactory,{gloves=false}={}){
  const boneInv=name=>{
   const bone=bones.get(name);if(!bone)return null;
   const idx=skinned.skeleton.bones.indexOf(bone);
-  return idx>=0?{bone,toBone:skinned.skeleton.boneInverses[idx]}:null;
+  return idx>=0?{bone,idx,toBone:skinned.skeleton.boneInverses[idx]}:null;
  };
 
  // Measure bind-pose waist perimeter strictly from `Trousers` top waistband (`y = 0.945..0.988`)
@@ -517,12 +519,35 @@ export function attachJoeDetails(actor,bones,finishOrFactory,{gloves=false}={}){
   const tg=new THREE.TubeGeometry(curve,tubularSegs,r,radialSegs,closed);
   tg.applyMatrix4(toBone);list.push(tg);
  };
+ const materialBuckets=new Map();
+ const fromBoneCache=new Map();
+ const getFromBone=bone=>{
+  const idx=skinned.skeleton.bones.indexOf(bone);
+  if(idx<0)return null;
+  if(!fromBoneCache.has(idx)){
+   const m=new THREE.Matrix4().multiplyMatrices(skinned.skeleton.boneInverses[idx],skinned.bindMatrix).invert();
+   fromBoneCache.set(idx,{idx,matrix:m});
+  }
+  return fromBoneCache.get(idx);
+ };
  const emitBatches=(bone,batches)=>{
-  for(const [mat,parts,label]of batches){
+  const entry=getFromBone(bone);
+  if(!entry)return;
+  const {idx,matrix:fromBone}=entry;
+  for(const [mat,parts]of batches){
    if(!parts.length)continue;
-   const merged=mergeIndexedGeometries(parts);parts.forEach(p=>p.dispose());
-   const mesh=new THREE.Mesh(merged,mat);mesh.name=label;mesh.frustumCulled=false;
-   bone.add(mesh);detailMeshes.push(mesh);
+   let bucket=materialBuckets.get(mat);
+   if(!bucket){bucket=[];materialBuckets.set(mat,bucket);}
+   for(const p of parts){
+    p.applyMatrix4(fromBone);
+    const vCount=p.attributes.position.count;
+    if(!p.attributes.uv)p.setAttribute('uv',new THREE.Float32BufferAttribute(new Float32Array(vCount*2),2));
+    const si=new Uint16Array(vCount*4),sw=new Float32Array(vCount*4);
+    for(let i=0;i<vCount;i++){si[i*4]=idx;sw[i*4]=1;}
+    p.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(si,4));
+    p.setAttribute('skinWeight',new THREE.Float32BufferAttribute(sw,4));
+    bucket.push(p);
+   }
   }
  };
 
@@ -1043,6 +1068,24 @@ export function attachJoeDetails(actor,bones,finishOrFactory,{gloves=false}={}){
     [brassMat,gloveBrass,'Joe glove snap '+side],
    ]);
   }
+ }
+
+ const SHADOW_DETAIL_MATERIALS=new Set(['BeltLeather','GloveLeather']);
+ const detailParent=skinned.parent||actor;
+ for(const [mat,parts]of materialBuckets){
+  if(!parts.length)continue;
+  const merged=mergeIndexedGeometries(parts);parts.forEach(p=>p.dispose());
+  const mesh=new THREE.SkinnedMesh(merged,mat);
+  mesh.name='JoeDetails-'+(mat.name||'part');
+  mesh.position.copy(skinned.position);
+  mesh.quaternion.copy(skinned.quaternion);
+  mesh.scale.copy(skinned.scale);
+  mesh.bind(skinned.skeleton,skinned.bindMatrix);
+  mesh.frustumCulled=false;
+  mesh.userData.joeDetail=true;
+  mesh.userData.noShadow=!SHADOW_DETAIL_MATERIALS.has(mat.name);
+  detailParent.add(mesh);
+  detailMeshes.push(mesh);
  }
 
  return {
