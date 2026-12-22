@@ -1,10 +1,11 @@
 import * as THREE from './vendor/three/three.module.js';
-import {solveTwoBoneGrip} from './two-bone-ik.js?v=20261210-experience-gaps';
+import {solveTwoBoneGrip} from './two-bone-ik.js?v=20261221-perf-audit';
 import {clamp} from './final-cut-course.js';
 import {CAB,cabPerformance} from './final-cut-cab.js';
-import {transferPose} from './final-cut-transfer.js?v=20261210-experience-gaps';
+import {transferPose} from './final-cut-transfer.js?v=20261221-perf-audit';
 import {EXIT_START,EXIT_DURATION,EXIT_END} from './final-cut-ending.js';
 import {clampTwoBoneTarget,computeTauntPerformance,computeHitReaction,computePostWreckWalkAddons,createJoeExplosionDebris,applyDramaticDefeatAndBloat} from './final-cut-joe-climax.js';
+import {pruneAnimationClips} from './animation-clip-prune.js';
 
 const _v0=new THREE.Vector3(),_v1=new THREE.Vector3(),_v2=new THREE.Vector3(),_v3=new THREE.Vector3(),_v4=new THREE.Vector3(),_v5=new THREE.Vector3(),_v6=new THREE.Vector3(),_v7=new THREE.Vector3();
 const _q0=new THREE.Quaternion(),_q1=new THREE.Quaternion(),_q2=new THREE.Quaternion(),_q3=new THREE.Quaternion(),_e0=new THREE.Euler(),_footPts=[new THREE.Vector3(),new THREE.Vector3()],_handFrames=[new THREE.Quaternion(),new THREE.Quaternion()];
@@ -21,6 +22,7 @@ export function createFinalCutJoe(actor,clips,scene,body,steering,cutControl){
  let bodyVisible=true;
  const setBodyVisible=vis=>{if(bodyVisible===vis)return;bodyVisible=vis;for(const m of actorMeshes)m.visible=vis;};
  const explosion=createJoeExplosionDebris(scene);
+ pruneAnimationClips(clips,actor);
  const mixer=new THREE.AnimationMixer(actor),walkClip=clips.find(c=>c.name.includes('PushWalk')),idleClip=clips.find(c=>c.name.includes('PlantedIdle'));
  const walk=walkClip&&mixer.clipAction(walkClip),idle=idleClip&&mixer.clipAction(idleClip);walk?.play();idle?.play();
  let visiblePhase='cab',handError=0,footError=0,action='hold-course',transfer=null,performancePose=null;

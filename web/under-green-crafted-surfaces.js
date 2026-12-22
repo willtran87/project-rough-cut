@@ -6,7 +6,7 @@ import * as THREE from './vendor/three/three.module.js';
 // a bump map: structural relief is geometry, gloss is separately authored.
 export async function createCraftedDrainSurfaces(){
  const sets={},owned=[],sources=[];
- const texture=(canvas,color=true)=>{const t=new THREE.CanvasTexture(canvas);t.colorSpace=color?THREE.SRGBColorSpace:THREE.NoColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.magFilter=color?THREE.NearestFilter:THREE.LinearFilter;t.minFilter=color?THREE.NearestMipmapLinearFilter:THREE.LinearMipmapLinearFilter;owned.push(t);return t;};
+ const texture=(source,color=true)=>{const t=source instanceof HTMLImageElement?new THREE.Texture(source):new THREE.CanvasTexture(source);t.colorSpace=color?THREE.SRGBColorSpace:THREE.NoColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.magFilter=color?THREE.NearestFilter:THREE.LinearFilter;t.minFilter=color?THREE.NearestMipmapLinearFilter:THREE.LinearMipmapLinearFilter;t.needsUpdate=true;owned.push(t);return t;};
  const hash=n=>{const v=Math.sin(n*127.1+43.71)*43758.5453;return v-Math.floor(v);};
  // Bark, sand and concrete/tile ship as the exact tiles formerly cut from
  // three 2x2 atlases; the unused quadrants are archived outside the bundle.
@@ -22,10 +22,14 @@ export async function createCraftedDrainSurfaces(){
   sources.push({asset:definitions[a][0],size:[atlas.naturalWidth,atlas.naturalHeight],tileSize:[width,height],texelsPerMetre:313.5,materials:definitions[a][1].filter(Boolean)});
   for(let i=0;i<4;i++){
    const name=definitions[a][1][i];if(!name)continue;
-   const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
-   // The full masonry field contains distinct repairs and quieter intact faces
-   // across the wall height, instead of repeating an eight-course strip twice.
-   canvas.getContext('2d').drawImage(atlas,i%columns*width,Math.floor(i/columns)*height,width,height,0,0,width,height);
+   let surfaceSource=atlas;
+   if(columns>1||rows>1){
+    const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
+    // The full masonry field contains distinct repairs and quieter intact faces
+    // across the wall height, instead of repeating an eight-course strip twice.
+    canvas.getContext('2d').drawImage(atlas,i%columns*width,Math.floor(i/columns)*height,width,height,0,0,width,height);
+    surfaceSource=canvas;
+   }
    const mask=document.createElement('canvas');mask.width=mask.height=256;const c=mask.getContext('2d');c.fillStyle='#080808';c.fillRect(0,0,256,256);
    const horizontal=name==='floor'||name==='mud',bark=name==='bark';
    // Puddle masks retain their existing independent shapes. Vertical seep
@@ -49,7 +53,7 @@ export async function createCraftedDrainSurfaces(){
      }
     }
    }
-   const map=texture(canvas);map.repeat.set(627/width,627/height);
+   const map=texture(surfaceSource);map.repeat.set(627/width,627/height);
    // Reflection preserves texel density and joins the generated bank fields
    // without an albedo step at the opposite edges of the source square.
    if(name==='bankSoil'||name==='bankSand'||name==='panel')map.wrapS=map.wrapT=THREE.MirroredRepeatWrapping;

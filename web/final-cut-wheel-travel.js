@@ -1,4 +1,4 @@
-import {RIG_WHEELS,rigWheelAngle} from './final-cut-rig.js?v=20261210-experience-gaps';
+import {RIG_WHEELS,rigWheelAngle} from './final-cut-rig.js?v=20261221-perf-audit';
 import {GROUND_SLABS} from './final-cut-ground-layout.js';
 import {SWALE} from './final-cut-course.js';
 

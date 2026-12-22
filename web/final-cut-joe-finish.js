@@ -103,9 +103,10 @@ export async function finishFinalCutJoe(actor){
     #include <opaque_fragment>`);
    optimizeShaderLightLoops(shader);
   };
-  m.customProgramCacheKey=()=>'final-cut-joe-detail-3-'+name+'-'+hex.toString(16);
+  m.customProgramCacheKey=()=>'final-cut-joe-detail-4-'+(garment?name:'plain');
   detailMaterials.push(m);return m;
  },{gloves:true});
+ for(const m of joeDetails.meshes)m.castShadow=!m.userData.noShadow;
  const detailSet=new Set(joeDetails.meshes);
  const originals=new Set(),materials=new Set(),textures=new Set(),skeletons=new Set();
  let skinMap=null,faceMap=null,faceMeshes=0,expression={from:'search',to:'search',blend:1};

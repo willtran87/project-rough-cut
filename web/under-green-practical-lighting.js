@@ -65,7 +65,7 @@ export function createDrainPracticalLighting({scene,renderer,lamps,staticMeshes=
  // outside its own shadow reach). Source lists are padded with it to a few
  // fixed lengths, so far fewer shader programs are compiled at load. A padded
  // slot adds exactly zero light.
- const count=sources.length,dark=count,slotCount=count+1,SIZES=[2,5,8,12],shared={
+ const count=sources.length,dark=count,slotCount=count+1,SIZES=[12],shared={
   drainLightPosition:versioned(new Float32Array([...Array(count*3).fill(0),0,1e4,0])),drainLightColor:versioned(new Float32Array(slotCount*3)),
   drainLightRange:versioned(new Float32Array([...sources.flatMap(s=>[s.uniform.distance,s.uniform.decay]),1,1])),
   drainShadowOrigins:versioned(new Float32Array([...sources.flatMap((s,i)=>s.accent?[0,1e4,0,0]:[s.world.x,s.world.y,s.world.z,i]),0,1e4,0,dark])),
@@ -126,46 +126,40 @@ export function createDrainPracticalLighting({scene,renderer,lamps,staticMeshes=
 \t\t\tRE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
 \t\t}`)}
     #if defined( RE_Direct )
-     #pragma unroll_loop_start
      for ( int i = 0; i < ${dynamicUniform?slotLen:lampLen}; i ++ ) {
-      {
       int drainSource = drainLightIndex[ i ];
-      if ( drainSource < ${dark} ) {
-       PointLight drainLight;
-       drainLight.position = drainLightPosition[ drainSource ];
-       drainLight.color = drainLightColor[ drainSource ];
-       drainLight.distance = drainLightRange[ drainSource ].x;
-       drainLight.decay = drainLightRange[ drainSource ].y;
-       getPointLightInfo( drainLight, geometryPosition, directLight );
-       if ( directLight.visible ) {
-        vec3 drainBeam = drainBeamCone[ drainSource ];
-        if ( drainBeam.z < 0.9999 ) {
-         directLight.color *= mix( drainBeam.z, 1.0, smoothstep( drainBeam.x, drainBeam.y, dot( -directLight.direction, drainBeamDir[ drainSource ] ) ) );
-        }
-        if ( max( directLight.color.r, max( directLight.color.g, directLight.color.b ) ) > 0.0008 ) {
-         ${useShadow?'directLight.color *= drainStaticShadow(vDrainShadowWorld,drainShadowOrigins[ drainSource ],drainLight.distance);':''}
-         RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
-        }
+      if ( drainSource >= ${dark} ) break;
+      PointLight drainLight;
+      drainLight.position = drainLightPosition[ drainSource ];
+      drainLight.color = drainLightColor[ drainSource ];
+      drainLight.distance = drainLightRange[ drainSource ].x;
+      drainLight.decay = drainLightRange[ drainSource ].y;
+      getPointLightInfo( drainLight, geometryPosition, directLight );
+      if ( directLight.visible ) {
+       vec3 drainBeam = drainBeamCone[ drainSource ];
+       if ( drainBeam.z < 0.9999 ) {
+        directLight.color *= mix( drainBeam.z, 1.0, smoothstep( drainBeam.x, drainBeam.y, dot( -directLight.direction, drainBeamDir[ drainSource ] ) ) );
+       }
+       if ( max( directLight.color.r, max( directLight.color.g, directLight.color.b ) ) > 0.0008 ) {
+        ${useShadow?'directLight.color *= drainStaticShadow(vDrainShadowWorld,drainShadowOrigins[ drainSource ],drainLight.distance);':''}
+        RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
        }
       }
-      }
      }
-     #pragma unroll_loop_end
      ${dynamicUniform||slotLen===lampLen?'':`
      // Accents: a plain loop with a small body (no beam, no baked shadow), so
      // they add little to shader compile time.
      for ( int drainSlot = ${lampLen}; drainSlot < ${slotLen}; drainSlot ++ ) {
       int drainAccent = drainLightIndex[ drainSlot ];
-      if ( drainAccent < ${dark} ) {
-       PointLight drainLight;
-       drainLight.position = drainLightPosition[ drainAccent ];
-       drainLight.color = drainLightColor[ drainAccent ];
-       drainLight.distance = drainLightRange[ drainAccent ].x;
-       drainLight.decay = drainLightRange[ drainAccent ].y;
-       getPointLightInfo( drainLight, geometryPosition, directLight );
-       if ( directLight.visible ) {
-        RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
-       }
+      if ( drainAccent >= ${dark} ) break;
+      PointLight drainLight;
+      drainLight.position = drainLightPosition[ drainAccent ];
+      drainLight.color = drainLightColor[ drainAccent ];
+      drainLight.distance = drainLightRange[ drainAccent ].x;
+      drainLight.decay = drainLightRange[ drainAccent ].y;
+      getPointLightInfo( drainLight, geometryPosition, directLight );
+      if ( directLight.visible ) {
+       RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
       }
      }`}
     #endif
