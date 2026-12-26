@@ -17,3 +17,7 @@ node_modules/
 
 # Shell crash dumps
 *.stackdump
+
+# Blender backup files
+*.blend1
+*.blend2
