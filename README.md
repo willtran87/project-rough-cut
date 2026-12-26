@@ -6,6 +6,13 @@ A first-person golf-course horror game about Joe, a software Product Owner at an
 
 **Play it:** [willtran87.github.io/project-rough-cut](https://willtran87.github.io/project-rough-cut/). This guide describes the build published on **December 4, 2026**; see the [current state report](qa/current-state-2026-12-04.md) for what changed, how it was checked and what remains open. Earlier reports cover [November 20](qa/current-state-2026-11-20.md), [November 19](qa/current-state-2026-11-19.md) and [November 17](qa/current-state-2026-11-17.md).
 
+![Rough Cut chapter menu featuring Night Order at the South Gate](docs/screenshots/title.jpg)
+
+| After-Hours Arrival (Night Order) | Hunted Across the Fairway |
+| :---: | :---: |
+| ![First-person view of the lantern-lit golf course path with Joe's Night Order message on the phone](docs/screenshots/night-order.jpg) | ![Joe patrolling the moonlit golf course with his illuminated mower in the fog](docs/screenshots/joe-patrol.jpg) |
+| *Follow the lantern path to the field-check stations after Joe locks the South Gate.* | *Stay out of Joe's mower headlight beam as he patrols the moonlit grounds.* |
+
 ## Play locally
 
 From the repository root, with Python 3 installed:
