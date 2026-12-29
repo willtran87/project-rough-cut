@@ -24,7 +24,7 @@ Both Windows-1252 punctuation-code and direct control-code interpretations are c
 
 Client:
 
-`C:\Users\Will\.codex\skills\develop-web-game\scripts\web_game_playwright_client.js`
+`<codex-web-game-skill>/scripts/web_game_playwright_client.js`
 
 Action route:
 

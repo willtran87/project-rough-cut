@@ -54,7 +54,7 @@ The live labels remain readable, context cards no longer collide with sprint tex
 Command:
 
 ```powershell
-node C:\Users\Will\.codex\skills\develop-web-game\scripts\web_game_playwright_client.js --url http://127.0.0.1:4173/ --actions-file web/test-actions/mature_chase.json --iterations 1 --pause-ms 120 --screenshot-dir output/movement-feedback-release-official-2026-08-03
+node <codex-web-game-skill>/scripts/web_game_playwright_client.js --url http://127.0.0.1:4173/ --actions-file web/test-actions/mature_chase.json --iterations 1 --pause-ms 120 --screenshot-dir output/movement-feedback-release-official-2026-08-03
 ```
 
 The ordinary route ended behind the grounds cart after the same 22-frame idle pause that exposed the defect. Text state reported `moving: false`, `label: null`, `labelVisible: false`, `afterglow: 0.13`, and `directional_afterglow_only`; the screenshot contained no stale `RUNNING` text and no error artifact. Canvas work averaged 2.22ms, the final sample was 1.40ms, and 197 rendered frames were recorded.

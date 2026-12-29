@@ -401,8 +401,8 @@ Review-item ownership and traceability follow. These scopes are implementation c
 
 Reference documents and evidence:
 
-- [Original 44-item review](C:/Users/Will/Projects/project-rough-cut/design/under-the-green-review-2026-11-11.md)
-- [Encounter design](C:/Users/Will/Projects/project-rough-cut/design/under-the-green-encounter-design-2026-11-11.md)
-- [Baseline simulation findings](C:/Users/Will/Projects/project-rough-cut/output/under-green/review/simulation-findings.json)
-- [Browser findings](C:/Users/Will/Projects/project-rough-cut/output/under-green/review/browser-findings.json)
-- [Structured backlog](C:/Users/Will/Projects/project-rough-cut/output/under-green/review/improvement-backlog.json)
+- [Original 44-item review](../design/under-the-green-review-2026-11-11.md)
+- [Encounter design](../design/under-the-green-encounter-design-2026-11-11.md)
+- [Baseline simulation findings](../output/under-green/review/simulation-findings.json)
+- [Browser findings](../output/under-green/review/browser-findings.json)
+- [Structured backlog](../output/under-green/review/improvement-backlog.json)

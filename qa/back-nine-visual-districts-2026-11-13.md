@@ -13,7 +13,7 @@ Scope: advance BV17/18/19/21/22 and retain the full 48-item objective. This pass
 
 ## Asset provenance
 
-`web/assets/optimized/back-nine-glass-v1.webp` was generated with the built-in image-generation tool. The prompt requested a seamless, opaque, high-resolution pixel-art greenhouse glass albedo: restrained blue-green gray, fine condensation/mineral streaks, scratches and wipe marks; no frame, perspective, reflections of objects, or text. Original: `C:/Users/Will/.codex/generated_images/01a1ca31-dda6-7063-b302-317af976c1d6/exec-48956706-3a7e-4a7b-8307-b9fb362e87ac.png`. Converted losslessly to WebP without resizing or retouching; the project asset is self-contained. File size 1,481,270 bytes, approximately 8.4 MB RGBA GPU storage including mipmaps.
+`web/assets/optimized/back-nine-glass-v1.webp` was generated with the built-in image-generation tool. The prompt requested a seamless, opaque, high-resolution pixel-art greenhouse glass albedo: restrained blue-green gray, fine condensation/mineral streaks, scratches and wipe marks; no frame, perspective, reflections of objects, or text. Original: `<codex-generated>`. Converted losslessly to WebP without resizing or retouching; the project asset is self-contained. File size 1,481,270 bytes, approximately 8.4 MB RGBA GPU storage including mipmaps.
 
 ## Verification and evidence
 

@@ -35,7 +35,7 @@ No collision, obstacle scale, map footprint, context priority, route, camera, or
 
 Required official client:
 
-`node C:\Users\Will\.codex\skills\develop-web-game\scripts\web_game_playwright_client.js --url http://127.0.0.1:4173/ --actions-file web/test-actions/mature_chase.json --iterations 1 --pause-ms 300 --screenshot-dir output/blocker-callout-crosshair-official-2026-08-03-final`
+`node <codex-web-game-skill>/scripts/web_game_playwright_client.js --url http://127.0.0.1:4173/ --actions-file web/test-actions/mature_chase.json --iterations 1 --pause-ms 300 --screenshot-dir output/blocker-callout-crosshair-official-2026-08-03-final`
 
 - Reproduced the opening grounds-cart case with the complete label and visible reticle.
 - No client error artifact.

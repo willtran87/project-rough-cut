@@ -1,5 +1,5 @@
 Generator: built-in image_gen, 2026-11-15 UTC.
-Original output: C:/Users/Will/.codex/generated_images/01a1cd70-51e5-73d2-bac8-f8eeca986f07/exec-b2246ac0-b304-4a77-8915-b4bea967b7ca.png
+Original output: <codex-generated>
 Saved unchanged: bunker-earth-sand-v1.png, 1774x887, two 887x887 square tiles.
 
 Final prompt:

@@ -13,7 +13,7 @@ Full objective remains all 48 visual improvements. This pass satisfies BV39: **l
 
 ## Asset
 
-`web/assets/optimized/back-nine-storm-density-v1.webp`: 1254×1254 scalar density, 1,577,522 bytes. Generated with the built-in image tool using a prompt for fine pixel-art storm-cloud density, broad turbulent billows and irregular dark gaps, no horizon/moon/stars or directional highlights. Original `C:/Users/Will/.codex/generated_images/01a1ca31-dda6-7063-b302-317af976c1d6/exec-a84ffa6f-19fc-4b92-a6b5-a17cbe5e1261.png`; converted losslessly without resizing/retouching. Texture uses NoColorSpace because values represent density. The project copy is self-contained.
+`web/assets/optimized/back-nine-storm-density-v1.webp`: 1254×1254 scalar density, 1,577,522 bytes. Generated with the built-in image tool using a prompt for fine pixel-art storm-cloud density, broad turbulent billows and irregular dark gaps, no horizon/moon/stars or directional highlights. Original `<codex-generated>`; converted losslessly without resizing/retouching. Texture uses NoColorSpace because values represent density. The project copy is self-contained.
 
 ## Requirement evidence
 

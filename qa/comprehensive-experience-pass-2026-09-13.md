@@ -73,13 +73,13 @@ Generated with the built-in `image_gen.imagegen` tool using the existing project
 
 **Joe prompt:** Preserve the supplied Joe identity, dark sweater, brown trousers, red push mower, detailed horror pixel-art palette and scale. Create an evenly arranged 2×2 atlas of front, right, rear and left views with full body and mower, generous transparent padding, no labels, scenery or cast background. Follow-up: remove the checkerboard background to real alpha while preserving every sprite position and detail.
 
-Selected true-RGBA output: `C:/Users/Will/.codex/generated_images/01a07fd8-9285-7de0-b49f-f0bd2cec91fd/exec-640c3da4-d84a-4fbe-9160-719c4a297f6f.png`.
+Selected true-RGBA output: `<codex-generated>`.
 
 Workspace asset: `web/assets/rough-cut-joe-directions-v1.png`, 1254×1254. The first RGB attempt was superseded by the alpha edit.
 
 **Shed prompt:** Preserve the supplied weathered dark timber shed, corrugated roof, stone footing and pixel-art style. Create four distinct front, east gable, rear long-wall and west gable views. Only the front has the existing entrance. Remove grass, sacks, tools and protruding clutter so the footprint reads cleanly. Keep consistent scale, padding and an isolated transparent background without text.
 
-Selected output: `C:/Users/Will/.codex/generated_images/01a07fd8-9285-7de0-b49f-f0bd2cec91fd/exec-bd6ec824-4866-401a-9af5-f6928b77d3fa.png`.
+Selected output: `<codex-generated>`.
 
 Workspace asset: `web/assets/rough-cut-shed-directions-v1.png`, 1536×1024. This output is RGB with a checkerboard background; two subsequent alpha requests did not correct it. Runtime silhouette clips remove the unused background/gutters, and actual in-game front and side captures were checked for exposed checkerboard. This limitation is recorded rather than describing the source as transparent.
 

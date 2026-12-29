@@ -1,8 +1,18 @@
 // Use the installed standard gameplay client, adding a presentation fence and
 // a full-page capture alongside its raw canvas readback for GPU diagnostics.
 import fs from 'node:fs';
-const root='C:/Users/Will/.codex/skills/develop-web-game/';
-let source=fs.readFileSync(root+'scripts/web_game_playwright_client.js','utf8');
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+const skillDir = process.env.CODEX_WEB_GAME_SKILL_DIR;
+if (!skillDir) {
+  throw new Error(
+    'CODEX_WEB_GAME_SKILL_DIR must be set to the local develop-web-game skill directory before running verify-presented-client.mjs.',
+  );
+}
+const clientPath = path.join(skillDir, 'scripts', 'web_game_playwright_client.js');
+const playwrightUrl = pathToFileURL(path.join(skillDir, 'node_modules', 'playwright', 'index.mjs')).href;
+let source = fs.readFileSync(clientPath, 'utf8');
 const browserArgument=process.argv.indexOf('--software-browser');
 if(browserArgument>=0){
  const executablePath=process.argv[browserArgument+1];
@@ -77,7 +87,7 @@ if(process.argv.includes('--windbreak'))source=source.replace('  let steps = nul
 if(process.argv.includes('--player-motion'))source=source.replace('  let steps = null;',
  `  await page.evaluate(async()=>{const{createRun}=await import('./back-nine-sim.js');const r=createRun(0,0,713);r.mode='driving';r.time=20;r.grace=0;r.departure.phase='finished';r.tension.cooldown=r.hunt.cooldown=100;r.panic.armed=false;r.story.seen=7;r.story.choiceSeen=0xffff;Object.assign(r.cart,{x:35,y:10,health:0,failedAt:0});Object.assign(r.joe,{x:0,y:10,speed:0});r.foot={x:20,y:65,yaw:0,viewYaw:0,speed:0,onFoot:true,invulnerable:0};__backNine.run=r;await advanceTime(17);});
   let steps = null;`);
-source=source.replace('from "playwright"',`from "file:///${root}node_modules/playwright/index.mjs"`);
+source=source.replace('from "playwright"',`from ${JSON.stringify(playwrightUrl)}`);
 if(process.argv.includes('--mower-scars'))source=source.replace('  let steps = null;',
  `  await page.evaluate(async()=>{const{createRun}=await import('./back-nine-sim.js');const r=createRun(0,0,713);r.mode='driving';r.time=20;r.grace=0;r.departure.phase='finished';r.tension.cooldown=r.hunt.cooldown=100;r.panic.armed=false;r.story.seen=7;r.story.choiceSeen=0xffff;Object.assign(r.cart,{x:35,y:10,health:0,failedAt:0});Object.assign(r.joe,{x:20,y:47,yaw:0,speed:10,mode:'pursuing'});r.foot={x:20,y:75,yaw:0,viewYaw:0,speed:0,onFoot:true,invulnerable:0};__backNine.run=r;await advanceTime(17);});
   let steps = null;`);
