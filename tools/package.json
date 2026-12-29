@@ -13,7 +13,7 @@
     "stamp-versions": "node stamp-versions.mjs"
   },
   "devDependencies": {
-    "playwright": "1.60.0",
+    "playwright": "1.66.1",
     "sharp": "0.35.6"
   }
 }
