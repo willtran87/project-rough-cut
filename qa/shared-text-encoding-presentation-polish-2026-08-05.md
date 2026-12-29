@@ -16,7 +16,7 @@ The source is predominantly valid UTF-8, but the lightweight local Python server
 
 Client:
 
-`C:\Users\Will\.codex\skills\develop-web-game\scripts\web_game_playwright_client.js`
+`<codex-web-game-skill>/scripts/web_game_playwright_client.js`
 
 Scenarios:
 

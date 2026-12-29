@@ -53,7 +53,7 @@ Open-sight labels read as one grounded panel beneath Joe. Covered frames contain
 Command:
 
 ```powershell
-node C:\Users\Will\.codex\skills\develop-web-game\scripts\web_game_playwright_client.js --url http://127.0.0.1:4173/ --actions-file web/test-actions/mature_chase.json --iterations 1 --pause-ms 120 --screenshot-dir output/joe-world-label-official-2026-08-03
+node <codex-web-game-skill>/scripts/web_game_playwright_client.js --url http://127.0.0.1:4173/ --actions-file web/test-actions/mature_chase.json --iterations 1 --pause-ms 120 --screenshot-dir output/joe-world-label-official-2026-08-03
 ```
 
 The route stopped with the grounds cart between the player and Joe, reproducing the original risk case through ordinary game state. The screenshot showed the full cart and normal sightline-blocked feedback with no clipped Joe label. No error artifact was produced. Canvas rendering averaged 2.03ms, the last sample was 1.60ms, and 198 frames were recorded.

@@ -32,7 +32,7 @@ Gameplay rules are unchanged: Joe continues during the active hold, movement abo
 
 Required official client:
 
-`node C:\Users\Will\.codex\skills\develop-web-game\scripts\web_game_playwright_client.js --url http://127.0.0.1:4173/ --actions-file web/test-actions/mature_chase.json --iterations 1 --pause-ms 300`
+`node <codex-web-game-skill>/scripts/web_game_playwright_client.js --url http://127.0.0.1:4173/ --actions-file web/test-actions/mature_chase.json --iterations 1 --pause-ms 300`
 
 - No client error artifact.
 - The ordinary opening grounds-cart cover state remained coherent.

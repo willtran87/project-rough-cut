@@ -54,7 +54,7 @@ The merged event remains legible at the top of the world viewport, independent c
 Command:
 
 ```powershell
-node C:\Users\Will\.codex\skills\develop-web-game\scripts\web_game_playwright_client.js --url http://127.0.0.1:4173/ --actions-file web/test-actions/mature_chase.json --iterations 1 --pause-ms 120 --screenshot-dir output/zone-signal-merge-official-2026-08-03
+node <codex-web-game-skill>/scripts/web_game_playwright_client.js --url http://127.0.0.1:4173/ --actions-file web/test-actions/mature_chase.json --iterations 1 --pause-ms 120 --screenshot-dir output/zone-signal-merge-official-2026-08-03
 ```
 
 The ordinary opening route triggered the south-gate knock while the player stood near the grounds cart. The result contained one `SOUTH GATE // SOMETHING KNOCKS BACK` banner with `SOUND LEFT`, zero visible duplicate caption cards, the normal solid-cover cue, and no error artifact. Canvas work averaged 2.98ms, the final sample was 3.00ms, and 208 rendered frames were recorded.

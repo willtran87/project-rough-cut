@@ -47,7 +47,7 @@ No collision response, player sliding, movement speed, obstacle footprint, camer
 
 Required official client:
 
-`node C:\Users\Will\.codex\skills\develop-web-game\scripts\web_game_playwright_client.js --url http://127.0.0.1:4173/ --actions-file web/test-actions/footprint_collision.json --iterations 1 --pause-ms 80 --screenshot-dir output/collision-recovery-guidance-official-2026-08-03`
+`node <codex-web-game-skill>/scripts/web_game_playwright_client.js --url http://127.0.0.1:4173/ --actions-file web/test-actions/footprint_collision.json --iterations 1 --pause-ms 80 --screenshot-dir output/collision-recovery-guidance-official-2026-08-03`
 
 - Reproduced the natural off-center grounds-cart impact with `MOVE LEFT TO CLEAR` and one orange left chevron.
 - Reported the earlier forward attempt separately while the visible forward direction and locomotion label remained suppressed.

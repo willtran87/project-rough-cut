@@ -1,7 +1,7 @@
 {
   "unitId": "portrait-inspired-man",
   "status": "animation-draft",
-  "validationCommand": "python C:/Users/Will/.codex/skills/high-resolution-isometric-pixel-character/scripts/validate_character_package.py C:/Users/Will/Desktop/assets/characters/portrait-inspired-man --id portrait-inspired-man --type character",
+  "validationCommand": "python <codex-skills>/high-resolution-isometric-pixel-character/scripts/validate_character_package.py <local-path>/assets/characters/portrait-inspired-man --id portrait-inspired-man --type character",
   "validationPassed": false,
   "checks": {
     "walkFrameCount": "pass",

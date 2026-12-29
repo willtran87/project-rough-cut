@@ -53,7 +53,7 @@ The score cards have a clear center read, the imminent override remains obvious,
 Command:
 
 ```powershell
-node C:\Users\Will\.codex\skills\develop-web-game\scripts\web_game_playwright_client.js --url http://127.0.0.1:4173/ --actions-file web/test-actions/mower_effects.json --iterations 1 --pause-ms 120 --screenshot-dir output/score-handoff-context-official-2026-08-03
+node <codex-web-game-skill>/scripts/web_game_playwright_client.js --url http://127.0.0.1:4173/ --actions-file web/test-actions/mower_effects.json --iterations 1 --pause-ms 120 --screenshot-dir output/score-handoff-context-official-2026-08-03
 ```
 
 The ordinary route reached Audit Row with `AUDIT ROW REACHED // +70` active and the maintenance-tools hazard 19.2 meters away. Text state reported `focus: delivery_award`, `contextCue.kind: none`, and `contextCue.deferredBy: delivery_award`; the screenshot retained the route-back cue and zone message without the redundant hazard plaque. No error artifact was produced. Canvas work averaged 1.92ms, the final sample was 1.80ms, and 371 rendered frames were recorded.

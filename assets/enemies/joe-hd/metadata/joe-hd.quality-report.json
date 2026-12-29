@@ -1,7 +1,7 @@
 {
   "unitId":"joe-hd",
   "status":"animation-draft",
-  "validationCommand":"python C:/Users/Will/.codex/skills/high-resolution-isometric-pixel-character/scripts/validate_character_package.py assets/enemies/joe-hd --id joe-hd --type enemy",
+  "validationCommand":"python <codex-skills>/high-resolution-isometric-pixel-character/scripts/validate_character_package.py assets/enemies/joe-hd --id joe-hd --type enemy",
   "validationPassed":false,
   "previewValidationCommand":"node tools/prepare-joe-hd-draft.cjs --natural",
   "previewValidationPassed":true,
